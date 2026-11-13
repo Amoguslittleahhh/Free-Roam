@@ -1,0 +1,21 @@
+#!/bin/bash
+# shared helpers for the grip-fix work (source this)
+cd "C:/Users/Tan Xuan Yu Alexus/Desktop/unity stuff/gta 6 ig/My project"
+ev() { unity --json command eval --timeout ${T:-120} "$1" 2>&1 | python -c "
+import sys,json
+t=sys.stdin.read()
+try:
+    d=json.loads(t); r=d['data']['result']; print(r.get('result') if r.get('success') else ('ERR '+str(r.get('diagnostics'))))
+except Exception as e: print('RAW',t[:500])
+"; }
+step() { python -c "import time;time.sleep(max(0.4,$1*0.02))"; }   # (2026-11-13) real time instead of EditorApplication.Step() loops: many Steps inside one editor tick flooded the console with "allocation older than its permitted lifetime" warnings; the game runs unpaused during tests
+hideu() { :; }   # no hiding any more (2026-11-12): the user keeps the Editor on its own virtual desktop and a hidden window looks like a closed Editor. Never activate or hide the window.
+startplay() {
+  unity command editor.playmode stop >/dev/null 2>&1; sleep 2
+  unity command editor.playmode start >/dev/null 2>&1; sleep 4
+  unity command eval 'UnityEditor.EditorApplication.isPaused=false; return 1;' >/dev/null 2>&1; sleep ${1:-6}
+}
+selsar() { ev 'var a=UnityEngine.Object.FindFirstObjectByType<WeaponAim>(); typeof(WeaponAim).GetMethod("Select",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(a,new object[]{6}); return "ok";'; }
+recomp() { unity recompile --json 2>&1 | python -c "
+import sys,json
+d=json.loads(sys.stdin.read()); e=d.get('data',{}).get('errors',[]); print('COMPILE', 'FAILED' if (not d.get('success') or e) else 'ok'); [print(x.get('raw')) for x in e]"; }   # prints every compile error (a plain grep for the error count missed one on 2026-11-12)

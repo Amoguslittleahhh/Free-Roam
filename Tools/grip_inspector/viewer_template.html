@@ -1,0 +1,153 @@
+<title>Grip Inspector</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#f1f1f4;--panel:#ffffff;--fg:#1c1e24;--mute:#5d6270;--line:#d8dae2;--accent:#d9680b;--cool:#1d6fd8;--bad:#c62828;--ok:#2e7d32}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--panel:#1e2128;--fg:#e9ebf0;--mute:#9aa1b0;--line:#323744;--accent:#ff9a3d;--cool:#5aa2ff;--bad:#ff6b6b;--ok:#6fcf74;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15171c;--panel:#1e2128;--fg:#e9ebf0;--mute:#9aa1b0;--line:#323744;--accent:#ff9a3d;--cool:#5aa2ff;--bad:#ff6b6b;--ok:#6fcf74;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--mute);margin:0 0 10px;font-size:13px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:340px;height:min(70vh,640px)}
+#stage canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:10px;top:8px;font-size:12px;color:var(--mute);pointer-events:none}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button,label.btn{font:inherit;font-size:13px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:5px 9px;cursor:pointer}
+button:hover,label.btn:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#111;border-color:var(--accent)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+input[type=range]{width:100%}
+.chk{display:flex;align-items:center;gap:7px;margin:3px 0}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;font:11.5px/1.4 ui-monospace,Consolas,monospace;max-height:260px;overflow:auto}
+.warn{color:var(--bad)} .good{color:var(--ok)}
+#drop{border:1px dashed var(--line);border-radius:8px;padding:8px;color:var(--mute);font-size:12px;text-align:center}
+</style>
+
+<h1>Grip Inspector</h1>
+<p class="sub" id="title">No limits: any angle, any layer, nothing clamped. Drag to orbit, wheel to zoom, right-drag to pan.</p>
+<div class="app">
+  <div id="stage"><div id="hud"></div></div>
+  <div class="side">
+    <div class="card"><h2>Scan</h2>
+      <div class="row" id="scans"></div>
+      <div id="drop" style="margin-top:8px">Load another scan: drop <b>scan.obj</b>, <b>scan.mtl</b>, <b>report.txt</b> here, or <label class="btn" style="display:inline-block;padding:2px 7px">choose<input id="file" type="file" multiple hidden></label></div>
+    </div>
+    <div class="card"><h2>Layers</h2>
+      <div class="chk"><input type="checkbox" id="l_gun" checked><span class="sw" style="background:#8c8c99"></span><label for="l_gun">Rifle</label></div>
+      <div class="chk"><input type="checkbox" id="l_rh" checked><span class="sw" style="background:var(--accent)"></span><label for="l_rh">Right hand + arm</label></div>
+      <div class="chk"><input type="checkbox" id="l_lh" checked><span class="sw" style="background:var(--cool)"></span><label for="l_lh">Left hand + arm</label></div>
+      <div class="chk"><input type="checkbox" id="l_wire"><label for="l_wire">Wireframe</label></div>
+      <div class="chk"><input type="checkbox" id="l_flat"><label for="l_flat">Flat shading</label></div>
+      <div style="margin-top:6px">Rifle opacity (x-ray) <span id="xv">100%</span><input type="range" id="xray" min="5" max="100" value="100"></div>
+    </div>
+    <div class="card"><h2>View</h2>
+      <div class="row" id="views"></div>
+      <div class="row" style="margin-top:6px" id="focus"></div>
+    </div>
+    <div class="card"><h2>Report (joints, contact, rules)</h2><pre id="report">Loading…</pre></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const EMBED = /*EMBED*/null;
+const stage = document.getElementById('stage');
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(40, 1, 0.005, 20);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+const controls = new THREE.OrbitControls(cam, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 0.9));
+const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(0.3, 1, -0.6); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.35); dl2.position.set(-0.4, -0.5, 0.8); scene.add(dl2);
+const groups = {gun:null, rh:null, lh:null};
+const layerOf = m => m === 'hand_right' ? 'rh' : m === 'hand_left' ? 'lh' : 'gun';
+const COL = {gun:0x8c8c99, rh:0xf08c26, lh:0x338cf2};
+let scans = [], cur = -1;
+
+function parse(obj, mtl){
+  const V=[], tris={gun:[],rh:[],lh:[]}; let m='artist_right';
+  for(const line of obj.split('\n')){
+    const p=line.trim().split(/\s+/);
+    if(p[0]==='v') V.push([parseFloat(p[1]),parseFloat(p[2]),parseFloat(p[3])]);   // the OBJ is already right-handed (Unity x mirrored): keep it as is, the player's right is -x. Undoing the mirror here showed every hand as its opposite
+    else if(p[0]==='usemtl') m=p[1];
+    else if(p[0]==='f'){const ix=p.slice(1).map(s=>parseInt(s)-1);for(let k=1;k<ix.length-1;k++)tris[layerOf(m)].push(ix[0],ix[k],ix[k+1]);}
+  }
+  return {V,tris};
+}
+function build(sc){
+  for(const k in groups){ if(groups[k]){scene.remove(groups[k]);groups[k].geometry.dispose();} groups[k]=null; }
+  const pos=new Float32Array(sc.V.length*3); sc.V.forEach((v,i)=>{pos[i*3]=v[0];pos[i*3+1]=v[1];pos[i*3+2]=v[2];});
+  for(const k in groups){
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setIndex(sc.tris[k]); g.computeVertexNormals();
+    const mat=new THREE.MeshStandardMaterial({color:COL[k],roughness:.7,metalness:.05,side:THREE.DoubleSide,transparent:true});
+    const mesh=new THREE.Mesh(g,mat); scene.add(mesh); groups[k]=mesh;
+  }
+  applyLayers();
+}
+function applyLayers(){
+  const op=document.getElementById('xray').value/100; document.getElementById('xv').textContent=Math.round(op*100)+'%';
+  for(const k in groups){ const g=groups[k]; if(!g) continue;
+    g.visible=document.getElementById('l_'+k).checked;
+    g.material.wireframe=document.getElementById('l_wire').checked;
+    g.material.flatShading=document.getElementById('l_flat').checked; g.material.needsUpdate=true;
+    g.material.opacity = k==='gun'?op:1; g.material.depthWrite = !(k==='gun'&&op<1); g.renderOrder = k==='gun'?0:1;
+  }
+}
+['l_gun','l_rh','l_lh','l_wire','l_flat','xray'].forEach(id=>document.getElementById(id).addEventListener('input',applyLayers));
+
+function centre(layer, tail){
+  const g=groups[layer]; if(!g) return new THREE.Vector3(0,-0.25,0.45);
+  const p=g.geometry.attributes.position, idx=g.geometry.index.array, used=new Set(idx), pts=[]; used.forEach(i=>pts.push([p.getX(i),p.getY(i),p.getZ(i)]));
+  let sel=pts; if(tail){const zm=Math.max(...pts.map(q=>q[2])); sel=pts.filter(q=>q[2]>zm-tail);}
+  const c=sel.reduce((a,q)=>[a[0]+q[0],a[1]+q[1],a[2]+q[2]],[0,0,0]).map(x=>x/sel.length); return new THREE.Vector3(...c);
+}
+const PRE={right:[90,0],left:[-90,0],behind:[0,0],front:[180,0],top:[0,85],below:[0,-85],'3/4':[-40,20]};
+function look(yaw,pitch,target,dist){
+  const y=yaw*Math.PI/180,p=pitch*Math.PI/180;
+  // camera sits at -z looking +z for yaw 0 (behind the player); positive yaw swings to the player's right
+  // OBJ axes: the player's right is -x, so a positive yaw (right-side view) puts the camera at -x
+  const d=new THREE.Vector3(-Math.sin(y)*Math.cos(p), Math.sin(p), -Math.cos(y)*Math.cos(p)).multiplyScalar(dist);
+  cam.position.copy(target).add(d); controls.target.copy(target); cam.up.set(0,1,0); controls.update();
+}
+let tgt=new THREE.Vector3(0,-0.25,0.45), dist=1.1;
+const vb=document.getElementById('views');
+Object.keys(PRE).forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>look(PRE[k][0],PRE[k][1],tgt,dist);vb.appendChild(b);});
+const fb=document.getElementById('focus');
+[['whole',()=>{tgt=new THREE.Vector3(0,-0.25,0.45);dist=1.1;}],['right hand',()=>{tgt=centre('rh',0.12);dist=0.3;}],['left hand',()=>{tgt=centre('lh',0.12);dist=0.3;}],['rifle',()=>{tgt=centre('gun');dist=1.1;}]].forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{f();look(90,0,tgt,dist);};fb.appendChild(b);});
+
+function fmtReport(t){
+  return t.split('\n').map(l=>{
+    const e=l.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    if(/FAIL|NOT TOUCHING|inside\s+[1-9]/.test(l)) return '<span class="warn">'+e+'</span>';
+    if(/PASS|TOUCHING/.test(l)) return '<span class="good">'+e+'</span>';
+    return e;}).join('\n');
+}
+function addScan(name,obj,mtl,report){ scans.push({name,sc:parse(obj,mtl),report}); selectScan(scans.length-1); renderTabs(); }
+function selectScan(i){ cur=i; build(scans[i].sc); document.getElementById('report').innerHTML=fmtReport(scans[i].report||'(no report.txt)'); document.getElementById('hud').textContent=scans[i].name+'  |  '+scans[i].sc.V.length+' vertices'; renderTabs(); }
+function renderTabs(){ const el=document.getElementById('scans'); el.innerHTML=''; scans.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.name;b.className=i===cur?'on':'';b.onclick=()=>selectScan(i);el.appendChild(b);}); }
+
+async function loadFiles(files){
+  const f={}; for(const x of files){ f[x.name.toLowerCase()]=x; }
+  if(!f['scan.obj']) return;
+  const obj=await f['scan.obj'].text(), rep=f['report.txt']?await f['report.txt'].text():'';
+  addScan('uploaded '+(scans.length+1),obj,'',rep);
+}
+document.getElementById('file').addEventListener('change',e=>loadFiles(e.target.files));
+const drop=document.getElementById('drop');
+['dragover','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault(); if(ev==='drop') loadFiles(e.dataTransfer.files);}));
+
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
+addEventListener('resize',resize);
+function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,cam);}
+
+if(EMBED){ EMBED.forEach(s=>addScan(s.name,s.obj,'',s.report)); selectScan(0); }
+resize(); look(90,0,tgt,dist); loop();
+</script>
