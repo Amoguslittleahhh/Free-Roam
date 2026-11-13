@@ -112,3 +112,13 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Generated grip-fit output (scans, renders) and local backups
+/HoldScans/
+/GripShots/*
+!/GripShots/*.sh
+!/GripShots/fix/
+/GripShots/fix/*
+!/GripShots/fix/*.sh
+!/GripShots/fix/*.py
+*.cs.bak
