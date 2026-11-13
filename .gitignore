@@ -122,3 +122,4 @@ InitTestScene*.unity*
 !/GripShots/fix/*.sh
 !/GripShots/fix/*.py
 *.cs.bak
+/GripShots/fix/con.py
