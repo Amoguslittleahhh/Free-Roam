@@ -1,0 +1,478 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// A person: a jointed skeleton with body segments of real proportions (Dempster/Winter anthropometry) and masses, a procedural gait whose stride and
+// cadence follow measured human walking and running, two-bone arm IK for holding weapons and steering wheels, and a physical ragdoll on death.
+// The body colliders sit on their own layer: bullets and rays hit them, but they never shove cars or people around (scripts handle contact).
+public class Human : MonoBehaviour
+{
+    public const int LAYER = 8, RAGDOLL = 9;
+    public enum Part { Head, Neck, Chest, Spine, Hips, UpperArm, Forearm, Hand, Thigh, Shin, Foot }
+    public float H = 1.75f, Mass = 70f;
+    public bool Female, IsPlayer, IsCop, Dead, Ragdolled;
+    public float Health = 100f, Armor;   // armour: soft body armour (stops handgun rounds to the torso)
+    public Vector3 Velocity;             // world velocity, set by whoever moves this body
+    public bool Grounded = true, Seated, Aiming, TwoHanded = true, HandsUp;
+    public Vector3 AimPoint;
+    public Transform Gun;                // a held weapon model (parented to the right hand)
+    public Vector3 GunGrip = new Vector3(0, -0.02f, 0), GunFore = new Vector3(0, 0, 0.3f);   // grip and forend in gun space
+    public Vector3 SteerL, SteerR;       // world points for the hands when driving
+    [System.NonSerialized] public System.Action<Human, float, Human> OnHurt;
+    public Human LastAttacker;
+    public float Panic;                  // 0..1, drives running and arm flailing for NPCs
+
+    public Transform hips, spine, chest, neck, head, shL, shR, uaL, uaR, faL, faR, hdL, hdR, thL, thR, shnL, shnR, ftL, ftR;
+    readonly Dictionary<Collider, Part> parts = new Dictionary<Collider, Part>();
+    readonly List<Rigidbody> bodies = new List<Rigidbody>();
+    float phase, hipBob;
+    float ua, fa, th, sh;   // segment lengths
+    Vector3 hipRest;
+
+    static readonly Color[] SKINS = { new Color(0.93f, 0.78f, 0.65f), new Color(0.85f, 0.67f, 0.5f), new Color(0.72f, 0.53f, 0.38f), new Color(0.55f, 0.38f, 0.26f), new Color(0.4f, 0.27f, 0.18f) };
+    static readonly Color[] HAIR = { new Color(0.04f, 0.035f, 0.03f), new Color(0.08f, 0.06f, 0.05f), new Color(0.2f, 0.13f, 0.08f), new Color(0.5f, 0.5f, 0.5f) };
+    static readonly Color[] TOPS = { new Color(0.9f, 0.9f, 0.88f), new Color(0.1f, 0.1f, 0.12f), new Color(0.2f, 0.3f, 0.55f), new Color(0.6f, 0.15f, 0.15f), new Color(0.3f, 0.5f, 0.35f), new Color(0.85f, 0.75f, 0.45f), new Color(0.55f, 0.55f, 0.6f), new Color(0.9f, 0.6f, 0.65f), new Color(0.35f, 0.65f, 0.8f) };
+    static readonly Color[] BOTTOMS = { new Color(0.12f, 0.15f, 0.25f), new Color(0.1f, 0.1f, 0.1f), new Color(0.45f, 0.4f, 0.32f), new Color(0.3f, 0.3f, 0.32f), new Color(0.2f, 0.3f, 0.45f), new Color(0.75f, 0.7f, 0.6f) };
+
+    public static void SetupLayers()
+    {
+        for (int i = 0; i < 32; i++) Physics.IgnoreLayerCollision(LAYER, i, true);
+        Physics.IgnoreLayerCollision(RAGDOLL, LAYER, true);
+        Physics.IgnoreLayerCollision(RAGDOLL, RAGDOLL, false);
+    }
+
+    public struct Look { public bool female; public float height; public Color skin, hair, top, bottom, shoes; public bool longHair, cop, player, shorts; }
+    public static Look RandomLook()
+    {
+        var l = new Look();
+        l.female = Random.value < 0.5f;
+        // Singapore adults: men 1.71 m (SD 0.07), women 1.59 m (SD 0.06) (national health survey)
+        l.height = Mathf.Clamp(Gauss(l.female ? 1.59f : 1.71f, l.female ? 0.06f : 0.07f), 1.45f, 1.95f);
+        l.skin = SKINS[Random.Range(0, SKINS.Length)];
+        l.hair = HAIR[Random.Range(0, HAIR.Length)];
+        l.top = TOPS[Random.Range(0, TOPS.Length)];
+        l.bottom = BOTTOMS[Random.Range(0, BOTTOMS.Length)];
+        l.shoes = Random.value < 0.5f ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.85f, 0.85f, 0.85f);
+        l.longHair = l.female && Random.value < 0.7f;
+        l.shorts = Random.value < 0.35f;   // tropical: plenty of shorts
+        return l;
+    }
+    static float Gauss(float m, float sd) { float u = 1f - Random.value, v = Random.value; return m + sd * Mathf.Sqrt(-2f * Mathf.Log(u)) * Mathf.Cos(2f * Mathf.PI * v); }
+
+    public static Human Create(Transform parent, Vector3 pos, Look look, string name = "Person")
+    {
+        var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.position = pos;
+        var h = go.AddComponent<Human>();
+        h.Build(look);
+        return h;
+    }
+
+    Material Mat(Color c, float sm = 0.25f) => GameKit.Mat(c, sm);
+
+    // ---------- motion-captured body (Mixamo humanoid) ----------
+    public Animator anim; bool mocap;
+    static RuntimeAnimatorController ctrl; static bool triedLoad;
+    static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = null; triedLoad = false; models.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    static GameObject Model(string n) { if (!models.TryGetValue(n, out var g)) models[n] = g = Resources.Load<GameObject>("People/" + n); return g; }
+
+    bool BuildMocap(Look L)
+    {
+        if (!triedLoad) { triedLoad = true; ctrl = Resources.Load<RuntimeAnimatorController>("People/People"); }
+        string name = L.cop ? "Swat" : L.player ? "Remy" : L.female ? "Jody" : "Lewis";
+        var prefab = ctrl ? Model(name) : null;
+        if (prefab == null) return false;
+        H = L.height; Female = L.female; IsCop = L.cop; IsPlayer = L.player;
+        Mass = 23f * H * H * (Female ? 0.93f : 1f);
+        var m = Instantiate(prefab, transform, false); m.name = "body";
+        anim = m.GetComponent<Animator>(); if (anim == null) anim = m.AddComponent<Animator>();
+        anim.runtimeAnimatorController = ctrl; anim.applyRootMotion = false; anim.cullingMode = L.player ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;   // off-screen people keep walking but are not posed
+        Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
+        // scale the model to this stature (the head joint sits at about 0.87 of standing height)
+        var headB = B(HumanBodyBones.Head);
+        float modelH = (headB.position.y - transform.position.y) / 0.87f;
+        if (modelH > 0.5f) m.transform.localScale = Vector3.one * (H / modelH);
+        hips = B(HumanBodyBones.Hips); spine = B(HumanBodyBones.Spine); chest = B(HumanBodyBones.Chest) ?? spine; neck = B(HumanBodyBones.Neck) ?? chest; head = headB;
+        shL = B(HumanBodyBones.LeftShoulder) ?? chest; shR = B(HumanBodyBones.RightShoulder) ?? chest;
+        uaL = B(HumanBodyBones.LeftUpperArm); uaR = B(HumanBodyBones.RightUpperArm); faL = B(HumanBodyBones.LeftLowerArm); faR = B(HumanBodyBones.RightLowerArm);
+        hdL = B(HumanBodyBones.LeftHand); hdR = B(HumanBodyBones.RightHand);
+        thL = B(HumanBodyBones.LeftUpperLeg); thR = B(HumanBodyBones.RightUpperLeg); shnL = B(HumanBodyBones.LeftLowerLeg); shnR = B(HumanBodyBones.RightLowerLeg);
+        ftL = B(HumanBodyBones.LeftFoot); ftR = B(HumanBodyBones.RightFoot);
+        ua = Vector3.Distance(uaR.position, faR.position); fa = Vector3.Distance(faR.position, hdR.position);
+        foreach (var r in m.GetComponentsInChildren<SkinnedMeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        float s = H / 1.75f;
+        // colliders between each joint and the next, sized like the body segment
+        ColSeg(head, null, Part.Head, 0.081f, 0.1f * s);
+        ColSeg(chest, neck, Part.Chest, 0.216f, 0.15f * s);
+        ColSeg(spine, chest, Part.Spine, 0.139f, 0.13f * s);
+        ColSeg(hips, spine, Part.Hips, 0.142f, 0.14f * s);
+        ColSeg(uaL, faL, Part.UpperArm, 0.028f, 0.05f * s); ColSeg(uaR, faR, Part.UpperArm, 0.028f, 0.05f * s);
+        ColSeg(faL, hdL, Part.Forearm, 0.022f, 0.045f * s); ColSeg(faR, hdR, Part.Forearm, 0.022f, 0.045f * s);
+        ColSeg(thL, shnL, Part.Thigh, 0.1f, 0.08f * s); ColSeg(thR, shnR, Part.Thigh, 0.1f, 0.08f * s);
+        ColSeg(shnL, ftL, Part.Shin, 0.061f, 0.055f * s); ColSeg(shnR, ftR, Part.Shin, 0.061f, 0.055f * s);
+        Joint(spine, hips, 15, 30, 20); Joint(chest, spine, 15, 30, 20); Joint(head, chest, 40, 40, 40);
+        Joint(uaL, chest, 80, 90, 60); Joint(uaR, chest, 80, 90, 60); Joint(faL, uaL, 0, 140, 5, true); Joint(faR, uaR, 0, 140, 5, true);
+        Joint(thL, hips, 90, 30, 30); Joint(thR, hips, 90, 30, 30); Joint(shnL, thL, 0, 140, 5, true); Joint(shnR, thR, 0, 140, 5, true);
+        SetLayer(LAYER);
+        foreach (var t in m.GetComponentsInChildren<Transform>()) restLocal[t] = t.localPosition;
+        mocap = true;
+        return true;
+    }
+
+    void ColSeg(Transform b, Transform child, Part part, float massFrac, float r)
+    {
+        Collider col;
+        float sc0 = Mathf.Max(b.lossyScale.x, 1e-4f);
+        if (child == null) { var sc = b.gameObject.AddComponent<SphereCollider>(); sc.center = b.InverseTransformPoint(b.position + Vector3.up * r * 0.9f); sc.radius = r / sc0; col = sc; }
+        else
+        {
+            Vector3 lc = b.InverseTransformPoint(child.position);
+            var cc = b.gameObject.AddComponent<CapsuleCollider>();
+            int ax = Mathf.Abs(lc.x) > Mathf.Abs(lc.y) ? (Mathf.Abs(lc.x) > Mathf.Abs(lc.z) ? 0 : 2) : (Mathf.Abs(lc.y) > Mathf.Abs(lc.z) ? 1 : 2);
+            cc.direction = ax; cc.center = lc * 0.5f; cc.radius = r / sc0; cc.height = lc.magnitude + cc.radius * 2f; col = cc;
+        }
+        parts[col] = part;
+        var rb = b.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.mass = Mass * massFrac; rb.linearDamping = 0.05f; rb.angularDamping = 0.5f;
+        bodies.Add(rb);
+    }
+
+    void Build(Look L)
+    {
+        if (BuildMocap(L)) return;
+        H = L.height; Female = L.female; IsCop = L.cop; IsPlayer = L.player;
+        float s = H / 1.75f;
+        // body mass index ~23 (typical adult): m = 23 * h^2
+        Mass = 23f * H * H * (Female ? 0.93f : 1f);
+        float w = Female ? 0.9f : 1f;
+        // segment lengths as fractions of stature (Winter, Biomechanics and Motor Control of Human Movement)
+        ua = 0.186f * H; fa = 0.146f * H; th = 0.245f * H; sh = 0.246f * H;
+        float hipH = 0.53f * H, footH = 0.039f * H;
+        var skin = Mat(L.skin, 0.35f); var top = Mat(L.top, 0.15f); var bot = Mat(L.bottom, 0.15f); var shoe = Mat(L.shoes, 0.4f); var hairM = Mat(L.hair, 0.3f);
+
+        hips = Bone("hips", transform, new Vector3(0, hipH, 0));
+        hipRest = hips.localPosition;
+        spine = Bone("spine", hips, new Vector3(0, 0.1f * s, 0));
+        chest = Bone("chest", spine, new Vector3(0, 0.17f * s, 0));
+        neck = Bone("neck", chest, new Vector3(0, 0.2f * s, 0));
+        head = Bone("head", neck, new Vector3(0, 0.07f * s, 0));
+        float shW = (Female ? 0.17f : 0.195f) * s, hipW = (Female ? 0.1f : 0.09f) * s;
+        shL = Bone("shoulderL", chest, new Vector3(-shW, 0.15f * s, 0)); shR = Bone("shoulderR", chest, new Vector3(shW, 0.15f * s, 0));
+        uaL = Bone("upperarmL", shL, Vector3.zero); uaR = Bone("upperarmR", shR, Vector3.zero);
+        faL = Bone("forearmL", uaL, new Vector3(0, -ua, 0)); faR = Bone("forearmR", uaR, new Vector3(0, -ua, 0));
+        hdL = Bone("handL", faL, new Vector3(0, -fa, 0)); hdR = Bone("handR", faR, new Vector3(0, -fa, 0));
+        thL = Bone("thighL", hips, new Vector3(-hipW, -0.04f * s, 0)); thR = Bone("thighR", hips, new Vector3(hipW, -0.04f * s, 0));
+        shnL = Bone("shinL", thL, new Vector3(0, -th, 0)); shnR = Bone("shinR", thR, new Vector3(0, -th, 0));
+        ftL = Bone("footL", shnL, new Vector3(0, -sh, 0)); ftR = Bone("footR", shnR, new Vector3(0, -sh, 0));
+        // the legs reach the ground: adjust hip height to the actual leg chain
+        hips.localPosition = new Vector3(0, th + sh + footH + 0.04f * s, 0); hipRest = hips.localPosition;
+
+        // ---- flesh ----
+        Seg(hips, Vector3.zero, new Vector3(0.34f * s * (Female ? 1.08f : 1f), 0.2f * s, 0.21f * s), bot, PrimitiveType.Sphere);
+        Seg(spine, new Vector3(0, 0.09f * s, 0), new Vector3(0.3f * s * w, 0.24f * s, 0.19f * s), top, PrimitiveType.Sphere);
+        Seg(chest, new Vector3(0, 0.08f * s, 0.005f), new Vector3(0.38f * s * w, 0.3f * s, 0.22f * s), top, PrimitiveType.Sphere);
+        if (L.cop) Seg(chest, new Vector3(0, 0.05f * s, 0), new Vector3(0.4f * s * w, 0.3f * s, 0.25f * s), Mat(new Color(0.12f, 0.14f, 0.18f), 0.2f), PrimitiveType.Sphere);   // vest
+        Seg(neck, new Vector3(0, 0.03f * s, 0), new Vector3(0.11f * s, 0.06f * s, 0.11f * s), skin, PrimitiveType.Capsule);
+        Seg(head, new Vector3(0, 0.1f * s, 0.01f * s), new Vector3(0.155f * s, 0.215f * s, 0.19f * s), skin, PrimitiveType.Sphere);
+        Seg(head, new Vector3(0, 0.07f * s, 0.095f * s), new Vector3(0.03f * s, 0.05f * s, 0.035f * s), skin, PrimitiveType.Sphere);   // nose
+        foreach (float ex in new[] { -0.033f, 0.033f })
+            Seg(head, new Vector3(ex * s, 0.11f * s, 0.087f * s), new Vector3(0.022f * s, 0.014f * s, 0.01f * s), Mat(new Color(0.05f, 0.04f, 0.03f), 0.8f), PrimitiveType.Sphere);
+        Seg(head, new Vector3(0, 0.15f * s, -0.005f), new Vector3(0.165f * s, 0.15f * s, 0.2f * s), hairM, PrimitiveType.Sphere);
+        if (L.longHair) Seg(head, new Vector3(0, 0.05f * s, -0.07f * s), new Vector3(0.16f * s, 0.26f * s, 0.08f * s), hairM, PrimitiveType.Sphere);
+        if (L.cop) Seg(head, new Vector3(0, 0.2f * s, 0.01f), new Vector3(0.2f * s, 0.06f * s, 0.23f * s), Mat(new Color(0.1f, 0.13f, 0.22f), 0.3f), PrimitiveType.Cylinder);   // cap
+        bool shortSleeve = !L.cop && L.player == false;
+        Limb(uaL, ua, 0.05f * s * w, shortSleeve ? top : top); Limb(uaR, ua, 0.05f * s * w, top);
+        Limb(faL, fa, 0.04f * s * w, shortSleeve ? skin : top); Limb(faR, fa, 0.04f * s * w, shortSleeve ? skin : top);
+        Seg(hdL, new Vector3(0, -0.08f * s, 0), new Vector3(0.05f * s, 0.18f * s, 0.085f * s), skin, PrimitiveType.Sphere);
+        Seg(hdR, new Vector3(0, -0.08f * s, 0), new Vector3(0.05f * s, 0.18f * s, 0.085f * s), skin, PrimitiveType.Sphere);
+        Limb(thL, th, 0.075f * s, bot); Limb(thR, th, 0.075f * s, bot);
+        Limb(shnL, sh, 0.052f * s, L.shorts ? skin : bot); Limb(shnR, sh, 0.052f * s, L.shorts ? skin : bot);
+        Seg(ftL, new Vector3(0, -0.035f * s, 0.06f * s), new Vector3(0.1f * s, 0.075f * s, 0.27f * s), shoe, PrimitiveType.Cube);
+        Seg(ftR, new Vector3(0, -0.035f * s, 0.06f * s), new Vector3(0.1f * s, 0.075f * s, 0.27f * s), shoe, PrimitiveType.Cube);
+
+        // ---- colliders and (sleeping, kinematic) ragdoll bodies; masses as fractions of body mass (Dempster) ----
+        Col(head, Part.Head, 0.081f, new Vector3(0, 0.1f * s, 0), 0.105f * s, 0f, 1);
+        Col(chest, Part.Chest, 0.216f, new Vector3(0, 0.08f * s, 0), 0.15f * s, 0.38f * s * w, 0);
+        Col(spine, Part.Spine, 0.139f, new Vector3(0, 0.09f * s, 0), 0.13f * s, 0.3f * s * w, 0);
+        Col(hips, Part.Hips, 0.142f, Vector3.zero, 0.13f * s, 0.34f * s, 0);
+        Col(uaL, Part.UpperArm, 0.028f, new Vector3(0, -ua / 2, 0), 0.05f * s, ua, 1); Col(uaR, Part.UpperArm, 0.028f, new Vector3(0, -ua / 2, 0), 0.05f * s, ua, 1);
+        Col(faL, Part.Forearm, 0.022f, new Vector3(0, -fa / 2 - 0.04f, 0), 0.045f * s, fa + 0.08f, 1); Col(faR, Part.Forearm, 0.022f, new Vector3(0, -fa / 2 - 0.04f, 0), 0.045f * s, fa + 0.08f, 1);
+        Col(thL, Part.Thigh, 0.1f, new Vector3(0, -th / 2, 0), 0.08f * s, th, 1); Col(thR, Part.Thigh, 0.1f, new Vector3(0, -th / 2, 0), 0.08f * s, th, 1);
+        Col(shnL, Part.Shin, 0.061f, new Vector3(0, -sh / 2 - 0.03f, 0.02f), 0.06f * s, sh + 0.06f, 1); Col(shnR, Part.Shin, 0.061f, new Vector3(0, -sh / 2 - 0.03f, 0.02f), 0.06f * s, sh + 0.06f, 1);
+        Joint(spine, hips, 15, 30, 20); Joint(chest, spine, 15, 30, 20); Joint(head, chest, 40, 40, 40);
+        Joint(uaL, chest, 80, 90, 60); Joint(uaR, chest, 80, 90, 60); Joint(faL, uaL, 0, 140, 5, true); Joint(faR, uaR, 0, 140, 5, true);
+        Joint(thL, hips, 90, 30, 30); Joint(thR, hips, 90, 30, 30); Joint(shnL, thL, 0, 140, 5, true); Joint(shnR, thR, 0, 140, 5, true);
+        SetLayer(LAYER);
+        foreach (var t in GetComponentsInChildren<Transform>()) if (t != transform && t.name != "v") restLocal[t] = t.localPosition;
+    }
+    readonly Dictionary<Transform, Vector3> restLocal = new Dictionary<Transform, Vector3>();
+
+    Transform Bone(string n, Transform p, Vector3 local) { var t = new GameObject(n).transform; t.SetParent(p, false); t.localPosition = local; return t; }
+    void Seg(Transform b, Vector3 pos, Vector3 size, Material m, PrimitiveType p)
+    {
+        var g = new GameObject("v"); g.transform.SetParent(b, false); g.transform.localPosition = pos;
+        g.transform.localScale = p == PrimitiveType.Capsule || p == PrimitiveType.Cylinder ? new Vector3(size.x, size.y * 0.5f, size.z) : size;
+        g.AddComponent<MeshFilter>().sharedMesh = GameKit.Prim(p);
+        var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m;
+    }
+    void Limb(Transform b, float len, float r, Material m)
+    {
+        var g = new GameObject("v"); g.transform.SetParent(b, false); g.transform.localPosition = new Vector3(0, -len / 2, 0);
+        g.transform.localScale = new Vector3(r * 2f, len * 0.5f + r * 0.3f, r * 2f);
+        g.AddComponent<MeshFilter>().sharedMesh = GameKit.Prim(PrimitiveType.Capsule);
+        g.AddComponent<MeshRenderer>().sharedMaterial = m;
+    }
+    void Col(Transform b, Part part, float massFrac, Vector3 c, float r, float len, int dir)
+    {
+        Collider col;
+        if (part == Part.Head) { var sc = b.gameObject.AddComponent<SphereCollider>(); sc.center = c; sc.radius = r; col = sc; }
+        else { var cc = b.gameObject.AddComponent<CapsuleCollider>(); cc.center = c; cc.radius = r; cc.height = Mathf.Max(len, r * 2f); cc.direction = dir; col = cc; }
+        parts[col] = part;
+        var rb = b.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.mass = Mass * massFrac; rb.interpolation = RigidbodyInterpolation.None;
+        rb.collisionDetectionMode = CollisionDetectionMode.Discrete; rb.linearDamping = 0.05f; rb.angularDamping = 0.5f;
+        bodies.Add(rb);
+    }
+    void Joint(Transform b, Transform parent, float swing1, float twist, float swing2, bool hinge = false)
+    {
+        var j = b.gameObject.AddComponent<CharacterJoint>(); j.connectedBody = parent.GetComponent<Rigidbody>();
+        j.axis = Vector3.right; j.swingAxis = Vector3.forward;
+        j.lowTwistLimit = new SoftJointLimit { limit = hinge ? -twist : -twist * 0.5f };
+        j.highTwistLimit = new SoftJointLimit { limit = hinge ? 2f : twist * 0.5f };
+        j.swing1Limit = new SoftJointLimit { limit = hinge ? 3f : swing1 };
+        j.swing2Limit = new SoftJointLimit { limit = swing2 };
+        j.enableProjection = true;
+    }
+    void SetLayer(int l) { foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = l; }
+
+    public Part PartOf(Collider c) => parts.TryGetValue(c, out var p) ? p : Part.Chest;
+    public Vector3 HeadPos => head.position + Vector3.up * 0.1f * H / 1.75f;
+    public Vector3 Center => chest.position;
+
+    // ---------- wounds ----------
+    // energyJ: kinetic energy the projectile left in the body. Head and upper chest (heart, great vessels) are usually immediately incapacitating.
+    public void Hit(float energyJ, Collider col, Vector3 point, Vector3 dir, Human attacker, bool handgun)
+    {
+        if (Dead) return;
+        var part = PartOf(col);
+        float dmg;
+        switch (part)
+        {
+            case Part.Head: dmg = energyJ > 60f ? 1000f : energyJ * 0.4f; break;
+            case Part.Neck: dmg = 120f; break;
+            case Part.Chest: dmg = energyJ / 6f; break;
+            case Part.Spine: case Part.Hips: dmg = energyJ / 7f; break;
+            default: dmg = energyJ / 18f; break;
+        }
+        if (Armor > 0f && (part == Part.Chest || part == Part.Spine) && handgun) { Armor = Mathf.Max(0f, Armor - energyJ / 20f); dmg *= 0.12f; }   // the vest stops it; blunt trauma remains
+        LastAttacker = attacker;
+        Damage(dmg, attacker);
+        if (Dead && !Seated) Ragdoll(dir * Mathf.Sqrt(2f * Mathf.Max(energyJ, 1f) * 0.004f) * 3f, point, col.attachedRigidbody);   // killed in a seat: slumps there   // bullet momentum is small: people fall because they collapse, not because they are thrown
+        else BloodPuff(point, dir);
+    }
+
+    public void Damage(float dmg, Human attacker)
+    {
+        if (Dead) return;
+        Health -= dmg;
+        if (Health <= 0f) { Health = 0f; Dead = true; Panic = 0f; Effects.Blood(Center, Vector3.up); if (!Seated) Ragdoll(Vector3.zero, Center); }
+        OnHurt?.Invoke(this, dmg, attacker);   // after the death check, so a killing is reported as one
+    }
+
+    void BloodPuff(Vector3 p, Vector3 dir) => Effects.Blood(p, -dir);
+
+    // hand the body to physics: every segment keeps the speed it had, plus an impulse at the hit point
+    public void Ragdoll(Vector3 impulse, Vector3 at, Rigidbody hitBody = null)
+    {
+        if (Ragdolled) { (hitBody ?? bodies[1]).AddForceAtPosition(impulse, at, ForceMode.Impulse); return; }
+        Ragdolled = true;
+        if (Gun) { Gun.SetParent(null, true); var gr = Gun.gameObject.AddComponent<Rigidbody>(); gr.mass = 3f; gr.linearVelocity = Velocity; Gun.gameObject.AddComponent<BoxCollider>(); Destroy(Gun.gameObject, 30f); Gun = null; }
+        SetLayer(RAGDOLL);
+        if (anim) anim.enabled = false;
+        foreach (var rb in bodies)
+        {
+            rb.isKinematic = false; rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            rb.linearVelocity = Velocity;
+        }
+        var target = hitBody != null && bodies.Contains(hitBody) ? hitBody : bodies[1];
+        target.AddForceAtPosition(impulse, at, ForceMode.Impulse);
+        enabled = false;
+    }
+
+    // struck by a vehicle: the body takes the car's speed at the contact (a plastic impact), thrown up over the bonnet
+    public void HitByVehicle(Vector3 carVel, Vector3 at, float carMass)
+    {
+        if (Dead) return;
+        float v = carVel.magnitude;
+        // pedestrian injury risk rises steeply with impact speed: ~10% fatal at 30 km/h, ~50% at 50 km/h, ~90% at 65 km/h (Rosen & Sander 2009)
+        float kmh = v * 3.6f;
+        float fatal = 1f / (1f + Mathf.Exp(-(kmh - 50f) / 7f));
+        Damage(kmh * 1.1f + (Random.value < fatal ? 200f : 0f), null);
+        if (kmh < 12f && !Dead) { Velocity = carVel; return; }
+        Vector3 up = Vector3.up * v * 0.25f;
+        Velocity = carVel * 0.9f + up;
+        if (!Dead) StartCoroutine(GetUpLater(Random.Range(3f, 5f)));
+        Ragdoll(Vector3.zero, at);
+    }
+
+    System.Collections.IEnumerator GetUpLater(float t)
+    {
+        yield return new WaitForSeconds(t);
+        while (!Dead && bodies[3].linearVelocity.sqrMagnitude > 0.3f) yield return new WaitForSeconds(0.5f);
+        Recover();
+    }
+    // stand up again where the body came to rest
+    public void Recover()
+    {
+        if (Dead || !Ragdolled) return;
+        Vector3 p = hips.position; p.y += 1f;
+        float y = Physics.Raycast(p, Vector3.down, out var hit, 5f, ~((1 << LAYER) | (1 << RAGDOLL)), QueryTriggerInteraction.Ignore) ? hit.point.y : transform.position.y;
+        Vector3 fw = Vector3.ProjectOnPlane(hips.forward, Vector3.up); if (fw.sqrMagnitude < 0.01f) fw = transform.forward;
+        foreach (var rb in bodies) { rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None; }
+        transform.SetPositionAndRotation(new Vector3(p.x, y, p.z), Quaternion.LookRotation(fw));
+        foreach (var kv in restLocal) { kv.Key.localPosition = kv.Value; if (!mocap) kv.Key.localRotation = Quaternion.identity; }
+        SetLayer(LAYER); Ragdolled = false; Velocity = Vector3.zero; enabled = true;
+        if (anim) { anim.enabled = true; anim.Rebind(); }
+    }
+
+    // ---------- animation ----------
+    void LateUpdate()
+    {
+        if (Dead) return;
+        if (mocap)
+        {
+            Vector3 hv = Velocity; hv.y = 0f;
+            anim.SetFloat("Speed", Seated ? 0f : hv.magnitude, 0.1f, Time.deltaTime);
+            anim.SetBool("Seated", Seated);
+            anim.SetInteger("Aim", Gun != null && Aiming ? (TwoHanded ? 1 : 2) : 0);
+            var model = anim.transform;
+            model.localPosition = Vector3.zero;
+            if (Seated)
+            {   // sit the pelvis on the seat cushion (the clip's own hip height differs from the car's seat)
+                Vector3 want = transform.position + transform.up * 0.1f * H / 1.75f;
+                model.position -= hips.position - want;
+            }
+            if (Seated && SteerL != Vector3.zero)
+            {   // feet on the pedals / footwell floor: ~0.75 m ahead of the hip and ~0.3 m below it, knees up
+                float s2 = H / 1.75f;
+                Vector3 fw = transform.forward, up = transform.up, rt = transform.right;
+                Ik(thR, shnR, ftR, hips.position + fw * 0.78f * s2 - up * 0.32f * s2 + rt * 0.12f * s2, hips.position + fw * 0.6f + up * 0.6f);
+                Ik(thL, shnL, ftL, hips.position + fw * 0.74f * s2 - up * 0.32f * s2 - rt * 0.14f * s2, hips.position + fw * 0.6f + up * 0.6f);
+            }
+            if (Seated) { if (SteerL != Vector3.zero) { Ik(uaL, faL, hdL, SteerL, hdL.position - transform.right * 0.3f + Vector3.down * 0.3f); Ik(uaR, faR, hdR, SteerR, hdR.position + transform.right * 0.3f + Vector3.down * 0.3f); } return; }
+            if (Gun) HoldGun();
+            return;
+        }
+        float dt = Time.deltaTime;
+        Vector3 v = Velocity; v.y = 0f;
+        float spd = v.magnitude;
+        float s = H / 1.75f;
+        if (Seated) { SitPose(); return; }
+        // gait: step length ~0.41 x stature walking, longer when running; the cycle (two steps) advances with distance covered
+        bool run = spd > 2.3f;
+        float stepLen = run ? Mathf.Lerp(0.65f, 1.1f, Mathf.InverseLerp(2.3f, 6f, spd)) * H : Mathf.Lerp(0.3f, 0.41f, Mathf.InverseLerp(0.3f, 1.5f, spd)) * H;
+        phase = Mathf.Repeat(phase + spd * dt / (2f * stepLen), 1f);
+        float a = phase * Mathf.PI * 2f;
+        float k = Mathf.Clamp01(spd / 1.2f);   // blend from standing
+        float swing = Mathf.Lerp(0f, run ? 38f : 22f, k), knee = run ? 95f : 55f, armSw = run ? 45f : 16f;
+        float lean = run ? Mathf.Lerp(4f, 14f, Mathf.InverseLerp(2.3f, 7f, spd)) : 3f * k;
+        // walking: the body vaults over a stiff leg, highest at mid-stance (twice per cycle); running: lowest at mid-stance, airborne between
+        float bob = run ? -Mathf.Cos(2f * a) * 0.035f * s - 0.04f * s : Mathf.Cos(2f * a) * 0.022f * s * k - 0.01f * k;
+        if (!Grounded) { bob = 0f; swing = 15f; }
+        hips.localPosition = hipRest + new Vector3(Mathf.Sin(a) * 0.015f * k, bob, 0f);
+        hips.localRotation = Quaternion.Euler(0, Mathf.Sin(a) * 6f * k, Mathf.Sin(2 * a) * 2f * k);
+        spine.localRotation = Quaternion.Euler(lean * 0.6f, -Mathf.Sin(a) * 8f * k, 0);
+        chest.localRotation = Quaternion.Euler(lean * 0.4f, -Mathf.Sin(a) * 5f * k, 0);
+        neck.localRotation = Quaternion.Euler(-lean * 0.8f, 0, 0);
+        head.localRotation = Quaternion.identity;
+        Leg(thL, shnL, ftL, a, swing, knee, k, run);
+        Leg(thR, shnR, ftR, a + Mathf.PI, swing, knee, k, run);
+        // arms swing opposite to the legs; elbows flex more when running; panicking people wave their arms
+        float elbow = run ? 85f : 15f + 10f * k;
+        uaL.localRotation = Quaternion.Euler(-Mathf.Sin(a + Mathf.PI) * armSw * k, 0, -6f);
+        uaR.localRotation = Quaternion.Euler(-Mathf.Sin(a) * armSw * k, 0, 6f);
+        faL.localRotation = Quaternion.Euler(-elbow, 0, 0); faR.localRotation = Quaternion.Euler(-elbow, 0, 0);
+        hdL.localRotation = Quaternion.identity; hdR.localRotation = Quaternion.identity;
+        if (HandsUp) { uaL.localRotation = Quaternion.Euler(0, 0, -160f); uaR.localRotation = Quaternion.Euler(0, 0, 160f); faL.localRotation = Quaternion.Euler(-30, 0, 0); faR.localRotation = Quaternion.Euler(-30, 0, 0); }
+        else if (Panic > 0.5f && run) { uaL.localRotation = Quaternion.Euler(-60 - Mathf.Sin(a * 2) * 30, 0, -40); uaR.localRotation = Quaternion.Euler(-60 + Mathf.Sin(a * 2) * 30, 0, 40); }
+        if (Gun) HoldGun();
+    }
+
+    void Leg(Transform thigh, Transform shin, Transform foot, float a, float swing, float knee, float k, bool run)
+    {
+        // hip flexion leads, knee flexes in swing (when the leg moves forward: sin rising), foot stays roughly level
+        float hip = Mathf.Sin(a) * swing;
+        float swingPhase = Mathf.Max(0f, Mathf.Cos(a));                    // forward swing half of the cycle
+        float kn = (swingPhase * knee + (run ? 20f : 5f) * Mathf.Max(0f, -Mathf.Cos(a))) * k;
+        thigh.localRotation = Quaternion.Euler(-hip, 0, 0);
+        shin.localRotation = Quaternion.Euler(kn, 0, 0);
+        foot.localRotation = Quaternion.Euler(hip - kn * 0.8f + (run ? 0f : 0f), 0, 0);
+    }
+
+    void SitPose()
+    {
+        hips.localPosition = new Vector3(0, 0.12f, 0);
+        hips.localRotation = Quaternion.Euler(-10f, 0, 0); spine.localRotation = Quaternion.identity; chest.localRotation = Quaternion.identity; neck.localRotation = Quaternion.Euler(10, 0, 0);
+        thL.localRotation = Quaternion.Euler(-80f, 0, -4f); thR.localRotation = Quaternion.Euler(-80f, 0, 4f);
+        shnL.localRotation = Quaternion.Euler(70f, 0, 0); shnR.localRotation = Quaternion.Euler(70f, 0, 0);
+        ftL.localRotation = Quaternion.Euler(10, 0, 0); ftR.localRotation = Quaternion.Euler(10, 0, 0);
+        if (SteerL != Vector3.zero) { Ik(uaL, faL, hdL, SteerL, transform.position + transform.up * H * 0.5f - transform.right * 0.6f); Ik(uaR, faR, hdR, SteerR, transform.position + transform.up * H * 0.5f + transform.right * 0.6f); }
+    }
+
+    // the right hand on the grip, the left on the forend; the gun points at the aim point (or hangs low-ready when not aiming)
+    void HoldGun()
+    {
+        Vector3 aim = Aiming ? (AimPoint - (chest.position + Vector3.up * 0.15f)).normalized : (TwoHanded ? (transform.forward * 0.55f + Vector3.down * 0.8f - transform.right * 0.25f) : (transform.forward * 0.35f + Vector3.down * 0.95f)).normalized;
+        if (aim.sqrMagnitude < 0.01f) aim = transform.forward;
+        // turn the upper body toward the aim (people aim with the trunk, not only the arms)
+        Vector3 flat = aim; flat.y = 0;
+        if (flat.sqrMagnitude > 0.01f)
+        {
+            float yaw = Vector3.SignedAngle(transform.forward, flat, Vector3.up);
+            float pitch = -Mathf.Asin(Mathf.Clamp(aim.y, -1, 1)) * Mathf.Rad2Deg;
+            if (mocap)
+            {   // the aim clip already squares the body to the target: add only the pitch and any remaining yaw at the spine and chest
+                if (Aiming) { Quaternion q = Quaternion.AngleAxis(pitch * 0.35f, transform.right) * Quaternion.AngleAxis(yaw * 0.35f, Vector3.up); spine.rotation = q * spine.rotation; chest.rotation = q * chest.rotation; }
+            }
+            else
+            {
+                spine.localRotation = Quaternion.Euler(Aiming ? pitch * 0.3f : 0f, yaw * 0.4f + (Aiming && TwoHanded ? 25f : 0f), 0);
+                chest.localRotation = Quaternion.Euler(Aiming ? pitch * 0.3f : 0f, yaw * 0.4f + (Aiming && TwoHanded ? 15f : 0f), 0);
+                neck.localRotation = Quaternion.Euler(Aiming ? pitch * 0.4f : 0f, Aiming && TwoHanded ? -40f : 0f, 0);
+            }
+        }
+        float s = H / 1.75f;
+        Vector3 shoulder = mocap ? uaR.position : shR.position;
+        // a long gun sits in the shoulder pocket, the cheek on the stock; a pistol is held out at arm's length
+        Vector3 gripPos = !Aiming
+            ? (TwoHanded ? shoulder + Vector3.down * 0.42f * s + transform.forward * 0.2f * s - transform.right * 0.05f * s   // low ready: muzzle down and across the body
+                         : hdR.position)                                                                                  // a pistol simply hangs in the hand at the side
+            : TwoHanded ? shoulder + aim * 0.22f * s + Vector3.down * 0.04f * s - transform.right * 0.02f
+                        : shoulder + aim * 0.55f * s - transform.right * 0.1f * s;
+        Gun.position = gripPos; Gun.rotation = Quaternion.LookRotation(aim, Vector3.up);
+        Gun.position += Gun.rotation * -GunGrip;
+        Vector3 grip = Gun.TransformPoint(GunGrip), fore = Gun.TransformPoint(GunFore);
+        if (!Aiming && !TwoHanded) { Gun.rotation = Quaternion.LookRotation(aim, transform.forward); Gun.position = hdR.position + hdR.rotation * Vector3.zero - Gun.rotation * GunGrip; return; }
+        Ik(uaR, faR, hdR, grip, shoulder + transform.right * 0.4f + Vector3.down * 0.5f);
+        Ik(uaL, faL, hdL, TwoHanded ? fore : grip, (mocap ? uaL.position : shL.position) - transform.right * 0.4f + Vector3.down * 0.5f);
+    }
+
+    // two-bone IK: place the hand at 'target', elbow pointing toward 'pole'. Bones hang along their local -Y.
+    void Ik(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 pole)
+    {
+        // works for any rig: bone lengths and directions are measured from the joints themselves
+        Vector3 root = upper.position;
+        float a = Vector3.Distance(root, lower.position), b = Vector3.Distance(lower.position, hand.position);
+        Vector3 to = target - root; float d = Mathf.Clamp(to.magnitude, 0.05f, a + b - 0.001f);
+        Vector3 dir = to.normalized;
+        float cosA = Mathf.Clamp((a * a + d * d - b * b) / (2 * a * d), -1f, 1f);
+        Vector3 bend = Vector3.ProjectOnPlane(pole - root, dir).normalized;
+        if (bend.sqrMagnitude < 0.01f) bend = Vector3.down;
+        Vector3 elbow = root + (dir * cosA + bend * Mathf.Sqrt(1f - cosA * cosA)) * a;
+        upper.rotation = Quaternion.FromToRotation(lower.position - root, elbow - root) * upper.rotation;
+        Vector3 handPos = root + dir * d;
+        lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, handPos - lower.position) * lower.rotation;
+        if (!mocap) hand.rotation = lower.rotation;
+    }
+
+    public void SetVisible(bool v) { foreach (var r in GetComponentsInChildren<Renderer>(true)) if (Gun == null || !r.transform.IsChildOf(Gun)) r.enabled = v; }
+    public IEnumerable<Collider> Colliders => parts.Keys;
+}

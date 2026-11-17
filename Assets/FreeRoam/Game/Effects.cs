@@ -1,0 +1,101 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Particle effects built in code: muzzle flash, blood, concrete dust, sparks, bullet holes, smoke, fire and explosions.
+public static class Effects
+{
+    static ParticleSystem blood, dust, sparks, smoke, fire, flash, debris;
+    static Material particleMat;
+    static readonly Queue<GameObject> holes = new Queue<GameObject>();
+    static Material holeMat;
+    static Light flashLight; static float flashUntil;
+    static Transform root;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { blood = dust = sparks = smoke = fire = flash = debris = null; particleMat = holeMat = addMat = null; holes.Clear(); flashLight = null; flashUntil = 0f; root = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+
+    static Material PMat()
+    {
+        if (particleMat) return particleMat;
+        var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+        particleMat = new Material(sh);
+        // a soft round sprite
+        var tex = GameKit.Tex(64, 64, (x, y) => { float d = new Vector2(x - 31.5f, y - 31.5f).magnitude / 32f; float a = Mathf.Clamp01(1f - d); a *= a; return new Color(1, 1, 1, a); }, false);
+        particleMat.SetTexture("_BaseMap", tex); particleMat.mainTexture = tex;
+        particleMat.SetFloat("_Surface", 1f); particleMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        particleMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha); particleMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha); particleMat.SetInt("_ZWrite", 0);
+        particleMat.renderQueue = 3000;
+        return particleMat;
+    }
+
+    static ParticleSystem Sys(string n, float life, float size, float grav, bool additive = false, int max = 2000)
+    {
+        if (root == null) root = new GameObject("Effects").transform;
+        var go = new GameObject(n); go.transform.SetParent(root, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var m = ps.main; m.loop = false; m.playOnAwake = false; m.startLifetime = life; m.startSize = size; m.gravityModifier = grav; m.maxParticles = max; m.simulationSpace = ParticleSystemSimulationSpace.World; m.startSpeed = 0f;
+        var em = ps.emission; em.enabled = false;
+        ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = additive ? Additive() : PMat();
+        var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient();
+        g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); col.color = g;
+        ps.Play();
+        return ps;
+    }
+    static Material addMat;
+    static Material Additive() { if (addMat) return addMat; addMat = new Material(PMat()); addMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One); return addMat; }
+
+    static void Ensure()
+    {
+        if (blood) return;
+        blood = Sys("blood", 0.6f, 0.05f, 1f);
+        dust = Sys("dust", 1.2f, 0.12f, 0.15f);
+        var sz = dust.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.4f, 1, 2.5f));
+        sparks = Sys("sparks", 0.35f, 0.025f, 1f, true);
+        smoke = Sys("smoke", 4f, 1.2f, -0.05f, false, 4000);
+        var s2 = smoke.sizeOverLifetime; s2.enabled = true; s2.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.5f, 1, 3f));
+        fire = Sys("fire", 0.7f, 0.9f, -0.4f, true, 3000);
+        flash = Sys("flash", 0.05f, 0.25f, 0f, true);
+        debris = Sys("debris", 2f, 0.08f, 1f);
+        flashLight = new GameObject("muzzleLight").AddComponent<Light>(); flashLight.type = LightType.Point; flashLight.range = 8f; flashLight.color = new Color(1f, 0.75f, 0.4f); flashLight.intensity = 0f; flashLight.transform.SetParent(root, false);
+    }
+
+    static void Emit(ParticleSystem ps, Vector3 p, Vector3 v, float size, Color c, float life, int n = 1, float spread = 0f)
+    {
+        var e = new ParticleSystem.EmitParams { position = p, startSize = size, startColor = c, startLifetime = life, applyShapeToPosition = false };
+        for (int i = 0; i < n; i++) { e.velocity = v + Random.insideUnitSphere * spread; ps.Emit(e, 1); }
+    }
+
+    public static void Muzzle(Vector3 p, Vector3 dir, float k)
+    {
+        Ensure();
+        Emit(flash, p + dir * 0.05f, dir * 2f, 0.18f * k, new Color(1f, 0.8f, 0.45f), 0.04f, 3, 1.5f);
+        Emit(smoke, p, dir * 1.5f, 0.15f * k, new Color(0.8f, 0.8f, 0.8f, 0.25f), 1.2f, 2, 0.3f);
+        flashLight.transform.position = p; flashLight.intensity = 3f * k; flashUntil = Time.time + 0.03f;
+    }
+    public static void Tick() { if (flashLight && Time.time > flashUntil) flashLight.intensity = 0f; }
+
+    public static void Blood(Vector3 p, Vector3 n) { Ensure(); Emit(blood, p, n * 1.5f, 0.04f, new Color(0.35f, 0.02f, 0.02f), 0.6f, 12, 1.4f); }
+    public static void Dust(Vector3 p, Vector3 n, float k) { Ensure(); Emit(dust, p + n * 0.02f, n * 1.2f, 0.12f * k, new Color(0.62f, 0.6f, 0.56f, 0.7f), 1.0f, 6, 0.8f); Emit(debris, p, n * 2.5f, 0.02f, new Color(0.5f, 0.5f, 0.48f), 1f, 4, 2f); }
+    public static void Sparks(Vector3 p, Vector3 n) { Ensure(); Emit(sparks, p, n * 3f, 0.02f, new Color(1f, 0.8f, 0.4f), 0.3f, 10, 4f); }
+    public static void Smoke(Vector3 p, Vector3 v, float k, Color c) { Ensure(); Emit(smoke, p, v + Vector3.up * 1.2f, 0.6f * k, c, 3f, 1, 0.4f); }
+    public static void Fire(Vector3 p, float k) { Ensure(); Emit(fire, p, Vector3.up * 2f, 0.7f * k, new Color(1f, 0.55f, 0.15f), 0.6f, 1, 0.6f); }
+    public static void Explosion(Vector3 p)
+    {
+        Ensure();
+        Emit(fire, p, Vector3.up * 3f, 2.5f, new Color(1f, 0.6f, 0.2f), 0.9f, 40, 7f);
+        Emit(smoke, p, Vector3.up * 3f, 2.5f, new Color(0.15f, 0.15f, 0.15f, 0.8f), 5f, 30, 4f);
+        Emit(debris, p, Vector3.up * 6f, 0.12f, new Color(0.2f, 0.2f, 0.2f), 3f, 40, 10f);
+        var l = new GameObject("blast").AddComponent<Light>(); l.transform.position = p + Vector3.up; l.type = LightType.Point; l.range = 40f; l.intensity = 20f; l.color = new Color(1f, 0.6f, 0.3f);
+        Object.Destroy(l.gameObject, 0.25f);
+    }
+
+    public static void Hole(Vector3 p, Vector3 n, Transform parent)
+    {
+        if (holeMat == null) holeMat = GameKit.Mat(new Color(0.05f, 0.05f, 0.05f), 0.1f, key: "hole");
+        var g = new GameObject("hole"); g.transform.position = p + n * 0.004f; g.transform.rotation = Quaternion.LookRotation(-n);
+        g.transform.localScale = Vector3.one * Random.Range(0.025f, 0.04f);
+        g.AddComponent<MeshFilter>().sharedMesh = GameKit.Prim(PrimitiveType.Quad);
+        var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = holeMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (parent && !parent.gameObject.isStatic) g.transform.SetParent(parent, true);
+        holes.Enqueue(g); if (holes.Count > 300) Object.Destroy(holes.Dequeue());
+    }
+}

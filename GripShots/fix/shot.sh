@@ -1,0 +1,7 @@
+#!/bin/bash
+# shot.sh <out.png> [fp|left|right|top] : one frame of the running game. fp = the player's own view; the others = a temporary camera beside the player (left / right side, or from above-left), to judge the reload like the reference footage.
+source GripShots/fx.sh >/dev/null 2>&1
+P="$(pwd -W 2>/dev/null || pwd)/$1"; M=${2:-fp}
+ev "var m=Camera.main; Camera c=m; GameObject tmp=null; string md=\"$M\";
+if(md!=\"fp\"){ tmp=new GameObject(\"shotcam\"); c=tmp.AddComponent<Camera>(); c.CopyFrom(m); c.fieldOfView=45f; Vector3 t=m.transform.position+m.transform.forward*0.30f-m.transform.up*0.12f; Vector3 o= md==\"left\" ? -m.transform.right*0.95f+m.transform.forward*0.25f+m.transform.up*0.10f : md==\"right\" ? m.transform.right*0.95f+m.transform.forward*0.25f+m.transform.up*0.10f : -m.transform.right*0.35f+m.transform.up*0.75f+m.transform.forward*0.05f; c.transform.position=t+o; c.transform.LookAt(t, md==\"top\"? m.transform.forward : Vector3.up); }
+var rt=new RenderTexture(960,540,24); var old=c.targetTexture; c.targetTexture=rt; c.Render(); RenderTexture.active=rt; var x=new Texture2D(960,540,TextureFormat.RGB24,false); x.ReadPixels(new Rect(0,0,960,540),0,0); x.Apply(); c.targetTexture=old; RenderTexture.active=null; System.IO.File.WriteAllBytes(@\"$P\", x.EncodeToPNG()); UnityEngine.Object.Destroy(x); rt.Release(); if(tmp!=null) UnityEngine.Object.Destroy(tmp); return \"ok\";"

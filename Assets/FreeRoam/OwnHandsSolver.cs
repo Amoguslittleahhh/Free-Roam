@@ -95,7 +95,16 @@ public partial class OwnHands
         if (obsOn && handObs != null && handObs.NearC(p, 0.021f) && handObs.SignedNear(p, out float dob) && dob < best) best = dob;
         for (int i = 0; i < testSurfs.Count; i++) if (testSurfs[i].NearC(p, 0.021f) && testSurfs[i].SignedNear(p, out float d) && d < best) best = d;   // Near: same answer (a cell reach is at most 2 cells = 20 mm), but a vertex far from the rifle costs one box test instead of 27 hash lookups
         if (best >= 1f && SearchGuide) for (int i = 0; i < testSurfs.Count; i++) best = Mathf.Min(best, Mathf.Max(0.012f, testSurfs[i].BoxDist(p)));
-        return best;
+        return FixSign(p, best);
+    }
+    // (2026-11-13) round the pistol grip the mesh test calls open air 'deep inside' (the thin open shells there: behind the top of the grip it reported 38 mm inside, exactly where the web of the thumb belongs).
+    // Nothing in that zone but the grip post and its neck is thicker than a centimetre, so a mesh answer deeper than 6 mm stands only where the measured post shape agrees.
+    public static bool SignFix = true;
+    float FixSign(Vector3 p, float d)
+    {
+        if (d > -0.006f || !SignFix || basePiv == null) return d; Vector3 g = basePiv.InverseTransformPoint(p);
+        if (g.z > -0.02f || g.z < -0.16f || g.y > 0.010f || g.y < -0.13f || Mathf.Abs(g.x) > 0.08f) return d;
+        float a = Mathf.Min(PostSD(new Vector3(g.x, Mathf.Min(g.y, -0.013f), g.z)), TrigSD(g)); return a > 0.002f ? Mathf.Min(-d, a) : d;
     }
     // "metal detector" on one bone's skin (a phalanx): smallest signed distance of its vertices to the metal. Finger i uses bones 3i+1 (proximal), 3i+2 (middle), 3i+3 (distal); the thumb tip is bone 14.
     float BoneMin(Hand h, int bone, int stride)

@@ -156,6 +156,7 @@ public class ArtistView : MonoBehaviour
     static readonly Vector3 Pouch = new Vector3(-0.15f, -0.85f, -0.15f);   // where the fresh magazine comes from (the belt/pouch below the view), in camera space relative to the magazine well
     float tilt; Vector3 rlPos; Quaternion rlRot = Quaternion.identity;   // SAR-21 reload: the rifle is lifted and turned a little so the magazine is in view, plus small knocks
     public static Vector3 ReloadPull = Vector3.zero;   // extra offset of the rifle while reloading (holder space, metres): pulled in toward the body so neither arm is at full stretch
+    public static float DropAxisV = 0f; public static Vector3 DropSide = new Vector3(0.5f, 0f, 0f);   /* the let-go magazine: speed along its own axis (m/s) and a sideways drift in the player's frame */
     public static Vector3 PouchCam = new Vector3(-0.04f, -0.33f, 0.27f);   // where the magazine is at the pouch, camera (eye) space: a chest-rig pouch (the vest carries the magazines), just below the view. At belt height the hand, which keeps the magazine upright, needs a 75 degree wrist
     [HideInInspector] public float SarPouchW;   // 0..1: how far the support hand is on its way to the pouch
     public static Vector3 ReloadEuler = new Vector3(-30f, -25f, 0f);   // extra pitch/yaw of the rifle while the magazine is changed (degrees; x negative = muzzle up)
@@ -306,7 +307,7 @@ public class ArtistView : MonoBehaviour
     Vector3 sarMagLocal;
     public bool SarAtRest => st == St.Idle && !sarReload && iceAnimT < 0f && Time.time > 3f;   // the rifle has finished being drawn: the pose the grips are solved in
     public Transform SarMagT => sarMagPivot; public Transform SarChargeT => sarCharge;
-    [HideInInspector] public float SarWm, SarWb; [HideInInspector] public Vector3 SarMagHandH, SarChargeHandH;
+    [HideInInspector] public float SarWm, SarWb, SarLetGo; [HideInInspector] public Vector3 SarMagHandH, SarChargeHandH;
     // true: the SAR-21 is held by our own hands and arms (OwnHands, from Resources/Hands) and the artist's arms are hidden; false: the artist's gloves with FingerLimits
     public static bool OwnHandsOn = true; GameObject sarSleeveGO;
     Transform sarRArm, sarRWrist; Vector3 lwIdleAk;
@@ -923,7 +924,7 @@ public class ArtistView : MonoBehaviour
     }
     void LateUpdateMain0()
     {
-        SarWm = 0f; SarWb = 0f; SarPouchW = 0f;
+        SarWm = 0f; SarWb = 0f; SarPouchW = 0f; SarLetGo = 0f;
         if (waistRoot != null && holder != null) { bool on = holder.gameObject.activeInHierarchy; if (waistRoot.gameObject.activeSelf != on) waistRoot.gameObject.SetActive(on); if (waistRoot.parent != cam.transform) waistRoot.localPosition = cam.transform.localPosition;
             if (iceSpares != null && barrel != null) for (int q = 0; q < iceSpares.Length; q++) { bool v = on && (q < 2 ? barrel.PackStock > q : !(iceAnimT >= 0f) && !barrel.PackOn && (barrel.PackStock > 2 || barrel.PackE > 0.0)); if (iceSpares[q].gameObject.activeSelf != v) iceSpares[q].gameObject.SetActive(v); } }
         if (sarLArm == null || cur < 0 || !Defs[cur].sar) { sarCancel = 0f; sarReload = false; return; }
@@ -933,15 +934,15 @@ public class ArtistView : MonoBehaviour
             // The SAR-21 reload is its own animation: the artist's clip only supplies the idle pose (see Sample) and the glove/arm poses for holding the magazine and the handle.
             float u = reloadFull ? rel * 60f / len : rel * 89f / len;   // 0..60 magazine swap, 60..89 charging handle (only when the rifle was empty)
             float wm = Mathf.Clamp01(Ramp(u, 0f, 10f) - (reloadFull ? Ramp(u, 50f, 58f) : Ramp(u, 52f, 63f)));   // empty: the hand goes from the seated magazine straight up to the charging handle, not back to the handguard first
-            float wb = reloadFull ? 0f : Mathf.Clamp01(Ramp(u, 54f, 66f) - Ramp(u, 81f, 89f));
-            float pull = reloadFull ? 0f : Ramp(u, 68f, 74f) - Ramp(u, 76f, 82f);   // charging handle back and forward
+            float wb = reloadFull ? 0f : Mathf.Clamp01(Ramp(u, 54f, 66f) - Ramp(u, 75f, 86f));   /* the hand lets go at the rear (range footage, IA drill "pull, observe, release") and goes straight back to the handguard */
+            float pull = reloadFull ? 0f : Ramp(u, 68f, 74f) - Ramp(u, 77.5f, 79f) /* a moment after the fingers have slid off it: released at once it passed 4.5 mm through the middle finger */, handPull = reloadFull ? 0f : Ramp(u, 68f, 74f);   // charging handle back, then released: it snaps forward on its spring while the hand (handPull) stays where it let go
             tilt = Mathf.Clamp01(Ramp(u, 2f, 12f) - Ramp(u, 50f, 58f));
             tiltB = wb;
             sarRoll = 0f; sarCancel = 0f;
             // lift and turn the rifle so the magazine well is in view, and add the knocks that make the swap feel physical
             sarReload = true;
             float L = Mathf.SmoothStep(0f, 1f, tilt);
-            float release = Pulse(u, 9f, 2.5f), seat = Pulse(u, 47f, 2.5f), tug = Pulse(u, 71f, 3f), snap = Pulse(u, 79f, 2f);
+            float release = Pulse(u, 9f, 2.5f), seat = Pulse(u, 47f, 2.5f), tug = Pulse(u, 71f, 3f), snap = Pulse(u, 79f, 1.5f);
             rlPos = (new Vector3(0f, 0.08f, 0.07f) + ReloadPull) * L /* was 0.16 up minus sarD: that pushed the rifle 38 cm forward (the AK clip's magazine offset) and locked the firing arm straight; a real reload keeps the rifle close, about 10 cm forward */ + new Vector3(0f, -0.014f * release - 0.02f * seat, 0f) + new Vector3(0f, 0f, -0.025f * tug + 0.02f * snap);
             rlRot = Quaternion.Euler(ReloadEuler.x * L - 4f * seat + 3f * release, ReloadEuler.y * L, ReloadEuler.z * L);
             // Magazine change: the magazine is pulled out to the left, the hand takes it out of view to the pouch (swaps it there) and brings the fresh one back and seats it.
@@ -960,7 +961,7 @@ public class ArtistView : MonoBehaviour
                 bool aOn = reloadFull ? u < 33f : u < 42f;   /* rounds left: the old magazine is kept in the hand and stowed in the pouch; empty: it is let go at u=26 and falls away */
                 if (sarMagPivot.gameObject.activeSelf != aOn) sarMagPivot.gameObject.SetActive(aOn);
                 if (u < 26f || reloadFull) sarMagPivot.position = holder.TransformPoint(magRestH + mo);   // position only: setting a world rotation under the glb's scaled/mirrored bones shears the mesh
-                else if (aOn) { Vector3 w = holder.TransformPoint(magRestH + outP); w.y -= 6f * ts * ts + ts; w.x -= 0.3f * ts; sarMagPivot.position = w; }
+                else if (aOn) { Vector3 w = holder.TransformPoint(magRestH + outP); float td = (u - 26f) * 3.5f / 89f; Vector3 ax = holder.TransformVector(outP).normalized; w += ax * (DropAxisV * td) + cam.transform.TransformVector(DropSide) * td + Vector3.down * (4.9f * td * td); sarMagPivot.position = w; }
                 bool bOn = u >= 34f;
                 if (sarMagB.gameObject.activeSelf != bOn) sarMagB.gameObject.SetActive(bOn);
                 if (bOn) sarMagB.position = holder.TransformPoint(magRestH + mo);
@@ -971,7 +972,7 @@ public class ArtistView : MonoBehaviour
                 if (sarChargeOn) { sarCharge.SetParent(sarBaseNode, true); sarChargeOn = false; }
                 sarCharge.position = holder.TransformPoint(chargeRestH + new Vector3(0f, 0f, -ChargePull * sarS * pull));
             }
-            SarWm = wm; SarWb = wb; SarMagHandH = magRestH + mo + reachX; SarChargeHandH = chargeRestH + new Vector3(0f, 0f, -ChargePull * sarS * pull);
+            SarLetGo = reloadFull ? 0f : Ramp(u, 22.5f, 25.5f) * (1f - Ramp(u, 30f, 34f));   /* empty reload: the hand opens before the old magazine is dropped at u=26 (it fell through the closed fingers) and closes again on the fresh one out of view */ SarWm = wm; SarWb = wb; SarMagHandH = magRestH + mo + reachX; SarChargeHandH = chargeRestH + new Vector3(0f, 0f, -ChargePull * sarS * handPull);
             if (lcT != null)
             {
                 for (int k = 0; k < lcT.Length; k++)
@@ -983,7 +984,7 @@ public class ArtistView : MonoBehaviour
                 }
                 Vector3 tgt = lwIdleH;
                 tgt += wm * ((magRestH + mo + reachX + vMag) - lwIdleH);
-                tgt += wb * ((chargeRestH + new Vector3(0f, 0f, -ChargePull * sarS * pull) + vBolt) - lwIdleH);
+                tgt += wb * ((chargeRestH + new Vector3(0f, 0f, -ChargePull * sarS * handPull) + vBolt) - lwIdleH);
                 sarLArm.position += holder.TransformPoint(tgt) - sarLWrist.position;
             }
             return;

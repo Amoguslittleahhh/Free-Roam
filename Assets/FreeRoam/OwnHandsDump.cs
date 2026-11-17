@@ -72,5 +72,5 @@ public partial class OwnHands
     }
     // The magazine surface for contact. (A closed box of the same size was tried: with it the firing hand's heel and thumb base sit inside the CAD magazine volume, which the real hand
     // cannot be, so the shell is used as it is.)
-    static GunSurface MakeMagSurf(Transform mt) { return new GunSurface(mt, mt.GetComponentsInChildren<MeshFilter>()); }
+    static GunSurface MakeMagSurf(Transform mt) { return new GunSurface(mt, mt.GetComponentsInChildren<MeshFilter>(), true); }
 }

@@ -113,6 +113,14 @@ public partial class OwnHands
         }
         h.autoRoll = Mathf.MoveTowards(keep, bestA, AutoElbowRate * Time.deltaTime);
         PlaceHand(h, side, shoulderCam, wrist, fwd, dor);
+        if (h.roll != 0f && h.autoRoll != keep && solved && testSurfs.Count > 0 && ArmScore(h) > 0.0006f) { h.autoRoll = keep; PlaceHand(h, side, shoulderCam, wrist, fwd, dor); }
+        // the eased elbow lags a fast hand (back from the magazine in 0.3 s): the arm then cut 3-4 cm through the chest for a few frames. If the eased arm is in the body, it goes on toward the solved
+        // angle in 5 degree steps, only as far as it takes to be out.
+        for (int k = 0; k < 48 && h.autoRoll != bestA; k++)
+        {
+            ArmBodyPen(parts, h.uA.position, h.fA.position, wrist, out float hp); if (hp <= 0f) break;
+            h.autoRoll = Mathf.MoveTowards(h.autoRoll, bestA, 5f); PlaceHand(h, side, shoulderCam, wrist, fwd, dor);
+        }
     }
 
     List<GunSurface> waistGear;

@@ -17,8 +17,8 @@ public static class SarHold
         // HAND-POSED against the reference photos (army firing close-ups, fw_pistol_grip_closeup, commons_grip_hand_SAR21LW), then checked with HoldScan: index straight along the guard side,
         // middle / ring / little wrapped through the guard window round the grip post with their tips on its far side, thumb round the rear. Both hard rules pass (fingertip sensors <= 1.5 mm).
         // FINAL (2026-11-05): the right grip as measured from the scan that passed every rule for this hand (index straight and parallel, thumb on the handle, no gaps, no penetration)
-        Vector3 fwd = new Vector3(-0.2297f, 0.0022f, 0.9733f).normalized, dorsal = new Vector3(0.9606f, -0.1603f, 0.227f).normalized;   // GripFit 2026-11-10 (was -0.097,-0.007,0.995 / 0.991,-0.089,0.096)
-        Vector3 wr = new Vector3(0.0621f, -0.0412f, -0.1416f); float[] thF = { 22f, 47f, -64f, 72f }, mcpF = { -10f, 83f, 90f, 72f }, pipF = { 0f, 32f, 24f, 32f }, dipF = { 0f, 46f, 39f, 22f };   // 2026-11-10 late: hand 14 mm lower so the middle finger passes under the trigger housing;   // GripFit 2026-11-10: fingers round the grip post, tips on its left face
+        Vector3 fwd = new Vector3(-0.1094f, 0.075f, 0.9912f).normalized, dorsal = new Vector3(0.9815f, -0.1494f, 0.1196f).normalized;   // GripFit 2026-11-10 (was -0.097,-0.007,0.995 / 0.991,-0.089,0.096)
+        Vector3 wr = new Vector3(0.0482f, -0.0444f, -0.1371f); float[] thF = { 20.9f, 22f, -65.1f, -5.8f }, mcpF = { -7f, 87f, 90f, 86f }, pipF = { 0f, 52f, 59f, 49f }, dipF = { 0f, 50f, 22f, 39f };   // 2026-11-10 late: hand 14 mm lower so the middle finger passes under the trigger housing;   // GripFit 2026-11-10: fingers round the grip post, tips on its left face
 #if UNITY_EDITOR
         try   // tuning only: GripShots/fix/firing_override.txt = wrist xyz, thumb x4
         {
@@ -30,7 +30,7 @@ public static class SarHold
         return new GripPose
         {
             wrist = wr, fwd = fwd, dorsal = dorsal,
-            mcp = mcpF, pip = pipF, dip = dipF, fy = new[] { -4f, -19f, -7f, -5f },
+            mcp = mcpF, pip = pipF, dip = dipF, fy = new[] { 4f, -19f, -7f, -5f },
             th = thF
         };
     }

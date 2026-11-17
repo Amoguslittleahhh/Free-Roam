@@ -1,0 +1,135 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4084473394369073354
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7778910846224252868}
+  - component: {fileID: 1114518345820643555}
+  - component: {fileID: 1766564713578257140}
+  - component: {fileID: 6109596441193856815}
+  m_Layer: 0
+  m_Name: Plants
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7778910846224252868
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4084473394369073354}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1114518345820643555
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4084473394369073354}
+  m_Mesh: {fileID: 4300000, guid: 98643bce87d46a3478d79209fe35b695, type: 2}
+--- !u!23 &1766564713578257140
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4084473394369073354}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 528164a88f15c0444993b5b7dfc712db, type: 2}
+  - {fileID: 2100000, guid: 67c60cba70db48b4b85f94d53d6b61e0, type: 2}
+  - {fileID: 2100000, guid: 7a8b005f718092a4ea8f65ca7b084e39, type: 2}
+  - {fileID: 2100000, guid: 1be77b36d3e23c44cb8d7ad355f5d0ba, type: 2}
+  - {fileID: 2100000, guid: d8e03f3cbb6b5104bb2f18f5832b124d, type: 2}
+  - {fileID: 2100000, guid: 458456249b00cac4cb774bcc04a7d122, type: 2}
+  - {fileID: 2100000, guid: 140179ef66b8b7d44a305ee0c15f491a, type: 2}
+  - {fileID: 2100000, guid: ea4d1544a5085c84ab8ec3fdf91ddef6, type: 2}
+  - {fileID: 2100000, guid: c00ce72c816b4ce41be733bfa7c30edd, type: 2}
+  - {fileID: 2100000, guid: 12ef1884f67c9b645bd8c3a8ee421657, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6109596441193856815
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4084473394369073354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4f1fdf3bb81e3c4bb02fb8fbc91b0b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PropLods
+  lods:
+  - {fileID: 4300000, guid: 98643bce87d46a3478d79209fe35b695, type: 2}
+  - {fileID: 4300000, guid: 98643bce87d46a3478d79209fe35b695, type: 2}
+  - {fileID: 4300000, guid: 98643bce87d46a3478d79209fe35b695, type: 2}
+  forceLod: 000000000300000005000000i
+  lodDistance:
+  - 25
+  - 70
+  drawDistance: 160
+  radius: 3.2558243
+  materials:
+  - {fileID: 2100000, guid: 528164a88f15c0444993b5b7dfc712db, type: 2}
+  - {fileID: 2100000, guid: 67c60cba70db48b4b85f94d53d6b61e0, type: 2}
+  - {fileID: 2100000, guid: 7a8b005f718092a4ea8f65ca7b084e39, type: 2}
+  - {fileID: 2100000, guid: 1be77b36d3e23c44cb8d7ad355f5d0ba, type: 2}
+  - {fileID: 2100000, guid: d8e03f3cbb6b5104bb2f18f5832b124d, type: 2}
+  - {fileID: 2100000, guid: 458456249b00cac4cb774bcc04a7d122, type: 2}
+  - {fileID: 2100000, guid: 140179ef66b8b7d44a305ee0c15f491a, type: 2}
+  - {fileID: 2100000, guid: ea4d1544a5085c84ab8ec3fdf91ddef6, type: 2}
+  - {fileID: 2100000, guid: c00ce72c816b4ce41be733bfa7c30edd, type: 2}
+  - {fileID: 2100000, guid: 12ef1884f67c9b645bd8c3a8ee421657, type: 2}

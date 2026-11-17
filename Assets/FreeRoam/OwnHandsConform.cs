@@ -16,9 +16,33 @@ public partial class OwnHands
     {
         confSlotUsed = false;
         if (ConformOn && solved && !Solving && surf != null) { ConformHand(hR); ConformHand(hL); }
-        else { ResetConform(hR); ResetConform(hL); }
+        else { if (ConfDbgOn && hR != null && hR.conformed) ConfDbg += "ALL" + Time.frameCount + " "; ResetConform(hR); ResetConform(hL); }
     }
 
+    // (2026-11-14) the last finished corrections, three per hand: after a reload the support hand used to sit uncorrected on the handguard (fingers up to 9 mm into it) for the 0.4 s the pass takes
+    class ConfCache { public float[] key = new float[39]; public Vector3[] v, fp; public bool[] mv; public int stamp; }
+    readonly ConfCache[] ccR = new ConfCache[8], ccL = new ConfCache[8];   /* eight, was three: a reload can finish a pass on the magazine, at the pouch and on the charging handle, which pushed the handguard hold out and left the hand uncorrected for 0.2 s on its return */ int ccStamp;
+    static bool ConfSameHold(float[] k, float[] c) { for (int i = 0; i < 23; i++) if (Mathf.Abs(k[i] - c[i]) > (i < 3 ? 0.0015f : i < 7 ? 0.02f : ConfKeepAng)) return false; return true; }
+    ConfCache FindConfCache(Hand h, float[] key) { var a = h == hR ? ccR : ccL; for (int i = 0; i < a.Length; i++) if (a[i] != null && a[i].v.Length == h.curV.Length && ConfSameHold(key, a[i].key)) return a[i]; return null; }
+    void SaveConfCache(Hand h)
+    {
+        var a = h == hR ? ccR : ccL; int slot = -1;
+        for (int i = 0; i < a.Length; i++) if (a[i] != null && ConfSameHold(h.ckey, a[i].key)) { slot = i; break; }
+        if (slot < 0) for (int i = 0; i < a.Length; i++) if (a[i] == null) { slot = i; break; }
+        if (slot < 0) { slot = 0; for (int i = 1; i < a.Length; i++) if (a[i].stamp < a[slot].stamp) slot = i; }
+        var c = a[slot]; if (c == null || c.v.Length != h.curV.Length) c = a[slot] = new ConfCache { fp = new Vector3[0], v = new Vector3[h.curV.Length], mv = new bool[h.moved.Length] };
+        if (c.fp.Length != h.skin.fp.Length) c.fp = new Vector3[h.skin.fp.Length];
+        System.Array.Copy(h.skin.fp, c.fp, c.fp.Length); System.Array.Copy(h.curV, c.v, c.v.Length); System.Array.Copy(h.moved, c.mv, c.mv.Length); System.Array.Copy(h.ckey, c.key, 39); c.stamp = ++ccStamp;
+    }
+    public static bool ConfDbgOn; public static string ConfDbg = "";
+    public static float ConfKeepPos = 0.006f, ConfKeepRot = 0.06f, ConfKeepAng = 35f;
+    // q and -q are the same rotation: the key takes the one whose largest component is positive (2026-11-14: the sign flipped four times in a reload, and each flip threw the firing hand's skin correction away)
+    public static Quaternion CanonQ(Quaternion q) { float m = q.w; if (Mathf.Abs(q.x) > Mathf.Abs(m)) m = q.x; if (Mathf.Abs(q.y) > Mathf.Abs(m)) m = q.y; if (Mathf.Abs(q.z) > Mathf.Abs(m)) m = q.z; return m < 0f ? new Quaternion(-q.x, -q.y, -q.z, -q.w) : q; }
+    static bool ConfNear(float[] k, float[] c)
+    {
+        for (int i = 0; i < 23; i++) if (Mathf.Abs(k[i] - c[i]) > (i < 3 ? ConfKeepPos : i < 7 ? ConfKeepRot : ConfKeepAng)) return false;
+        return true;
+    }
     void ResetConform(Hand h)
     {
         if (h == null || !h.conformed) return;
@@ -46,12 +70,12 @@ public partial class OwnHands
         for (int t = 0; t < cl.Count; t++) { var s = cl[t]; if (s.NearC(p, 0.027f) && s.SignedNear(p, out float d, out Vector3 nn) && d < best) { best = d; n = nn; } }
         if (best >= 1f) for (int t = 0; t < cl.Count; t++) { var s = cl[t]; if (s.NearC(p, 0.027f) && s.Signed(p, out float d, out Vector3 nn, 2) && d < best) { best = d; n = nn; } }
         if (confXf) n = confDI.MultiplyVector(n);
-        return best;
+        return best < -0.006f ? FixSign(p, best) : best;
     }
 
     void ConformHand(Hand h)
     {
-        var key = conformKey; { int n = 0; Vector3 gp = basePiv.InverseTransformPoint(h.palm.position); Quaternion gq = Quaternion.Inverse(basePiv.rotation) * h.palm.rotation;
+        var key = conformKey; { int n = 0; Vector3 gp = basePiv.InverseTransformPoint(h.palm.position); Quaternion gq = CanonQ(Quaternion.Inverse(basePiv.rotation) * h.palm.rotation);
             key[n++] = gp.x; key[n++] = gp.y; key[n++] = gp.z; key[n++] = gq.x; key[n++] = gq.y; key[n++] = gq.z; key[n++] = gq.w;
             for (int i = 0; i < 4; i++) { key[n++] = h.mcp[i]; key[n++] = h.pip[i]; key[n++] = h.dip[i]; } key[n++] = h.t0; key[n++] = h.t1; key[n++] = h.t2; key[n++] = h.t3;
             if (cam != null) for (int ti = 0; ti < 3; ti++) { Vector3 cp = cam.transform.InverseTransformPoint((ti == 0 ? h.palm : ti == 1 ? h.fA : h.uA).position); key[n++] = cp.x; key[n++] = cp.y; key[n++] = cp.z; } }   // the arm and the body move relative to the gun too (elbow swing, aiming), so they are part of the key
@@ -62,6 +86,15 @@ public partial class OwnHands
             bool movedNow = h.kPrev == null; if (h.kPrev == null) h.kPrev = new float[23];
             for (int i = 0; i < 23 && !movedNow; i++) if (Mathf.Abs(key[i] - h.kPrev[i]) > (i < 3 ? 2e-5f : 2e-4f)) movedNow = true;
             System.Array.Copy(key, h.kPrev, 23); h.kStable = movedNow ? 0 : h.kStable + 1;
+        }
+        if (!h.conformed)
+        {   // back on a hold whose finished correction is remembered (the support hand returning to the handguard after a reload): put it on at once; a fresh pass refines it once the hand is still
+            var cc = FindConfCache(h, key);
+            if (cc != null)
+            {
+                System.Array.Copy(cc.fp, h.skin.fp, cc.fp.Length); System.Array.Copy(cc.v, h.curV, cc.v.Length); System.Array.Copy(cc.mv, h.moved, cc.mv.Length);
+                h.mesh.vertices = h.curV; h.mesh.RecalculateNormals(); h.conformed = true; if (h.ckey == null) h.ckey = new float[39]; System.Array.Copy(cc.key, h.ckey, 39); if (h == hR) otherHandDirty = true;
+            }
         }
         bool sameHand = h.conformed && h.ckey != null, sameArm = sameHand;
         if (sameHand) for (int i = 0; i < 23; i++) if (Mathf.Abs(key[i] - h.ckey[i]) > (i < 3 ? 2e-5f : 2e-4f)) { sameHand = false; ConfWhy[i + (h == hR ? 0 : 26)]++; ConfWhyD[i + (h == hR ? 0 : 26)] = Mathf.Max(ConfWhyD[i + (h == hR ? 0 : 26)], Mathf.Abs(key[i] - h.ckey[i])); break; }
@@ -74,7 +107,13 @@ public partial class OwnHands
             job.co = null;
         }
         if (sameHand && sameArm) return;
-        if (!sameHand && h.kStable < 3) { ResetConform(h); return; }
+        if (!sameHand && h.kStable < 3)
+        {   // moving. (2026-11-14) A hand that has only shifted a little on its hold keeps the skin correction it had (it is stored per bone, so it travels with the hand): the holds rest up to 8 mm into
+            // the metal before the correction (flesh pressed flat), and dropping it for every small shift showed the fingers inside the handguard for the first 0.8 s of each reload. A hand that has really left is shown as posed.
+            if (h.conformed && h.ckey != null && ConfNear(key, h.ckey)) return;
+            if (ConfDbgOn && h.conformed) { string w = ""; if (h.ckey != null) for (int i = 0; i < 23; i++) if (Mathf.Abs(key[i] - h.ckey[i]) > (i < 3 ? ConfKeepPos : i < 7 ? ConfKeepRot : ConfKeepAng)) w += i + ":" + (key[i] - h.ckey[i]).ToString("F4") + " "; ConfDbg += (h == hR ? "R" : "L") + Time.frameCount + "[" + w + "] "; }
+            ResetConform(h); return;
+        }
         if (sameHand && Time.frameCount - h.ckFrame < 4) return;   // the arm alone (recoil, aiming): at most every fourth frame
         if (!sameHand && confSlotUsed) return;                     // one hand's pass per frame
         if (!sameHand && h == hL && hR != null && hR.skin != null && (otherHandSurf == null || otherHandDirty))
@@ -142,6 +181,13 @@ public partial class OwnHands
                         }
                     }
                 }
+                if (g == 6 && move && ConformSD(w + dw, out _) < 0f)
+                {   // (2026-11-14) still inside (the sleeve pressed into the side of the stock in the reload: the nearest face there is an inner one, so the normal leads nowhere, and no elbow swing clears it):
+                    // the sleeve gives way instead, toward the forearm's own axis, as cloth pressed against the rifle does (at most 16 mm, never past half way to the axis)
+                    Vector3 eP = h.fA.position, wP = h.palm.position; if (confXf) { eP = confDI.MultiplyPoint3x4(eP); wP = confDI.MultiplyPoint3x4(wP); }
+                    Vector3 ax = wP - eP; float tt = Mathf.Clamp01(Vector3.Dot(w - eP, ax) / Mathf.Max(1e-8f, ax.sqrMagnitude)); Vector3 inw = eP + ax * tt - w; float len = inw.magnitude;
+                    if (len > 1e-4f) { inw /= len; for (float sg = 0.002f; sg <= Mathf.Min(0.016f, len * 0.5f); sg += 0.002f) if (ConformSD(w + inw * sg, out _) >= 0.0005f) { dw = inw * sg; break; } }
+                }
                 if (move && g < 6 && otherHand != null)
                 {   // never squash a support-hand vertex into the firing hand
                     Vector3 pt = confD.MultiplyPoint3x4(w + dw); float dH = 1f; if (otherHand.NearC(pt, 0.03f)) { if (!otherHand.SignedNear(pt, out dH)) otherHand.Signed(pt, out dH, out _, 2); } if (dH < 0.002f) { dw = Vector3.zero; move = false; }
@@ -187,6 +233,8 @@ public partial class OwnHands
         } }
         // no vertex of the palm, fingers or thumb may be thrown further than this: a vertex inside a thin shell can be pushed out the far side, which stretches the skin into a needle
         for (int g = g0; g < 6; g++) foreach (int i in sk.byGroup[g]) { float mg = cDisp[i].magnitude, mx = (h == hL && (g == 0 || g == 5)) ? ConformSoftMove : ConformMaxMove; if (mg > mx) cDisp[i] *= mx / mg; }
+        // last look (2026-11-13): smoothing and the cap above can leave a vertex a few tenths of a millimetre inside; lift those just clear (the scan counts anything deeper than 0.2 mm)
+        if (g0 == 0) { conformAll = false; for (int g = 0; g < 6; g++) { var l4 = sk.byGroup[g]; for (int li = 0; li < l4.Count; li++) { if ((li & 63) == 63 && ConfOver()) { yield return null; conformAll = false; } int i = l4[li]; float d4 = ConformSD(cOrg[i] + cDisp[i], out Vector3 n4); if (d4 < 0.0003f && d4 > -0.003f) { cDisp[i] += n4 * (0.0005f - d4); cMv[i] = true; } } } }
         for (int g = g0; g < 7; g++)
         {
             var list = sk.byGroup[g];
@@ -212,7 +260,7 @@ public partial class OwnHands
         }
         if (changed || !h.conformed) { h.mesh.vertices = cur; h.mesh.RecalculateNormals(); }
         h.conformed = true; if (h.ckey == null) h.ckey = new float[39];
-        if (g0 == 0) { System.Array.Copy(job.key, h.ckey, 39); if (h == hR) otherHandDirty = true; } else System.Array.Copy(job.key, 23, h.ckey, 23, 9);
+        if (g0 == 0) { System.Array.Copy(job.key, h.ckey, 39); if (h == hR) otherHandDirty = true; SaveConfCache(h); } else System.Array.Copy(job.key, 23, h.ckey, 23, 9);
     }
     public static int[] ConfWhy = new int[52]; public static float[] ConfWhyD = new float[52];   // which key entry changed first (0-25 right hand, 26-51 left) and by how much at most
     GunSurface otherHandSurf; bool otherHandDirty = true;

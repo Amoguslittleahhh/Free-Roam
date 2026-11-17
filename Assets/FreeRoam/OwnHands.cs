@@ -15,7 +15,7 @@ public partial class OwnHands : MonoBehaviour
     // Anthropometry: acromion 0.20 m below the eye, joint centre ~0.17 m from the body axis, ~0.09 m behind the eye; the camera is the right eye, so the body axis is 3 cm to the left of it.
     public static Vector3 ShoulderR { get { return StanceShoulder(1f); } }
     public static Vector3 ShoulderL { get { return StanceShoulder(-1f); } }   // from the stance model in OwnHandsBody.cs
-    public static float RetractAt = 0.42f, RetractMax = 0.07f;   // shoulder retraction: starts when the wrist is nearer than RetractAt (m) to the shoulder, up to RetractMax
+    public static float RetractAt = 0.42f, RetractMax = 0.10f;   // shoulder retraction: starts when the wrist is nearer than RetractAt (m) to the shoulder, up to RetractMax
     public static float WristFree = 30f;   // largest wrist bend (degrees) of a hand that is not on a hold
     public static Vector3 ElbowPole = new Vector3(0.25f, -1f, -0.20f);   // elbow direction (x mirrored per side): down and slightly out, so the elbow is tucked under the rifle
     const float PalmClear = 0.004f;
@@ -57,7 +57,10 @@ public partial class OwnHands : MonoBehaviour
         gpR.mcp = F(3); gpR.pip = F(4); gpR.dip = F(5); gpR.fy = F(6); gpR.th = F(7);
     }
     GripPose gpR, gpL, gpMag, gpCharge; float hw;   // hw: 0 = on the hold, 1 = the support hand is busy with the magazine / handle
-    static readonly float[] P1 = { 0.03399f, 0.03464f, 0.03249f, 0.02578f }, P2 = { 0.02547f, 0.03158f, 0.02867f, 0.02027f }, P3 = { 0.02422f, 0.02733f, 0.02367f, 0.02157f };
+    // (2026-11-13) the knuckle (MCP) joints sit McpBack behind the finger webs, where a real hand bends: the fingers used to hinge at the webs (115 mm from the wrist crease instead of ~100),
+    // which left the grip about 15 mm too wide: fingers ahead of the pistol grip's front, thumb behind its back. P1 is the knuckle-to-PIP length (web-to-PIP + McpBack).
+    public static readonly float[] McpBack = { 0.010f, 0.014f, 0.013f, 0.011f }; public static float McpBand = 0.008f;
+    static readonly float[] P1 = { 0.03399f + 0.010f, 0.03464f + 0.014f, 0.03249f + 0.013f, 0.02578f + 0.011f }, P2 = { 0.02547f, 0.03158f, 0.02867f, 0.02027f }, P3 = { 0.02422f, 0.02733f, 0.02367f, 0.02157f };
     static readonly float[] KC = { 1f, 1.04f, 1.08f, 1.14f };
 
     public bool Init(Camera camera, Transform holderT, Transform gunBase, GunSurface surface, Transform visibleWith, Func<bool> busy, ArtistView artist, int layer)
@@ -242,6 +245,54 @@ public partial class OwnHands : MonoBehaviour
         return new HandMeshData { v = v, t = tris.ToArray(), tn = tnl.ToArray(), uv = uv, bi = bi, bw = bw };
     }
 
+    // (2026-11-14) the thumb has one joint between its two bones, and the skin used to change bone within a few millimetres of it: wrapped round the back of the pistol grip (a 70 degree turn) it showed
+    // a sharp right-angle kink. The change of bone is spread over ThumbBand either side of the joint, so the turn reads as a curve, as a real thumb's two joints make it. Only skin close to the thumb's
+    // own axis is touched (the web toward the index finger keeps its weights).
+    public static float ThumbBand = 0.024f, ThumbBandP = 0.042f;   /* the turn is spread further toward the base (behind the grip) than toward the tip, so the knuckle is a soft curve while the far part of the thumb stays straight */ public static Vector3 MidC = new Vector3(-0.12f, 0f, 0f)   /* was -0.15 (-0.09 brushed the handguard 4 mm on the way back): with the hold under the scope (2026-11-15) the hand stays close to the left side of the rifle, as in the footage */; public static float ChSwA = 0.2f, ChSwB = 0.4f, ChSwC = 0.6f, ChSwD = 0.85f, ChWlA = 0.28f, ChWlB = 0.8f, ChCloseA = 0.45f, ChCloseB = 0.75f, ChOpenA = 0.45f, ChOpenB = 0.7f; public static Vector3 MagIn = new Vector3(0.006f, -0.086f, 0.039f)   /* was (-18,-56,48) mm for the old low hold; with all four fingers on the magazine that way in brushed the bottom of the pistol grip */;   /* found with PathSearch: up from below and ahead of the magazine, the only straight way in that keeps the shaped hand out of the magazine and the pistol grip */ public static float ThOpenAt = 0.06f, MagInA = 0.72f, MagInB = 0.95f, MagCloseA = 0.45f, MagCloseB = 0.7f;   /* the hand is shaped before it slides in */ public static float[] ThOpenL = { 5.8f, 56.1f, 0f, -104.4f };   /* support thumb while the hand travels */ public static bool StraightThumbR = true;
+    static HandMeshData ThumbSkin(HandMeshData src, float side)
+    {
+        if (ThumbBand <= 0f) return src; float bD = side > 0f ? ThumbBand : 0.016f, bP = side > 0f ? ThumbBandP : 0.016f;   // the support hand keeps the short band its holds were checked with (the long one moved its palm skin 0.8 mm into the magazine)
+        Vector3 b0 = new Vector3(-0.01033f, -0.01913f, -0.03404f), a0 = Vector3.forward, a1 = Vector3.forward, J = b0 + a0 * 0.05668f, am = Vector3.forward;   // in the mesh the thumb lies straight along z (its bones are bound unrotated)
+        var d = new HandMeshData { v = src.v, t = src.t, tn = src.tn, uv = src.uv, bi = (int[])src.bi.Clone(), bw = (float[])src.bw.Clone() };
+        int n = d.v.Length / 3; var acc = new float[17];
+        for (int i = 0; i < n; i++)
+        {
+            float share = 0f; for (int k = 0; k < 4; k++) if (d.bi[4 * i + k] == 13 || d.bi[4 * i + k] == 14) share += d.bw[4 * i + k]; if (share <= 0f) continue;
+            Vector3 p = new Vector3(d.v[3 * i], d.v[3 * i + 1], d.v[3 * i + 2]) - J; float sAx = Vector3.Dot(p, am); if (sAx >= bD || sAx <= -bP) continue;
+            float rad = (p - (sAx < 0f ? a0 * Vector3.Dot(p, a0) : a1 * Vector3.Dot(p, a1))).magnitude, near = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.014f, 0.022f, rad)); if (near <= 0f) continue;
+            float w14 = 0f; for (int k = 0; k < 4; k++) if (d.bi[4 * i + k] == 14) w14 += d.bw[4 * i + k];
+            float t = Mathf.Lerp(w14 / share, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-bP, bD, sAx)), near);
+            System.Array.Clear(acc, 0, 17); for (int k = 0; k < 4; k++) { int b = d.bi[4 * i + k]; if (b != 13 && b != 14) acc[b] += d.bw[4 * i + k]; }
+            acc[13] += share * (1f - t); acc[14] += share * t;
+            float tot = 0f; for (int k = 0; k < 4; k++) { int bb = 0; float bw = -1f; for (int b = 0; b < 17; b++) if (acc[b] > bw) { bw = acc[b]; bb = b; } d.bi[4 * i + k] = bb; d.bw[4 * i + k] = Mathf.Max(bw, 0f); tot += Mathf.Max(bw, 0f); acc[bb] = -1f; }
+            if (tot > 0f) for (int k = 0; k < 4; k++) d.bw[4 * i + k] /= tot;
+        }
+        return d;
+    }
+
+    // the palm skin beyond the knuckle line (the pad under the finger bases, the knuckles on the back) follows the fingers: each vertex goes to the proximal bone of its own finger column,
+    // blended between neighbouring fingers across the webs and with the palm across a band round the joint line
+    static HandMeshData KnuckleSkin(HandMeshData src)
+    {
+        float[] cx = { -0.02633f, 0f, 0.02588f, 0.04818f }, zo = { 0.01267f, 0.01508f, 0.00621f, -0.00992f };
+        var d = new HandMeshData { v = src.v, t = src.t, tn = src.tn, uv = src.uv, bi = (int[])src.bi.Clone(), bw = (float[])src.bw.Clone() };
+        int n = d.v.Length / 3; var acc = new float[17];
+        for (int i = 0; i < n; i++)
+        {
+            float wp = 0f; for (int k = 0; k < 4; k++) if (d.bi[4 * i + k] == 0) wp += d.bw[4 * i + k]; if (wp <= 0f) continue;
+            float x = d.v[3 * i], z = d.v[3 * i + 2]; int a; float ul;
+            if (x <= cx[0]) { a = 0; ul = 0f; } else if (x >= cx[3]) { a = 2; ul = 1f; } else { a = x < cx[1] ? 0 : (x < cx[2] ? 1 : 2); ul = (x - cx[a]) / (cx[a + 1] - cx[a]); }
+            float zJ = Mathf.Lerp(0.05f + zo[a] - McpBack[a], 0.05f + zo[a + 1] - McpBack[a + 1], ul);
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(zJ - McpBand, zJ + McpBand, z)); if (t <= 0f) continue;
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 0.75f, ul));
+            System.Array.Clear(acc, 0, 17); for (int k = 0; k < 4; k++) { int b = d.bi[4 * i + k]; float w = d.bw[4 * i + k]; if (b == 0) w *= 1f - t; acc[b] += w; }
+            acc[1 + 3 * a] += wp * t * (1f - u); acc[1 + 3 * (a + 1)] += wp * t * u;
+            float tot = 0f; for (int k = 0; k < 4; k++) { int bb = 0; float bw = -1f; for (int b = 0; b < 17; b++) if (acc[b] > bw) { bw = acc[b]; bb = b; } d.bi[4 * i + k] = bb; d.bw[4 * i + k] = Mathf.Max(bw, 0f); tot += Mathf.Max(bw, 0f); acc[bb] = -1f; }
+            if (tot > 0f) for (int k = 0; k < 4; k++) d.bw[4 * i + k] /= tot;
+        }
+        return d;
+    }
+
     Hand Make(float side, HandMeshData data)
     {
         data = ThinFingers(data); if (UseProceduralThumb && (side > 0f || ProcThumbLeft)) data = ProceduralThumb(data);   // right hand only
@@ -255,16 +306,18 @@ public partial class OwnHands : MonoBehaviour
                 if (tot > 0f && ds >= 0) data.bw[4 * i + ds] += tot;
             }
         }
+        data = KnuckleSkin(data);
+        data = ThumbSkin(data, side);
         var h = new Hand(); h.palm = N(armsRoot, Vector3.zero); h.palm.name = side > 0 ? "R_palm" : "L_palm";   // origin: the palm centre, 5 cm past the wrist crease
         var fingers = N(h.palm, new Vector3(0, 0, 0.05f));
         float[] xs = { 0.02633f, 0f, -0.02588f, -0.04818f }, ys = { -0.01058f, 0f, -0.00210f, -0.01058f }, zo = { 0.01267f, 0.01508f, 0.00621f, -0.00992f };
         for (int i = 0; i < 4; i++)
         {
-            var a1 = N(fingers, new Vector3(-side * xs[i], ys[i], zo[i])); var a2 = N(a1, new Vector3(0, 0, P1[i])); var a3 = N(a2, new Vector3(0, 0, P2[i]));
+            var a1 = N(fingers, new Vector3(-side * xs[i], ys[i], zo[i] - McpBack[i])); var a2 = N(a1, new Vector3(0, 0, P1[i])); var a3 = N(a2, new Vector3(0, 0, P2[i]));
             h.f1[i] = a1; h.f2[i] = a2; h.f3[i] = a3;
         }
         h.thumb = N(h.palm, new Vector3(-0.01033f * side, -0.01913f, -0.03404f)); h.thumbP0 = h.thumb.localPosition; h.thumb2 = N(h.thumb, new Vector3(0, 0, 0.05668f));
-        h.tq0 = new Quaternion(0.314202f, -0.232034f * side, 0f, 0.920563f); h.tq1 = new Quaternion(0.002513f, 0.151362f * side, 0f, 0.988475f);
+        h.tq0 = new Quaternion(0.314202f, -0.232034f * side, 0f, 0.920563f); h.tq1 = new Quaternion(0.002513f, 0.151362f * side, 0f, 0.988475f); if (side > 0f && StraightThumbR) h.tq1 = Quaternion.identity;   // firing thumb: no sideways set at its joint, so a zero bend is a truly straight thumb
         // skinned mesh: palm, 4x3 finger bones, 2 thumb bones, forearm and upper arm
         var bones = new Transform[17]; bones[0] = h.palm;
         for (int i = 0; i < 4; i++) { bones[1 + 3 * i] = h.f1[i]; bones[2 + 3 * i] = h.f2[i]; bones[3 + 3 * i] = h.f3[i]; }
@@ -343,7 +396,7 @@ public partial class OwnHands : MonoBehaviour
         if (!visible) return;
         if (!solved && solveStack == null && surf != null && av.SarAtRest && aimAmountZero()) { SolveAll(); if (solveStack == null) solved = true; }
         if (solveStack != null) SolveSlice();   // time-sliced hold solve (OwnHandsAsync.cs); the visible hands are posed below from the fallback holds
-        bool busy = handling != null && handling();
+        bool busy = handling != null && handling(); ArmGap = busy ? ArmGapBusy : 0.0004f;   /* while the rifle is handled (reload) the forearm keeps a few mm off the metal: resting 0.4 mm off the stock, each jolt of the rifle put it 1-4 mm inside for a frame */
         hw =Mathf.MoveTowards(hw, busy ? 1f : 0f, Time.deltaTime / 0.12f);
 
         // right hand: always on the pistol grip, the whole time (firing, reloading, charging)
@@ -357,17 +410,17 @@ public partial class OwnHands : MonoBehaviour
         Vector3 wrist = basePiv.TransformPoint(gpL.wrist), fwd = basePiv.TransformDirection(gpL.fwd).normalized, dor = basePiv.TransformDirection(gpL.dorsal).normalized;
         // Travel between holds (0 = handguard, 1 = the magazine / the charging handle): the hand first backs off the handguard (down and to the left, the palm is under it), then travels,
         // then slides onto the new hold from the left, and only closes its fingers once it is there. Leaving is the same in reverse. Straight blending took the hand and its closing fingers through the rifle.
-        Vector3 vMid = basePiv.TransformVector(new Vector3(-0.08f, -0.03f, 0f)), vMidC = basePiv.TransformVector(new Vector3(-0.11f, 0f, 0f)), vGuard = basePiv.TransformVector(new Vector3(0f, -0.05f, 0f)), vMagIn = basePiv.TransformVector(new Vector3(0f, -0.065f, -0.012f)),   /* the magazine is only 5 cm behind the pistol grip: the hand comes up from below, already shaped, and slides up the magazine */ vChIn = basePiv.TransformVector(ChIn);
+        Vector3 vMid = basePiv.TransformVector(new Vector3(-0.08f, -0.03f, 0f)), vMidC = basePiv.TransformVector(MidC), vGuard = basePiv.TransformVector(new Vector3(0f, -0.05f, 0f)), vMagIn = basePiv.TransformVector(MagIn),   /* the magazine is only 5 cm behind the pistol grip: the hand comes up from below, already shaped, and slides up the magazine */ vChIn = basePiv.TransformVector(ChIn);
         if (wm > 0.001f)
         {
             float wl = Sm(wm, 0.28f, 0.8f); Vector3 anchor = magAnchor;
-            wrist = Vector3.Lerp(wrist, anchor + basePiv.TransformVector(gpMag.wrist), wl) + vGuard * (Sm(wm, 0.1f, 0.28f) * (1f - wl) * (1f - wb)) + vMagIn * ((1f - Sm(wm, 0.8f, 1f)) * wl) + vMid * (4f * wl * (1f - wl) * (1f - wb));   // the middle of the way to the magazine swings wide of the pistol grip and the firing hand
+            wrist = Vector3.Lerp(wrist, anchor + basePiv.TransformVector(gpMag.wrist), wl) + vGuard * (Sm(wm, 0.1f, 0.28f) * (1f - wl) * (1f - wb)) + vMagIn * ((1f - Sm(wm, MagInA, MagInB)) * wl) + vMid * (4f * wl * (1f - wl) * (1f - wb));   // the middle of the way to the magazine swings wide of the pistol grip and the firing hand
             fwd = Vector3.Slerp(fwd, basePiv.TransformDirection(gpMag.fwd).normalized, wl).normalized; dor = Vector3.Slerp(dor, basePiv.TransformDirection(gpMag.dorsal).normalized, wl);
         }
         if (wb > 0.001f)
         {
-            float wl = Sm(wb, 0.28f, 0.8f); Vector3 anchor = chAnchor;
-            wrist = Vector3.Lerp(wrist, anchor + basePiv.TransformVector(gpCharge.wrist), wl) + vGuard * (Sm(wb, 0.1f, 0.28f) * (1f - wl) * (1f - wm)) + vChIn * ((1f - Sm(wb, 0.8f, 1f)) * wl) + vMidC * (4f * wl * (1f - wl));   // up to the handle round the left side of the rifle, not through it
+            float wl = Sm(wb, ChWlA, ChWlB); Vector3 anchor = chAnchor;
+            wrist = Vector3.Lerp(wrist, anchor + basePiv.TransformVector(gpCharge.wrist), wl) + vGuard * (Sm(wb, 0.1f, 0.28f) * (1f - wl) * (1f - wm)) + vChIn * ((1f - Sm(wb, 0.8f, 1f)) * wl) + vMidC * Mathf.Min(Sm(wb, ChSwA, ChSwB), 1f - Sm(wb, ChSwC, ChSwD));   /* out to the left first, then up or down, then in: with the swing only in the middle of the trip the open fingers crossed the handguard (25 mm) */   // up to the handle round the left side of the rifle, not through it
             fwd = Vector3.Slerp(fwd, basePiv.TransformDirection(gpCharge.fwd).normalized, wl).normalized; dor = Vector3.Slerp(dor, basePiv.TransformDirection(gpCharge.dorsal).normalized, wl);
         }
         {   // a free hand keeps its wrist near straight: while it travels between holds the hand turns toward the line of its own forearm instead of keeping the hold's direction in gun space (that gave 90-130 degree wrists below the view)
@@ -379,25 +432,61 @@ public partial class OwnHands : MonoBehaviour
             }
         }
         PlaceHand(hL, -1f, ShoulderL, wrist, fwd, dor);
-        Pose(hL, gpL, wb > wm ? gpCharge : gpMag, Mathf.Max(Sm(wm, 0.6f, 0.97f), Sm(wb, 0.45f, 0.75f)), -1f, false);   /* magazine: the fingers finish closing as the hand arrives (the magazine is curved, a fully closed hand cannot slide up it) */   // the claw for the charging handle is formed before the hand slides onto it (there is no room to open the fingers under the sight housing)
+        Pose(hL, gpL, wb > wm ? gpCharge : gpMag, Mathf.Max(Sm(wm, MagCloseA, MagCloseB), Sm(wb, ChCloseA, ChCloseB)), -1f, false);   /* magazine: the fingers finish closing as the hand arrives (the magazine is curved, a fully closed hand cannot slide up it) */   // the claw for the charging handle is formed before the hand slides onto it (there is no room to open the fingers under the sight housing)
         {   // the hand opens as it lets go and stays open while it travels (fingers hooked round the handguard, the magazine or the handle cannot be dragged off sideways)
-            float open = Mathf.Max(Sm(wm, 0f, 0.25f) * (1f - Sm(wm, 0.45f, 0.7f)), Sm(wb, 0f, 0.25f) * (1f - Sm(wb, 0.45f, 0.7f)));   /* at the handguard the fingers uncurl in place first (they hook over its bulge), then the hand drops away; coming back is the reverse */
+            float open = Mathf.Max(Sm(wm, 0f, 0.25f) * (1f - Sm(wm, 0.45f, 0.7f)), Sm(wb, 0f, 0.25f) * (1f - Sm(wb, ChOpenA, ChOpenB)));   /* at the handguard the fingers uncurl in place first (they hook over its bulge), then the hand drops away; coming back is the reverse */
             if (wm > wb && wm > 0.001f && gpMag.th.Length > 3 && gpL.th.Length > 3) { float tb = Sm(wm, 0.3f, 0.6f); hL.t0 = Mathf.Lerp(gpL.th[0], gpMag.th[0], tb); hL.t1 = Mathf.Lerp(gpL.th[1], gpMag.th[1], tb); hL.t2 = Mathf.Lerp(gpL.th[2], gpMag.th[2], tb); hL.t3 = Mathf.Lerp(gpL.th[3], gpMag.th[3], tb); open *= 1f - tb; hL.Apply(); }   // the thumb turns to its place beside the magazine before the hand comes up under it (in its handguard pose it points into the magazine base)
-            if (open > 0.001f) { for (int i = 0; i < 4; i++) { hL.mcp[i] = Mathf.Lerp(hL.mcp[i], 18f, open);   /* next to the magazine the fingers only half open: the firing forearm is right beside it */ hL.pip[i] = Mathf.Lerp(hL.pip[i], 22f, open); hL.dip[i] = Mathf.Lerp(hL.dip[i], 12f, open); } hL.t0 = Mathf.Lerp(hL.t0, hL.t0 + 12f, open); hL.t1 = Mathf.Lerp(hL.t1, 5f, open); hL.Apply(); }
+            {   // the thumb's handguard pose lies tucked against the side of the handguard: it is only taken while the hand is seated there. As soon as the hand lets go (and until it is back) the thumb is held open, away from the metal (dragged along tucked it cut 5-17 mm into the handguard)
+                float thO = Mathf.Max(Sm(wm, 0f, ThOpenAt), Sm(wb, 0f, ThOpenAt));
+                if (thO > 0.001f && gpL.th.Length > 3) { float wL = (wm > wb && wm > 0.001f) ? 1f - Sm(wm, 0.3f, 0.6f) : 1f - Mathf.Max(Sm(wm, MagCloseA, MagCloseB), Sm(wb, ChCloseA, ChCloseB)), k = wL * thO; hL.t0 += k * (ThOpenL[0] - gpL.th[0]); hL.t1 += k * (ThOpenL[1] - gpL.th[1]); hL.t2 += k * (ThOpenL[2] - gpL.th[2]); hL.t3 += k * (ThOpenL[3] - gpL.th[3]); hL.Apply(); }
+            }
+            if (open > 0.001f) { for (int i = 0; i < 4; i++) { hL.mcp[i] = Mathf.Lerp(hL.mcp[i], 18f, open);   /* next to the magazine the fingers only half open: the firing forearm is right beside it */ hL.pip[i] = Mathf.Lerp(hL.pip[i], 22f, open); hL.dip[i] = Mathf.Lerp(hL.dip[i], 12f, open); } hL.Apply(); }   /* the travel pose of the thumb is ThOpenL (above): the old extra opening was tuned for an older thumb hold */
         }
+        { float lg = busy ? av.SarLetGo : 0f; if (lg > 0.001f) { for (int i = 0; i < 4; i++) { hL.mcp[i] = Mathf.Lerp(hL.mcp[i], Mathf.Min(hL.mcp[i], 18f), lg); hL.pip[i] = Mathf.Lerp(hL.pip[i], Mathf.Min(hL.pip[i], 22f), lg); hL.dip[i] = Mathf.Lerp(hL.dip[i], Mathf.Min(hL.dip[i], 12f), lg);   /* only ever opens: a knuckle that is straighter than the open pose (little finger, 9 deg) was bent INTO the magazine, 10.6 mm */ } hL.Apply(); } }   // letting the empty magazine drop: the fingers open first
         FixArm(hL, -1f, ShoulderL, wrist, fwd, dor);
         ConformBoth();
+        if (TraceOn && Time.time - traceT >= 0.1f) { traceT = Time.time; if (TraceCap != "" && TraceMin(hL).Contains(TraceCap)) { TraceCap = ""; TraceLog += "CAPTURED " + HoldScan.Capture() + " ;"; } TraceLog += Time.time.ToString("F2") + " R " + TraceMin(hR) + " L " + TraceMin(hL) + " Lroll " + hL.roll.ToString("F0") + " Lauto " + hL.autoRoll.ToString("F0") + " Lwrist " + Vector3.Angle(hL.palm.forward, (hL.palm.position - hL.palm.forward * 0.05f) - hL.fA.position).ToString("F0") + " | fixR roll " + hR.roll.ToString("F0") + " auto " + hR.autoRoll.ToString("F0") + " sx " + hR.sx.ToString("F2") + " best " + hR.fixBestD.ToString("F2") + " it " + hR.fixIter + " cool " + hR.fixCool + " act " + hR.fixActive + " ;"; }
+    }
+    // test hook (GripShots/fix/trace.sh): the shown skin's deepest point inside the gun per hand (mm, 0 = clear), arm separately, and the arm's depth inside the body
+    public static bool TraceOn; public static string TraceLog = "", TraceCap = ""; float traceT;
+    public Vector3 HandPos(int w) { var h = w == 0 ? hR : hL; return h.f1[1].position; }   /* test hook (GripShots/fix/close.sh): the middle knuckle, to aim a close-up camera */
+    public string TraceBoth() { var a = UnityEngine.Object.FindAnyObjectByType<ArtistView>(); return "wm " + a.SarWm.ToString("F2") + " wb " + a.SarWb.ToString("F2") + " L " + TraceMin(hL) + " R " + TraceMin(hR); }   // test hook: both hands at the current (frozen) reload frame
+    // test hook: which straight way in to the magazine (or the charging handle) keeps the shaped support hand out of the metal. Run frozen with the hand seated on that hold, skin correction off.
+    // Tries n random offsets (gun space, m) inside the box lo..hi; the hand is placed at hold + offset * s for s = 0.15..1 and its deepest point inside anything is taken. Lists the best few.
+    public string PathSearch(int which, int n, Vector3 lo, Vector3 hi, int seed = 1)
+    {
+        testSurfs = allSurfs(); var gp = which == 1 ? gpCharge : gpMag; Vector3 anchor = holder.TransformPoint(which == 1 ? av.SarChargeHandH : av.SarMagHandH);
+        Vector3 w0 = anchor + basePiv.TransformVector(gp.wrist), f = basePiv.TransformDirection(gp.fwd).normalized, d = basePiv.TransformDirection(gp.dorsal).normalized;
+        System.Func<Vector3, float> pen = o => { PlaceHand(hL, -1f, ShoulderL, w0 + basePiv.TransformVector(o), f, d); UpdateM(hL); float mn = 0f; for (int g = 0; g < 6; g++) { var l = hL.skin.byGroup[g]; for (int j = 0; j < l.Count; j += 3) { float sd = SD(VW(hL, l[j])); if (sd < mn) mn = sd; } } return -mn * 1000f; };
+        float[] ss = { 0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 1f }; var rnd = new System.Random(seed); var top = new List<KeyValuePair<float, string>>(); float p0 = pen(Vector3.zero);
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 o = new Vector3(Mathf.Lerp(lo.x, hi.x, (float)rnd.NextDouble()), Mathf.Lerp(lo.y, hi.y, (float)rnd.NextDouble()), Mathf.Lerp(lo.z, hi.z, (float)rnd.NextDouble())); if (o.magnitude < 0.045f) continue;
+            float worst = 0f, far = 0f; string prof = ""; foreach (float u in ss) { float q = pen(o * u); if (q > worst) worst = q; if (u >= 0.8f && q > far) far = q; prof += " " + q.ToString("F1"); }
+            float cost = worst + 3f * far + 10f * o.magnitude; top.Add(new KeyValuePair<float, string>(cost, string.Format(System.Globalization.CultureInfo.InvariantCulture, "worst {0:F1} off ({1:F3},{2:F3},{3:F3}) along{4}", worst, o.x, o.y, o.z, prof)));
+            if (top.Count > 40) { top.Sort((x, y) => x.Key.CompareTo(y.Key)); top.RemoveRange(6, top.Count - 6); }
+        }
+        top.Sort((x, y) => x.Key.CompareTo(y.Key)); PlaceHand(hL, -1f, ShoulderL, w0, f, d); UpdateM(hL);
+        var sb = new System.Text.StringBuilder("seated " + p0.ToString("F1") + "\n"); for (int i = 0; i < Mathf.Min(6, top.Count); i++) sb.Append(top[i].Value + "\n"); return sb.ToString();
+    }
+    string TraceMin(Hand h)
+    {
+        UpdateM(h); float hand = 0f, arm = 0f; int hg = -1; Vector3 hp = Vector3.zero, ap = Vector3.zero;
+        for (int g = 0; g < 7; g++) { var list = h.skin.byGroup[g]; for (int j = 0; j < list.Count; j += 2) { Vector3 p = VW(h, list[j]); float d = SD(p); if (g == 6) { if (d < arm) { arm = d; ap = p; } } else if (d < hand) { hand = d; hg = g; hp = p; } } }
+        System.Func<Vector3, string> where = p => { int si = -1; float b = 1f; for (int q = 0; q < testSurfs.Count; q++) if (testSurfs[q].NearC(p, 0.021f) && testSurfs[q].SignedNear(p, out float d) && d < b) { b = d; si = q; } Vector3 gp = basePiv.InverseTransformPoint(p) * 1000f; return "[s" + si + "/" + testSurfs.Count + " @" + gp.x.ToString("F0") + "," + gp.y.ToString("F0") + "," + gp.z.ToString("F0") + "]"; };
+        return "hand " + (-hand * 1000f).ToString("F1") + (hg >= 0 ? "(g" + hg + ")" + where(hp) : "") + " arm " + (-arm * 1000f).ToString("F1") + (arm < 0f ? where(ap) : "") + " body " + (ArmBodyPen(h, h.palm.position) * 1000f).ToString("F1") + (h.conformed ? "" : " RAW");
     }
 
     // Rule 1 while the rifle moves (aiming, sprint carry, reload): the forearm and the palm edge are tested against the gun every frame and, if inside, the elbow is swung round the shoulder-wrist line
     // (the wrist stays where it is, so the grip is untouched) to the nearest angle that clears the metal.
     // The palm and fingers are rigid in gun space (only the forearm swings with the elbow), so their part of the score is cached while the hand pose, wrist and finger angles stay the same;
     // each frame only the forearm and upper arm (group 6) are tested again.
+    public static int ArmStride = 4; public static float HandTol = 0f, ArmNear = 0.012f;
     float[] armKey = new float[40];
     float ArmScore(Hand h)
     {
         UpdateM(h); float worst = 0f, pm = 1f;
-        Vector3 gp = basePiv.InverseTransformPoint(h.palm.position); Quaternion gq = Quaternion.Inverse(basePiv.rotation) * h.palm.rotation; int n = 0;
+        Vector3 gp = basePiv.InverseTransformPoint(h.palm.position); Quaternion gq = CanonQ(Quaternion.Inverse(basePiv.rotation) * h.palm.rotation); int n = 0;
         var key = armKey; key[n++] = gp.x; key[n++] = gp.y; key[n++] = gp.z; key[n++] = gq.x; key[n++] = gq.y; key[n++] = gq.z; key[n++] = gq.w;
         for (int i = 0; i < 4; i++) { key[n++] = h.mcp[i]; key[n++] = h.pip[i]; key[n++] = h.dip[i]; key[n++] = h.fy[i]; }
         key[n++] = h.t0; key[n++] = h.t1; key[n++] = h.t2; key[n++] = h.t3;
@@ -409,18 +498,27 @@ public partial class OwnHands : MonoBehaviour
             for (int gi = 1; gi < ArmGroups.Length; gi++)
             {
                 int g = ArmGroups[gi]; var list = h.skin.byGroup[g];
-                for (int j = 0; j < list.Count; j += 4) { float d = SD(VW(h, list[j])); if (d < 0.0004f && 0.0004f - d > worst) worst = 0.0004f - d; if (g == 0 && d < pm) pm = d; }
+                for (int j = 0; j < list.Count; j += 4) { float d = SD(VW(h, list[j])); if (d < HandTol && HandTol - d > worst) worst = HandTol - d; if (g == 0 && d < pm) pm = d; }   /* (2026-11-14) the hand itself counts only when really inside: the fitted holds rest on the metal (0.02 mm), which kept the score at 0.38 for ever, so the arm was never 'clear' and a real forearm clip could not beat that floor */
             }
             if (h.armCache == null) h.armCache = new float[40]; System.Array.Copy(key, h.armCache, n); h.armWorst = worst; h.armPm = pm; h.armN = testSurfs.Count;
         }
-        { var list = h.skin.byGroup[6]; for (int j = 0; j < list.Count; j += 4) { float d = SD(VW(h, list[j])); if (d < 0.0004f && 0.0004f - d > worst) worst = 0.0004f - d; } }
-        return worst * 1000f + Mathf.Max(0f, pm - 0.0006f) * 10f;
+        {   // every ArmStride-th arm vertex, and all of them wherever the arm is within ArmNear of the metal (2026-11-14: a 4 mm clip of four vertices at the stock in the reload fell between the samples)
+            var list = h.skin.byGroup[6]; int cnt = list.Count;
+            for (int j = 0; j < cnt; j += ArmStride)
+            {
+                float d = SD(VW(h, list[j])); if (d < ArmGap && ArmGap - d > worst) worst = ArmGap - d;
+                if (d < ArmNear) for (int q = j + 1; q < j + ArmStride && q < cnt; q++) { float dq = SD(VW(h, list[q])); if (dq < ArmGap && ArmGap - dq > worst) worst = ArmGap - dq; }
+            }
+        }
+        return worst * 1000f;   /* 1.2 mm: the fitted palm rests 0.5-0.8 mm off the metal, which with the old 0.6 mm kept the arm 'not clear' for ever (a search every 90 frames, the elbow swing never relaxed) */
     }
-    static readonly int[] ArmGroups = { 6, 0, 1, 2, 3, 4, 5 };
+    public static float ArmGap = 0.0004f, ArmGapBusy = 0.004f;
+    static readonly int[] ArmGroups = { 6 };
     void FixArm(Hand h, float side, Vector3 shoulderCam, Vector3 wrist, Vector3 fwd, Vector3 dor)
     {
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); FixArmBody(h, side, shoulderCam, wrist, fwd, dor); double dfx = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; MsFix += dfx; if (dfx > MsFixMax) MsFixMax = dfx;
     }
+    public static bool FixDbg; public static string FixLog = "";
     void FixArmBody(Hand h, float side, Vector3 shoulderCam, Vector3 wrist, Vector3 fwd, Vector3 dor)
     {
         AutoElbow(h, side, shoulderCam, wrist, fwd, dor);   // elbow tuck / wrist angle (OwnHandsBody.cs)
@@ -440,13 +538,13 @@ public partial class OwnHands : MonoBehaviour
         }
         if (h.fixCool > 0) { h.fixCool--; return; }
         // the elbow swing search is spread over frames (about 2.5 ms each): the whole search used to run inside one frame and cost 15-25 ms (a visible hitch); the hand keeps the best swing found so far meanwhile
-        if (!h.fixActive) { h.fixActive = true; h.fixIter = 0; h.fixR0 = h.roll; h.fixBestRoll = h.roll; h.fixBestN = h.nudge; h.fixBestSx = h.sx; h.fixBestD = cur; }
+        if (!h.fixActive) { if (TraceOn && side < 0f) TraceLog += "FIXL " + Time.time.ToString("F2") + " score " + ArmScore(h).ToString("F4") + " body " + (ArmBodyPen(h, wrist) * 1000f).ToString("F2") + " " + TraceMin(h) + " ;"; h.fixActive = true; h.fixIter = 0; h.fixR0 = h.roll; h.fixBestRoll = h.roll; h.fixBestN = h.nudge; h.fixBestSx = h.sx; h.fixBestD = cur; }
         long ts = System.Diagnostics.Stopwatch.GetTimestamp();
         while (h.fixIter < 96 && h.fixBestD > 0.0006f)
         {   // candidates in the old order: swing k = 0..15 (8 degrees each), both directions, three shoulder offsets
             int c = h.fixIter++; int k = c / 6, rem = c % 6; float sg = rem < 3 ? 1f : -1f; if (k == 0 && sg < 0f) continue;
             float sxc = (rem % 3) == 0 ? 0f : (rem % 3) == 1 ? 0.03f : 0.06f;
-            float r = h.fixR0 + sg * 8f * k; h.roll = r; h.sx = sxc; PlaceHand(h, side, shoulderCam, wrist, fwd, dor); float d = ArmScore(h) + ArmBodyPen(h, wrist) * 1000f;
+            float r = h.fixR0 + sg * 8f * k; h.roll = r; h.sx = sxc; PlaceHand(h, side, shoulderCam, wrist, fwd, dor); float d = ArmScore(h) + ArmBodyPen(h, wrist) * 1000f; if (FixDbg && side > 0f) FixLog += r + "/" + sxc + ":" + ArmScore(h).ToString("F2") + "+" + (ArmBodyPen(h, wrist) * 1000f).ToString("F2") + " ";
             if (d < h.fixBestD) { h.fixBestD = d; h.fixBestRoll = r; h.fixBestN = 0f; h.fixBestSx = sxc; }
             if ((System.Diagnostics.Stopwatch.GetTimestamp() - ts) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > 2.5) break;
         }
@@ -454,7 +552,7 @@ public partial class OwnHands : MonoBehaviour
         if (h.fixIter >= 96 || h.fixBestD <= 0.0006f) { h.fixActive = false; if (h.fixBestD > 0.0006f) h.fixCool = 90; }   // nothing better exists: do not search again every frame
     }
     WeaponAim aimCached;   // looked up once: this runs every frame until the holds are solved
-    public static Vector3 ChIn = new Vector3(-0.03f, 0.03f, 0f);   // where the hand stands off from the charging handle before sliding onto it (gun space, metres)
+    public static Vector3 ChIn = new Vector3(-0.035f, -0.012f, 0f);   /* from the left and slightly below (was from above-left, for the old hold over the scope) */   // where the hand stands off from the charging handle before sliding onto it (gun space, metres)
     static float Sm(float x, float a, float b) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
     bool aimAmountZero() { if (aimCached == null) aimCached = UnityEngine.Object.FindAnyObjectByType<WeaponAim>(); var w = aimCached; return w == null || w.AimAmount < 0.01f; }
 

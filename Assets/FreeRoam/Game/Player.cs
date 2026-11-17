@@ -1,0 +1,335 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// The player: third-person over-the-shoulder camera (V switches to first person with the SAR-21 viewmodel), human running speeds with stamina,
+// real jump height and fall injuries, guns from an inventory, and getting into any car (taking it from its driver if needed).
+public class Player : MonoBehaviour
+{
+    public static Player I;
+    public Human body;
+    [System.NonSerialized] public Arsenal arms;
+    public Vehicle car;
+    public CharacterController cc;
+    public Camera cam;
+    public WeaponAim fp;
+    public bool FirstPerson;
+    public int Money = 2500;
+    public float Stamina = 1f;
+    public static float Sens = 1f; public static bool InvertY;
+    public static float DbgThrottle = -1f, DbgSteer, DbgBrake; public static bool DbgFire; public static Vector3? DbgAim;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; DbgThrottle = -1f; DbgSteer = DbgBrake = 0f; DbgFire = false; DbgAim = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    float yaw, pitch = 10f, vy, camDist = 3.2f, lastMouse, kick, airPeak, enterT;
+    Vector3 moveVel;
+    float raisedAt; bool wasUp, triggerHeld;
+    bool aiming;
+    Vehicle entering;
+    public bool Paused;
+
+    public static Player Create(Transform parent, Vector3 pos)
+    {
+        var go = new GameObject("Player"); go.transform.SetParent(parent, false); go.transform.position = pos;
+        var p = go.AddComponent<Player>(); I = p;
+        p.cc = go.AddComponent<CharacterController>();
+        var look = new Human.Look { female = false, height = 1.76f, skin = new Color(0.82f, 0.64f, 0.48f), hair = new Color(0.05f, 0.04f, 0.035f), top = new Color(0.16f, 0.2f, 0.18f), bottom = new Color(0.14f, 0.15f, 0.2f), shoes = new Color(0.1f, 0.1f, 0.1f), player = true };
+        p.body = Human.Create(go.transform, pos, look, "PlayerBody");
+        p.body.transform.localPosition = Vector3.zero;
+        p.body.Health = 100f; p.body.Armor = 0f;
+        p.cc.height = p.body.H; p.cc.radius = 0.28f; p.cc.center = new Vector3(0, p.body.H / 2f, 0); p.cc.stepOffset = 0.35f; p.cc.slopeLimit = 50f; p.cc.skinWidth = 0.03f;
+        p.arms = new Arsenal(p.body);
+        p.arms.Give(Guns.Fists, 0); p.arms.Give(Guns.Glock, 17 * 4); p.arms.Give(Guns.SAR21, 30 * 4);
+        p.arms.Select(2);
+        p.cam = Camera.main;
+        if (p.cam == null) { p.cam = new GameObject("Main Camera").AddComponent<Camera>(); p.cam.tag = "MainCamera"; p.cam.gameObject.AddComponent<AudioListener>(); }
+        p.cam.transform.SetParent(null, true);
+        p.cam.nearClipPlane = 0.05f; p.cam.farClipPlane = 1800f; p.cam.fieldOfView = 60f;
+        // the first-person SAR-21 view (the hand-fitted viewmodel) is built once and switched on with V
+        p.fp = p.cam.gameObject.AddComponent<WeaponAim>(); p.fp.Init(p.cam);
+        p.SetFirstPerson(false);
+        p.yaw = go.transform.eulerAngles.y;
+        return p;
+    }
+
+    void OnApplicationFocus(bool f) { if (!f && Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
+
+    public void SetFirstPerson(bool on)
+    {
+        FirstPerson = on && car == null;
+        var av = cam.GetComponent<ArtistView>();
+        fp.enabled = FirstPerson; if (av) av.enabled = FirstPerson;
+        var holder = cam.transform.Find("Weapon"); if (holder) holder.gameObject.SetActive(FirstPerson);
+        body.SetVisible(!FirstPerson);
+        if (arms.model) arms.model.gameObject.SetActive(!FirstPerson);
+        if (!FirstPerson) cam.fieldOfView = 60f;
+    }
+
+    void Update()
+    {
+        var kb = Keyboard.current; var mouse = Mouse.current;
+        if (kb == null || mouse == null) return;
+        Effects.Tick();
+        if (Paused || Game.Over) return;
+        if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && Application.isFocused && !Hud.MenuOpen) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+        bool locked = Cursor.lockState == CursorLockMode.Locked;
+        Vector2 md = locked ? mouse.delta.ReadValue() * 0.08f * Sens : Vector2.zero;
+        if (FirstPerson && fp) md *= fp.SensScale;
+        if (md.sqrMagnitude > 0.0001f) lastMouse = Time.time;
+        yaw += md.x; pitch = Mathf.Clamp(pitch + (InvertY ? md.y : -md.y), -70f, 80f);
+
+        if (body.Dead) return;
+        if (body.Ragdolled) { cc.enabled = false; return; }
+        if (!cc.enabled && car == null)
+        {   // just got up from a knock-down: the controller follows the body
+            Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
+        }
+        if (kb.vKey.wasPressedThisFrame && car == null) SetFirstPerson(!FirstPerson);
+        if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { if (car != null) { ExitCar(); return; } else TryEnter(); }   // after leaving a car (perhaps tumbling out at speed) nothing else moves the body this frame
+        if (entering != null) { if (Time.time >= enterT) EnterCar(entering); return; }
+        if (car != null) { Drive(kb); return; }
+        OnFoot(kb, mouse);
+    }
+
+    void OnFoot(Keyboard kb, Mouse mouse)
+    {
+        float dt = Time.deltaTime;
+        Vector2 inp = new Vector2((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0), (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
+        if (inp.sqrMagnitude > 1f) inp.Normalize();
+        aiming = mouse.rightButton.isPressed && !FirstPerson && !arms.Cur.d.melee;
+        bool sprint = kb.leftShiftKey.isPressed && inp.y > 0.3f && !aiming && Stamina > 0.05f;
+        bool walk = kb.leftCtrlKey.isPressed || aiming;
+        // speeds: walk 1.4 m/s, jog 3.2 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
+        float target = walk ? 1.4f : sprint ? 6.5f : 3.2f;
+        Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 12f : inp.sqrMagnitude > 0.1f ? 1f / 25f : 1f / 8f));
+        Quaternion camYaw = Quaternion.Euler(0, yaw, 0);
+        Vector3 want = camYaw * new Vector3(inp.x, 0, inp.y) * target;
+        // people accelerate at about 3-5 m/s^2 and stop faster than they start
+        float acc = cc.isGrounded ? (want.sqrMagnitude > moveVel.sqrMagnitude ? 4.5f : 8f) : 0.8f;
+        moveVel = Vector3.MoveTowards(moveVel, want, acc * dt);
+        if (cc.isGrounded)
+        {
+            if (vy < -7f) { float dmg = (-vy - 7f) * (-vy - 7f) * 3.5f; body.Damage(dmg, null); if (body.Dead) { body.Ragdoll(Vector3.down * 50f, body.Center); return; } }   // a 2.5 m drop starts to hurt, ~10 m is usually fatal
+            vy = -1f;
+            // jump: a standing jump lifts the body's centre about 0.45 m: v = sqrt(2 g h) = 3.0 m/s
+            if (kb.spaceKey.wasPressedThisFrame) { vy = 3.0f; Stamina -= 0.05f; }
+        }
+        vy -= 9.81f * dt;
+        if (!cc.enabled) return;
+        cc.Move((moveVel + Vector3.up * vy) * dt);
+        // the body turns to where it goes; when aiming it faces the camera
+        Vector3 face = aiming || FirstPerson ? camYaw * Vector3.forward : moveVel;
+        face.y = 0f;
+        if (face.sqrMagnitude > 0.01f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(face), (aiming ? 900f : 540f) * dt);
+        body.Velocity = cc.velocity; body.Grounded = cc.isGrounded;
+
+        // weapons
+        if (!FirstPerson)
+        {
+            var digits = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key, kb.digit6Key, kb.digit7Key, kb.digit8Key, kb.digit9Key };
+            for (int i = 0; i < digits.Length && i < arms.slots.Count; i++) if (digits[i].wasPressedThisFrame) arms.Select(i);
+            float wheel = mouse.scroll.ReadValue().y;
+            if (wheel > 0.1f || kb.qKey.wasPressedThisFrame) arms.Select(arms.cur + 1); else if (wheel < -0.1f) arms.Select(arms.cur - 1);
+            if (kb.rKey.wasPressedThisFrame) arms.Reload();
+            arms.Tick();
+            body.Aiming = aiming;
+            Vector3 aimPt = AimPoint();
+            body.AimPoint = aimPt;
+            if (!mouse.leftButton.isPressed) triggerHeld = false;
+            if (DbgAim.HasValue) { aimPt = DbgAim.Value; body.AimPoint = aimPt; aiming = true; body.Aiming = true; Vector3 fl = aimPt - transform.position; fl.y = 0; if (fl.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(fl); }
+            // bringing the gun up from the carry takes ~0.2 s (handgun) to ~0.3 s (rifle); it can't fire before it's on target
+            bool wantUp = aiming || (mouse.leftButton.isPressed && !arms.Cur.d.melee && !sprint) || DbgFire;
+            if (wantUp && !wasUp) raisedAt = Time.time + (arms.Cur.d.handgun ? 0.2f : 0.3f);
+            wasUp = wantUp; if (wantUp) body.Aiming = true;
+            bool trig = (mouse.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked && !sprint) || DbgFire;
+            if (trig && (arms.Cur.d.melee || Time.time >= raisedAt) && (aiming || arms.Cur.d.melee || mouse.leftButton.isPressed || DbgFire))
+            {
+                if (!aiming && !arms.Cur.d.melee) { body.Aiming = true; }   // hip fire: the gun comes up as it fires
+                Vector3 muzzle = Muzzle();
+                Vector3 dir = (aimPt - muzzle).normalized;
+                // the shooter's own wobble: aimed fire ~4 mrad, hip fire ~30 mrad, worse on the move
+                float extra = (aiming ? 0.004f : 0.03f) + moveVel.magnitude * 0.006f;
+                bool held = triggerHeld && !DbgFire;
+                if (arms.Fire(muzzle, dir, held, extra)) kick += arms.Cur.d.kickDeg;
+                triggerHeld = true;
+                DbgFire = false;
+            }
+        }
+    }
+
+    public Vector3 Muzzle()
+    {
+        if (arms.model == null) return body.Center + transform.forward * 0.4f;
+        var spec = arms.Cur.d;
+        float len = spec.handgun ? 0.11f : 0.45f;
+        return arms.model.position + arms.model.forward * len;
+    }
+
+    Vector3 AimPoint()
+    {
+        var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        var hits = Physics.RaycastAll(ray, 1500f, ~0, QueryTriggerInteraction.Ignore);
+        float best = 1500f; Vector3 pt = ray.origin + ray.direction * 1500f;
+        foreach (var h in hits)
+        {
+            if (h.distance >= best || h.distance < 0.5f) continue;
+            var hm = h.collider.GetComponentInParent<Human>(); if (hm == body) continue;
+            if (h.collider.GetComponentInParent<Player>() == this) continue;
+            best = h.distance; pt = h.point;
+        }
+        return pt;
+    }
+
+    // ---------- cars ----------
+    void TryEnter()
+    {
+        Vehicle best = null; float bd = 3.5f;
+        foreach (var v in Vehicle.All)
+        {
+            if (v == null || v.Wrecked) continue;
+            float d = Vector3.Distance(transform.position, v.DoorPoint); if (d < bd) { bd = d; best = v; }
+            d = Vector3.Distance(transform.position, v.transform.position); if (d < bd - 0.5f) { bd = d + 0.5f; best = v; }
+        }
+        if (best == null) return;
+        if (best.rb.linearVelocity.magnitude > 4f) return;
+        if (best.driver != null)
+        {   // pull the driver out; they run, and it is a crime (carjacking)
+            var d = best.driver; best.driver = null;
+            var drv = d.GetComponent<Driver>(); if (drv) Destroy(drv);
+            d.transform.SetParent(Peds.Root, true); d.Seated = false;
+            Vector3 outward = best.transform.right * Mathf.Sign(best.transform.InverseTransformPoint(best.DoorPoint).x);   // away from the driver's door
+            d.transform.position = best.DoorPoint + outward * 0.8f; d.transform.rotation = Quaternion.LookRotation(outward);
+            Peds.Adopt(d, true, transform.position);
+            Crime.Report(Crime.Kind.Carjack, transform.position, body);
+            best.throttle = 0f; best.brake = 1f;
+            var ai = best.GetComponent<Driver>(); if (ai) Destroy(ai);
+        }
+        entering = best; enterT = Time.time + 0.9f;   // opening the door and getting in takes about a second
+        transform.position = best.DoorPoint; transform.rotation = Quaternion.LookRotation(best.transform.position - best.DoorPoint);
+        if (FirstPerson) SetFirstPerson(false);
+    }
+
+    public void EnterCar(Vehicle v)
+    {
+        entering = null; car = v; cc.enabled = false;
+        var ai = v.GetComponent<Driver>(); if (ai) Destroy(ai);
+        v.PlayerDriving = true; v.driver = null; v.handbrake = false;
+        transform.SetParent(v.transform, true);
+        transform.position = v.Seat(); transform.rotation = v.transform.rotation;
+        body.Seated = true; body.Aiming = false; body.Velocity = Vector3.zero;
+        if (arms.model) arms.model.gameObject.SetActive(false);
+        if (v.type == Vehicle.Type.Police) Crime.Report(Crime.Kind.Carjack, transform.position, body);
+    }
+
+    public void ExitCar()
+    {
+        if (car == null) return;
+        var v = car; float speed = v.rb.linearVelocity.magnitude;
+        v.PlayerDriving = false; v.throttle = 0f; v.steer = 0f; v.brake = speed < 3f ? 1f : 0f; v.handbrake = speed < 3f;
+        car = null;
+        transform.SetParent(Game.Root, true);
+        Vector3 door = v.DoorPoint; door.y = v.transform.position.y + 0.2f;
+        transform.position = door; transform.rotation = Quaternion.Euler(0, v.transform.eulerAngles.y, 0);
+        body.Seated = false; body.SteerL = body.SteerR = Vector3.zero;
+        if (arms.model) arms.model.gameObject.SetActive(true);
+        if (speed > 4f)
+        {   // bailing out at speed: you leave the car with its velocity and hit the road
+            body.Velocity = v.rb.linearVelocity;
+            float kmh = speed * 3.6f;
+            body.Damage(Mathf.Max(0f, kmh - 15f) * 1.2f, null);
+            body.Ragdoll(Vector3.zero, body.Center);
+            if (!body.Dead) StartCoroutine(GetUp(3f));
+            cc.enabled = false;
+            return;
+        }
+        cc.enabled = true;
+        yaw = v.transform.eulerAngles.y;
+    }
+    System.Collections.IEnumerator GetUp(float t) { yield return new WaitForSeconds(t); while (body.Ragdolled && !body.Dead && body.hips.GetComponent<Rigidbody>().linearVelocity.sqrMagnitude > 0.3f) yield return new WaitForSeconds(0.3f); body.Recover(); }
+
+    void Drive(Keyboard kb)
+    {
+        if (car.Wrecked && car.Burning) { ExitCar(); return; }
+        car.throttle = kb.wKey.isPressed ? 1f : 0f;
+        car.brake = kb.sKey.isPressed ? 1f : 0f;
+        car.steer = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
+        car.handbrake = kb.spaceKey.isPressed;
+        if (DbgThrottle >= 0f) { car.throttle = DbgThrottle; car.steer = DbgSteer; car.brake = DbgBrake; }
+        if (kb.hKey.wasPressedThisFrame) Synth.At(Synth.Horn(), car.transform.position, 1f, 1f, 8f, 400f);
+        if (car.type == Vehicle.Type.Police && kb.gKey.wasPressedThisFrame) { car.SirenOn = !car.SirenOn; car.Siren = car.SirenOn; }
+        body.SteerL = car.WheelPos(true); body.SteerR = car.WheelPos(false);
+        transform.position = car.Seat(); transform.rotation = car.transform.rotation;
+        body.Velocity = car.rb.linearVelocity;
+    }
+
+    // ---------- camera ----------
+    void LateUpdate()
+    {
+        if (cam == null) return;
+        float dt = Time.deltaTime;
+        kick = Mathf.MoveTowards(kick, 0f, dt * 12f);
+        if (kick > 0f) pitch -= kick * dt * 10f;
+        if (FirstPerson && car == null && !body.Ragdolled)
+        {
+            cam.transform.position = body.head.position + Vector3.up * 0.08f + transform.forward * 0.1f;
+            cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0);
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            return;
+        }
+        Vector3 pivot; float dist; Vector3 side = Vector3.zero;
+        Transform ignoreRoot = null;
+        if (car != null)
+        {
+            // behind the car, swinging back behind it when the mouse is left alone
+            if (Time.time - lastMouse > 1.5f && car.rb.linearVelocity.magnitude > 3f)
+            {
+                float carYaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(car.rb.linearVelocity.sqrMagnitude > 1f && Vector3.Dot(car.rb.linearVelocity, car.transform.forward) > 0f ? car.rb.linearVelocity : car.transform.forward, Vector3.up)).eulerAngles.y;
+                yaw = Mathf.LerpAngle(yaw, carYaw, dt * 2.5f); pitch = Mathf.Lerp(pitch, 10f, dt * 2f);
+            }
+            pivot = car.transform.position + Vector3.up * (car.S.H + 0.4f);
+            dist = car.S.L * 0.8f + 3f + car.rb.linearVelocity.magnitude * 0.04f;
+            ignoreRoot = car.transform;
+        }
+        else if (body.Ragdolled || body.Dead)
+        {
+            pivot = body.hips.position + Vector3.up * 0.6f; dist = 4f;
+        }
+        else
+        {
+            bool aim = aiming;
+            pivot = transform.position + Vector3.up * (body.H * 0.92f);
+            side = Quaternion.Euler(0, yaw, 0) * Vector3.right * (aim ? 0.55f : 0.35f);
+            dist = aim ? 1.3f : 3.0f;
+            ignoreRoot = transform;
+        }
+        camDist = Mathf.Lerp(camDist, dist, dt * 8f);
+        Quaternion rot = Quaternion.Euler(pitch, yaw, 0);
+        Vector3 basePt = pivot + side;
+        Vector3 wantPos = basePt - rot * Vector3.forward * camDist;
+        // keep the camera out of walls: cast a small sphere from the pivot
+        Vector3 d = wantPos - pivot; float len = d.magnitude;
+        float best = len;
+        foreach (var h in Physics.SphereCastAll(pivot, 0.2f, d / Mathf.Max(len, 0.001f), len, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL)), QueryTriggerInteraction.Ignore))
+        {
+            if (ignoreRoot && h.collider.transform.IsChildOf(ignoreRoot)) continue;
+            if (h.distance < best) best = Mathf.Max(0.2f, h.distance - 0.05f);
+        }
+        cam.transform.position = pivot + d.normalized * best;
+        cam.transform.rotation = rot;
+        float fovT = car != null ? 60f + Mathf.Clamp(car.rb.linearVelocity.magnitude - 15f, 0f, 30f) * 0.4f : aiming ? 50f : 60f;
+        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovT, dt * 4f);
+    }
+
+    // after Wasted/Busted
+    public void Respawn(Vector3 at)
+    {
+        if (car != null) { car.PlayerDriving = false; car.throttle = 0f; car.steer = 0f; car.brake = 1f; car.handbrake = true; car = null; transform.SetParent(Game.Root, true); }   // nobody is on the pedals any more
+        var old = body;
+        var look = new Human.Look { female = false, height = 1.76f, skin = new Color(0.82f, 0.64f, 0.48f), hair = new Color(0.05f, 0.04f, 0.035f), top = new Color(0.16f, 0.2f, 0.18f), bottom = new Color(0.14f, 0.15f, 0.2f), shoes = new Color(0.1f, 0.1f, 0.1f), player = true };
+        old.transform.SetParent(null, true); Destroy(old.gameObject, old.Dead ? 20f : 0f);   // a body that died stays a while where it fell; after an arrest there is no one left behind
+        transform.position = at; transform.rotation = Quaternion.identity;
+        body = Human.Create(transform, at, look, "PlayerBody"); body.transform.localPosition = Vector3.zero;
+        var keep = arms; arms = new Arsenal(body);
+        foreach (var s in keep.slots) { var n = arms.Give(s.d, 0); n.inMag = s.inMag; n.reserve = s.reserve; }
+        arms.Select(0);
+        cc.enabled = true; vy = 0; moveVel = Vector3.zero; Stamina = 1f;
+        SetFirstPerson(false);
+    }
+}
