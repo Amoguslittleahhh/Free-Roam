@@ -119,6 +119,7 @@ public class Arsenal
     void Punch()
     {
         // a punch: about 10-20 J delivered to the nearest person in front within arm's reach
+        owner.PunchAnim();
         var c = owner.Center; var fw = owner.transform.forward;
         foreach (var h in Object.FindObjectsByType<Human>())
         {

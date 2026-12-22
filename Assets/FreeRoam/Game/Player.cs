@@ -17,7 +17,9 @@ public class Player : MonoBehaviour
     public float Stamina = 1f;
     public static float Sens = 1f; public static bool InvertY;
     public static float DbgThrottle = -1f, DbgSteer, DbgBrake; public static bool DbgFire; public static Vector3? DbgAim;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; DbgThrottle = -1f; DbgSteer = DbgBrake = 0f; DbgFire = false; DbgAim = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    // test hook: x = right, y = forward input; z: 0 jog, 1 walk, 2 sprint, 3 aim (walk facing the camera)
+    public static Vector3? DbgMove;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; DbgThrottle = -1f; DbgSteer = DbgBrake = 0f; DbgFire = false; DbgAim = null; DbgMove = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     float yaw, pitch = 10f, vy, camDist = 3.2f, lastMouse, kick, airPeak, enterT;
     Vector3 moveVel;
     float raisedAt; bool wasUp, triggerHeld;
@@ -91,11 +93,14 @@ public class Player : MonoBehaviour
     void OnFoot(Keyboard kb, Mouse mouse)
     {
         float dt = Time.deltaTime;
+        if (body.Busy) { moveVel = Vector3.zero; body.Velocity = Vector3.zero; return; }   // getting up off the ground
         Vector2 inp = new Vector2((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0), (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
+        int dm = DbgMove.HasValue ? Mathf.RoundToInt(DbgMove.Value.z) : -1;
+        if (dm >= 0) inp = new Vector2(DbgMove.Value.x, DbgMove.Value.y);
         if (inp.sqrMagnitude > 1f) inp.Normalize();
-        aiming = mouse.rightButton.isPressed && !FirstPerson && !arms.Cur.d.melee;
-        bool sprint = kb.leftShiftKey.isPressed && inp.y > 0.3f && !aiming && Stamina > 0.05f;
-        bool walk = kb.leftCtrlKey.isPressed || aiming;
+        aiming = (mouse.rightButton.isPressed || dm == 3) && !FirstPerson && !arms.Cur.d.melee;
+        bool sprint = (kb.leftShiftKey.isPressed || dm == 2) && inp.y > 0.3f && !aiming && Stamina > 0.05f;
+        bool walk = kb.leftCtrlKey.isPressed || dm == 1 || aiming;
         // speeds: walk 1.4 m/s, jog 3.2 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
         float target = walk ? 1.4f : sprint ? 6.5f : 3.2f;
         Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 12f : inp.sqrMagnitude > 0.1f ? 1f / 25f : 1f / 8f));

@@ -17,7 +17,7 @@ public class Hud : MonoBehaviour
     GUIStyle big, mid, small, mono, shadow, center;
     Vector2 scroll;
 
-    public static Hud Create(Transform parent) { var go = new GameObject("Hud"); go.transform.SetParent(parent, false); I = go.AddComponent<Hud>(); I.BuildMap(); return I; }
+    public static Hud Create(Transform parent) { var go = new GameObject("Hud"); go.transform.SetParent(parent, false); I = go.AddComponent<Hud>(); I.BuildMap(); FpsCounter.Create(parent); return I; }
     public static void Toast(string s) { toast = s; toastT = Time.unscaledTime + 3.5f; }
     public static void HitMarker(bool head) { hitT = Time.unscaledTime + 0.18f; hitHead = head; }
 

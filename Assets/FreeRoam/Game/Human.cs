@@ -70,14 +70,55 @@ public class Human : MonoBehaviour
 
     // ---------- motion-captured body (Mixamo humanoid) ----------
     public Animator anim; bool mocap;
-    static RuntimeAnimatorController ctrl; static bool triedLoad;
+    static RuntimeAnimatorController ctrl, ctrlF; static bool triedLoad;
+    static Gait gaitM, gaitF; Gait gait;
+    public bool Busy => Time.time < busyUntil;   // getting up: nobody moves this body until the clip ends
+    float busyUntil, airT;
+
+    // The measured ground speed of each locomotion clip (written by MixamoSetup next to the controller), for a 1.75 m person.
+    // Rings of clips around the compass (walk forward / back / left / right, and the fastest one in each direction) give the speed
+    // range the animation covers in any direction; outside it the playback rate is scaled so the feet keep pace with the ground.
+    class Gait
+    {
+        public Vector2[] walk = new Vector2[4], top = new Vector2[4];
+        public static Gait Load(string res)
+        {
+            var ta = Resources.Load<TextAsset>(res); if (ta == null) return null;
+            var d = new Dictionary<string, Vector2>();
+            foreach (var line in ta.text.Split('\n'))
+            {
+                var f = line.Trim().Split(' '); if (f.Length < 3) continue;
+                d[f[0]] = new Vector2(float.Parse(f[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[2], System.Globalization.CultureInfo.InvariantCulture));
+            }
+            Vector2 V(string k) => d.TryGetValue(k, out var v) ? v : Vector2.zero;
+            return new Gait { walk = new[] { V("walk"), V("walkback"), V("walkL"), V("walkR") }, top = new[] { V("sprint"), V("runback"), V("runL"), V("runR") } };
+        }
+        // the ring's speed in direction d (unit): interpolate by angle between the two ring clips either side of it
+        public static float Speed(Vector2[] ring, Vector2 d)
+        {
+            float a = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg, best1 = 999f, best2 = 999f, s1 = 0f, s2 = 0f;
+            foreach (var v in ring)
+            {
+                if (v.sqrMagnitude < 1e-4f) continue;
+                float da = Mathf.DeltaAngle(a, Mathf.Atan2(v.x, v.y) * Mathf.Rad2Deg);
+                if (da >= 0 && da < best1) { best1 = da; s1 = v.magnitude; }
+                if (da < 0 && -da < best2) { best2 = -da; s2 = v.magnitude; }
+            }
+            if (s1 == 0f) return s2; if (s2 == 0f) return s1;
+            return Mathf.Lerp(s2, s1, best2 / Mathf.Max(best1 + best2, 1e-3f));
+        }
+    }
     static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = null; triedLoad = false; models.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; gaitM = gaitF = null; triedLoad = false; models.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     static GameObject Model(string n) { if (!models.TryGetValue(n, out var g)) models[n] = g = Resources.Load<GameObject>("People/" + n); return g; }
 
     bool BuildMocap(Look L)
     {
-        if (!triedLoad) { triedLoad = true; ctrl = Resources.Load<RuntimeAnimatorController>("People/People"); }
+        if (!triedLoad)
+        {
+            triedLoad = true; ctrl = Resources.Load<RuntimeAnimatorController>("People/People"); ctrlF = Resources.Load<RuntimeAnimatorController>("People/PeopleF");
+            gaitM = Gait.Load("People/People_gait"); gaitF = Gait.Load("People/PeopleF_gait");
+        }
         string name = L.cop ? "Swat" : L.player ? "Remy" : L.female ? "Jody" : "Lewis";
         var prefab = ctrl ? Model(name) : null;
         if (prefab == null) return false;
@@ -85,7 +126,8 @@ public class Human : MonoBehaviour
         Mass = 23f * H * H * (Female ? 0.93f : 1f);
         var m = Instantiate(prefab, transform, false); m.name = "body";
         anim = m.GetComponent<Animator>(); if (anim == null) anim = m.AddComponent<Animator>();
-        anim.runtimeAnimatorController = ctrl; anim.applyRootMotion = false; anim.cullingMode = L.player ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;   // off-screen people keep walking but are not posed
+        bool fem = L.female && ctrlF != null;
+        anim.runtimeAnimatorController = fem ? ctrlF : ctrl; gait = fem ? gaitF : gaitM; anim.applyRootMotion = false; anim.cullingMode = L.player ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;   // off-screen people keep walking but are not posed
         Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
         // scale the model to this stature (the head joint sits at about 0.87 of standing height)
         var headB = B(HumanBodyBones.Head);
@@ -325,13 +367,28 @@ public class Human : MonoBehaviour
         if (Dead || !Ragdolled) return;
         Vector3 p = hips.position; p.y += 1f;
         float y = Physics.Raycast(p, Vector3.down, out var hit, 5f, ~((1 << LAYER) | (1 << RAGDOLL)), QueryTriggerInteraction.Ignore) ? hit.point.y : transform.position.y;
-        Vector3 fw = Vector3.ProjectOnPlane(hips.forward, Vector3.up); if (fw.sqrMagnitude < 0.01f) fw = transform.forward;
+        // lying face up or face down decides how the body gets up; it stands facing away from where its head lay (feet first) when on its back,
+        // and towards where its head lay when on its front (it pushes up onto its knees)
+        bool faceUp = Vector3.Dot(Vector3.Cross(uaR.position - uaL.position, head.position - hips.position), Vector3.up) > 0f;   // the chest's front normal
+        Vector3 headDir = Vector3.ProjectOnPlane(head.position - hips.position, Vector3.up);
+        Vector3 fw = faceUp ? -headDir : headDir; if (fw.sqrMagnitude < 0.01f) fw = transform.forward;
         foreach (var rb in bodies) { rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None; }
         transform.SetPositionAndRotation(new Vector3(p.x, y, p.z), Quaternion.LookRotation(fw));
         foreach (var kv in restLocal) { kv.Key.localPosition = kv.Value; if (!mocap) kv.Key.localRotation = Quaternion.identity; }
         SetLayer(LAYER); Ragdolled = false; Velocity = Vector3.zero; enabled = true;
-        if (anim) { anim.enabled = true; anim.Rebind(); }
+        if (anim)
+        {
+            anim.enabled = true; anim.Rebind();
+            if (mocap)
+            {   // start where the actor begins to rise (the clips open with seconds of lying still); busy until standing
+                float from = faceUp ? 0.28f : 0.15f;
+                anim.speed = 1f; anim.Play(faceUp ? "GetUpBack" : "GetUpFront", 0, from); anim.Update(0f);
+                busyUntil = Time.time + anim.GetCurrentAnimatorStateInfo(0).length * (0.78f - from); Velocity = Vector3.zero;
+            }
+        }
     }
+
+    public void PunchAnim() { if (mocap && anim) anim.SetTrigger("Punch"); }
 
     // ---------- animation ----------
     void LateUpdate()
@@ -340,7 +397,32 @@ public class Human : MonoBehaviour
         if (mocap)
         {
             Vector3 hv = Velocity; hv.y = 0f;
-            anim.SetFloat("Speed", Seated ? 0f : hv.magnitude, 0.1f, Time.deltaTime);
+            float dtA = Time.deltaTime;
+            // body-frame velocity scaled to a 1.75 m person (the clips' reference); then match the clip speed to it
+            Vector3 lv = transform.InverseTransformDirection(hv);
+            Vector2 p = new Vector2(lv.x, lv.z) * (1.75f / H);
+            float m = p.magnitude, rate = 1f;
+            if (Seated || Busy || m < 0.08f) p = Vector2.zero;
+            else if (gait != null)
+            {
+                Vector2 d = p / m;
+                float w = Gait.Speed(gait.walk, d), top = Gait.Speed(gait.top, d);
+                // slower than the walk clip: the same walk with a slower cadence (down to 55 %), and below that a shorter stride (blend toward standing)
+                if (w > 0.1f && m < w) { rate = Mathf.Max(m / w, 0.55f); p = d * (m / rate); }
+                // a little faster than the walk: a brisker walk (people speed up their cadence before they break into a run;
+                // blending a walk with a run mixes two different strides and the feet slide)
+                else if (w > 0.1f && m < w * 1.25f) { rate = m / w; p = d * w; }
+                // faster than the fastest clip: quicker cadence
+                else if (top > 0.1f && m > top) { rate = Mathf.Min(m / top, 1.6f); p = d * top; }
+            }
+            // airborne: falling pose after a moment in the air (a step down a kerb is not a fall), landing when it ends
+            airT = Grounded || Seated ? (airT > 0.6f && !Seated ? -1f : 0f) : Mathf.Max(airT, 0f) + dtA;
+            if (airT < 0f) { anim.SetTrigger("Land"); airT = 0f; }
+            anim.SetBool("Falling", airT > 0.3f);
+            if (airT > 0.3f) rate = 1f;
+            anim.speed = rate;
+            anim.SetFloat("VelX", p.x, 0.06f, dtA); anim.SetFloat("VelZ", p.y, 0.06f, dtA);
+            anim.SetBool("Cower", !IsPlayer && Panic > 0.5f && m < 0.3f && !Seated);
             anim.SetBool("Seated", Seated);
             anim.SetInteger("Aim", Gun != null && Aiming ? (TwoHanded ? 1 : 2) : 0);
             var model = anim.transform;
@@ -358,6 +440,13 @@ public class Human : MonoBehaviour
                 Ik(thL, shnL, ftL, hips.position + fw * 0.74f * s2 - up * 0.32f * s2 - rt * 0.14f * s2, hips.position + fw * 0.6f + up * 0.6f);
             }
             if (Seated) { if (SteerL != Vector3.zero) { Ik(uaL, faL, hdL, SteerL, hdL.position - transform.right * 0.3f + Vector3.down * 0.3f); Ik(uaR, faR, hdR, SteerR, hdR.position + transform.right * 0.3f + Vector3.down * 0.3f); } return; }
+            if (HandsUp)
+            {   // hands raised: palms beside the head, elbows out and down
+                float s3 = H / 1.75f; Vector3 up = transform.up, rt = transform.right, fw2 = transform.forward;
+                Ik(uaL, faL, hdL, head.position + up * 0.22f * s3 - rt * 0.24f * s3 + fw2 * 0.04f, uaL.position - rt * 0.4f - up * 0.2f);
+                Ik(uaR, faR, hdR, head.position + up * 0.22f * s3 + rt * 0.24f * s3 + fw2 * 0.04f, uaR.position + rt * 0.4f - up * 0.2f);
+                return;
+            }
             if (Gun) HoldGun();
             return;
         }

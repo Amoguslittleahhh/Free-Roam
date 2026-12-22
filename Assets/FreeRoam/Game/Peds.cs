@@ -6,7 +6,7 @@ using UnityEngine;
 public class Ped : MonoBehaviour
 {
     public Human h;
-    City.Block b; float s; int dirSign = 1; float off, speed;
+    City.Block b; float s; int dirSign = 1; float off, speed, runSpeed = 5f;
     enum Mode { Walk, Wait, Cross, Free }
     Mode mode;
     Vector3 crossFrom, crossTo; City.Block crossBlock; float crossS, crossT, crossLen; int crossAxis;
@@ -17,6 +17,7 @@ public class Ped : MonoBehaviour
     {
         h = GetComponent<Human>(); b = blk; s = startS; off = offset;
         speed = Mathf.Clamp(1.34f + Random.Range(-0.25f, 0.2f) - (h.H < 1.55f ? 0.1f : 0f), 0.9f, 1.7f);
+        runSpeed = Random.Range(4.2f, 5.6f) * h.H / 1.75f;
         dirSign = Random.value < 0.5f ? 1 : -1; mode = Mode.Walk;
         Place(Pos(), Vector3.zero);
     }
@@ -45,11 +46,11 @@ public class Ped : MonoBehaviour
     {
         if (h == null) return;
         if (h.Dead) { enabled = false; return; }
-        if (h.Ragdolled) return;
+        if (h.Ragdolled || h.Busy) { if (h.Busy) h.Velocity = Vector3.zero; return; }
         float dt = Time.deltaTime;
         bool panic = Time.time < panicUntil;
         h.Panic = panic ? 1f : Mathf.MoveTowards(h.Panic, 0f, dt);
-        float v = panic ? Random.Range(4.5f, 5.5f) : speed;
+        float v = panic ? runSpeed : speed;   // each person runs at their own steady pace
         Vector3 prev = transform.position;
         switch (mode)
         {

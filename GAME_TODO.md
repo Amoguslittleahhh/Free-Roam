@@ -23,6 +23,17 @@ Original open-world city game in the style of a crime sandbox, built from code a
 
 - Visuals: photographed PBR materials (ambientCG CC0) for building facades (red/grey/tan brick with lit-window night emission, glass and office curtain walls), road, pavement, concrete and grass; roughness floored to real values. SSAO retuned (half resolution, low samples). Built by `TexPrep` (Tools/Free Roam/Prepare PBR materials).
 
+## Done 2026-11-18 (human animation)
+- Feet slid because clips played at the wrong speeds (old jog 2.0 m/s used at 3.2, old sprint 3.1 m/s used at 6.5 and it didn't even loop: 1.5 m pose jump, 46 cm head sway). Replaced the locomotion set with the best-scoring Mixamo clips (scored ~40 candidates on foot slip, drift, cadence, loop): Standard Walk (m) / Female Walk, Slow Run / Female Run, Fast Run, Two Cycle Sprint, Standing Walk/Run Back/Left/Right (matched set), plus fall, land, cross punch, get up (back/front), terrified.
+- `MixamoSetup.Build()` now measures each clip's real ground speed (planted foot) and builds a 2D directional blend per body type (`People.controller`, `PeopleF.controller`, gaits in `*_gait.txt`). `Human` feeds body-frame velocity scaled to height and scales playback rate so the feet keep pace; aiming plays strafe/back clips. Fall/land, punch layer, get-up after knock-downs (people can't move until standing), cower when panicked and still, hands-up IK.
+- Measured in play (`FootSlipProbe`, `Player.DbgMove` test hook): planted-foot slip walk ~3 %, jog ~7 %, sprint ~5 %, aim back ~7 %, strafe 5–10 % (was 37–52 % for jog/sprint).
+
+## Paused 2026-12-22: graphics + grips pass (nothing of this is in the game yet)
+- Third-person hands: `Human.HoldGun` puts the wrist joint on the grip and never fits the fingers. Offline fitter started in `Tools/grip_fit/` (see its README for the state and next steps).
+- Drivers: hands reach for a guessed point, and the seat points in `Vehicle.cs` sit inside the backrest in most cars; real wheel and seat positions are measured in `Tools/grip_fit/`.
+- Graphics faults seen: blue cast (ambient too saturated), `Road011A` has its own yellow lines baked in (use `Asphalt031`), white grass at night, flat single-colour guns, no clouds, procedural shopfronts.
+- Hitches: `FpsCounter.Bench` shows 50-304 ms spikes; one suspect is `Guns.Model` parsing the gun JSON on every weapon switch.
+
 ## To do next
 1. Visual quality, next steps: HDRI sky, wet-road reflections in rain, shopfront ground floors (still procedural), roof details, decals (oil stains, cracks, manholes), better street lamps and signals (models). GPU budget on the Arc 140T: ~19-26 ms now.
 2. Try Direct3D11 instead of Direct3D12 on Intel (often faster in the Editor); make a standalone build to measure real fps.
@@ -43,3 +54,4 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - `GripShots/fx.sh`: `recomp`, `startplay N` (starts unfocused), `ev '<C#>'`.
 - Debug hooks: `Player.DbgAim/DbgFire`, `Player.DbgThrottle/DbgSteer/DbgBrake`, `Player.I.EnterCar(v)`, `Vehicle.LastCrash`, `Vehicle.CrashLog` (with each car's last 3 s of path), `Vehicle.UseModels` (false = old procedural cars), `Driver.DbgVt/DbgGap`.
 - Rebuild people materials/animator: `MixamoSetup.Build()`.
+- FPS counter (experimental, top-left, `FpsCounter.cs`): now / session avg / 1% low (session and last 10 s) / worst frame / frame-time graph. F3 show/hide, Shift+F3 reset; `FpsCounter.I.Report()` from eval; hands-off run: `FpsCounter.Bench(15, 60)` then read `_work/fps/bench.txt` (no Editor calls while it measures). Frames over 0.5 s count as stalls, kept out of the stats.
