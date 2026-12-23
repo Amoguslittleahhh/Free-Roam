@@ -1,4 +1,4 @@
-# Free Roam — game to-do (updated 2026-11-17)
+# Free Roam — game to-do (updated 2026-12-23)
 
 Original open-world city game in the style of a crime sandbox, built from code at Play (`Assets/FreeRoam/FreeRoamBootstrap.cs` → `Assets/FreeRoam/Game/Game.cs`). Goal: as real-life accurate as possible (real physics, anatomy, measurements). Where something can't be made realistic by code, use downloaded models (Sketchfab, CC-BY only, credited in `CREDITS.md`).
 
@@ -52,6 +52,16 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - Measured (integrated Arc 140T, 2880 x 1565, windowless editor): standing 39 fps, worst frame 36 ms; driving 54 fps, two frames over 50 ms, both during test commands.
 - Interface pictures without a window: `Tools/ui_shots.sh` (`uion`, `uishot name '<C#>'`). In batch mode the title page is skipped.
 - Open: the shade tree's leaves are a solid lump up close (its scan); the gauge and menus are not tried with a gamepad; nothing is saved between sessions except the options.
+
+## In progress since 2026-12-23 (movement, gun handling, reloads)
+- Movement (`Game/HumanMove.cs`, `Player.Steer/Turn`): walk 1.6, jog 3.8, sprint 6.5 m/s; lean, stops, turning on the spot, feet on kerbs, run-up jump, landing dip, footsteps. Three clip sets per body: empty hands, long gun, raised pistol (Mixamo Pro Rifle and Pistol packs).
+- The raw rifle and pistol clips are NOT in the repository (they may not be republished). `Tools/anim_sources.txt` says which Mixamo file goes where; afterwards run `MixamoSetup.Controllers()`.
+- Guns (`Game/HumanGuns.cs`): the gun lies in the mocap hands, then blends to aim, reload, draw and put away. Per-gun reload drills with times: AK rocks the magazine and racks with the right hand, M16 and UMP use the bolt catch, Glock overhand slide rack, SAR-21 top lever, P90 magazine on top, AWM bolt, R870 shell by shell. `Game/Casings.cs`: spent cases and dropped magazines.
+- Hands: `Tools/grip_fit/fit6.py`, 88 holds.
+- `GunKit` now separates magazines, bolts and the pump cleanly (AK, UMP, P90 and SAR-21 magazines had parts of the gun in them, or the other way round).
+- Test films without a window: `Tools/film.sh` (`grips <Gun>`, `refilm <Gun> <rounds> <secs>`).
+- Halted by the user on 2026-12-23. The strict grip review FAILED twice (`Tools/grip_fit/REVIEW.md`); the round 2 faults are worked on, but round 3 has NOT been run. Next: run round 3 on the pictures in `_work/film/`, fix, repeat until approved (the user's rule: do not move on before that). Then first person, police with guns, frame rate.
+- The "MP5A5" model is really a UMP: rename it with its figures.
 
 ## To do next
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.

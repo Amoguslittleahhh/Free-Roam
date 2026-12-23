@@ -17,7 +17,7 @@ public static class Synth
     // every sound of the game, for the warm-up
     static readonly System.Func<AudioClip>[] all =
     {
-        Engine, Motor, Skid, City, () => Noise("rain", 4f, 0.25f, 3000f), Step, Click, Reload, Thud, Horn, Crash, Scream, Siren, Rotor, Explosion, Thunder, Wind,
+        Engine, Motor, Skid, City, () => Noise("rain", 4f, 0.25f, 3000f), Step, Click, Reload, MagOut, MagIn, Rack, Tinkle, Thud, Horn, Crash, Scream, Siren, Rotor, Explosion, Thunder, Wind,
         () => Gunshot("9mm"), () => Gunshot("556"), () => Gunshot("762"), () => Gunshot("12ga"), () => Gunshot("338"), () => Gunshot("57"),
     };
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -84,6 +84,11 @@ public static class Synth
     public static AudioClip Step() => Make("step", 0.12f, r => { float lp = 0f; return (i, t) => { lp += (Rn(r) - lp) * 0.25f; return lp * Mathf.Exp(-t * 45f); }; });
     public static AudioClip Click() => Make("click", 0.05f, r => (i, t) => Rn(r) * Mathf.Exp(-t * 200f) + Mathf.Sin(2 * Mathf.PI * 2400f * t) * Mathf.Exp(-t * 150f));
     public static AudioClip Reload() => Make("reload", 0.5f, r => (i, t) => { float a = t < 0.05f ? Mathf.Exp(-t * 120f) : t > 0.3f ? Mathf.Exp(-(t - 0.3f) * 90f) : 0f; return Rn(r) * a + Mathf.Sin(2 * Mathf.PI * 1800f * t) * a * 0.5f; });
+    // gun handling: a catch and a scrape, a hollow slide ending in a knock, steel drawn back and let go, a case on the pavement
+    public static AudioClip MagOut() => Make("magout", 0.22f, r => { float lp = 0f; return (i, t) => { lp += (Rn(r) - lp) * 0.35f; return (Rn(r) * 0.8f + Mathf.Sin(2 * Mathf.PI * 2100f * t)) * Mathf.Exp(-t * 260f) + lp * 0.5f * Mathf.Exp(-Mathf.Pow((t - 0.07f) / 0.04f, 2f)); }; });
+    public static AudioClip MagIn() => Make("magin", 0.26f, r => { float lp = 0f; return (i, t) => { lp += (Rn(r) - lp) * 0.3f; float k = t - 0.05f, a = k > 0f ? Mathf.Exp(-k * 95f) : 0f; return lp * 0.35f * Mathf.Clamp01(t * 30f) * (k < 0f ? 1f : 0f) + a * (Rn(r) * 0.7f + Mathf.Sin(2 * Mathf.PI * 320f * k) * 0.9f + Mathf.Sin(2 * Mathf.PI * 1650f * k) * 0.35f); }; });
+    public static AudioClip Rack() => Make("rack", 0.34f, r => { float lp = 0f; return (i, t) => { lp += (Rn(r) - lp) * 0.5f; float K(float at, float d) { float x = t - at; return x > 0f ? Mathf.Exp(-x * d) : 0f; } return lp * 0.45f * Mathf.Exp(-Mathf.Pow((t - 0.05f) / 0.035f, 2f)) + K(0.09f, 150f) * (Rn(r) * 0.6f + Mathf.Sin(2 * Mathf.PI * 1250f * t) * 0.5f) + K(0.19f, 110f) * (Rn(r) + Mathf.Sin(2 * Mathf.PI * 880f * t) * 0.8f + Mathf.Sin(2 * Mathf.PI * 2350f * t) * 0.4f); }; });
+    public static AudioClip Tinkle() => Make("tinkle", 0.30f, r => (i, t) => (Mathf.Sin(2 * Mathf.PI * 4650f * t) + 0.7f * Mathf.Sin(2 * Mathf.PI * 6900f * t) + 0.4f * Mathf.Sin(2 * Mathf.PI * 8800f * t)) * (Mathf.Exp(-t * 28f) + (t > 0.11f ? 0.5f * Mathf.Exp(-(t - 0.11f) * 34f) : 0f)));
     // car horn: two tones a major third apart (about 400 and 500 Hz), rich in harmonics
     public static AudioClip Horn() => Make("horn", 1f, r => (i, t) => { float s = 0f; for (int h = 1; h < 6; h++) s += (Mathf.Sin(2 * Mathf.PI * 410f * h * t) + Mathf.Sin(2 * Mathf.PI * 512f * h * t)) / h; return s; });
     // siren: a wail sweeping 650-1500 Hz over 4 s (loop)

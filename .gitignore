@@ -125,3 +125,10 @@ InitTestScene*.unity*
 /GripShots/fix/con.py
 _downloads/
 _work/
+
+# Mixamo gun-handling clips: stay on this PC (promised to the user; the raw files may not be republished). Copy them back with the list in Tools/anim_sources.txt
+/Assets/Resources/Anims/Rifle/
+/Assets/Resources/Anims/Pistol/
+/Assets/Resources/Anims/Rifle.meta
+/Assets/Resources/Anims/Pistol.meta
+/Assets/Resources/Anims/JumpRun.fbx*

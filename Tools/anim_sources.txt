@@ -1,0 +1,66 @@
+# Mixamo clips that stay out of GitHub (their raw files may not be republished). Download each from mixamo.com and save it under the name on the right.
+# Pack or clip / file -> Assets/Resources/Anims/...
+ProRifle/idle crouching aiming.fbx -> Rifle/CrouchAim.fbx
+ProRifle/walk crouching backward.fbx -> Rifle/CrouchB.fbx
+ProRifle/walk crouching backward left.fbx -> Rifle/CrouchBL.fbx
+ProRifle/walk crouching backward right.fbx -> Rifle/CrouchBR.fbx
+ProRifle/walk crouching forward.fbx -> Rifle/CrouchF.fbx
+ProRifle/walk crouching forward left.fbx -> Rifle/CrouchFL.fbx
+ProRifle/walk crouching forward right.fbx -> Rifle/CrouchFR.fbx
+ProRifle/idle crouching.fbx -> Rifle/CrouchIdle.fbx
+ProRifle/walk crouching left.fbx -> Rifle/CrouchL.fbx
+ProRifle/walk crouching right.fbx -> Rifle/CrouchR.fbx
+ProRifle/idle.fbx -> Rifle/Idle.fbx
+ProRifle/idle aiming.fbx -> Rifle/IdleAim.fbx
+ProRifle/jump down.fbx -> Rifle/JumpDown.fbx
+ProRifle/jump loop.fbx -> Rifle/JumpLoop.fbx
+ProRifle/jump up.fbx -> Rifle/JumpUp.fbx
+single/Rifle Pull Out.fbx -> Rifle/PullOut.fbx
+single/Rifle Put Away.fbx -> Rifle/PutAway.fbx
+single/Reloading.fbx -> Rifle/Reload.fbx
+ProRifle/run backward.fbx -> Rifle/RunB.fbx
+ProRifle/run backward left.fbx -> Rifle/RunBL.fbx
+ProRifle/run backward right.fbx -> Rifle/RunBR.fbx
+ProRifle/run forward.fbx -> Rifle/RunF.fbx
+ProRifle/run forward left.fbx -> Rifle/RunFL.fbx
+ProRifle/run forward right.fbx -> Rifle/RunFR.fbx
+ProRifle/run left.fbx -> Rifle/RunL.fbx
+ProRifle/run right.fbx -> Rifle/RunR.fbx
+ProRifle/sprint backward.fbx -> Rifle/SprintB.fbx
+ProRifle/sprint backward left.fbx -> Rifle/SprintBL.fbx
+ProRifle/sprint backward right.fbx -> Rifle/SprintBR.fbx
+ProRifle/sprint forward.fbx -> Rifle/SprintF.fbx
+ProRifle/sprint forward left.fbx -> Rifle/SprintFL.fbx
+ProRifle/sprint forward right.fbx -> Rifle/SprintFR.fbx
+ProRifle/sprint left.fbx -> Rifle/SprintL.fbx
+ProRifle/sprint right.fbx -> Rifle/SprintR.fbx
+ProRifle/turn 90 left.fbx -> Rifle/TurnL.fbx
+ProRifle/turn 90 right.fbx -> Rifle/TurnR.fbx
+ProRifle/walk backward.fbx -> Rifle/WalkB.fbx
+ProRifle/walk backward left.fbx -> Rifle/WalkBL.fbx
+ProRifle/walk backward right.fbx -> Rifle/WalkBR.fbx
+ProRifle/walk forward.fbx -> Rifle/WalkF.fbx
+ProRifle/walk forward left.fbx -> Rifle/WalkFL.fbx
+ProRifle/walk forward right.fbx -> Rifle/WalkFR.fbx
+ProRifle/walk left.fbx -> Rifle/WalkL.fbx
+ProRifle/walk right.fbx -> Rifle/WalkR.fbx
+single/Drawing Gun.fbx -> Pistol/Draw.fbx
+Pistol/pistol idle.fbx -> Pistol/Idle.fbx
+Pistol/pistol jump.fbx -> Pistol/JumpA.fbx
+Pistol/pistol jump (2).fbx -> Pistol/JumpB.fbx
+single/Reloading (1).fbx -> Pistol/Reload.fbx
+Pistol/pistol run arc.fbx -> Pistol/RunArcA.fbx
+Pistol/pistol run arc (2).fbx -> Pistol/RunArcB.fbx
+Pistol/pistol run backward.fbx -> Pistol/RunB.fbx
+Pistol/pistol run backward arc.fbx -> Pistol/RunBArcA.fbx
+Pistol/pistol run backward arc (2).fbx -> Pistol/RunBArcB.fbx
+Pistol/pistol run.fbx -> Pistol/RunF.fbx
+Pistol/pistol strafe.fbx -> Pistol/StrafeA.fbx
+Pistol/pistol strafe (2).fbx -> Pistol/StrafeB.fbx
+Pistol/pistol walk arc.fbx -> Pistol/WalkArcA.fbx
+Pistol/pistol walk arc (2).fbx -> Pistol/WalkArcB.fbx
+Pistol/pistol walk backward.fbx -> Pistol/WalkB.fbx
+Pistol/pistol walk backward arc.fbx -> Pistol/WalkBArcA.fbx
+Pistol/pistol walk backward arc (2).fbx -> Pistol/WalkBArcB.fbx
+Pistol/pistol walk.fbx -> Pistol/WalkF.fbx
+single/Unarmed Jump Running.fbx -> JumpRun.fbx

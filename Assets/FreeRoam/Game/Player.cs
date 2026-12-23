@@ -20,7 +20,7 @@ public class Player : MonoBehaviour
     // test hook: x = right, y = forward input; z: 0 jog, 1 walk, 2 sprint, 3 aim (walk facing the camera)
     public static Vector3? DbgMove;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; DbgThrottle = -1f; DbgSteer = DbgBrake = 0f; DbgFire = false; DbgAim = null; DbgMove = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
-    float yaw, pitch = 10f, vy, camDist = 3.2f, lastMouse, kick, airPeak, enterT;
+    float yaw, pitch = 10f, vy, camDist = 3.2f, lastMouse, airPeak, enterT, climb, aimCam, dipCam; Vector2 view, viewV; Vector3 follow; bool followed;
     Vector3 moveVel;
     float raisedAt; bool wasUp, triggerHeld;
     bool aiming; public bool Aiming => FirstPerson ? fp && fp.AimAmount > 0.5f : aiming;
@@ -114,29 +114,28 @@ public class Player : MonoBehaviour
         aiming = (mouse.rightButton.isPressed && !Hud.WheelOpen || dm == 3) && !FirstPerson && !arms.Cur.d.melee;
         bool sprint = (kb.leftShiftKey.isPressed || dm == 2) && inp.y > 0.3f && !aiming && Stamina > 0.05f;
         bool walk = kb.leftCtrlKey.isPressed || dm == 1 || aiming;
-        // speeds: walk 1.4 m/s, jog 3.2 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
-        float target = walk ? 1.4f : sprint ? 6.5f : 3.2f;
+        // speeds: walk 1.6 m/s, jog 3.8 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
+        float target = walk ? 1.6f : sprint ? 6.5f : 3.8f; if (inp.y < -0.3f && !walk && (aiming || FirstPerson)) target = 2.8f;   // nobody runs backwards at full speed
         Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 12f : inp.sqrMagnitude > 0.1f ? 1f / 25f : 1f / 8f));
         Quaternion camYaw = Quaternion.Euler(0, yaw, 0);
         Vector3 want = camYaw * new Vector3(inp.x, 0, inp.y) * target;
-        // people accelerate at about 3-5 m/s^2 and stop faster than they start
-        float acc = cc.isGrounded ? (want.sqrMagnitude > moveVel.sqrMagnitude ? 4.5f : 8f) : 0.8f;
-        moveVel = Vector3.MoveTowards(moveVel, want, acc * dt);
+        moveVel = Steer(moveVel, want, dt);
         if (cc.isGrounded)
         {
             if (vy < -7f) { float dmg = (-vy - 7f) * (-vy - 7f) * 3.5f; body.Damage(dmg, null); if (body.Dead) { body.Ragdoll(Vector3.down * 50f, body.Center); return; } }   // a 2.5 m drop starts to hurt, ~10 m is usually fatal
             vy = -1f;
-            // jump: a standing jump lifts the body's centre about 0.45 m: v = sqrt(2 g h) = 3.0 m/s
-            if (kb.spaceKey.wasPressedThisFrame) { vy = 3.0f; Stamina -= 0.05f; }
+            // jump: a standing jump lifts the body's centre about 0.45 m: v = sqrt(2 g h) = 3.0 m/s; a running one a little more. Pressed just before landing it still counts.
+            if (kb.spaceKey.wasPressedThisFrame) jumpAsked = Time.time;
+            if (Time.time - jumpAsked < 0.12f && Time.time - jumpedAt > 0.35f) { jumpAsked = -9f; jumpedAt = Time.time; vy = 3.0f + Mathf.Min(moveVel.magnitude, 6.5f) * 0.06f; Stamina = Mathf.Max(0f, Stamina - 0.05f); body.Jump(); }
         }
+        else if (kb.spaceKey.wasPressedThisFrame) jumpAsked = Time.time;
         vy -= 9.81f * dt;
         if (!cc.enabled) return;
         cc.Move((moveVel + Vector3.up * vy) * dt);
-        // the body turns to where it goes; when aiming it faces the camera
-        Vector3 face = aiming || FirstPerson ? camYaw * Vector3.forward : moveVel;
-        face.y = 0f;
-        if (face.sqrMagnitude > 0.01f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(face), (aiming ? 900f : 540f) * dt);
-        body.Velocity = cc.velocity; body.Grounded = cc.isGrounded;
+        Turn(camYaw, sprint, dt);
+        body.Velocity = cc.velocity; body.Grounded = cc.isGrounded || Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, 0.32f, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2)), QueryTriggerInteraction.Ignore) && vy < 0.5f;   // walking off a kerb is not a fall
+        if (moveVel.sqrMagnitude > 0.5f && body.Velocity.sqrMagnitude < 0.04f) moveVel = Vector3.MoveTowards(moveVel, Vector3.zero, 20f * dt);   // against a wall: nothing is saved up to shoot off with
+        body.LookAt = body.Aiming ? null : cam.transform.position + cam.transform.forward * 30f;
 
         // weapons
         PickGun(kb, mouse);
@@ -152,10 +151,11 @@ public class Player : MonoBehaviour
             if (DbgAim.HasValue) { aimPt = DbgAim.Value; body.AimPoint = aimPt; aiming = true; body.Aiming = true; Vector3 fl = aimPt - transform.position; fl.y = 0; if (fl.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(fl); }
             // bringing the gun up from the carry takes ~0.2 s (handgun) to ~0.3 s (rifle); it can't fire before it's on target
             bool wantUp = aiming || (mouse.leftButton.isPressed && !arms.Cur.d.melee && !sprint) || DbgFire;
-            if (wantUp && !wasUp) raisedAt = Time.time + (arms.Cur.d.handgun ? 0.2f : 0.3f);
+            if (wantUp && !wasUp) raisedAt = Time.time + (arms.Cur.d.handgun ? 0.17f : 0.23f);
+            if (wantUp && mouse.leftButton.isPressed) holdUp = Time.time + 0.7f; if (Time.time < holdUp && !sprint && !arms.Cur.d.melee) wantUp = true;   /* after a shot from the hip the gun stays up a moment */
             wasUp = wantUp; if (wantUp) body.Aiming = true;
             bool trig = (mouse.leftButton.isPressed && !Hud.WheelOpen && Cursor.lockState == CursorLockMode.Locked && !sprint) || DbgFire;
-            if (trig && (arms.Cur.d.melee || Time.time >= raisedAt) && (aiming || arms.Cur.d.melee || mouse.leftButton.isPressed || DbgFire))
+            if (trig && (arms.Cur.d.melee || Time.time >= raisedAt && (body.AimWeight > 0.85f || DbgFire)) && (aiming || arms.Cur.d.melee || mouse.leftButton.isPressed || DbgFire))
             {
                 if (!aiming && !arms.Cur.d.melee) { body.Aiming = true; }   // hip fire: the gun comes up as it fires
                 Vector3 muzzle = Muzzle();
@@ -163,11 +163,40 @@ public class Player : MonoBehaviour
                 // the shooter's own wobble: aimed fire ~4 mrad, hip fire ~30 mrad, worse on the move
                 float extra = (aiming ? 0.004f : 0.03f) + moveVel.magnitude * 0.006f;
                 bool held = triggerHeld && !DbgFire;
-                if (arms.Fire(muzzle, dir, held, extra)) kick += arms.Cur.d.kickDeg;
+                if (arms.Fire(muzzle, dir, held, extra)) Punched(arms.Cur.d);
                 triggerHeld = true;
                 DbgFire = false;
             }
         }
+    }
+
+    // a shot is felt in the view: a jolt that swings back, and a climb that does not
+    public void Punched(GunDef d) { float k = d.kickDeg; viewV += new Vector2(k * (d.handgun ? 15f : 21f), Random.Range(-1f, 1f) * Mathf.Sqrt(k) * 9f); climb += k * (d.auto || d.burst ? 0.30f : 0.22f); }
+    float holdUp = -9f, jumpAsked = -9f, jumpedAt = -9f, turnTo; bool turning;
+    // Running on two legs: quick off the mark, slower to gather the last metres per second, and the direction swings round (the faster, the wider) instead of the body sliding sideways; a turn on the heel brakes first.
+    Vector3 Steer(Vector3 v, Vector3 want, float dt)
+    {
+        if (!cc.isGrounded) return Vector3.MoveTowards(v, want, 1.2f * dt);
+        float a = v.magnitude, b = want.magnitude; if (b < 0.05f) return Vector3.MoveTowards(v, Vector3.zero, (a > 4.5f ? 9f : 13f) * dt);
+        if (a < 0.4f || aiming || FirstPerson) return Vector3.MoveTowards(v, want, (a < 2.5f ? 13f : 9f) * dt);
+        float ang = Vector3.Angle(v, want); if (ang > 125f) return Vector3.MoveTowards(v, want, 15f * dt);
+        Vector3 dir = Vector3.RotateTowards(v / a, want / b, Mathf.Lerp(9f, 4.2f, Mathf.InverseLerp(1.5f, 6.5f, a)) * dt, 0f); float hold = Mathf.Lerp(1f, 0.72f, Mathf.InverseLerp(20f, 110f, ang));   // a tight turn costs speed
+        return dir * Mathf.MoveTowards(a, b * hold, (a > b * hold ? 9f : a < 2.8f ? 11f : 5f) * dt);
+    }
+    // The body faces where it goes; with the gun up it faces the camera. Standing still it only follows with the shoulders until that gets uncomfortable, then the feet step round.
+    void Turn(Quaternion camYaw, bool sprint, float dt)
+    {
+        bool front = aiming || body.Aiming || FirstPerson; float now = transform.eulerAngles.y; Vector3 flat = moveVel; flat.y = 0f;
+        if (front && !FirstPerson && flat.magnitude < 0.3f)
+        {
+            float off = Mathf.DeltaAngle(now, yaw);
+            if (!turning && Mathf.Abs(off) > 48f) { turning = true; if (body.anim) body.anim.SetTrigger(off < 0f ? "TurnL" : "TurnR"); }
+            if (turning) { now = Mathf.MoveTowardsAngle(now, yaw, Mathf.Clamp(Mathf.Abs(off) * 5f, 60f, 330f) * dt); if (Mathf.Abs(off) < 4f) turning = false; }
+            transform.rotation = Quaternion.Euler(0f, now, 0f); return;
+        }
+        turning = false; if (!front && flat.magnitude < 0.25f) return;
+        Quaternion to = front ? camYaw : Quaternion.LookRotation(flat); float gap = Quaternion.Angle(transform.rotation, to);
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, to, Mathf.Clamp(gap * (front ? 14f : 9f), 40f, front ? 900f : 620f) * dt);   // eases into the new direction
     }
 
     // Q: tap for the next gun, hold for the wheel. The number keys and the scroll wheel choose directly.
@@ -297,16 +326,17 @@ public class Player : MonoBehaviour
         if (cam == null) return;
         if (Hud.TitleCamera(cam)) return;
         float dt = Time.deltaTime; if (dt <= 0f) return;   // paused: nothing has moved
-        kick = Mathf.MoveTowards(kick, 0f, dt * 12f);
-        if (kick > 0f) pitch -= kick * dt * 10f;
+        // the view's own recoil spring: up fast, back slowly; part of the climb stays and is the shooter's to hold down
+        for (int n = Mathf.Max(1, Mathf.CeilToInt(dt / 0.008f)), i = 0; i < n; i++) { float h = dt / n; viewV += (-260f * view - 24f * viewV) * h; view += viewV * h; }
+        if (climb > 0.001f) { float c = climb * (1f - Mathf.Exp(-22f * dt)); climb -= c; pitch = Mathf.Clamp(pitch - c, -70f, 80f); }
         if (FirstPerson && car == null && !body.Ragdolled)
         {
             cam.transform.position = body.head.position + Vector3.up * 0.08f + transform.forward * 0.1f;
-            cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0);
+            cam.transform.rotation = Quaternion.Euler(pitch - view.x, yaw + view.y, 0);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             return;
         }
-        Vector3 pivot; float dist; Vector3 side = Vector3.zero;
+        Vector3 pivot; float dist; Vector3 side = Vector3.zero; aimCam = Mathf.MoveTowards(aimCam, aiming && car == null ? 1f : 0f, dt / 0.22f); if (car != null) followed = false;
         Transform ignoreRoot = null;
         if (car != null)
         {
@@ -326,14 +356,17 @@ public class Player : MonoBehaviour
         }
         else
         {
-            bool aim = aiming;
-            pivot = transform.position + Vector3.up * (body.H * 0.92f);
-            side = Quaternion.Euler(0, yaw, 0) * Vector3.right * (aim ? 0.55f : 0.35f);
-            dist = aim ? 1.3f : 3.0f;
-            ignoreRoot = transform;
+            // the camera is carried by a light spring: steps, kerbs and sudden starts do not reach the picture; aiming slides it over the shoulder
+            Vector3 at = transform.position; if (!followed || (at - follow).sqrMagnitude > 9f) follow = at; followed = true;
+            float kx = 1f - Mathf.Exp(-Mathf.Lerp(13f, 26f, aimCam) * dt), ky = 1f - Mathf.Exp(-9f * dt); follow = new Vector3(Mathf.Lerp(follow.x, at.x, kx), Mathf.Lerp(follow.y, at.y, ky), Mathf.Lerp(follow.z, at.z, kx));
+            dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); float run = Mathf.InverseLerp(4.5f, 6.5f, body.Velocity.magnitude), bob = Mathf.Sin(Time.time * 11f) * 0.012f * run, a = Mathf.SmoothStep(0f, 1f, aimCam);
+            pivot = follow + Vector3.up * (body.H * 0.92f - dipCam * 0.16f + bob);
+            side = Quaternion.Euler(0, yaw, 0) * Vector3.right * Mathf.Lerp(0.38f, 0.52f, a);
+            dist = Mathf.Lerp(2.9f + 0.35f * run, 1.35f, a);
+            ignoreRoot = transform; camDist = dist;
         }
         camDist = Mathf.Lerp(camDist, dist, dt * 8f);
-        Quaternion rot = Quaternion.Euler(pitch, yaw, 0);
+        Quaternion rot = Quaternion.Euler(pitch - view.x, yaw + view.y, view.y * 0.6f);
         Vector3 basePt = pivot + side;
         Vector3 wantPos = basePt - rot * Vector3.forward * camDist;
         // keep the camera out of walls: cast a small sphere from the pivot
@@ -348,8 +381,8 @@ public class Player : MonoBehaviour
         }
         cam.transform.position = pivot + d.normalized * best;
         cam.transform.rotation = rot;
-        float fovT = car != null ? GameSettings.Fov + Mathf.Clamp(car.rb.linearVelocity.magnitude - 15f, 0f, 30f) * 0.4f : aiming ? GameSettings.Fov * 0.83f : GameSettings.Fov;
-        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovT, dt * 4f);
+        float fovT = car != null ? GameSettings.Fov + Mathf.Clamp(car.rb.linearVelocity.magnitude - 15f, 0f, 30f) * 0.4f : Mathf.Lerp(GameSettings.Fov + 5f * Mathf.InverseLerp(4.5f, 6.5f, body.Velocity.magnitude), GameSettings.Fov * 0.80f, Mathf.SmoothStep(0f, 1f, aimCam));
+        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovT, 1f - Mathf.Exp(-(car != null ? 4f : 12f) * dt));
     }
 
     // after Wasted/Busted

@@ -55,9 +55,11 @@ public class Arsenal
     public void Select(int i)
     {
         if (slots.Count == 0) return;
+        if (reloadEnd > 0f) owner.EndReload(false);
+        var old = model; bool oldLong = owner.TwoHanded, inHands = old && owner.Gun == old && Time.time > 1f && old.gameObject.activeInHierarchy && !owner.Seated;   // put away in view, or simply gone (in a car, in first person, dropped)
         cur = (i % slots.Count + slots.Count) % slots.Count; reloadEnd = 0f; owner.ReloadT = -1f; owner.GunMag = null;
-        if (model) Object.Destroy(model.gameObject);
-        owner.Gun = null;
+        if (old && !inHands) Object.Destroy(old.gameObject);
+        owner.Gun = null; model = null;
         var d = Cur.d;
         if (!d.melee)
         {
@@ -66,24 +68,28 @@ public class Arsenal
             if (info != null) { owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
             owner.GunMag = model.Find("mag"); if (owner.GunMag) { owner.GunMagRest = owner.GunMag.localPosition; var mf = owner.GunMag.GetComponentInChildren<MeshFilter>(); owner.GunMagMid = owner.GunMagRest + (mf ? mf.sharedMesh.bounds.center : Vector3.zero); }
         }
+        float up = inHands || Time.time > 1f ? (d.melee ? 0f : d.handgun ? 0.34f : 0.52f) : 0f; owner.TakeUp(inHands ? old : null, oldLong, up);
+        nextShot = Mathf.Max(nextShot, Time.time + up + (inHands ? oldLong ? 0.34f : 0.24f : 0f));
     }
     public void Reload()
     {
         var s = Cur; if (s == null || s.d.melee || Reloading || s.reserve <= 0 || s.inMag >= s.d.mag) return;
-        reloadEnd = Time.time + s.d.reload;
-        Synth.At(Synth.Reload(), owner.transform.position, 0.6f);
+        bool first = !chain; if (first) emptyStart = s.inMag == 0; reloadLen = Human.ReloadTime(s.d, s.inMag == 0, first);
+        reloadEnd = Time.time + reloadLen; owner.BeginReload(s.inMag == 0, first, reloadLen);
     }
+    bool chain, emptyStart; float reloadLen = 1f;
     public void Tick()
     {
         var s = Cur; if (s == null) return;
         if (!s.d.melee && !owner.Gun && !owner.Dead && !owner.Ragdolled) Select(cur);   // knocked down, the gun fell out of the hands (shots used to come from where it lay): pick it up again
-        owner.ReloadT = Reloading ? Mathf.Clamp01(1f - (reloadEnd - Time.time) / Mathf.Max(s.d.reload, 0.1f)) : -1f;
+        owner.SpareRounds = s.reserve; owner.ReloadT = Reloading ? Mathf.Clamp01(1f - (reloadEnd - Time.time) / Mathf.Max(reloadLen, 0.1f)) : -1f;
         if (reloadEnd > 0f && Time.time >= reloadEnd)
         {
             reloadEnd = 0f;
             int n = s.d.tube ? 1 : Mathf.Min(s.d.mag - s.inMag, s.reserve);   // a tube magazine is loaded one shell at a time
             s.inMag += n; s.reserve -= n;
-            if (s.d.tube && s.inMag < s.d.mag && s.reserve > 0) Reload();
+            if (s.d.tube && s.inMag < s.d.mag && s.reserve > 0) { chain = true; Reload(); chain = false; owner.ReloadT = 0f; }
+            else { bool rack = s.d.tube && emptyStart; owner.EndReload(rack); if (rack) nextShot = Mathf.Max(nextShot, Time.time + 0.6f); }   // the first shell still has to be pumped into the chamber
         }
     }
 
@@ -94,7 +100,7 @@ public class Arsenal
         var d = s.d;
         if (Time.time < nextShot) return false;
         if (d.melee) { if (held) return false; nextShot = Time.time + 60f / d.rpm; Punch(); return true; }
-        if (d.tube && Reloading && s.inMag > 0) reloadEnd = 0f;   // a shotgun can be fired between shells
+        if (d.tube && Reloading && s.inMag > 0) { reloadEnd = 0f; owner.EndReload(false); }   // a shotgun can be fired between shells
         if (Reloading) return false;
         if (held && !d.auto && !(d.burst && burstLeft > 0)) return false;
         if (s.inMag <= 0) { nextShot = Time.time + 0.25f; Synth.At(Synth.Click(), muzzle, 0.5f); Reload(); return false; }
@@ -112,6 +118,7 @@ public class Arsenal
             Projectiles.Fire(muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer);
         }
         if (owner.IsPlayer) Stats.Shot();
+        owner.Kick(d, s.inMag == 0);
         Effects.Muzzle(muzzle, dir, d.handgun ? 0.6f : 1f);
         Synth.At(Synth.Gunshot(d.cal), muzzle, d.cal == "9mm" ? 0.8f : 1f, Random.Range(0.95f, 1.05f), 6f, 1500f);
         Crime.Gunshot(muzzle, owner);

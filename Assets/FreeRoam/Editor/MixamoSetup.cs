@@ -30,6 +30,12 @@ public class MixamoImport : AssetPostprocessor
         bool once = System.Array.IndexOf(MixamoSetup.OneShot, file) >= 0;
         foreach (var c in clips)
         {
+            if (assetPath.Contains("/Anims/Rifle/") || assetPath.Contains("/Anims/Pistol/") || file == "JumpRun")
+            {   // the gun packs travel over the ground: their travel is taken out as root motion (the game moves the body itself)
+                bool loop = System.Text.RegularExpressions.Regex.IsMatch(file, "^(Idle|IdleAim|CrouchIdle|CrouchAim|JumpLoop|(Walk|Run|Sprint|Crouch|Strafe)([FBLRA]|FL|FR|BL|BR))$"), turn = file.StartsWith("Turn");
+                c.loopTime = loop; c.loopPose = loop; c.lockRootRotation = !turn; c.keepOriginalOrientation = true; c.lockRootHeightY = !file.StartsWith("Jump"); c.keepOriginalPositionY = true; c.lockRootPositionXZ = false; c.keepOriginalPositionXZ = true;
+                continue;
+            }
             c.loopTime = !once; c.loopPose = !once;
             c.lockRootRotation = true; c.keepOriginalOrientation = true;
             c.lockRootHeightY = true; c.keepOriginalPositionY = true;
@@ -75,42 +81,56 @@ public static class MixamoSetup
     // points are each clip's measured speed, so a body moving at a given velocity plays the clip whose feet move at that velocity;
     // Human also scales the playback rate to the exact speed. Falling, landing, getting up and cowering are states around it;
     // an upper-body layer aims guns and an action layer throws punches.
+    // only the two animator controllers and their measured speeds
+    public static string Controllers() { var r = BuildCtrl(Ctrl, "WalkM", "RunM") + BuildCtrl(CtrlF, "WalkF", "RunF"); AssetDatabase.SaveAssets(); return r; }
     static string BuildCtrl(string path, string walk, string run)
     {
         AssetDatabase.DeleteAsset(path);
         var ac = AnimatorController.CreateAnimatorControllerAtPath(path);
         foreach (var p in new[] { "VelX", "VelZ" }) ac.AddParameter(p, AnimatorControllerParameterType.Float);
         ac.AddParameter("Aim", AnimatorControllerParameterType.Int);     // 0 none, 1 rifle, 2 pistol
+        ac.AddParameter("Set", AnimatorControllerParameterType.Int);     // which clips the legs use: 0 empty hands, 1 long gun, 2 raised pistol
         foreach (var p in new[] { "Seated", "Falling", "Cower" }) ac.AddParameter(p, AnimatorControllerParameterType.Bool);
-        foreach (var p in new[] { "Land", "Punch" }) ac.AddParameter(p, AnimatorControllerParameterType.Trigger);
-        var sm = ac.layers[0].stateMachine;
-        var loco = ac.CreateBlendTreeInController("Locomotion", out var tree, 0);
-        tree.blendType = BlendTreeType.FreeformDirectional2D; tree.blendParameter = "VelX"; tree.blendParameterY = "VelZ";
-        var gait = new System.Text.StringBuilder();
-        tree.AddChild(Clip("Idle"), Vector2.zero);
-        foreach (var (key, cn) in new[] { ("walk", walk), ("walkback", "WalkBack"), ("walkL", "StrafeWalkL"), ("walkR", "StrafeWalkR"), ("run", run), ("runback", "RunBack"), ("runL", "StrafeRunL"), ("runR", "StrafeRunR"), ("fastrun", "FastRun"), ("sprint", "Sprint") })
+        foreach (var p in new[] { "Land", "Punch", "Jump", "TurnL", "TurnR" }) ac.AddParameter(p, AnimatorControllerParameterType.Trigger);
+        var sm = ac.layers[0].stateMachine; var gait = new System.Text.StringBuilder();
+        AnimatorState Loco(string name, int set, string idle, params (string ring, string clip)[] clips)
         {
-            var c = Clip(cn); var v = Measure(c);
-            tree.AddChild(c, v);
-            gait.AppendLine(key + " " + v.x.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " " + v.y.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+            var st = ac.CreateBlendTreeInController(name, out var tree, 0); st.iKOnFeet = true;
+            tree.blendType = BlendTreeType.FreeformDirectional2D; tree.blendParameter = "VelX"; tree.blendParameterY = "VelZ"; tree.AddChild(Clip(idle), Vector2.zero);
+            foreach (var (ring, cn) in clips)
+            {
+                var c = Clip(cn); var v = Measure(c); var root = new Vector2(c.averageSpeed.x, c.averageSpeed.z) * 1.06f;   // a sprinter's feet hardly rest: there the clip's own travel is the better measure
+                if (root.magnitude > 0.3f && (v - root).magnitude > 0.12f * root.magnitude) v = root;
+                tree.AddChild(c, v); gait.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1} {2:F3} {3:F3}", set, ring, v.x, v.y));
+            }
+            return st;
         }
-        loco.iKOnFeet = true;
-        sm.defaultState = loco;
+        (string, string)[] Ring(string ring, string clip) => new[] { "F", "B", "L", "R", "FL", "FR", "BL", "BR" }.Select(d => (ring, "Rifle/" + clip + d)).ToArray();
+        var loco = Loco("Locomotion", 0, "Idle", ("walk", walk), ("walk", "WalkBack"), ("walk", "StrafeWalkL"), ("walk", "StrafeWalkR"), ("run", run), ("run", "RunBack"), ("run", "StrafeRunL"), ("run", "StrafeRunR"), ("mid", "FastRun"), ("top", "Sprint"), ("top", "RunBack"), ("top", "StrafeRunL"), ("top", "StrafeRunR"));
+        var rifleL = Loco("LocoRifle", 1, "Rifle/Idle", Ring("walk", "Walk").Concat(Ring("run", "Run")).Concat(Ring("top", "Sprint")).ToArray());
+        var pistolL = Loco("LocoPistol", 2, "Pistol/Idle", ("walk", "Pistol/WalkF"), ("walk", "Pistol/WalkB"), ("walk", "Pistol/StrafeA"), ("walk", "Pistol/StrafeB"), ("run", "Pistol/RunF"), ("run", "Pistol/RunB"), ("run", "Rifle/RunL"), ("run", "Rifle/RunR"), ("top", "Pistol/RunF"), ("top", "Pistol/RunB"), ("top", "Rifle/RunL"), ("top", "Rifle/RunR"));
+        sm.defaultState = loco; var locos = new[] { loco, rifleL, pistolL };
         AnimatorState S(string name, string clip, bool ik = true) { var st = sm.AddState(name); st.motion = Clip(clip); st.iKOnFeet = ik; return st; }
+        AnimatorStateTransition T(AnimatorState from, AnimatorState to, float secs, string cond = null, AnimatorConditionMode mode = AnimatorConditionMode.If, float v = 0f) { var x = from.AddTransition(to); x.hasFixedDuration = true; x.duration = secs; x.hasExitTime = false; if (cond != null) x.AddCondition(mode, v, cond); return x; }
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != j) T(locos[i], locos[j], 0.20f, "Set", AnimatorConditionMode.Equals, j);
         var drive = S("Drive", "Drive", false);
         var fall = S("Fall", "FallIdle", false); var land = S("Land", "Land");
         var upB = S("GetUpBack", "GetUpBack"); var upF = S("GetUpFront", "GetUpFront");
         var cower = S("Cower", "Terrified");
         var t = sm.AddAnyStateTransition(drive); t.AddCondition(AnimatorConditionMode.If, 0, "Seated"); t.duration = 0.15f; t.canTransitionToSelf = false;
-        t = drive.AddTransition(loco); t.AddCondition(AnimatorConditionMode.IfNot, 0, "Seated"); t.duration = 0.2f;
-        t = loco.AddTransition(fall); t.AddCondition(AnimatorConditionMode.If, 0, "Falling"); t.duration = 0.25f;
-        t = fall.AddTransition(land); t.AddCondition(AnimatorConditionMode.If, 0, "Land"); t.duration = 0.08f;
-        t = fall.AddTransition(loco); t.AddCondition(AnimatorConditionMode.IfNot, 0, "Falling"); t.duration = 0.15f;
-        t = land.AddTransition(loco); t.hasExitTime = true; t.exitTime = 0.55f; t.duration = 0.25f;
-        t = loco.AddTransition(cower); t.AddCondition(AnimatorConditionMode.If, 0, "Cower"); t.duration = 0.3f;
-        t = cower.AddTransition(loco); t.AddCondition(AnimatorConditionMode.IfNot, 0, "Cower"); t.duration = 0.3f;
-        // the clips stand fully upright by ~75 % (the rest is settling); a person who has just been knocked down gets up a bit quicker than the actor
-        foreach (var up in new[] { upB, upF }) { up.speed = 1.4f; t = up.AddTransition(loco); t.hasExitTime = true; t.exitTime = 0.78f; t.duration = 0.3f; }
+        T(drive, loco, 0.2f, "Seated", AnimatorConditionMode.IfNot);
+        // jumping: with a long gun up, hang and down are three clips; with free hands one running leap
+        var jumpU = S("Leap", "JumpRun", false); var jUp = S("JumpUp", "Rifle/JumpUp", false); var jLoop = S("JumpLoop", "Rifle/JumpLoop", false); var jDown = S("JumpDown", "Rifle/JumpDown");
+        for (int i = 0; i < 3; i++) { var to = i == 1 ? jUp : jumpU; t = T(locos[i], to, 0.08f, "Jump"); t.offset = i == 1 ? 0.45f : 0.22f; t = T(locos[i], fall, 0.25f, "Falling"); }
+        t = T(jUp, jLoop, 0.12f); t.hasExitTime = true; t.exitTime = 0.9f;
+        foreach (var st in new[] { jUp, jLoop }) { t = T(st, jDown, 0.07f, "Land"); t.offset = 0.30f; T(st, fall, 0.25f, "Falling"); }
+        t = T(jDown, rifleL, 0.18f); t.hasExitTime = true; t.exitTime = 0.62f; T(jDown, rifleL, 0.20f, "VelZ", AnimatorConditionMode.Greater, 1.2f); T(jumpU, loco, 0.16f, "Land"); T(jumpU, fall, 0.25f, "Falling");
+        T(fall, land, 0.08f, "Land"); T(fall, loco, 0.15f, "Falling", AnimatorConditionMode.IfNot);
+        t = T(land, loco, 0.25f); t.hasExitTime = true; t.exitTime = 0.55f;
+        // turning on the spot with the gun up: the feet step round
+        foreach (var n in new[] { "TurnL", "TurnR" }) { var st = S(n, "Rifle/" + n); foreach (var from in new[] { rifleL, pistolL }) T(from, st, 0.10f, n); t = T(st, rifleL, 0.15f, "Set", AnimatorConditionMode.Equals, 1); t.hasExitTime = true; t.exitTime = 0.72f; t = T(st, pistolL, 0.15f, "Set", AnimatorConditionMode.Equals, 2); t.hasExitTime = true; t.exitTime = 0.72f; t = T(st, loco, 0.15f, "Set", AnimatorConditionMode.Equals, 0); }
+        T(loco, cower, 0.3f, "Cower"); T(cower, loco, 0.3f, "Cower", AnimatorConditionMode.IfNot);
+        foreach (var up in new[] { upB, upF }) { up.speed = 1.4f; t = T(up, loco, 0.3f); t.hasExitTime = true; t.exitTime = 0.78f; }
         var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>("Assets/Resources/People/UpperBody.mask");
         if (mask == null)
         {
@@ -127,8 +147,8 @@ public static class MixamoSetup
         }
         var asm = Layer("Aim");
         var none = asm.AddState("None"); asm.defaultState = none;
-        var rifle = asm.AddState("Rifle"); rifle.motion = Clip("RifleAim");
-        var pistol = asm.AddState("Pistol"); pistol.motion = Clip("PistolAim");
+        var rifle = asm.AddState("Rifle"); rifle.motion = Clip("Rifle/IdleAim");
+        var pistol = asm.AddState("Pistol"); pistol.motion = Clip("Pistol/Idle");
         foreach (var (st, v) in new[] { (none, 0), (rifle, 1), (pistol, 2) })
         { var tr = asm.AddAnyStateTransition(st); tr.AddCondition(AnimatorConditionMode.Equals, v, "Aim"); tr.duration = 0.15f; tr.canTransitionToSelf = false; }
         var psm = Layer("Action");
@@ -141,6 +161,38 @@ public static class MixamoSetup
         string gp = System.IO.Path.ChangeExtension(path, null) + "_gait.txt";
         System.IO.File.WriteAllText(gp, gait.ToString()); AssetDatabase.ImportAsset(gp);
         return gait.ToString().Replace(System.Environment.NewLine, "; ");
+    }
+
+    public static string MeasureAll(string dir)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var f in System.IO.Directory.GetFiles("Assets/Resources/Anims/" + dir, "*.fbx")) { var c = Clip(dir + "/" + System.IO.Path.GetFileNameWithoutExtension(f)); var v = Measure(c); sb.AppendLine(System.IO.Path.GetFileNameWithoutExtension(f) + " len " + c.length.ToString("F2") + " feet " + v.ToString("F2") + " avg " + c.averageSpeed.ToString("F2") + " turn " + (c.averageAngularSpeed * Mathf.Rad2Deg * c.length).ToString("F0") + " loop " + c.isLooping); }
+        return sb.ToString();
+    }
+
+    // pictures of clips on the player's body: one row per clip, n moments along it -> _work/film/<file>.jpg
+    public static string Sheet(string file, int n, float yaw, params string[] names)
+    {
+        const int S = 230; var at = new Vector3(0f, 900f, 0f); var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/People/Remy.fbx")); var an = go.GetComponent<Animator>(); an.enabled = false;
+        var cam = new GameObject("sheet cam").AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.6f, 0.62f); cam.fieldOfView = 26f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 20f; cam.enabled = false; var rt = new RenderTexture(S, S, 24); cam.targetTexture = rt;
+        var key = new GameObject("sheet key").AddComponent<Light>(); key.type = LightType.Directional; key.intensity = 1.6f; key.transform.rotation = Quaternion.Euler(45f, 30f + yaw, 0f);
+        var all = new Texture2D(S * n, S * names.Length, TextureFormat.RGB24, false);
+        // skinned meshes only follow their bones once per frame: bake each pose into plain meshes instead
+        var smr = go.GetComponentsInChildren<SkinnedMeshRenderer>(); var baked = new Mesh[smr.Length]; var hold = new GameObject("baked"); var parts = new Transform[smr.Length];
+        for (int i = 0; i < smr.Length; i++) { baked[i] = new Mesh(); parts[i] = new GameObject("p").transform; parts[i].SetParent(hold.transform); parts[i].gameObject.AddComponent<MeshFilter>().sharedMesh = baked[i]; parts[i].gameObject.AddComponent<MeshRenderer>().sharedMaterials = smr[i].sharedMaterials; smr[i].enabled = false; }
+        var hip = an.GetBoneTransform(HumanBodyBones.Hips); float mh = an.GetBoneTransform(HumanBodyBones.Head).position.y - go.transform.position.y;
+        for (int r = 0; r < names.Length; r++)
+        {
+            var c = Clip(names[r]);
+            for (int i = 0; i < n; i++)
+            {
+                c.SampleAnimation(go, c.length * i / (n - (c.isLooping ? 0 : 1))); go.transform.SetPositionAndRotation(at, Quaternion.identity); var o2 = hip.position - at; go.transform.position = at - new Vector3(o2.x, 0f, o2.z);
+                for (int k = 0; k < smr.Length; k++) { smr[k].BakeMesh(baked[k], true); parts[k].SetPositionAndRotation(smr[k].transform.position, smr[k].transform.rotation); parts[k].localScale = smr[k].transform.lossyScale; }
+                var look = at + Vector3.up * mh * 0.62f; cam.transform.position = look + Quaternion.Euler(5f, yaw, 0f) * Vector3.back * mh * 3.1f; cam.transform.LookAt(look);
+                cam.Render(); RenderTexture.active = rt; all.ReadPixels(new Rect(0, 0, S, S), i * S, (names.Length - 1 - r) * S); RenderTexture.active = null;
+            }
+        }
+        System.IO.File.WriteAllBytes("_work/film/" + file + ".jpg", all.EncodeToJPG(85)); cam.targetTexture = null; foreach (var m in baked) Object.DestroyImmediate(m); foreach (var o in new Object[] { go, hold, cam.gameObject, key.gameObject, rt, all }) Object.DestroyImmediate(o); return file;
     }
 
     static AnimationClip Clip(string name) => AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/Anims/" + name + ".fbx").OfType<AnimationClip>().First(c => !c.name.StartsWith("__preview"));
@@ -222,7 +274,7 @@ public static class MixamoSetup
             mi.SaveAndReimport();
         }
         FixMaterials();
-        var gm = BuildCtrl(Ctrl, "WalkM", "RunM"); var gf = BuildCtrl(CtrlF, "WalkF", "RunF");
+        string gm = Controllers(), gf = "";
         AssetDatabase.SaveAssets();
         var rows = AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources/People" }).Select(g => { var p = AssetDatabase.GUIDToAssetPath(g); var av = AssetDatabase.LoadAllAssetsAtPath(p).OfType<Avatar>().FirstOrDefault(); return p + " human=" + (av != null && av.isHuman); });
         var mats = AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources/People" }).Select(g => { var p = AssetDatabase.GUIDToAssetPath(g); var go = AssetDatabase.LoadAssetAtPath<GameObject>(p); var r = go.GetComponentInChildren<Renderer>(); var m = r ? r.sharedMaterial : null; return System.IO.Path.GetFileName(p) + ":" + (m ? m.shader.name + "/" + (m.mainTexture ? m.mainTexture.name : "notex") : "nomat"); });
