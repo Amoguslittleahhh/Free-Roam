@@ -1,0 +1,10 @@
+ b13 min 0.0 q25 10.2 med 19.2 in 1.3 fing 0.0 | b14 min 4.6 q25 30.0 med 30.0 in 0.0 fing 1.6 | pad 1000.0 thumb fwd 66 cost 26270.1
+  cand cost 1056.4 th 8 11 -8 -35 cup 0.0
+  cand cost 1203.7 th 9 12 -8 -22 cup 0.0
+  cand cost 4007.6 th 23 100 8 84 cup 0.0
+  cand cost 1492.8 th 9 10 -8 -53 cup 0.0
+  cand cost 4118.0 th 25 100 -8 -48 cup 0.0
+  cand cost 4112.5 th 26 100 -8 -28 cup 0.0
+  cand cost 3831.6 th 9 14 -8 25 cup 0.0
+ b13 min 0.0 q25 11.3 med 18.9 in 1.1 fing 0.0 | b14 min 0.0 q25 10.0 med 16.7 in 1.3 fing 0.0 | pad -1.3 thumb fwd 47 cost 1056.4
+TH 7.6 11.1 -8.0 -35.1 cup 0.0

@@ -1,0 +1,85 @@
+619.05 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 34 act False 
+619.15 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 24 act False 
+619.25 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 12 act False 
+619.35 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -64 sx 0.06 best 6.19 it 96 cool 1 act False 
+619.46 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -86 sx 0.06 best 6.19 it 59 cool 0 act True 
+619.58 R hand 0.0(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 73 cool 0 act True 
+619.69 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 86 cool 0 act True 
+619.80 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 85 act False 
+619.90 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 74 act False 
+620.01 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 64 act False 
+620.11 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 53 act False 
+620.21 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 42 act False 
+620.31 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 32 act False 
+620.42 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 22 act False 
+620.53 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 11 act False 
+620.63 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 0 act False 
+620.74 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 36 cool 0 act True 
+620.84 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 60 cool 0 act True 
+620.94 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 80 cool 0 act True 
+621.05 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 87 act False 
+621.15 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 77 act False 
+621.26 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 67 act False 
+621.36 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 58 act False 
+621.47 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 48 act False 
+621.58 R hand 0.1(g4)[s0/3 @-15,-83,-71] arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 39 act False 
+621.69 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 30 act False 
+621.80 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 RAW | fixR roll 120 auto -70 sx 0.06 best 6.19 it 96 cool 19 act False 
+621.90 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 9 act False 
+622.01 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 0 act False 
+622.11 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 79 cool 0 act True 
+622.21 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 85 act False 
+622.32 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 75 act False 
+622.42 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 65 act False 
+622.52 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 56 act False 
+622.63 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 46 act False 
+622.73 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 36 act False 
+622.84 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 26 act False 
+622.95 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 16 act False 
+623.05 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 6 act False 
+623.16 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 48 cool 0 act True 
+623.27 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 90 cool 0 act True 
+623.38 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 84 act False 
+623.49 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 74 act False 
+623.59 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 64 act False 
+623.70 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 54 act False 
+623.80 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 44 act False 
+623.91 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 34 act False 
+624.01 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 23 act False 
+624.12 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 12 act False 
+624.22 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 2 act False 
+624.32 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 64 cool 0 act True 
+624.43 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 90 act False 
+624.53 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 81 act False 
+624.63 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 71 act False 
+624.74 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 60 act False 
+624.84 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 50 act False 
+624.94 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 40 act False 
+625.05 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 30 act False 
+625.15 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 20 act False 
+625.25 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 10 act False 
+625.36 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 0 act False 
+625.46 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 68 cool 0 act True 
+625.56 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 95 cool 0 act True 
+625.67 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 82 act False 
+625.77 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 73 act False 
+625.88 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 63 act False 
+625.98 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 54 act False 
+626.09 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 44 act False 
+626.19 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 35 act False 
+626.30 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 25 act False 
+626.41 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 15 act False 
+626.52 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 6 act False 
+626.62 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 47 cool 0 act True 
+626.72 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 86 cool 0 act True 
+626.83 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 85 act False 
+626.94 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 75 act False 
+627.05 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 65 act False 
+627.15 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 56 act False 
+627.25 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 47 act False 
+627.35 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 38 act False 
+627.46 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 28 act False 
+627.57 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 18 act False 
+627.68 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 96 cool 8 act False 
+627.78 R hand 0.0 arm 0.0 body 0.0 L hand 0.0 arm 0.0 body 0.0 | fixR roll 120 auto -90 sx 0.06 best 6.19 it 34 cool 0 act True 
+

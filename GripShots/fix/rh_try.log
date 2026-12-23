@@ -1,0 +1,12 @@
+ok
+scan HoldScans/20261105_122101
+ok 7437
+RULE 3 (no arm or hand inside the body or past the camera near plane): FAIL
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): FAIL
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+  RIGHT index: joints MCP -4 PIP 0 DIP 0 (straight <= 6): ok; angle to barrel axis 6.9 deg (<= 8): ok; splay 7
+  RIGHT thumb grips the handle: yes (nearest skin 0.0 mm); trigger clearance: thumb far ok, index 7.5 mm

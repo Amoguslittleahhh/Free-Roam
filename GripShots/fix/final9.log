@@ -1,0 +1,124 @@
+ok
+== rest  HoldScans/20261111_001925
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): FAIL
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    2.3 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): FAIL
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== half  HoldScans/20261111_001938
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): FAIL    RULE 6 (elbows down and in, both arms): FAIL
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    2.3 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): FAIL
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== full  HoldScans/20261111_001952
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): FAIL
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    2.3 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  arm     min   -1.7 mm   inside    2 verts (deepest 1.7 mm)   PENETRATES
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): FAIL
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): FAIL
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== sprint  HoldScans/20261111_002004
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): FAIL
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    2.3 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): FAIL
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== mag  HoldScans/20261111_002017
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): FAIL    RULE 6 (elbows down and in, both arms): FAIL
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    2.3 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min   14.9 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  [index   tip 1.9 mm NOT ON GUN]
+  index   min    1.9 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  [thumb   tip 8.0 mm NOT ON GUN]
+  thumb   min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): FAIL
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== charge  HoldScans/20261111_002029
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): FAIL
+  palm    min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    2.3 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    1.0 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): FAIL
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS

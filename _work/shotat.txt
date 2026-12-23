@@ -1,0 +1,7 @@
+var tgt=GameObject.Find("NAME"); if(tgt==null) return "none";
+var go=new GameObject("sc"); var sc=go.AddComponent<Camera>(); sc.CopyFrom(Camera.main);
+var p=tgt.transform.position + tgt.transform.forward*OFFF + tgt.transform.right*OFFR + Vector3.up*1.7f;
+go.transform.position=p; go.transform.LookAt(tgt.transform.position+Vector3.up*LOOKY);
+var rt=new RenderTexture(1600,900,24); sc.targetTexture=rt; sc.Render(); RenderTexture.active=rt; var t=new Texture2D(1600,900,TextureFormat.RGB24,false); t.ReadPixels(new Rect(0,0,1600,900),0,0); RenderTexture.active=null;
+System.IO.File.WriteAllBytes("_work/OUT.png",t.EncodeToPNG()); UnityEngine.Object.Destroy(go);
+int n=0; foreach(var g in GameObject.FindObjectsByType<LODGroup>()) if(g.name=="NAME") n++; return "count="+n+" fps="+(1f/Time.smoothDeltaTime).ToString("F0");

@@ -1,0 +1,91 @@
+ok
+== rest  HoldScans/20261031_223321
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.8 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.6 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    1.9 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  index   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min  -19.4 mm   inside    1 verts (deepest 19.4 mm)   NOT TOUCHING   PENETRATES
+  ring    min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): FAIL
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+== half  HoldScans/20261031_223341
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.8 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.6 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== full  HoldScans/20261031_223359
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.8 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.6 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== sprint  HoldScans/20261031_223412
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.8 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.6 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== mag  HoldScans/20261031_223425
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.8 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.6 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    1.9 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  index   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min  -19.4 mm   inside    1 verts (deepest 19.4 mm)   NOT TOUCHING   PENETRATES
+  ring    min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): FAIL
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+== charge  HoldScans/20261031_223439
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.8 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.6 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS

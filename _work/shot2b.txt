@@ -1,0 +1,1 @@
+var go=GameObject.Find("shotcam"); var sc=go.GetComponent<Camera>(); var rt=sc.targetTexture; RenderTexture.active=rt; var t=new Texture2D(1600,900,TextureFormat.RGB24,false); t.ReadPixels(new Rect(0,0,1600,900),0,0); RenderTexture.active=null; System.IO.File.WriteAllBytes("_work/OUT.png",t.EncodeToPNG()); UnityEngine.Object.Destroy(go); return "ok";

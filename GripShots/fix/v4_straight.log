@@ -1,0 +1,81 @@
+ok
+reload empty 8..113
+u 4 HoldScans/20261115_103805 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 12 HoldScans/20261115_103814 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 20 HoldScans/20261115_103822 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 30 HoldScans/20261115_103830 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 40 HoldScans/20261115_103839 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 50 HoldScans/20261115_103847 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 58 HoldScans/20261115_103856 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 62 HoldScans/20261115_103905 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL
+  middle  min  -11.9 mm   inside    2 verts (deepest 11.9 mm)   NOT TOUCHING   PENETRATES
+u 66 HoldScans/20261115_103914 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL
+  middle  min   -3.9 mm   inside    1 verts (deepest 3.9 mm)   NOT TOUCHING   PENETRATES
+u 70 HoldScans/20261115_103923 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL
+  middle  min  -13.9 mm   inside    2 verts (deepest 13.9 mm)   NOT TOUCHING   PENETRATES
+u 74 HoldScans/20261115_103932 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 78 HoldScans/20261115_103941 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+u 82 HoldScans/20261115_103950 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL
+  middle  min  -13.7 mm   inside    3 verts (deepest 13.7 mm)   NOT TOUCHING   PENETRATES
+u 86 HoldScans/20261115_103959 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS
+== WeaponAim.DebugForceAim=-1f; ArtistView.DebugForceSprint=false; HoldScans/20261115_104018
+    forearm vs rifle barrel direction 41 deg; wrist: total 34 deg (flexion/extension -25, deviation -21)
+    forearm vs rifle barrel direction 37 deg; wrist: total 20 deg (flexion/extension -17, deviation 10)
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+  RIGHT thumb base     nearest 1.0 mm, quarter-of-skin within 9.1 mm   GAP
+  RIGHT middle proximal nearest 0.8 mm, quarter-of-skin within 6.5 mm   GAP
+  RIGHT ring proximal  nearest 1.4 mm, quarter-of-skin within 8.6 mm   GAP
+  RIGHT palm           nearest 0.5 mm, quarter-of-skin within 7.0 mm   GAP
+  LEFT palm           nearest 0.8 mm, quarter-of-skin within 8.0 mm   GAP
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== WeaponAim.DebugForceAim=0.5f; HoldScans/20261115_104029
+    forearm vs rifle barrel direction 53 deg; wrist: total 45 deg (flexion/extension -39, deviation -19)
+    forearm vs rifle barrel direction 56 deg; wrist: total 23 deg (flexion/extension -21, deviation -9)
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+  RIGHT thumb base     nearest 1.0 mm, quarter-of-skin within 9.1 mm   GAP
+  RIGHT middle proximal nearest 0.8 mm, quarter-of-skin within 6.5 mm   GAP
+  RIGHT ring proximal  nearest 1.4 mm, quarter-of-skin within 8.6 mm   GAP
+  RIGHT palm           nearest 0.5 mm, quarter-of-skin within 7.0 mm   GAP
+  LEFT palm           nearest 0.8 mm, quarter-of-skin within 8.0 mm   GAP
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== WeaponAim.DebugForceAim=1f; HoldScans/20261115_104039
+    forearm vs rifle barrel direction 59 deg; wrist: total 52 deg (flexion/extension -39, deviation -28)
+    forearm vs rifle barrel direction 64 deg; wrist: total 38 deg (flexion/extension -34, deviation -14)
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+  RIGHT thumb base     nearest 1.0 mm, quarter-of-skin within 9.1 mm   GAP
+  RIGHT middle proximal nearest 0.8 mm, quarter-of-skin within 6.5 mm   GAP
+  RIGHT ring proximal  nearest 1.4 mm, quarter-of-skin within 8.6 mm   GAP
+  RIGHT palm           nearest 0.5 mm, quarter-of-skin within 6.9 mm   GAP
+  LEFT palm           nearest 0.8 mm, quarter-of-skin within 8.0 mm   GAP
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== WeaponAim.DebugForceAim=-1f; ArtistView.DebugForceSprint=true; HoldScans/20261115_104049
+    forearm vs rifle barrel direction 17 deg; wrist: total 9 deg (flexion/extension -6, deviation -7)
+    forearm vs rifle barrel direction 56 deg; wrist: total 26 deg (flexion/extension -25, deviation -9)
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+  RIGHT thumb base     nearest 1.0 mm, quarter-of-skin within 9.1 mm   GAP
+  RIGHT middle proximal nearest 0.8 mm, quarter-of-skin within 6.5 mm   GAP
+  RIGHT ring proximal  nearest 1.4 mm, quarter-of-skin within 8.6 mm   GAP
+  RIGHT little middle  nearest 1.1 mm, quarter-of-skin within 5.2 mm   GAP
+  RIGHT palm           nearest 0.5 mm, quarter-of-skin within 7.0 mm   GAP
+  LEFT palm           nearest 0.8 mm, quarter-of-skin within 8.0 mm   GAP
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS

@@ -1,0 +1,107 @@
+ok
+CACHE
+== rest  HoldScans/20261102_122333
+  arm     deepest    4.0 mm inside body  (1 verts over tol)   PENETRATES chest at eye-space (-0.150, -0.284, -0.032)
+RULE 3 (no arm or hand inside the body or past the camera near plane): FAIL
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.7 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== half  HoldScans/20261102_122344
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): FAIL    RULE 6 (elbows down and in, both arms): PASS
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.7 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== full  HoldScans/20261102_122356
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): FAIL    RULE 6 (elbows down and in, both arms): PASS
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.7 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== sprint  HoldScans/20261102_122408
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.7 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min  -29.2 mm   inside    1 verts (deepest 29.2 mm)   NOT TOUCHING   PENETRATES
+  palm    min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): FAIL
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+== mag  HoldScans/20261102_122420
+  arm     deepest   31.7 mm inside body  (59 verts over tol)   PENETRATES chest at eye-space (-0.148, -0.323, -0.082)
+RULE 3 (no arm or hand inside the body or past the camera near plane): FAIL
+RULE 5 (wrist angle within limits, both hands): FAIL    RULE 6 (elbows down and in, both arms): PASS
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.7 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.7 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.3 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== charge  HoldScans/20261102_122432
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+  palm    min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min   15.7 mm   inside    0 verts (deepest 0.0 mm)   NOT TOUCHING
+  middle  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.2 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    1.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  palm    min    0.9 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  index   min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  middle  min    0.4 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  ring    min    0.1 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  little  min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  thumb   min    0.5 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+finished

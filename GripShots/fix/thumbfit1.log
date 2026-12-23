@@ -1,0 +1,31 @@
+ok
+== mode 0
+ s0:0.0/12.8 s4:0.0/12.0 s5:0.0/2.4 s6:0.4/3.6 s7:6.3/15.9 s8:0.0/2.9 s9:0.7/5.0 s10:0.1/4.6 s11:0.3/4.5 s12:0.0/2.9 s13:1.2/14.8 s14:0.0/6.0 t6:1.7 t9:1.8 t12:1.4 t14:1.4 wrist 33 | post pen 0.8 real pen 1.9 tipx -22/-24/-22 cost 4181.1
+ s0:0.0/12.8 s4:0.0/12.0 s5:0.0/2.4 s6:0.4/3.6 s7:6.3/15.9 s8:0.0/2.9 s9:0.7/5.0 s10:0.1/4.6 s11:0.3/4.5 s12:0.0/2.9 s13:0.8/14.6 s14:0.0/5.7 t6:1.7 t9:1.8 t12:1.4 t14:1.1 wrist 33 | post pen 0.8 real pen 1.9 tipx -22/-24/-22 cost 4138.5 evals 98
+FIT wr 0.0621 -0.0412 -0.1416 fwd -0.2297 0.0022 0.9733 dorsal 0.9606 -0.1603 0.2270 mcp -10 83 90 72 pip 0 32 24 32 dip 0 46 39 22 fy -4 -19 -7 -5 th 22 47 -73 72 cup 0.0
+== mode 1
+ s0:0.0/7.7 s1:0.2/2.9 s2:1.0/2.6 s3:0.0/3.3 s4:1.9/9.5 s5:0.5/3.0 s6:1.7/4.3 s7:1.7/9.7 s8:0.3/4.2 s9:1.5/5.2 s10:1.2/5.3 s11:0.4/4.6 s12:0.6/3.4 s13:0.7/12.7 s14:0.0/10.3 wrist 17 | post pen 0.3 real pen 0.8 tipx 26/27/28 cost 2433.9
+ s0:0.0/7.8 s1:0.2/2.9 s2:1.0/2.6 s3:0.0/3.3 s4:1.9/9.5 s5:0.5/3.0 s6:1.7/4.3 s7:1.7/9.7 s8:0.3/4.2 s9:1.5/5.2 s10:1.2/5.3 s11:0.4/4.6 s12:0.6/3.4 s13:0.5/12.1 s14:0.0/9.3 wrist 17 | post pen 0.3 real pen 0.7 tipx 26/27/28 cost 2186.3 evals 97
+FIT wr -0.0597 -0.0453 0.1035 fwd 0.7193 0.1010 0.6873 dorsal 0.1850 -0.9815 -0.0493 mcp 18 50 59 54 pip 45 32 28 24 dip 44 25 20 38 fy -32 -20 -3 12 th -35 -21 8 -7 cup 0.0
+### HoldScans/20261113_105826
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+  RIGHT thumb base     nearest 0.8 mm, quarter-of-skin within 14.6 mm   GAP
+  RIGHT thumb tip      nearest 0.8 mm, quarter-of-skin within 5.6 mm   GAP
+  RIGHT middle proximal nearest 5.4 mm, quarter-of-skin within 15.4 mm   GAP
+  RIGHT middle middle  nearest 0.8 mm, quarter-of-skin within 5.5 mm   GAP
+  RIGHT ring proximal  nearest 7.5 mm, quarter-of-skin within 15.5 mm   GAP
+  RIGHT palm           nearest 0.8 mm, quarter-of-skin within 11.3 mm   GAP
+  LEFT thumb base     nearest 1.0 mm, quarter-of-skin within 12.1 mm   GAP
+  LEFT thumb tip      nearest 0.9 mm, quarter-of-skin within 9.3 mm   GAP
+  LEFT middle proximal nearest 1.0 mm, quarter-of-skin within 9.9 mm   GAP
+  LEFT ring proximal  nearest 1.3 mm, quarter-of-skin within 8.9 mm   GAP
+  LEFT palm           nearest 0.8 mm, quarter-of-skin within 8.4 mm   GAP
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+  RIGHT thumb grips the handle: yes (nearest skin 0.8 mm); trigger clearance: thumb far ok, index 8.3 mm
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+  thumb  t0 22 t1 47 t2 -73 | tip (-0.020, -0.021, -0.094) to metal 9.6 mm
+  thumb  t0 -35 t1 -21 t2 8 | tip (-0.001, -0.013, 0.184) to metal 2.1 mm

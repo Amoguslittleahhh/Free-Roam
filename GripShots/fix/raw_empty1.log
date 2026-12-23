@@ -1,0 +1,77 @@
+u 0.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 1.5 wm 0.06 wb 0.00 L hand 3.9(g4)[s0/3 @23,-1,129] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 3.0 wm 0.22 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 4.5 wm 0.43 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 6.0 wm 0.65 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 7.5 wm 0.84 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 9.0 wm 0.97 wb 0.00 L hand 1.7(g1)[s1/3 @-5,-84,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 3.3[s0/3 @13,-28,-202] body 0.0 RAW
+u 10.5 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-5,-85,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 7.0[s0/3 @8,0,-234] body 0.0 RAW
+u 12.0 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-9,-98,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-4,-248] body 0.0 RAW
+u 13.5 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-15,-125,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 15.0 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-24,-159,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 16.5 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-33,-196,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 18.0 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-42,-232,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 19.5 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-50,-261,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 21.0 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-54,-280,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 22.5 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-55,-284,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 24.0 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-55,-284,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 25.5 wm 1.00 wb 0.00 L hand 1.7(g1)[s1/3 @-55,-284,-146] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 27.0 wm 1.00 wb 0.00 L hand 15.5(g4)[s1/3 @-34,-366,-153] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 28.5 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 30.0 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 31.5 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 33.0 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 34.5 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 36.0 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 37.5 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 39.0 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 40.5 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 42.0 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.7[s0/3 @10,-3,-247] body 0.0 RAW
+u 43.5 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 7.7[s0/3 @7,-5,-247] body 0.0 RAW
+u 45.0 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 5.0[s0/3 @11,11,-233] body 0.0 RAW
+u 46.5 wm 1.00 wb 0.00 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 4.0[s0/3 @12,12,-234] body 0.0 RAW
+u 48.0 wm 1.00 wb 0.00 L hand 1.4(g5)[s0/3 @-15,-39,-234] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 3.8[s0/3 @12,11,-235] body 0.0 RAW
+u 49.5 wm 1.00 wb 0.00 L hand 1.4(g5)[s0/3 @-15,-39,-234] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 2.7[s0/3 @13,7,-237] body 0.0 RAW
+u 51.0 wm 1.00 wb 0.00 L hand 1.4(g5)[s0/3 @-15,-39,-234] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 1.7[s0/3 @14,5,-239] body 0.0 RAW
+u 52.5 wm 0.99 wb 0.00 L hand 1.4(g5)[s0/3 @-15,-39,-234] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 54.0 wm 0.91 wb 0.00 L hand 0.9(g5)[s0/3 @-12,-46,-233] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 55.5 wm 0.76 wb 0.04 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 57.0 wm 0.57 wb 0.16 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 58.5 wm 0.37 wb 0.32 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 60.0 wm 0.18 wb 0.50 L hand 2.5(g2)[s0/3 @-14,57,128] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 61.5 wm 0.05 wb 0.68 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 63.0 wm 0.00 wb 0.84 L hand 14.8(g2)[s0/3 @3,130,55] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 64.5 wm 0.00 wb 0.96 L hand 15.1(g2)[s0/3 @0,128,56] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 66.0 wm 0.00 wb 1.00 L hand 14.7(g2)[s0/3 @-4,129,53] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 67.5 wm 0.00 wb 1.00 L hand 14.7(g2)[s0/3 @-4,129,53] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 69.0 wm 0.00 wb 1.00 L hand 8.2(g2)[s0/3 @-11,124,63] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 70.5 wm 0.00 wb 1.00 L hand 4.7(g1)[s0/3 @-1,134,3] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 72.0 wm 0.00 wb 1.00 L hand 3.2(g2)[s0/3 @-5,136,3] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 73.5 wm 0.00 wb 1.00 L hand 1.1(g2)[s0/3 @-11,124,8] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 75.0 wm 0.00 wb 1.00 L hand 1.7(g2)[s0/3 @-11,124,7] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 76.5 wm 0.00 wb 1.00 L hand 1.1(g2)[s0/3 @-11,124,8] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 78.0 wm 0.00 wb 1.00 L hand 3.2(g2)[s0/3 @-5,136,3] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 79.5 wm 0.00 wb 1.00 L hand 4.7(g1)[s0/3 @-1,134,3] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 81.0 wm 0.00 wb 1.00 L hand 8.2(g2)[s0/3 @-11,124,63] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 82.5 wm 0.00 wb 0.91 L hand 15.1(g2)[s0/3 @-1,129,60] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 84.0 wm 0.00 wb 0.68 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 85.5 wm 0.00 wb 0.41 L hand 23.6(g4)[s0/3 @-3,10,152] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 87.0 wm 0.00 wb 0.16 L hand 0.0 arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 88.5 wm 0.00 wb 0.01 L hand 6.9(g4)[s0/3 @14,49,149] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 90.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 91.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 93.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 94.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 96.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 97.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 99.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 100.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 102.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 103.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 105.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 106.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 108.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 109.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 111.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 112.5 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW
+u 114.0 wm 0.00 wb 0.00 L hand 7.0(g4)[s0/3 @14,49,148] arm 0.0 body 0.0 RAW R hand 8.4(g0)[s0/3 @8,-24,-74] arm 0.0 body 0.0 RAW

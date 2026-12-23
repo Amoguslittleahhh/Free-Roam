@@ -1,0 +1,9 @@
+reload empty 8..113
+u 7 3 : PASS 5 : FAIL    RULE 6 : PASS 1 : PASS 0pen
+u 62 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL 1pen
+u 64 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL 1pen
+u 70 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL 2pen
+u 80 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL 2pen
+reload partial 98..188
+u 7 3 : PASS 5 : FAIL    RULE 6 : PASS 1 : PASS 0pen
+SWEEPDONE

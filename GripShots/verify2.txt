@@ -1,0 +1,10 @@
+== WeaponAim.DebugForceAim=-1f;
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== WeaponAim.DebugForceAim=0.5f;
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+== WeaponAim.DebugForceAim=-1f; ArtistView.DebugForceSprint=true;
+RULE 1 (no hand inside any gun part): FAIL
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+DONE

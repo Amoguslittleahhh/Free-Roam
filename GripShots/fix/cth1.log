@@ -1,0 +1,44 @@
+ok
+### -45 -73 25 -15 HoldScans/20261106_163121
+  [thumb   tip 0.8 mm ok]
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+HoldScans/20261106_163121/report.txt: line 1: syntax error near unexpected token `('
+HoldScans/20261106_163121/report.txt: line 1: `HoldScan 6/11/2026 4:31:21 PM  parts 55  triangles 28330  (OBJ in camera space, metres, x mirrored)'
+
+  thumb  t0 -45 t1 -73 t2 25 | tip (-0.055, 0.133, 0.081) to metal far
+### -45 -73 50 -15 HoldScans/20261106_163131
+  [thumb   tip 0.8 mm ok]
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+HoldScans/20261106_163131/report.txt: line 1: syntax error near unexpected token `('
+HoldScans/20261106_163131/report.txt: line 1: `HoldScan 6/11/2026 4:31:31 PM  parts 55  triangles 28330  (OBJ in camera space, metres, x mirrored)'
+
+  thumb  t0 -45 t1 -73 t2 50 | tip (-0.055, 0.120, 0.080) to metal far
+### -45 -60 40 -15 HoldScans/20261106_163141
+  [thumb   tip 0.8 mm ok]
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+HoldScans/20261106_163141/report.txt: line 1: syntax error near unexpected token `('
+HoldScans/20261106_163141/report.txt: line 1: `HoldScan 6/11/2026 4:31:41 PM  parts 55  triangles 28330  (OBJ in camera space, metres, x mirrored)'
+
+  thumb  t0 -45 t1 -60 t2 40 | tip (-0.040, 0.125, 0.077) to metal far
+### -45 -85 40 -15 HoldScans/20261106_163151
+  [thumb   tip 0.8 mm ok]
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+HoldScans/20261106_163151/report.txt: line 1: syntax error near unexpected token `('
+HoldScans/20261106_163151/report.txt: line 1: `HoldScan 6/11/2026 4:31:52 PM  parts 55  triangles 28330  (OBJ in camera space, metres, x mirrored)'
+
+  thumb  t0 -45 t1 -85 t2 40 | tip (-0.070, 0.125, 0.082) to metal far
+### -30 -73 40 -15 HoldScans/20261106_163202
+  [thumb   tip 0.8 mm ok]
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+HoldScans/20261106_163202/report.txt: line 1: syntax error near unexpected token `('
+HoldScans/20261106_163202/report.txt: line 1: `HoldScan 6/11/2026 4:32:02 PM  parts 55  triangles 28330  (OBJ in camera space, metres, x mirrored)'
+
+  thumb  t0 -30 t1 -73 t2 40 | tip (-0.053, 0.104, 0.083) to metal far
+### -60 -73 40 -15 HoldScans/20261106_163213
+  [thumb   tip 0.8 mm ok]
+  thumb   min    0.8 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+HoldScans/20261106_163213/report.txt: line 1: syntax error near unexpected token `('
+HoldScans/20261106_163213/report.txt: line 1: `HoldScan 6/11/2026 4:32:13 PM  parts 55  triangles 28330  (OBJ in camera space, metres, x mirrored)'
+
+  thumb  t0 -60 t1 -73 t2 40 | tip (-0.059, 0.144, 0.074) to metal far
+BOUNDED_DONE

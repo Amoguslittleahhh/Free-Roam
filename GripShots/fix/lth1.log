@@ -1,0 +1,18 @@
+ok
+### -37 -11 1 -15 HoldScans/20261106_162154
+RULE 1 : PASS RULE 2 : PASS RULE 7 : FAIL
+  LEFT thumb base     nearest 1.0 mm, quarter-of-skin within 16.2 mm   GAP
+  thumb  t0 -37 t1 -11 t2 1 | tip (-0.013, -0.025, 0.165) to metal 15.2 mm
+### -37 -11 25 -15 HoldScans/20261106_162204
+RULE 1 : PASS RULE 2 : PASS RULE 7 : FAIL
+  LEFT thumb base     nearest 1.0 mm, quarter-of-skin within 16.2 mm   GAP
+  thumb  t0 -37 t1 -11 t2 25 | tip (-0.014, -0.013, 0.163) to metal 3.1 mm
+### -20 5 20 -15 HoldScans/20261106_162213
+RULE 1 : PASS RULE 2 : PASS RULE 7 : FAIL
+  LEFT thumb base     nearest 2.2 mm, quarter-of-skin within 20.6 mm   GAP
+  thumb  t0 -20 t1 5 t2 20 | tip (-0.041, 0.004, 0.169) to metal 10.3 mm
+### -45 -25 20 -15 HoldScans/20261106_162223
+RULE 1 : PASS RULE 2 : PASS RULE 7 : FAIL
+  LEFT thumb base     nearest 2.2 mm, quarter-of-skin within 18.2 mm   GAP
+  thumb  t0 -45 t1 -25 t2 20 | tip (0.001, -0.026, 0.154) to metal 15.1 mm
+BOUNDED_DONE

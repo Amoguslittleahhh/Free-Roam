@@ -1,0 +1,8 @@
+gun 0 glock17 | R:dist=0.281,over=0.000 L:dist=0.416,over=0.000
+gun 1 mp5 | R:dist=0.237,over=0.000 L:dist=0.564,over=0.000
+gun 2 m16a4 | R:dist=0.094,over=0.000 L:dist=0.563,over=0.000
+gun 3 r870 | R:dist=0.183,over=0.000 L:dist=0.573,over=0.000
+gun 4 awm | R:dist=0.110,over=0.000 L:dist=0.564,over=0.000
+gun 5 ak47 | R:dist=0.085,over=0.000 L:dist=0.560,over=0.000
+gun 6 sar21 | R:dist=0.142,over=0.000 L:dist=0.560,over=0.000
+gun 7 p90 | R:dist=0.284,over=0.000 L:dist=0.557,over=0.000

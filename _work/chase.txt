@@ -1,0 +1,9 @@
+var tg0=GameObject.Find("TRACKED"); Vehicle tgt=tg0!=null?tg0.GetComponent<Vehicle>():null;
+if(tgt==null) foreach(var v in Vehicle.All) if(v.driver && !v.Wrecked && Mathf.Abs(v.Kmh)>20f && (v.S.model=="Vellfire"||v.S.model=="Prius")){tgt=v;break;}
+if(tgt==null) return "none";
+tgt.name="TRACKED";
+var go=GameObject.Find("chasecam"); if(go==null) go=new GameObject("chasecam"); var sc=go.GetComponent<Camera>(); if(sc==null) sc=go.AddComponent<Camera>(); sc.CopyFrom(Camera.main); sc.enabled=false;
+go.transform.position=tgt.transform.TransformPoint(0,7f,-11f); go.transform.LookAt(tgt.transform.TransformPoint(0,0,8f));
+var rt=new RenderTexture(800,450,24); sc.targetTexture=rt; sc.Render(); RenderTexture.active=rt; var t=new Texture2D(800,450,TextureFormat.RGB24,false); t.ReadPixels(new Rect(0,0,800,450),0,0); RenderTexture.active=null;
+System.IO.File.WriteAllBytes("_work/chase_FRAME.png",t.EncodeToPNG());
+return tgt.S.model+" kmh="+tgt.Kmh.ToString("F0")+" steer="+tgt.steer.ToString("F2")+" thr="+tgt.throttle.ToString("F2")+" yawrate="+tgt.rb.angularVelocity.y.ToString("F2")+" slip="+tgt.MaxSlip.ToString("F1")+" gear="+tgt.gear;

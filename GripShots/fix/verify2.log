@@ -1,0 +1,69 @@
+ok
+== partial
+reload partial 98..188
+u 4 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 12 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 20 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 26 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 30 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 34 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 38 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 42 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 46 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 50 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 54 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 58 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+== empty
+reload empty 8..113
+u 4 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 12 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 20 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 26 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 30 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 34 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 38 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 42 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 46 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 50 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 54 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 58 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 62 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL 1pen
+u 66 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 70 3 : PASS 5 : PASS    RULE 6 : PASS 1 : FAIL 2pen
+u 74 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 78 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 82 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+u 86 3 : PASS 5 : PASS    RULE 6 : PASS 1 : PASS 0pen
+== WeaponAim.DebugForceAim=-1f; ArtistView.DebugForceSprint=false; HoldScans/20261113_104032
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== WeaponAim.DebugForceAim=0.5f; HoldScans/20261113_104042
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== WeaponAim.DebugForceAim=1f; HoldScans/20261113_104052
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== WeaponAim.DebugForceAim=-1f; ArtistView.DebugForceSprint=true; HoldScans/20261113_104102
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segment and the thumb, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+V2-done

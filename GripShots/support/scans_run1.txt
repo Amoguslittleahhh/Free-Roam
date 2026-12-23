@@ -1,0 +1,6 @@
+rest HoldScans/20261101_113012
+half HoldScans/20261101_113025
+full HoldScans/20261101_113037
+sprint HoldScans/20261101_113052
+mag HoldScans/20261101_113104
+charge HoldScans/20261101_113116

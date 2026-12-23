@@ -1,0 +1,3 @@
+var f=typeof(PropInstancer).GetField("kinds",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static); var dict=(System.Collections.IDictionary)f.GetValue(null); var kind=dict["KEY"]; var all=(System.Collections.Generic.List<Matrix4x4>)kind.GetType().GetField("all").GetValue(kind);
+var m=all[IDX]; Vector3 p=m.GetColumn(3); Vector3 fw=m.GetColumn(2).normalized;
+var pl=Player.I; var cc=pl.GetComponent<CharacterController>(); if(cc) cc.enabled=false; pl.transform.position=p+fw*DF+Vector3.Cross(Vector3.up,fw)*DR+Vector3.up*0.1f; pl.transform.rotation=Quaternion.LookRotation(-fw); if(cc) cc.enabled=true; return "tp "+pl.transform.position;

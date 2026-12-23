@@ -1,0 +1,4 @@
+ b13 min 0.8 q25 5.0 med 12.8 in 0.0 fing 0.0 | b14 min 0.3 q25 2.7 med 8.6 in 0.0 fing 0.0 | thumb fwd 33 cost 31.4
+  cand cost 21.9 th 10 -3 0 -77 cup 0.0
+ b13 min 0.4 q25 4.6 med 12.4 in 0.0 fing 0.0 | b14 min 0.0 q25 2.1 med 7.7 in 0.4 fing 0.0 | thumb fwd 32 cost 21.9
+TH 10.2 -3.4 -0.2 -76.5 cup 0.0

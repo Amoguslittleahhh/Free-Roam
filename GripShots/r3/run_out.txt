@@ -1,0 +1,25 @@
+HoldScans/20261031_160958
+  palm    min    0.6 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  [index   tip 15.3 mm (exempt)]
+  [middle   tip 0.9 mm ok]
+  [ring   tip 4.2 mm NOT ON GUN]
+  [little   tip 3.4 mm NOT ON GUN]
+  [thumb   tip 0.6 mm ok]
+  palm    min    0.7 mm   inside    0 verts (deepest 0.0 mm)   TOUCHING
+  [index   tip 0.0 mm ok]
+  [middle   tip -0.5 mm ok]
+  [ring   tip 1.5 mm ok]
+  [little   tip 1.2 mm ok]
+  [thumb   tip 0.3 mm ok]
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+  index  MCP   0 PIP   0 DIP   0 splay  -7 | knuckle (0.045, -0.001, -0.037) | PIP, DIP, tip to metal (negative = inside):   far mm   far mm  35.0 mm
+  middle MCP  32 PIP  75 DIP  41 splay  -3 | knuckle (0.061, -0.024, -0.037) | PIP, DIP, tip to metal (negative = inside):   far mm  15.3 mm   9.6 mm
+  ring   MCP  37 PIP  80 DIP  45 splay  -5 | knuckle (0.066, -0.048, -0.049) | PIP, DIP, tip to metal (negative = inside):   far mm  23.2 mm   8.0 mm
+  little MCP  37 PIP  62 DIP  40 splay  -7 | knuckle (0.064, -0.070, -0.068) | PIP, DIP, tip to metal (negative = inside):   far mm  16.7 mm   2.2 mm
+  thumb  t0 -5 t1 45 t2 -20 | tip (0.023, -0.053, -0.067) to metal 7.8 mm
+  index  MCP  30 PIP  34 DIP  15 splay   0 | knuckle (0.041, -0.016, 0.197) | PIP, DIP, tip to metal (negative = inside):  17.3 mm  19.1 mm  10.6 mm
+  middle MCP  37 PIP  42 DIP  20 splay   0 | knuckle (0.060, -0.010, 0.177) | PIP, DIP, tip to metal (negative = inside):   far mm  31.0 mm   8.6 mm
+  ring   MCP  40 PIP  43 DIP  52 splay   0 | knuckle (0.063, -0.001, 0.151) | PIP, DIP, tip to metal (negative = inside):   far mm  35.6 mm   9.1 mm
+  little MCP  44 PIP  42 DIP  50 splay   0 | knuckle (0.056, 0.007, 0.124) | PIP, DIP, tip to metal (negative = inside):  31.2 mm  29.2 mm   6.3 mm
+  thumb  t0 -45 t1 -6 t2 20 | tip (0.024, -0.021, 0.194) to metal 15.1 mm

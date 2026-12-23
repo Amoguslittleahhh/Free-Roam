@@ -1,0 +1,83 @@
+ok
+### 5 20 -45 0 HoldScans/20261107_155804
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 7.6/2.2  base (0.023, -0.019, -0.124) knuckle (-0.018, -0.011, -0.085) end (-0.018, -0.014, -0.040)
+### 5 20 -30 0 HoldScans/20261107_155817
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 7.6/5.8  base (0.023, -0.019, -0.124) knuckle (-0.018, -0.011, -0.085) end (-0.030, -0.016, -0.042)
+### 5 20 -15 0 HoldScans/20261107_155830
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 7.6/6.7  base (0.023, -0.019, -0.124) knuckle (-0.018, -0.011, -0.085) end (-0.041, -0.018, -0.047)
+### 5 35 -45 0 HoldScans/20261107_155843
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 0.1/0.2  base (0.023, -0.019, -0.124) knuckle (-0.017, -0.026, -0.085) end (-0.016, -0.037, -0.041)
+### 5 35 -30 0 HoldScans/20261107_155856
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 0.1/1.0  base (0.023, -0.019, -0.124) knuckle (-0.017, -0.026, -0.085) end (-0.027, -0.041, -0.043)
+### 5 35 -15 0 HoldScans/20261107_155910
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 0.1/1.0  base (0.023, -0.019, -0.124) knuckle (-0.017, -0.026, -0.085) end (-0.037, -0.043, -0.048)
+### 5 50 -45 0 HoldScans/20261107_155923
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): -4.5/-4.0  base (0.023, -0.019, -0.124) knuckle (-0.014, -0.040, -0.087) end (-0.009, -0.059, -0.046)
+### 5 50 -30 0 HoldScans/20261107_155934
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): -4.5/-2.1  base (0.023, -0.019, -0.124) knuckle (-0.014, -0.040, -0.087) end (-0.020, -0.064, -0.049)
+### 5 50 -15 0 HoldScans/20261107_155947
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): -4.5/-2.1  base (0.023, -0.019, -0.124) knuckle (-0.014, -0.040, -0.087) end (-0.030, -0.067, -0.054)
+### 15 20 -45 0 HoldScans/20261107_155959
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 13.3/11.1  base (0.023, -0.019, -0.124) knuckle (-0.024, -0.012, -0.093) end (-0.032, -0.015, -0.049)
+### 15 20 -30 0 HoldScans/20261107_160013
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 13.3/13.6  base (0.023, -0.019, -0.124) knuckle (-0.024, -0.012, -0.093) end (-0.043, -0.017, -0.052)
+### 15 20 -15 0 HoldScans/20261107_160026
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 13.3/15.1  base (0.023, -0.019, -0.124) knuckle (-0.024, -0.012, -0.093) end (-0.053, -0.019, -0.059)
+### 15 35 -45 0 HoldScans/20261107_160039
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 7.2/8.0  base (0.023, -0.019, -0.124) knuckle (-0.024, -0.026, -0.092) end (-0.030, -0.039, -0.049)
+### 15 35 -30 0 HoldScans/20261107_160053
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 7.2/9.2  base (0.023, -0.019, -0.124) knuckle (-0.024, -0.026, -0.092) end (-0.040, -0.042, -0.053)
+### 15 35 -15 0 HoldScans/20261107_160106
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 7.2/9.2  base (0.023, -0.019, -0.124) knuckle (-0.024, -0.026, -0.092) end (-0.049, -0.044, -0.060)
+### 15 50 -45 0 HoldScans/20261107_160119
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 3.4/4.5  base (0.023, -0.019, -0.124) knuckle (-0.020, -0.040, -0.094) end (-0.023, -0.061, -0.055)
+### 15 50 -30 0 HoldScans/20261107_160133
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 3.4/4.5  base (0.023, -0.019, -0.124) knuckle (-0.020, -0.040, -0.094) end (-0.033, -0.066, -0.059)
+### 15 50 -15 0 HoldScans/20261107_160146
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 3.4/4.5  base (0.023, -0.019, -0.124) knuckle (-0.020, -0.040, -0.094) end (-0.042, -0.068, -0.066)
+### 25 20 -45 0 HoldScans/20261107_160158
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 18.8/19.7  base (0.023, -0.019, -0.124) knuckle (-0.029, -0.013, -0.102) end (-0.044, -0.016, -0.059)
+### 25 20 -30 0 HoldScans/20261107_160209
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 18.8/22.2  base (0.023, -0.019, -0.124) knuckle (-0.029, -0.013, -0.102) end (-0.054, -0.018, -0.065)
+### 25 20 -15 0 HoldScans/20261107_160224
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 18.8/23.3  base (0.023, -0.019, -0.124) knuckle (-0.029, -0.013, -0.102) end (-0.063, -0.021, -0.073)
+### 25 35 -45 0 HoldScans/20261107_160237
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 14.0/15.6  base (0.023, -0.019, -0.124) knuckle (-0.028, -0.027, -0.101) end (-0.042, -0.040, -0.060)
+### 25 35 -30 0 HoldScans/20261107_160250
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 14.0/17.2  base (0.023, -0.019, -0.124) knuckle (-0.028, -0.027, -0.101) end (-0.051, -0.043, -0.066)
+### 25 35 -15 0 HoldScans/20261107_160301
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : FAIL
+  thumb axis clearance mm (base/tip seg): 14.0/18.0  base (0.023, -0.019, -0.124) knuckle (-0.028, -0.027, -0.101) end (-0.059, -0.045, -0.074)
+### 25 50 -45 0 HoldScans/20261107_160311
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 10.4/11.3  base (0.023, -0.019, -0.124) knuckle (-0.025, -0.040, -0.103) end (-0.035, -0.063, -0.065)
+### 25 50 -30 0 HoldScans/20261107_160322
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 10.4/12.6  base (0.023, -0.019, -0.124) knuckle (-0.025, -0.040, -0.103) end (-0.044, -0.066, -0.072)
+### 25 50 -15 0 HoldScans/20261107_160331
+RULE 1 : PASS RULE 2 : FAIL RULE 7 : FAIL RULE 9 : PASS
+  thumb axis clearance mm (base/tip seg): 10.4/13.5  base (0.023, -0.019, -0.124) knuckle (-0.025, -0.040, -0.103) end (-0.052, -0.068, -0.080)
+BOUNDED_DONE

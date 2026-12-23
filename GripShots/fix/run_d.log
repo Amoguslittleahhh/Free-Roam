@@ -1,0 +1,47 @@
+== rest  HoldScans/20261112_234513
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== half  HoldScans/20261112_234528
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== full  HoldScans/20261112_234547
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== sprint  HoldScans/20261112_234604
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== mag  HoldScans/20261112_234617
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): FAIL    RULE 6 (elbows down and in, both arms): PASS
+  [index   tip 8.7 mm NOT ON GUN]
+  [middle   tip 8.6 mm NOT ON GUN]
+  [ring   tip 9.2 mm NOT ON GUN]
+  [little   tip 20.4 mm NOT ON GUN]
+  [thumb   tip 2.8 mm NOT ON GUN]
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): FAIL
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS
+== charge  HoldScans/20261112_234631
+RULE 3 (no arm or hand inside the body or past the camera near plane): PASS
+RULE 5 (wrist angle within limits, both hands): PASS    RULE 6 (elbows down and in, both arms): PASS
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PASS

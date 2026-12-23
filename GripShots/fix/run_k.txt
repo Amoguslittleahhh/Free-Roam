@@ -1,0 +1,7 @@
+ok
+== rest  HoldScans/20261031_225708
+== half  HoldScans/20261031_225730
+== full  HoldScans/20261031_225749
+== sprint  HoldScans/20261031_225812
+== mag  HoldScans/20261031_225829
+== charge  HoldScans/20261031_225850

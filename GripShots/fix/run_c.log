@@ -1,0 +1,34 @@
+True
+ok
+ s0:0.0/12.5 s4:0.0/11.8 s5:0.0/2.5 s6:0.7/3.9 s7:6.4/15.7 s8:0.2/3.2 s9:0.9/5.1 s10:0.0/4.7 s11:0.2/4.4 s12:0.0/3.1 s13:0.5/15.2 s14:0.0/5.1 t6:1.9 t9:1.9 t12:1.6 t14:0.8 wrist 65 | post pen 0.7 real pen 2.3 tipx -23/-24/-23 cost 9461.9 evals 2408
+FIT wr 0.0613 -0.0412 -0.1416 fwd -0.2255 0.0022 0.9742 dorsal 0.9616 -0.1603 0.2228 mcp -9 84 90 73 pip 0 31 25 32 dip 0 47 39 22 fy -4 -20 -8 -4 th 22 48 -67 72 cup 0.0
+ s0:0.0/12.8 s4:0.0/11.9 s5:0.0/2.3 s6:0.6/3.9 s7:6.1/15.9 s8:0.0/2.9 s9:0.9/5.3 s10:0.0/4.6 s11:0.4/4.6 s12:0.0/3.1 s13:0.9/15.5 s14:0.0/5.2 t6:2.0 t9:2.0 t12:1.6 t14:0.9 wrist 64 | post pen 0.9 real pen 2.0 tipx -23/-24/-22 cost 6150.7 evals 589
+FIT wr 0.0621 -0.0412 -0.1416 fwd -0.2297 0.0022 0.9733 dorsal 0.9606 -0.1603 0.2270 mcp -10 83 90 72 pip 0 32 24 32 dip 0 46 39 22 fy -4 -19 -7 -5 th 22 47 -64 72 cup 0.0
+full HoldScans/20261112_234223
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segm
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PAS
+5 deg; wrist: total 64 deg (flexion/extension -49, deviation -29)
+  [index   tip 7.2 mm (exempt)]   [middle   tip 1.2 mm ok]   [ring   tip 1.3 mm ok]   [little   tip 1.3 mm ok]   [thumb   tip 0.8 mm ok] 
+
+half HoldScans/20261112_234239
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segm
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PAS
+9 deg; wrist: total 48 deg (flexion/extension -38, deviation -24)
+  [index   tip 7.2 mm (exempt)]   [middle   tip 1.2 mm ok]   [ring   tip 1.3 mm ok]   [little   tip 1.3 mm ok]   [thumb   tip 0.8 mm ok] 
+
+rest HoldScans/20261112_234256
+RULE 1 (no hand inside any gun part): PASS
+RULE 2 (palm and all five digits on the gun, both hands): PASS
+RULE 7 (no visible gap between the gun and the palm, every finger segm
+RULE 8 (strong-hand index straight and parallel to the barrel): PASS
+RULE 9 (strong-hand thumb grips the handle, never on the trigger): PAS
+0 deg; wrist: total 33 deg (flexion/extension -19, deviation -26)
+  [index   tip 7.2 mm (exempt)]   [middle   tip 1.2 mm ok]   [ring   tip 1.3 mm ok]   [little   tip 1.3 mm ok]   [thumb   tip 0.8 mm ok] 
+
+FITDONE
