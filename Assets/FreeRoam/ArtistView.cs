@@ -9,6 +9,7 @@ using GLTFast;
 // by goblimos (MIT licence, https://github.com/goblimos/Molten-Aim-25). Weapon models are from Sketchfab.
 // The .glb files live in Resources/MoltenAim/*.bytes and are loaded at runtime with glTFast; every animation
 // is one long timeline, sliced here by frame range (30 fps) exactly as the original Godot project does.
+[DefaultExecutionOrder(200)]   // after the player and WeaponAim have placed the camera, before the hands (500, 600)
 public class ArtistView : MonoBehaviour
 {
     public struct Rng
@@ -50,7 +51,7 @@ public class ArtistView : MonoBehaviour
 
     enum St { Take, Idle, Fire, Reload, Bash }
 
-    // B cycles the selector. Single: one round per pull with a lock-out (design value). Semi-auto: one round per pull. Auto: fires while held.
+    // B (X in the game) cycles the selector. Single: one round per pull with a lock-out (design value). Semi-auto: one round per pull. Auto: fires while held.
     static readonly FireMode[][] Modes =
     {
         new[] { FireMode.Single, FireMode.Semi },                     // pistol
@@ -67,7 +68,7 @@ public class ArtistView : MonoBehaviour
     const float SarShotInterval = 60f / 550f; float nextShotT;
     readonly int[] modeIdx = new int[Defs.Length];
     float nextSingle;
-    FireMode Mode => Modes[cur][modeIdx[cur]];
+    FireMode Mode => ModeSet[ModeIdx];
 
     // ---- barrel heat ---------------------------------------------------------------------------------------------------------------------------------------
     // Only the real-ballistics rifle heats up. Physics, calibration and sources: see BarrelThermal. The shot is thrown off by what the measured hot-barrel test showed:
@@ -146,6 +147,7 @@ public class ArtistView : MonoBehaviour
         for (int i = 0; i < Defs.Length; i++) { ammo[i] = Defs[i].cap; modeIdx[i] = Modes[i].Length - 1; }
         var fl = new GameObject("MuzzleFlash"); fl.transform.SetParent(c.transform, false); fl.transform.localPosition = new Vector3(0.12f, -0.08f, 1.1f);
         flash = fl.AddComponent<Light>(); flash.type = LightType.Point; flash.color = new Color(1f, 0.82f, 0.55f); flash.range = 6f; flash.intensity = 1.1f; flash.enabled = false;
+        if (!InGame) { var vt = gameObject.AddComponent<ViewerText>(); vt.v = this; vt.useGUILayout = false; }
     }
 
     public static Vector3 HipDelta;   // test/tuning offset added to the low-ready pose (fades out as the sight comes up)
@@ -238,7 +240,7 @@ public class ArtistView : MonoBehaviour
 
     public void Equip(int i, WeaponSpec spec)
     {
-        cur = i; d = Defs[i]; tilt = 0f; hvInit = false; hvP = hvV = hvA = hvAV = Vector3.zero; hvPos = Vector3.zero; hvRot = Quaternion.identity;
+        cur = i; d = Defs[i]; shown = Slot?.d; pendingReload = false; burst = 0; tilt = 0f; hvInit = false; hvP = hvV = hvA = hvAV = Vector3.zero; hvPos = Vector3.zero; hvRot = Quaternion.identity;
         spec.name = d.name; spec.sight = d.sight; spec.magnification = d.mag; spec.swayDeg = d.sar ? 0f : 0.15f;
         spec.adsTime = Mathf.Clamp(Vector3.Distance(d.hip, d.ads) / d.adsSpeed, 0.15f, 0.8f);
         spec.hipPos = d.hip; spec.adsPos = d.ads;
@@ -250,7 +252,7 @@ public class ArtistView : MonoBehaviour
     void Begin(St s, Rng r) { st = s; play = r; frame = r.a; Sample(); }
 #if UNITY_EDITOR
     // test hooks (unity command eval): start the SAR-21 reload (partial = rounds left, no cocking) and read / set where it is; u is in 30ths of a second from the start
-    public string DebugReload(bool partial) { if (cur < 0 || !Defs[cur].sar) return "not the SAR-21"; d = Defs[cur]; ammo[cur] = partial ? 12 : 0; reloadFull = partial && d.reloadFull.Has; Begin(St.Reload, reloadFull ? d.reloadFull : d.reload); return "reload " + (reloadFull ? "partial" : "empty") + " " + play.a + ".." + play.b; }
+    public string DebugReload(bool partial) { if (cur < 0 || !Defs[cur].sar) return "not the SAR-21"; d = Defs[cur]; InMag = partial ? 12 : 0; reloadFull = partial && d.reloadFull.Has; Begin(St.Reload, reloadFull ? d.reloadFull : d.reload); return "reload " + (reloadFull ? "partial" : "empty") + " " + play.a + ".." + play.b; }
     public string DebugReloadAt(float rel) { if (st != St.Reload) return "not reloading"; frame = Mathf.Min(play.a + rel * (play.b - play.a) / (reloadFull ? 60f : 89f), play.b - 0.01f); DebugFreeze = true; return "u " + rel.ToString("F1"); }   /* rel is u: 0..60 magazine swap, 60..89 cocking */
     public static bool DebugFreeze;   // hold the animation frame where DebugReloadAt put it
 #endif
@@ -265,10 +267,12 @@ public class ArtistView : MonoBehaviour
             if (ta == null) { Debug.LogError("Missing MoltenAim/" + def.file); return; }
             var g = new GltfImport();
             if (!await g.Load(ta.bytes)) { Debug.LogError("glTF load failed: " + def.file); return; }
+            if (this == null || holder == null) return;   // Play was stopped while it loaded
             var root = new GameObject("artist_" + def.file);
             root.transform.SetParent(holder, false); root.transform.localScale = Vector3.one * 0.015f;
             root.SetActive(i == cur);
             if (!await g.InstantiateMainSceneAsync(root.transform)) { Debug.LogError("glTF instantiate failed: " + def.file); return; }
+            if (this == null || holder == null) return;
             var anim = root.GetComponentInChildren<Animation>(true);
             AnimationClip clip = null; GameObject target = null;
             if (anim != null)
@@ -284,6 +288,7 @@ public class ArtistView : MonoBehaviour
             clips[i] = clip; animRoots[i] = target; models[i] = root;
             if (def.sar) FitSar(i, root);
             if (clip == null) Debug.LogError("No animation in " + def.file);
+            if (!enabled) foreach (Transform t in cam.transform) if (t.name == "OwnArms" || t.name == "waist_gear") t.gameObject.SetActive(false);   // the player went back to the third-person view while it loaded: the new arms and chest gear must not hang in front of that camera
             if (i == cur) Sample();
             // the other weapons are loaded when they are first selected (Equip): loading all of them in the background decoded their textures on the main thread, 1-2 s frames for the first seconds of play
         }
@@ -869,7 +874,7 @@ public class ArtistView : MonoBehaviour
     // The sleeve: forearm (from inside the trimmed cloth to the elbow end), a rounded elbow (quadratic Bezier, the radius of curvature stays above the sleeve radius) and the upper arm to the shoulder, running on past it.
     void UpdateSleeve()
     {
-        if (sleeveMesh == null || sarElbow == null || sarLWrist == null) return;
+        if (sleeveMesh == null || sarElbow == null || sarLWrist == null || !sarSleeveGO.activeSelf) return;   // hidden while our own arms are used: nothing to rebuild
         float hs = holder.lossyScale.x; Vector3 wp = sarLWrist.position, dir = (sarElbow.position - wp).normalized;
         Vector3 A = wp + dir * (0.19f * hs), E = wp + dir * (ArmLf * hs), S = holder.TransformPoint(armS0);
         Vector3 d1 = E - A; float lenA = d1.magnitude; d1 /= Mathf.Max(lenA, 1e-6f); Vector3 d3 = S - E; float lenS = d3.magnitude; d3 /= Mathf.Max(lenS, 1e-6f);
@@ -899,7 +904,7 @@ public class ArtistView : MonoBehaviour
     void LateUpdate() { LateUpdateMain(); AlignScope(); UpdateScopeCam(); UpdateSleeve(); }
     // While aiming, the scope looks exactly where the camera looks: the tube axis (rear ring centre to front end, measured on the animated rifle) is turned onto the camera's
     // forward axis, about the rear ring, and the rear ring is centred on the view axis. Blended in with the aim, so the hip pose is untouched.
-    Transform scopeRear, scopeFront, scopeAp; Texture2D haloTex, edgeTex;
+    Transform scopeRear, scopeFront, scopeAp;
     void AlignScope()
     {
         if (scopeRear == null || d == null || !d.sar) return;
@@ -1017,6 +1022,8 @@ public class ArtistView : MonoBehaviour
     // ---- spent cases: a 5.56x45 case (44.7 mm long, about 9.6 mm at the rim) is thrown out of the ejection port to the right, tumbles, falls under gravity and bounces on what it lands on ----
     class Casing { public Transform t; public Vector3 v, spinAxis; public float spin, age, rest; public int bounces; public bool atRest; }
     readonly System.Collections.Generic.List<Casing> casings = new System.Collections.Generic.List<Casing>();
+    readonly Stack<Casing> spare = new Stack<Casing>();   // cases that have been swept up, used again for the next shots
+    void DropCasing(int i) { var c = casings[i]; casings.RemoveAt(i); if (c.t == null) return; c.t.gameObject.SetActive(false); spare.Push(c); }
     Material brassMat; Mesh casingMesh;
     void EjectCasing()
     {
@@ -1028,17 +1035,22 @@ public class ArtistView : MonoBehaviour
             if (brassMat.HasProperty("_Smoothness")) brassMat.SetFloat("_Smoothness", 0.35f);
             casingMesh = Cartridge.CaseMesh();
         }
-        var go = new GameObject("casing"); var mf = go.AddComponent<MeshFilter>(); mf.sharedMesh = casingMesh;
-        var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = brassMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                Transform ct = cam.transform; Vector3 port = sarBasePivot != null ? sarBasePivot.TransformPoint(new Vector3(0f, 0.07f, -0.07f)) : ct.position + ct.forward * 0.35f - ct.up * 0.09f;
+        if (casings.Count >= 60) DropCasing(0);
+        Casing c = null; while (c == null && spare.Count > 0) { c = spare.Pop(); if (c.t == null) c = null; }
+        if (c == null)
+        {
+            var go = new GameObject("casing"); go.AddComponent<MeshFilter>().sharedMesh = casingMesh;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = brassMat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            c = new Casing { t = go.transform };
+        }
+        c.age = c.rest = 0f; c.bounces = 0; c.atRest = false; c.t.gameObject.SetActive(true);
+        Transform ct = cam.transform; Vector3 port = sarBasePivot != null ? sarBasePivot.TransformPoint(new Vector3(0f, 0.07f, -0.07f)) : ct.position + ct.forward * 0.35f - ct.up * 0.09f;
         port += ct.right * 0.04f;   // out at the right-hand side of the receiver
-        go.transform.position = port; go.transform.rotation = Quaternion.LookRotation(ct.forward, ct.up) * Quaternion.Euler(90f, 0f, 0f);
+        c.t.position = port; c.t.rotation = Quaternion.LookRotation(ct.forward, ct.up) * Quaternion.Euler(90f, 0f, 0f);
         float r1 = UnityEngine.Random.value - 0.5f, r2 = UnityEngine.Random.value - 0.5f, r3 = UnityEngine.Random.value - 0.5f;
-        var c = new Casing { t = go.transform };
         c.v = ct.right * (2.6f + r1 * 0.9f) + ct.up * (1.5f + r2 * 0.8f) - ct.forward * (0.5f + r3 * 0.6f) + hvVel * 0.5f;   // ejected up and to the right, a little back
         c.spinAxis = new Vector3(UnityEngine.Random.value - 0.5f, UnityEngine.Random.value - 0.5f, UnityEngine.Random.value - 0.5f).normalized; c.spin = (18f + UnityEngine.Random.value * 22f) * Mathf.Rad2Deg;
         casings.Add(c);
-        if (casings.Count > 60) { var o = casings[0]; if (o.t != null) Destroy(o.t.gameObject); casings.RemoveAt(0); }
     }
     void UpdateCasings(float dt)
     {
@@ -1046,7 +1058,7 @@ public class ArtistView : MonoBehaviour
         {
             var c = casings[i]; if (c.t == null) { casings.RemoveAt(i); continue; }
             c.age += dt;
-            if (c.atRest) { c.rest += dt; if (c.rest > 20f) { Destroy(c.t.gameObject); casings.RemoveAt(i); } continue; }
+            if (c.atRest) { c.rest += dt; if (c.rest > 20f) DropCasing(i); continue; }
             Vector3 p = c.t.position; c.v += Physics.gravity * dt; c.v *= 1f - 0.4f * dt;   // gravity and a little drag
             Vector3 np = p + c.v * dt, seg = np - p; float len = seg.magnitude;
             if (len > 1e-6f && Physics.Raycast(p, seg / len, out var hit, len + 0.006f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && !(hit.collider is CharacterController) && c.age > 0.08f)
@@ -1064,7 +1076,7 @@ public class ArtistView : MonoBehaviour
             }
             c.t.position = np;
             if (!c.atRest) c.t.Rotate(c.spinAxis, c.spin * dt, Space.World);
-            if (c.age > 30f) { Destroy(c.t.gameObject); casings.RemoveAt(i); }
+            if (c.age > 30f) DropCasing(i);
         }
     }
 
@@ -1484,32 +1496,128 @@ public class ArtistView : MonoBehaviour
         clips[cur].SampleAnimation(animRoots[cur], (Defs[cur].sar && (st == St.Reload || st == St.Take || (st == St.Fire && aim.AimAmount > 0.5f))) ? Defs[cur].idle.a / 30f : Mathf.Min(frame / 30f, clips[cur].length));
     }
 
+    // ---- the carried gun ----------------------------------------------------------------------------------------------------------------------------------------
+    // In the game (Player.I != null) this view shows the gun in the player's Arsenal: its magazine and reserve, its rate of fire and its real rounds (Projectiles). In the stand-alone
+    // viewer every model has its own endless supply (ammo[]) and the 5.56 rounds fly in BulletSim, where they only push things.
+    static bool InGame => Player.I != null;
+    // null in the viewer, and for the moment after a weapon change in which the model on screen does not suit the gun in hand yet (fists with a rifle up, or the other way round)
+    Arsenal.Slot Slot { get { var p = Player.I; if (p == null || p.arms == null || cur < 0) return null; var s = p.arms.Cur; return s != null && s.d.melee == Defs[cur].melee ? s : null; } }
+    int Cap { get { var s = Slot; return s != null ? s.d.mag : d.cap; } }
+    int InMag { get { var s = Slot; return s != null ? s.inMag : ammo[cur]; } set { var s = Slot; if (s != null) s.inMag = value; else ammo[cur] = value; } }
+    bool CanReload { get { var s = Slot; return Cap > 0 && InMag < Cap && (s == null || s.reserve > 0); } }
+    GunDef shown; bool pendingReload, needRelease; int burst, rounds;
+    // the selector positions of the carried gun; a three-round burst takes the place of full-auto, and a gun worked by hand has one only
+    static readonly FireMode[] AutoSet = { FireMode.Single, FireMode.Semi, FireMode.Auto }, SemiSet = { FireMode.Single, FireMode.Semi }, HandSet = { FireMode.Single };
+    readonly Dictionary<GunDef, int> selector = new Dictionary<GunDef, int>();
+    FireMode[] ModeSet { get { var s = Slot; return s == null || s.d.melee ? Modes[cur] : s.d.auto || s.d.burst ? AutoSet : s.d.bolt || s.d.tube ? HandSet : SemiSet; } }
+    int ModeIdx { get { var s = Slot; return s == null ? modeIdx[cur] : selector.TryGetValue(s.d, out int i) ? i : ModeSet.Length - 1; } }
+    void NextMode() { int i = (ModeIdx + 1) % ModeSet.Length; var s = Slot; if (s != null) selector[s.d] = i; else modeIdx[cur] = i; }
+
+    void StartReload()
+    {
+        reloadFull = InMag > 0 && d.reloadFull.Has; Begin(St.Reload, reloadFull || !d.reload.Has ? d.reloadFull : d.reload);
+        if (InGame) Synth.At(Synth.Reload(), cam.transform.position, 0.6f);
+    }
+    void FillMag()
+    {
+        var s = Slot; if (s == null) { ammo[cur] = d.cap; return; }
+        int n = Mathf.Clamp(s.d.mag - s.inMag, 0, s.reserve); s.inMag += n; s.reserve -= n;   // tube magazines are filled at once here
+    }
+
+    static readonly RaycastHit[] near = new RaycastHit[8];
+    // how far ahead of the eye a round starts: clear of the player's own head and movement capsule, but never beyond something that stands closer (a wall, a person at arm's length)
+    static float StartAhead(Vector3 eye, Vector3 dir, Human own)
+    {
+        float far = 0.5f; int n = Physics.RaycastNonAlloc(eye, dir, near, far, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = near[i].collider; if (c is CharacterController || c.GetComponentInParent<Human>() == own) continue;
+            far = Mathf.Min(far, Mathf.Max(0f, near[i].distance - 0.02f));
+        }
+        return far;
+    }
+    Vector3 MuzzleWorld() => d.sar && sarBasePivot != null ? sarBasePivot.TransformPoint(new Vector3(0f, 0.0325f, 0.36f)) : cam.transform.TransformPoint(Vector3.Lerp(new Vector3(0.1f, -0.1f, 0.75f), new Vector3(0f, -0.06f, 0.75f), aim.AimAmount));
+    // One round of the carried gun: it leaves along the sight line, raised by the gun's zero, turned by the hot barrel (dev) and scattered by the gun's own spread. The world hears it as it does a third-person shot.
+    void GameShot(Arsenal.Slot s, Quaternion dev)
+    {
+        var g = s.d; Human own = Player.I.body; var ct = cam.transform; Vector3 fw = ct.forward, from = ct.position + fw * StartAhead(ct.position, fw, own);
+        Vector3 dir = dev * (Quaternion.AngleAxis(-BulletSim.ZeroAngle(g) * Mathf.Rad2Deg, ct.right) * fw);
+        bool tracer = g.tracerEvery > 0f && ++rounds % (int)g.tracerEvery == 0;
+        for (int i = 0; i < g.pellets; i++)
+        {
+            Vector2 r = UnityEngine.Random.insideUnitCircle * (g.spreadRad * Mathf.Rad2Deg);
+            Projectiles.Fire(from, Quaternion.AngleAxis(r.x, ct.up) * Quaternion.AngleAxis(r.y, ct.right) * dir * (g.v0 * UnityEngine.Random.Range(0.99f, 1.01f)), g, own, tracer);
+        }
+        Vector3 mz = MuzzleWorld();
+        if (aim.AimAmount < 0.3f) Effects.Muzzle(mz, fw, g.handgun ? 0.25f : 0.35f);   // small: the muzzle is well under a metre from the eye
+        else { flash.enabled = true; flashT = 0.04f; }                                   // with the sights up the fireball and smoke would sit right in the sight picture: only the light
+        Synth.At(Synth.Gunshot(g.cal), mz, g.cal == "9mm" ? 0.8f : 1f, UnityEngine.Random.Range(0.95f, 1.05f), 6f, 1500f);
+        Crime.Gunshot(mz, own); Stats.Shot();
+    }
+    // A punch or a blow with the gun: hurts the nearest person in front, exactly as Arsenal.Punch does (without its body animation, which would shake the first-person camera).
+    void Strike(float reach)
+    {
+        Human own = Player.I.body, best = null; Vector3 c = own.Center, fw = Player.I.transform.forward; float bd = reach;
+        foreach (var h in FindObjectsByType<Human>())
+        {
+            if (h == own || h.Dead) continue;
+            Vector3 to = h.Center - c; float m = to.magnitude; if (m < bd && Vector3.Dot(to / Mathf.Max(m, 1e-4f), fw) > 0.5f) { bd = m; best = h; }
+        }
+        if (best == null) { Hit(1.6f, d.damage); return; }
+        best.Damage(12f, own); best.LastAttacker = own;
+        if (best.Health < 25f && !best.Dead) { best.Damage(100f, own); best.Ragdoll(fw * 60f, best.HeadPos); }
+        else if (best.Dead) best.Ragdoll(fw * 60f, best.HeadPos);
+        Synth.At(Synth.Thud(), best.Center, 0.8f); Crime.Report(Crime.Kind.Assault, best.transform.position, own);
+    }
+
+    // V or a car door puts this view away: whatever was going on ends here, and a reload goes on in the third-person view with the time it had left
+    void OnDisable()
+    {
+        if (cam == null || flash == null || !gameObject.scene.isLoaded) return;   // the scene is closing
+        flash.enabled = false; flashT = 0f; kick = 0f; hvInit = false; hvP = hvV = hvA = hvAV = hvPos = Vector3.zero; hvRot = Quaternion.identity; needRelease = true; lensK = 0f;
+        if (scopeCam != null) scopeCam.enabled = false;
+        for (int i = casings.Count - 1; i >= 0; i--) if (!casings[i].atRest) DropCasing(i);   // nobody moves them while this view is off: they would hang in the air
+        if (d == null) return;
+        var s = Slot; float left = st == St.Reload ? (play.b - frame) / 30f : pendingReload && s != null ? s.d.reload : 0f;
+        if (s != null && left > 0f && CanReload) Player.I.arms.reloadEnd = Time.time + left;
+        pendingReload = false; StopIce(); st = St.Idle; play = d.idle; frame = d.idle.a;
+        tilt = tiltB = 0f; rlPos = Vector3.zero; rlRot = Quaternion.identity; sarReload = false;
+    }
+    void StopIce() { if (iceAnimT < 0f) return; iceAnimT = -1f; if (iceFlap != null) iceFlap.localRotation = Quaternion.identity; if (icePack != null) icePack.localRotation = Quaternion.identity; }   // broken off half way: the pouch closes, the pack is where barrel.PackOn says
+
+    // Keys in the game: R reload, T blow with the gun, X fire mode, C ice pack (V, B, F and the digits belong to the player and the menus there). In the viewer: R, V, B, F, and F6 for the weather.
     void Update()
     {
         if (d == null) return;
         var kb = Keyboard.current; var mouse = Mouse.current;
         if (kb == null || mouse == null) return;
-        bool ok = !aim.WheelOpen && Cursor.lockState == CursorLockMode.Locked;
+        bool game = InGame; var s = Slot;
+        bool ok = !aim.WheelOpen && Cursor.lockState == CursorLockMode.Locked && !WeaponAim.InputBlocked && (!game || s != null);
+        // the click that closes a menu or takes the mouse back is not a shot: the trigger works again once the button has been let go
+        bool press = mouse.leftButton.wasPressedThisFrame, hold = mouse.leftButton.isPressed;
+        if (!ok) needRelease = true; else if (!hold) needRelease = false; else if (needRelease) press = hold = false;
 #if UNITY_EDITOR
         if (DebugFire) ok = true;
 #endif
+        if (s != null)
+        {
+            if (s.d != shown) { shown = s.d; pendingReload = false; burst = 0; if (st != St.Take) Begin(St.Take, d.take); }   // another gun with the same first-person model: it is drawn afresh, and a reload of the old one is off
+            var arms = Player.I.arms;
+            if (arms.reloadEnd > 0f) { arms.reloadEnd = 0f; Player.I.body.ReloadT = -1f; pendingReload = true; }   // begun in the third-person view: done here instead
+        }
         float dt = Time.deltaTime;
         kick = Mathf.MoveTowards(kick, 0f, dt * 9f);
         barrel.Step(Mathf.Min(dt, 0.25f), Atmosphere.AirTempC, Atmosphere.WindMs, hvVel.magnitude);
         if (barrel.PackOn && (!d.sar || barrel.PackSpent)) barrel.PackRemove();   // a spent pack (all ice melted) or another weapon: the pack comes off
         if (iceT > 0.9f) barrel.PackStep(Mathf.Min(dt, 0.25f));   // it only starts to work once it is wrapped on
         UpdateCasings(dt);
-        if (!d.sar || st != St.Idle || aim.AimAmount > 0.3f) iceAnimT = -1f;   // the animation only plays on the idle rifle, not while aiming, firing or reloading
+        if (!d.sar || st != St.Idle || aim.AimAmount > 0.3f) StopIce();   // the animation only plays on the idle rifle, not while aiming, firing or reloading
         if (iceAnimT < 0f) { iceT = Mathf.MoveTowards(iceT, barrel.PackOn ? 1f : 0f, dt * 4f); if (icePack != null) icePack.localPosition = iceRest; }
         if (icePack != null) { bool vis = d.sar && iceT > 0.001f; if (icePack.gameObject.activeSelf != vis) icePack.gameObject.SetActive(vis); icePack.localScale = Vector3.one * Mathf.Max(0.01f, iceT * iceT * (3f - 2f * iceT)); }   // cools in the air it is in, faster when it moves through it
-        if (kb.f6Key.wasPressedThisFrame) Atmosphere.Cycle();
+        if (!game && kb.f6Key.wasPressedThisFrame) Atmosphere.Cycle();
         float gapT = 7f + kick * 9f + Mathf.Clamp01(Rise / 400f) * 14f + Mathf.Min(hvVel.magnitude, 8f) * 1.3f + (sprintW > 0.5f ? 10f : 0f);
         crossGap = Mathf.Lerp(crossGap, gapT, 1f - Mathf.Exp(-dt * 14f));
-        if (d.sar)
-        {
-            ApplyBarrelGlow();
-            // nothing is hidden while aiming: the glass at the eye end covers the bore, so every solid part stays opaque throughout the animation
-        }
+        if (d.sar) ApplyBarrelGlow();   // nothing is hidden while aiming: the glass at the eye end covers the bore, so every solid part stays opaque throughout the animation
         if (flashT > 0f) { flashT -= dt; if (flashT <= 0f) flash.enabled = false; }
 
 #if UNITY_EDITOR
@@ -1522,43 +1630,51 @@ public class ArtistView : MonoBehaviour
             else
             {
                 frame = play.b;
-                if (st == St.Reload) ammo[cur] = d.cap;
+                if (st == St.Reload) FillMag();
                 if (st != St.Idle) { st = St.Idle; play = d.idle; frame = d.idle.a; }
             }
         }
         if (d.sar && st == St.Idle) frame = d.idle.a;   // heavy rifle: hold still, no idle sway
         Sample();
+        if (pendingReload && st == St.Idle && iceAnimT < 0f) { pendingReload = false; if (CanReload) { StartReload(); return; } }
         if (!ok || models[cur] == null) return;
 
-        if (st == St.Idle || (d.sar && st == St.Fire))   // the SAR-21 fires on its own cyclic timer, not on the length of the artist's AK animation
+        if (st == St.Idle || (st == St.Fire && (d.sar || (s != null && !d.melee))))   // the SAR-21, and every gun in the game, fires on its own cyclic timer, not on the length of the artist's animation
         {
-            if (iceAnimT < 0f && kb.rKey.wasPressedThisFrame && d.cap > 0 && ammo[cur] < d.cap) { reloadFull = ammo[cur] > 0 && d.reloadFull.Has; Begin(St.Reload, reloadFull ? d.reloadFull : d.reload); return; }
-            if (iceAnimT < 0f && kb.vKey.wasPressedThisFrame && d.bash.Has) { Begin(St.Bash, d.bash); Hit(d.melee ? d.range : 1.6f, d.damage); return; }
-            if (kb.bKey.wasPressedThisFrame && !d.melee) modeIdx[cur] = (modeIdx[cur] + 1) % Modes[cur].Length;
-            if (kb.fKey.wasPressedThisFrame && d.sar && st == St.Idle && iceAnimT < 0f)
+            if (iceAnimT < 0f && kb.rKey.wasPressedThisFrame && CanReload) { StartReload(); return; }
+            if (iceAnimT < 0f && (game ? kb.tKey : kb.vKey).wasPressedThisFrame && d.bash.Has) { Begin(St.Bash, d.bash); if (s != null) Strike(1.1f); else Hit(d.melee ? d.range : 1.6f, d.damage); return; }
+            if ((game ? kb.xKey : kb.bKey).wasPressedThisFrame && !d.melee) { NextMode(); burst = 0; if (game && ModeSet.Length > 1) Synth.At(Synth.Click(), cam.transform.position, 0.3f); }
+            if ((game ? kb.cKey : kb.fKey).wasPressedThisFrame && d.sar && st == St.Idle && iceAnimT < 0f)
             {
                 bool has = barrel.PackStock > 0 || (barrel.PackE > 0.0 && !barrel.PackSpent);
                 if (aim.AimAmount > 0.3f || lcT == null || icePack == null) { if (barrel.PackOn) barrel.PackRemove(); else barrel.PackApply(); }   // aiming: no room for the hand animation, it is done at once
                 else if (barrel.PackOn) { iceAnimT = 0f; iceApplying = false; }
                 else if (has) { iceAnimT = 0f; iceApplying = true; iceApplied = false; }
             }
-            var fm = Mode;
-            bool want = fm == FireMode.Auto ? mouse.leftButton.isPressed : mouse.leftButton.wasPressedThisFrame;
+            var fm = Mode; var ar = s != null ? Player.I.arms : null;
+            bool want = fm == FireMode.Auto ? hold : press;
+            if (fm == FireMode.Auto && s != null && s.d.burst) { if (press) burst = 3; want = hold && burst > 0; }   // three rounds a pull, fewer if the trigger is let go
 #if UNITY_EDITOR
             if (DebugFire) want = true;
 #endif
+            float next = ar != null ? ar.nextShot : d.sar ? nextShotT : 0f;   // in the game the timer is the Arsenal's own: switching the view does not work the bolt any faster
             if (want && fm == FireMode.Single && !d.melee && Time.time < nextSingle) want = false;
-            if (want && d.sar && Time.time < nextShotT) want = false;
+            if (want && Time.time < next) want = false;
             if (want && iceAnimT >= 0f) want = false;
-            if (want && d.sar && barrel.PackOn) { barrel.PackRemove(); nextShotT = Time.time + 0.35f; want = false; }   // pulling the trigger with the pack on: it is pulled off first (0.35 s), and kept for later
+            if (want && d.sar && barrel.PackOn) { barrel.PackRemove(); if (ar != null) ar.nextShot = Time.time + 0.35f; else nextShotT = Time.time + 0.35f; want = false; }   // pulling the trigger with the pack on: it is pulled off first (0.35 s), and kept for later
             if (want)
             {
-                if (d.cap > 0 && ammo[cur] == 0) { if (mouse.leftButton.wasPressedThisFrame) { reloadFull = false; Begin(St.Reload, d.reload.Has ? d.reload : d.reloadFull); } }
+                if (Cap > 0 && InMag <= 0)
+                {
+                    if (press) { if (s != null) Synth.At(Synth.Click(), cam.transform.position, 0.5f); if (CanReload) StartReload(); }
+                }
                 else
                 {
-                    if (d.cap > 0) ammo[cur]--;
+                    if (Cap > 0) InMag--;
+                    if (burst > 0) burst--;
                     lastShotT = Time.time;
-                    if (d.sar) nextShotT = (Time.time - nextShotT < 0.05f) ? nextShotT + SarShotInterval : Time.time + SarShotInterval;   // keeps the average rate exact whatever the frame rate
+                    float gap = s != null ? 60f / s.d.rpm + (s.d.bolt ? 1.2f : 0f) : SarShotInterval, at = Time.time - next < 0.05f ? next + gap : Time.time + gap;   // keeps the average rate exact whatever the frame rate
+                    if (ar != null) ar.nextShot = at; else nextShotT = at;
                     Quaternion dev = Quaternion.identity; Vector3 shotDir = cam.transform.forward;
                     if (d.ballistic)
                     {   // hot barrel: the point of impact walks down and left and the group opens up, in proportion to the temperature rise (see BarrelThermal)
@@ -1569,6 +1685,7 @@ public class ArtistView : MonoBehaviour
                     }
                     if (fm == FireMode.Single) nextSingle = Time.time + SingleDelay;
                     Begin(St.Fire, d.fire); kick = 1f;
+                    if (s != null) { if (d.melee) Strike(0.9f); else GameShot(s, dev); return; }
                     if (!d.melee) { flash.enabled = true; flashT = 0.04f; }
                     if (d.ballistic) BulletSim.Fire(cam.transform, dev); else Hit(d.range, d.damage, shotDir);
                 }
@@ -1583,61 +1700,47 @@ public class ArtistView : MonoBehaviour
             hit.rigidbody.AddForceAtPosition(fw * (60f * damage / 45f), hit.point);
     }
 
-    // The look of a real scope picture (reference photo): the black eyecup is out of focus, so it fades softly into the scene instead of ending in a hard line, and the clear picture is a touch darker
-    // at its very edge. Both are soft shading drawn on the screen at the scope's projected size; the scope itself and the reticle are 3D parts of the rifle.
-    void DrawScopeSoftness()
+    // ---- what the game's own HUD shows ----
+    // heat01: the barrel gauge, 0 to TopC (800 C). crossGapPx: screen pixels from the centre to the inner end of each crosshair tick. crossAlpha: 0 with the sights up, while reloading or in a menu.
+    public struct HudInfo { public bool ready, melee, reloading; public string mode; public int inMag, cap; public bool showHeat; public float barrelC, heat01, groupMoa; public bool sar, packOn; public int packs; public float packLeft01, packC; public float crossGapPx, crossAlpha; }
+    public HudInfo Info()
     {
-        if (haloTex == null) { haloTex = MakeSoftTex(256, 1.0f, 1.7f, 0.85f, false); edgeTex = MakeSoftTex(256, 0.84f, 1.0f, 0.35f, true); }
-        Vector3 cR = cam.WorldToScreenPoint(scopeRear.position), cA = cam.WorldToScreenPoint(scopeAp.position);
-        if (cR.z <= 0f || cA.z <= 0f) return;
-        float ro = (cam.WorldToScreenPoint(scopeRear.TransformPoint(new Vector3(EyecupOutR, 0f, 0f))) - cR).magnitude;     // eyecup collar, in pixels
-        float rf = (cam.WorldToScreenPoint(scopeAp.TransformPoint(new Vector3(ScopeR, 0f, 0f))) - cA).magnitude;            // the clear picture's edge, in pixels
-        float a = Mathf.Clamp01((aim.AimAmount - 0.5f) / 0.45f); float H = Screen.height;
-        GUI.color = new Color(1f, 1f, 1f, a);
-        GUI.DrawTexture(new Rect(cR.x - 2f * ro, H - cR.y - 2f * ro, 4f * ro, 4f * ro), haloTex);
-        GUI.DrawTexture(new Rect(cA.x - rf, H - cA.y - rf, 2f * rf, 2f * rf), edgeTex);
-        GUI.color = Color.white;
+        var h = new HudInfo { mode = "SEMI" }; if (d == null || cur < 0) return h;
+        var fm = Mode;
+        h.ready = models[cur] != null; h.melee = d.melee; h.reloading = st == St.Reload; h.mode = fm == FireMode.Auto ? "AUTO" : fm == FireMode.Semi ? "SEMI" : "SINGLE"; h.inMag = InMag; h.cap = Cap;
+        h.barrelC = (float)barrel.T; h.heat01 = Mathf.Clamp01(h.barrelC / TopC); h.groupMoa = GroupMoa; h.showHeat = d.ballistic && Rise > 2f;
+        h.sar = d.sar; h.packOn = barrel.PackOn; h.packs = barrel.PackStock; h.packLeft01 = Mathf.Clamp01((float)barrel.PackLeft); h.packC = (float)barrel.PackTempC;
+        h.crossGapPx = crossGap; h.crossAlpha = d.melee || !h.ready || h.reloading || aim.WheelOpen || WeaponAim.InputBlocked ? 0f : Mathf.Clamp01(1f - aim.AimAmount / 0.6f);
+        return h;
     }
-    // radial black texture over +-outer: alpha 0 inside r0, then strongest at r0 (outerward: falls to 0 at r1) or, for inward = true, rising from 0 at r0 to the strength at r1
-    static Texture2D MakeSoftTex(int n, float r0, float r1, float strength, bool inward)
+
+    // ---- the stand-alone viewer's text and crosshair: not created in the game, which has its own HUD (Info above) ----
+    class ViewerText : MonoBehaviour { public ArtistView v; void OnGUI() { if (Event.current.type == EventType.Repaint && v != null && v.enabled) v.DrawViewerText(); } }
+    static readonly float[] HeatTicks = { 204f, 538f, 738f };
+    void DrawViewerText()
     {
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; var px = new Color32[n * n]; float half = n * 0.5f;
-        float span = inward ? 1f : 2f;   // outward texture spans +-2 units of the eyecup radius, the inward one +-1 unit of the clear picture's radius
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float dx = (x + 0.5f - half) / half * span, dy = (y + 0.5f - half) / half * span, r = Mathf.Sqrt(dx * dx + dy * dy), a;
-                if (inward) a = r < r0 ? 0f : r > r1 ? 0f : strength * Mathf.SmoothStep(0f, 1f, (r - r0) / (r1 - r0));
-                else a = r < r0 ? 0f : r > r1 ? 0f : strength * (1f - Mathf.SmoothStep(0f, 1f, (r - r0) / (r1 - r0)));
-                px[y * n + x] = new Color32(0, 0, 0, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
-            }
-        t.SetPixels32(px); t.Apply(); return t;
-    }
-    void OnGUI()
-    {
-        if (d == null || aim.WheelOpen) return;
-        if (d.sar && scopeRear != null && scopeAp != null && aim.AimAmount > 0.5f) { }   // no blur: the user asked not to blur the outside
+        if (d == null || aim.WheelOpen || InGame) return;
         if (hud == null)
         {
             hud = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight }; hud.normal.textColor = Color.white;
             small = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.LowerLeft }; small.normal.textColor = new Color(1, 1, 1, 0.55f);
+            heatTxt = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight };
         }
         string s = models[cur] == null ? "loading..." : d.cap == 0 ? d.name : st == St.Reload ? "RELOADING" : ammo[cur] + " / " + d.cap + (ammo[cur] == 0 ? "   press R" : "");
         GUI.Label(new Rect(Screen.width - 340, Screen.height - 70, 320, 50), s, hud);
         if (!d.melee) GUI.Label(new Rect(Screen.width - 340, Screen.height - 105, 320, 40), (Mode == FireMode.Auto ? "AUTO" : Mode == FireMode.Semi ? "SEMI-AUTO" : "SINGLE") + (Modes[cur].Length > 1 ? "   [B]" : ""), hud);
         if (!d.melee && models[cur] != null)
         {
-            float h01 = Mathf.Clamp01(Rise / 400f);
+            float h01 = Mathf.Clamp01(Rise / 400f); var white = Texture2D.whiteTexture;
             if (d.ballistic)
             {   // barrel thermometer, 0-800 C. Ticks: 204 C (400 F bore: cook-off concern), 538 C (1000 F: steel starts to lose strength), 738 C (1360 F: barrel can burst)
-                var white = Texture2D.whiteTexture; float bx = Screen.width - 220f, by = Screen.height - 124f, bw = 200f, bh = 6f, T = (float)barrel.T, fill = Mathf.Clamp01(T / TopC);
-                if (heatTxt == null) heatTxt = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight };
+                float bx = Screen.width - 220f, by = Screen.height - 124f, bw = 200f, bh = 6f, T = (float)barrel.T, fill = Mathf.Clamp01(T / TopC);
                 if (Rise > 2f)
                 {
                     GUI.color = new Color(0f, 0f, 0f, 0.55f); GUI.DrawTexture(new Rect(bx - 1f, by - 1f, bw + 2f, bh + 2f), white);
                     GUI.color = Color.Lerp(new Color(0.35f, 0.75f, 1f), new Color(1f, 0.15f, 0.05f), Mathf.Clamp01(T / 600f)); GUI.DrawTexture(new Rect(bx, by, bw * fill, bh), white);
                     GUI.color = new Color(1f, 1f, 1f, 0.85f);
-                    foreach (float tk in new[] { 204f, 538f, 738f }) GUI.DrawTexture(new Rect(bx + bw * tk / TopC - 1f, by - 3f, 2f, bh + 6f), white);
+                    foreach (float tk in HeatTicks) GUI.DrawTexture(new Rect(bx + bw * tk / TopC - 1f, by - 3f, 2f, bh + 6f), white);
                     heatTxt.normal.textColor = T > 538f ? new Color(1f, 0.25f, 0.1f) : T > 204f ? new Color(1f, 0.7f, 0.25f) : new Color(1f, 1f, 1f, 0.8f);
                     GUI.color = Color.white;
                     GUI.Label(new Rect(bx - 200f, by - 18f, bw + 200f, 16f), (GroupMoa >= 0.3f ? "GROUP +" + GroupMoa.ToString("F1") + " MOA   " : "") + "BARREL " + Mathf.RoundToInt(T) + " C", heatTxt);
@@ -1649,7 +1752,7 @@ public class ArtistView : MonoBehaviour
             // crosshair at the hip: four ticks and a dot; the gap opens with recoil, movement, sprint and heat, and the colour goes red with heat. It fades out as the sights come up (aiming uses the weapon's own sights).
             if (aim.AimAmount < 0.6f && Cursor.lockState == CursorLockMode.Locked)
             {
-                var white = Texture2D.whiteTexture; float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f, gap = crossGap, len = 9f, th = 2f;
+                float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f, gap = crossGap, len = 9f, th = 2f;
                 float a = (1f - aim.AimAmount / 0.6f) * 0.92f * (h01 > 0.5f ? 0.75f + 0.25f * Mathf.Sin(Time.time * 22f) : 1f);
                 Color c = Color.Lerp(Color.white, new Color(1f, 0.2f, 0.1f), h01); c.a = a; Color o = new Color(0f, 0f, 0f, a * 0.6f);
                 for (int pass = 0; pass < 2; pass++)

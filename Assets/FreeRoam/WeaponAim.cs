@@ -5,15 +5,17 @@ using UnityEngine.InputSystem;
 // Aiming down sights as with a real weapon: right mouse brings the sight picture to the eye, the camera
 // zooms by the optic's magnification, mouse movement slows by the same ratio, hands sway (less while holding
 // breath), and the scope or red-dot picture is drawn over the screen.
-// Keys 1-3 switch weapons. Hold Q for the weapon wheel: point the mouse at a weapon, release Q to equip it.
+// In the stand-alone viewer keys 1-8 switch weapons, and holding Q opens the weapon wheel: point the mouse at a weapon, release Q to equip it.
+// In the game (Player.I != null) the player chooses the weapon (Show) and the game's own wheel sets WheelOpen: nothing here reads those keys.
+[DefaultExecutionOrder(100)]   // after the player has placed the camera this frame, so the kick and the sway added here are not overwritten
 public class WeaponAim : MonoBehaviour
 {
     public float SensScale { get; private set; } = 1f;
-    public bool WheelOpen => wheelOpen;
+    public bool WheelOpen { get; set; }
+    public ArtistView Artist => artist;
     public bool Driving;   // set by PlayerController while the player sits in a car
     public float AimAmount => aimT;
     public float Zoom { get; private set; } = 1f;
-    Texture2D scopeTex;
     Camera cam;
     Transform holder;
     ArtistView artist;
@@ -21,8 +23,7 @@ public class WeaponAim : MonoBehaviour
     int current = -1;
     public static float DebugForceAim = -1f;
     float aimT, baseFov;
-    Texture2D hole, wheelTex;
-    bool wheelOpen;
+    Texture2D hole, wheelTex; Overlay overlay;
     int wheelShown = -2;
     GUIStyle labelStyle;
     const float TAU = Mathf.PI * 2f;
@@ -35,10 +36,21 @@ public class WeaponAim : MonoBehaviour
         holder.SetParent(c.transform, false);
         artist = gameObject.AddComponent<ArtistView>(); artist.Init(c, holder, this);
         c.nearClipPlane = 0.02f;   // never slice the held gun
-        hole = MakeHole(256);
-        scopeTex = MakeScopeTex(1024);
-        Select(0);
+        if (Player.I == null) Select(0);   // in the game nothing is loaded until the player looks through this view with a gun in hand
     }
+    // in the game the player's own field-of-view setting
+    float BaseFov => Player.I != null && GameSettings.Fov > 1f ? GameSettings.Fov : baseFov;
+    // knocked down, dead or in a car: the camera is outside the body, so there are no arms to see
+    static bool Away { get { var p = Player.I; return p != null && (p.car != null || p.body == null || p.body.Dead || p.body.Ragdolled); } }
+    // a menu or shop is open, the game is over or the player is down: no key or button reaches the gun
+    public static bool InputBlocked { get { var p = Player.I; return p != null && (p.Paused || Hud.MenuOpen || Game.Over || Away); } }
+    void ShowGun(bool on)
+    {
+        if (holder.gameObject.activeSelf == on) return;
+        holder.gameObject.SetActive(on);
+        if (!on) { var arms = cam.transform.Find("OwnArms"); if (arms != null) arms.gameObject.SetActive(false); }   // the hands' own script sits on the gun and stops with it; it shows them again when it runs
+    }
+    void OnDisable() { aimT = 0f; Zoom = 1f; SensScale = 1f; WheelOpen = false; if (overlay != null) overlay.enabled = false; }
 
     bool sweeping;
     // F9: cycles all guns, saves GripShots/gun_N.png (project folder) and reach.txt (arm reach overshoot per hand, metres)
@@ -72,17 +84,37 @@ public class WeaponAim : MonoBehaviour
         var kb = Keyboard.current;
         var mouse = Mouse.current;
         if (kb == null || mouse == null || spec == null || cam == null) return;
-        if (Driving)   // in a car: gun lowered out of sight, no aiming, no zoom, no weapon wheel
+        if (Driving || Away)   // in a car: gun lowered out of sight, no aiming, no zoom, no weapon wheel
         {
             aimT = 0f; Zoom = 1f; SensScale = 1f;
-            cam.fieldOfView = baseFov;
-            holder.gameObject.SetActive(false);
+            cam.fieldOfView = BaseFov;
+            ShowGun(false); ShowOverlay(false);
             return;
         }
 
+        bool blocked = InputBlocked;
+        if (Player.I == null) ViewerKeys(kb, mouse);
+        bool want = !WheelOpen && !blocked && mouse.rightButton.isPressed && Cursor.lockState == CursorLockMode.Locked && artist.CanAds;
+        aimT = Mathf.MoveTowards(aimT, want ? 1f : 0f, (blocked || WheelOpen ? Time.unscaledDeltaTime : Time.deltaTime) / spec.adsTime);   // a menu stops the clock and the wheel slows it: the gun still comes down behind it
+        if (DebugForceAim >= 0f) aimT = DebugForceAim;   // test switch: hold the sight picture without the mouse (set from the editor console)
+        float e = aimT * aimT * (3f - 2f * aimT);   // ease in and settle on the sight
+        float mag = Mathf.Lerp(1f, spec.magnification, e);
+        Zoom = mag;
+        float fovMag = spec.sight == SightType.Integral ? 1f : mag;   // an integral optic magnifies only inside its own window (a second camera in ArtistView), the world around it stays 1x
+        cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(BaseFov * 0.5f * Mathf.Deg2Rad) / fovMag) * Mathf.Rad2Deg;
+        SensScale = 1f / mag;
+        holder.localPosition = artist.Pos(e);
+        holder.localRotation = artist.Rot;
+        ShowGun(!(spec.sight == SightType.Scope && e > 0.85f));   // looking through the scope: only the world is seen
+        ShowOverlay(WheelOpen ? Player.I == null : aimT >= 0.9f && (spec.sight == SightType.Scope || spec.sight == SightType.RedDot));
+    }
+
+    // the stand-alone viewer: F9 photographs every gun, Q opens the wheel, digits pick a model
+    void ViewerKeys(Keyboard kb, Mouse mouse)
+    {
         if (kb.f9Key.wasPressedThisFrame && !sweeping) StartCoroutine(Sweep());
         if (kb.qKey.wasPressedThisFrame) OpenWheel();
-        if (wheelOpen)
+        if (WheelOpen)
         {
             int hover = HoverIndex(mouse.position.ReadValue());
             int shown = hover >= 0 ? hover : current;
@@ -93,23 +125,8 @@ public class WeaponAim : MonoBehaviour
                 CloseWheel();
             }
         }
-
-        var digits = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key, kb.digit6Key, kb.digit7Key, kb.digit8Key };
-        for (int i = 0; i < WeaponData.All.Length && i < digits.Length; i++)
-            if (digits[i].wasPressedThisFrame && current != i) Select(i);
-
-        bool want = !wheelOpen && mouse.rightButton.isPressed && Cursor.lockState == CursorLockMode.Locked && artist.CanAds;
-        aimT = Mathf.MoveTowards(aimT, want ? 1f : 0f, Time.deltaTime / spec.adsTime);
-        if (DebugForceAim >= 0f) aimT = DebugForceAim;   // test switch: hold the sight picture without the mouse (set from the editor console)
-        float e = aimT * aimT * (3f - 2f * aimT);   // ease in and settle on the sight
-        float mag = Mathf.Lerp(1f, spec.magnification, e);
-        Zoom = mag;
-        float fovMag = spec.sight == SightType.Integral ? 1f : mag;   // an integral optic magnifies only inside its own window (a second camera in ArtistView), the world around it stays 1x
-        cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad) / fovMag) * Mathf.Rad2Deg;
-        SensScale = 1f / mag;
-        holder.localPosition = artist.Pos(e);
-        holder.localRotation = artist.Rot;
-        holder.gameObject.SetActive(!(spec.sight == SightType.Scope && e > 0.85f));   // looking through the scope: only the world is seen
+        for (int i = 0; i < WeaponData.All.Length && i < 8; i++)
+            if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame && current != i) Select(i);
     }
 
     void LateUpdate()
@@ -127,14 +144,14 @@ public class WeaponAim : MonoBehaviour
 
     void OpenWheel()
     {
-        wheelOpen = true;
+        WheelOpen = true;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
 
     void CloseWheel()
     {
-        wheelOpen = false;
+        WheelOpen = false;
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
@@ -197,17 +214,24 @@ public class WeaponAim : MonoBehaviour
         }
     }
 
-    void OnGUI()
+    // What has to lie over the picture: the scope mask with its reticle, the red dot, and the viewer's wheel. It is a component of its own that is switched on only while one of them shows,
+    // so Unity runs no OnGUI here the rest of the time.
+    class Overlay : MonoBehaviour { public WeaponAim a; void OnGUI() { if (Event.current.type == EventType.Repaint && a != null) a.DrawOverlay(); } }
+    void ShowOverlay(bool on)
+    {
+        if (on && overlay == null) { overlay = gameObject.AddComponent<Overlay>(); overlay.a = this; overlay.useGUILayout = false; }
+        if (overlay != null && overlay.enabled != on) overlay.enabled = on;
+    }
+    void DrawOverlay()
     {
         float W = Screen.width, H = Screen.height, cx = W * 0.5f, cy = H * 0.5f;
         var white = Texture2D.whiteTexture;
-        if (wheelOpen && wheelTex != null) DrawWheel(cx, cy, H * 0.25f);
-        if (spec == null) return;
-        if (spec.sight == SightType.Integral) return;   // the SAR-21's scope and reticle are 3D parts of the rifle itself (ArtistView.BuildReticle), nothing is drawn over the screen
-        if (aimT < 0.9f) return;
+        if (WheelOpen && Player.I == null && wheelTex != null) DrawWheel(cx, cy, H * 0.25f);
+        if (spec == null || aimT < 0.9f) return;   // the SAR-21's scope and reticle are 3D parts of the rifle itself (ArtistView.BuildReticle), nothing is drawn over the screen for it
         if (spec.sight == SightType.Scope)
         {
             float R = H * 0.42f;   // radius of the eyepiece
+            if (hole == null) hole = MakeHole(256);
             GUI.color = Color.black;
             GUI.DrawTexture(new Rect(0, 0, W, cy - R), white);
             GUI.DrawTexture(new Rect(0, cy + R, W, H - (cy + R)), white);
@@ -238,31 +262,6 @@ public class WeaponAim : MonoBehaviour
             GUI.DrawTexture(new Rect(cx - d * 0.5f, cy - d * 0.5f, d, d), white);
         }
         GUI.color = Color.white;
-    }
-
-    // The scope picture in units of the glass radius R (the texture spans +-1.4 R): half-transparent dark rim from R fading out by 1.4 R (the 3D scope housing shows through), faint darkening at the glass edge,
-    // and the reticle: two fine crossing lines out to the edge, an open ring and a dot at the centre.
-    static Texture2D MakeScopeTex(int n)
-    {
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        float half = n * 0.5f, px = 1.4f / half; var cols = new Color32[n * n];
-        for (int y = 0; y < n; y++)
-        for (int x = 0; x < n; x++)
-        {
-            float dx = (x + 0.5f - half) * px, dy = (y + 0.5f - half) * px, r = Mathf.Sqrt(dx * dx + dy * dy), a;
-            if (r >= 1f) a = 0f;   // outside the glass the real 3D scope is seen, nothing is laid over it
-            else a = 0.30f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((r - 0.86f) / 0.14f));
-            float ret = 0f; const float hw = 0.0022f, rin = 0.050f, rout = 0.074f, dot = 0.009f;
-            if (r < 1f)
-            {
-                if (r > rout) ret = Mathf.Max(ret, 1f - Mathf.Clamp01((Mathf.Min(Mathf.Abs(dx), Mathf.Abs(dy)) - hw) / px));
-                ret = Mathf.Max(ret, 1f - Mathf.Clamp01((Mathf.Abs(r - 0.5f * (rin + rout)) - 0.5f * (rout - rin)) / px));
-                ret = Mathf.Max(ret, 1f - Mathf.Clamp01((r - dot) / px));
-                ret *= 0.92f * (1f - Mathf.Clamp01((r - 0.985f) / 0.015f));
-            }
-            cols[y * n + x] = new Color32(0, 0, 0, (byte)Mathf.RoundToInt(Mathf.Clamp01(1f - (1f - a) * (1f - ret)) * 255f));
-        }
-        t.SetPixels32(cols); t.Apply(); return t;
     }
 
     // a round window: clear inside the eyepiece, opaque black outside, with a soft edge

@@ -11,7 +11,19 @@ public class PropInstancer : MonoBehaviour
     {
         public Mesh[] lods; public int[] force; public Material[] mats; public float[] lodDist; public float maxDist, radius;
         public readonly List<Matrix4x4> all = new List<Matrix4x4>(); public readonly List<Vector3> pos = new List<Vector3>();
+        public readonly List<Cell> cells = new List<Cell>(); public int filed;   // the copies by 108 m squares, so whole squares out of range or out of view are skipped at once
         public List<Matrix4x4>[] bucket; public readonly List<Matrix4x4> shadowOnly = new List<Matrix4x4>();
+    }
+    class Cell { public Bounds b; public readonly List<int> at = new List<int>(); }
+    static void File(Kind k)
+    {
+        const float S = 108f; var map = new Dictionary<Vector2Int, Cell>(); k.cells.Clear(); k.filed = k.pos.Count;
+        for (int i = 0; i < k.pos.Count; i++)
+        {
+            Vector3 p = k.pos[i]; var key = new Vector2Int(Mathf.FloorToInt(p.x / S), Mathf.FloorToInt(p.z / S)); var one = new Bounds(p, Vector3.one * k.radius * 2.4f);
+            if (!map.TryGetValue(key, out var c)) { map[key] = c = new Cell { b = one }; k.cells.Add(c); } else c.b.Encapsulate(one);
+            c.at.Add(i);
+        }
     }
     static readonly Dictionary<string, Kind> kinds = new Dictionary<string, Kind>();
     static PropInstancer inst;
@@ -53,7 +65,7 @@ public class PropInstancer : MonoBehaviour
     void LateUpdate()
     {
         using var span = Hitch.Span("props");
-        var cam = Camera.main; if (cam == null) return;
+        var cam = GameKit.Cam; if (cam == null) return;
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         Vector3 cp = cam.transform.position;
         float sd = (GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.shadowDistance ?? 70f, shadow2 = sd * sd;
@@ -62,17 +74,23 @@ public class PropInstancer : MonoBehaviour
             if (k == null) continue;
             foreach (var b in k.bucket) b.Clear(); k.shadowOnly.Clear();
             float md = k.maxDist * (GraphicsTier.Integrated ? 0.75f : 1f), max2 = md * md;
-            for (int i = 0; i < k.pos.Count; i++)
+            if (k.filed != k.pos.Count) File(k);
+            foreach (var cell in k.cells)
             {
-                Vector3 p = k.pos[i]; float d2 = (p - cp).sqrMagnitude;
-                if (d2 > max2) continue;
-                if (!GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * k.radius * 2.4f)))
-                {   // out of view, but its shadow may fall into view: draw it into the shadow maps only
-                    if (d2 < shadow2) k.shadowOnly.Add(k.all[i]);
-                    continue;
+                float near2 = cell.b.SqrDistance(cp); if (near2 > max2) continue;
+                bool seen = GeometryUtility.TestPlanesAABB(planes, cell.b); if (!seen && near2 > shadow2) continue;
+                foreach (int i in cell.at)
+                {
+                    Vector3 p = k.pos[i]; float d2 = (p - cp).sqrMagnitude;
+                    if (d2 > max2) continue;
+                    if (!seen || !GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * k.radius * 2.4f)))
+                    {   // out of view, but its shadow may fall into view: draw it into the shadow maps only
+                        if (d2 < shadow2) k.shadowOnly.Add(k.all[i]);
+                        continue;
+                    }
+                    int L = 0; while (L < k.lodDist.Length && d2 > k.lodDist[L] * k.lodDist[L]) L++;
+                    k.bucket[Mathf.Min(L, k.lods.Length - 1)].Add(k.all[i]);
                 }
-                int L = 0; while (L < k.lodDist.Length && d2 > k.lodDist[L] * k.lodDist[L]) L++;
-                k.bucket[Mathf.Min(L, k.lods.Length - 1)].Add(k.all[i]);
             }
             for (int L = 0; L <= k.lods.Length; L++)
             {

@@ -76,6 +76,7 @@ public class Arsenal
     public void Tick()
     {
         var s = Cur; if (s == null) return;
+        if (!s.d.melee && !owner.Gun && !owner.Dead && !owner.Ragdolled) Select(cur);   // knocked down, the gun fell out of the hands (shots used to come from where it lay): pick it up again
         owner.ReloadT = Reloading ? Mathf.Clamp01(1f - (reloadEnd - Time.time) / Mathf.Max(s.d.reload, 0.1f)) : -1f;
         if (reloadEnd > 0f && Time.time >= reloadEnd)
         {
@@ -110,6 +111,7 @@ public class Arsenal
             bool tracer = d.tracerEvery > 0 && shotCount % (int)d.tracerEvery == 0;
             Projectiles.Fire(muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer);
         }
+        if (owner.IsPlayer) Stats.Shot();
         Effects.Muzzle(muzzle, dir, d.handgun ? 0.6f : 1f);
         Synth.At(Synth.Gunshot(d.cal), muzzle, d.cal == "9mm" ? 0.8f : 1f, Random.Range(0.95f, 1.05f), 6f, 1500f);
         Crime.Gunshot(muzzle, owner);
@@ -121,53 +123,73 @@ public class Arsenal
     {
         // a punch: about 10-20 J delivered to the nearest person in front within arm's reach
         owner.PunchAnim();
-        var c = owner.Center; var fw = owner.transform.forward;
-        foreach (var h in Object.FindObjectsByType<Human>())
+        var c = owner.Center; var fw = owner.transform.forward; Human h = null; float near = 0.9f;
+        foreach (var o in Human.All)
         {
-            if (h == owner || h.Dead) continue;
-            Vector3 d = h.Center - c; if (d.magnitude > 0.9f || Vector3.Dot(d.normalized, fw) < 0.5f) continue;
-            h.Damage(12f, owner); h.LastAttacker = owner;
-            if (h.Health < 25f && !h.Dead) { h.Damage(100f, owner); h.Ragdoll(fw * 60f, h.HeadPos); }
-            else if (h.Dead) h.Ragdoll(fw * 60f, h.HeadPos);
-            Synth.At(Synth.Thud(), h.Center, 0.8f);
-            Crime.Report(Crime.Kind.Assault, h.transform.position, owner);
-            break;
+            if (!o || o == owner || o.Dead) continue;
+            Vector3 d = o.Center - c; float m = d.magnitude; if (m > near || Vector3.Dot(d, fw) < 0.5f * m) continue;
+            near = m; h = o;
         }
+        if (h == null) return;
+        h.LastAttacker = owner; h.Damage(12f, owner);
+        if (h.Health < 25f && !h.Dead) h.Damage(100f, owner);
+        if (h.Dead) h.Ragdoll(fw * 60f, h.HeadPos);
+        Synth.At(Synth.Thud(), h.Center, 0.8f);
+        Crime.Report(Crime.Kind.Assault, h.transform.position, owner);
     }
 }
 
 public class Projectiles : MonoBehaviour
 {
-    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; }
+    class Pull { public bool hit, head; }   // one pull of the trigger: a hit with several pellets is one hit
+    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; public bool rifle, spent; public Pull pull; }
     static Projectiles inst;
     readonly List<P> live = new List<P>();
-    static Material tracerMat;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { inst = null; tracerMat = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    readonly Stack<P> idle = new Stack<P>(); readonly Stack<LineRenderer> idleTracers = new Stack<LineRenderer>();   // rounds and tracers are used again
+    static Material tracerMat; static Pull pull; static int pullFrame = -1;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { inst = null; tracerMat = null; pull = null; pullFrame = -1; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     const float SUB = 1f / 240f;
 
     static Projectiles I { get { if (inst == null) inst = new GameObject("Projectiles").AddComponent<Projectiles>(); return inst; } }
 
     public static void Fire(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer)
     {
-        var p = new P { pos = pos, vel = vel, d = d, owner = owner };
-        if (tracer)
-        {
-            if (tracerMat == null) { tracerMat = new Material(Shader.Find("Sprites/Default")); }
-            var go = new GameObject("tracer"); var lr = go.AddComponent<LineRenderer>(); lr.sharedMaterial = tracerMat;
-            lr.startWidth = 0.025f; lr.endWidth = 0.01f; lr.startColor = new Color(1f, 0.5f, 0.2f, 1f); lr.endColor = new Color(1f, 0.3f, 0.1f, 0f); lr.positionCount = 2;
-            p.tr = lr;
-        }
-        I.live.Add(p);
+        Pull pl = null;
+        if (owner != null && owner.IsPlayer) { if (pullFrame != Time.frameCount) { pullFrame = Time.frameCount; pull = new Pull(); } pl = pull; }   // everything the player fires in one frame is one pull
+        I.Launch(pos, vel, d, owner, tracer, pl);
     }
+    void Launch(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer, Pull pl)
+    {
+        var p = idle.Count > 0 ? idle.Pop() : new P();
+        p.pos = pos; p.vel = vel; p.d = d; p.owner = owner; p.age = 0f; p.pens = 0; p.spent = false; p.pull = pl; p.tr = null;
+        p.rifle = d.cal == "556" || d.cal == "762" || d.cal == "338" || d.cal == "57";
+        if (tracer) { p.tr = Tracer(); p.tr.SetPosition(0, pos); p.tr.SetPosition(1, pos); p.tr.enabled = true; }
+        live.Add(p);
+    }
+    LineRenderer Tracer()
+    {
+        while (idleTracers.Count > 0) { var t = idleTracers.Pop(); if (t) return t; }
+        if (tracerMat == null) tracerMat = new Material(Shader.Find("Sprites/Default"));
+        var lr = new GameObject("tracer").AddComponent<LineRenderer>(); lr.transform.SetParent(transform, false); lr.sharedMaterial = tracerMat;
+        lr.startWidth = 0.025f; lr.endWidth = 0.01f; lr.startColor = new Color(1f, 0.5f, 0.2f, 1f); lr.endColor = new Color(1f, 0.3f, 0.1f, 0f); lr.positionCount = 2;
+        return lr;
+    }
+    void Retire(int i) { var p = live[i]; live.RemoveAt(i); if (p.tr) { p.tr.enabled = false; idleTracers.Push(p.tr); } p.tr = null; p.owner = null; p.pull = null; idle.Push(p); }
+    // the warm-up: the object and one tracer, shown at a hidden spot until the caller hides it again
+    public static LineRenderer Warm(Vector3 at) { var t = I.Tracer(); t.SetPosition(0, at + Vector3.left); t.SetPosition(1, at + Vector3.right); t.enabled = true; return t; }
+    public static void Cool(LineRenderer t) { if (!t) return; t.enabled = false; I.idleTracers.Push(t); }
 
     static readonly RaycastHit[] hits = new RaycastHit[16];
     void Update()
     {
+        if (live.Count == 0) return;
+        using var span = Hitch.Span("bullets");
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         float rho = Atmosphere.AirDensity, c = Atmosphere.SpeedOfSound; Vector3 wind = Atmosphere.WindVec;
         for (int i = live.Count - 1; i >= 0; i--)
         {
             var p = live[i]; bool dead = false; float t = dt;
+            if (p.spent) { Retire(i); continue; }   // its tracer was drawn to the point of impact for one frame
             float bcSI = p.d.bcG7 * 703.0696f;
             while (t > 0f && !dead)
             {
@@ -183,37 +205,43 @@ public class Projectiles : MonoBehaviour
                 for (int k = 0; k < n && !stopped; k++)
                 {
                     var hit = hits[k];
-                    var hm = hit.collider.GetComponentInParent<Human>();
+                    var hm = Human.Of(hit.collider);
                     // one hit per person and per vehicle on each piece of the path (their several colliders lie along the same line)
                     if (hm != null && hm == lastHm) continue;
-                    var hv = hm == null ? hit.collider.GetComponentInParent<Vehicle>() : null;
+                    var hv = hm == null ? Vehicle.Of(hit.collider) : null;
                     if (hv != null && hv == lastVeh) continue;
                     if (hm != null) lastHm = hm;
                     if (hv != null) lastVeh = hv;
                     if (hm != null && hm == p.owner && !hm.Dead) continue;
                     if (p.owner != null && p.owner.IsPlayer && hit.collider is CharacterController) continue;   // the shooter's own movement capsule
-                    stopped = Impact(p, hit, hm, ref nv);
+                    stopped = Impact(p, hit, hm, hv, ref nv);
                 }
                 if (stopped) { dead = true; break; }
                 p.pos = np; p.vel = nv; p.age += h;
                 if (p.age > 4f || p.pos.y < -5f || p.vel.sqrMagnitude < 400f) dead = true;
             }
             if (p.tr) { p.tr.SetPosition(0, p.pos); p.tr.SetPosition(1, p.pos - p.vel.normalized * Mathf.Min(8f, p.vel.magnitude * 0.012f)); }
-            if (dead) { if (p.tr) Destroy(p.tr.gameObject, 0.02f); live.RemoveAt(i); }
+            if (dead) { if (p.tr) p.spent = true; else Retire(i); }
         }
     }
     static readonly System.Comparison<RaycastHit> cmp = (x, y) => x.distance.CompareTo(y.distance);
     static readonly IComparer<RaycastHit> Comparer = Comparer<RaycastHit>.Create(cmp);
 
     // true = the projectile stops here
-    bool Impact(P p, RaycastHit hit, Human hm, ref Vector3 vel)
+    bool Impact(P p, RaycastHit hit, Human hm, Vehicle veh, ref Vector3 vel)
     {
         float v = vel.magnitude, E = 0.5f * p.d.bulletKg * v * v;
         Vector3 dir = vel / Mathf.Max(v, 1e-3f);
         if (hm != null)
         {
             // handgun and shot pellets usually stay in the body; a rifle bullet often passes through, leaving part of its energy
-            bool rifle = p.d.cal == "556" || p.d.cal == "762" || p.d.cal == "338" || p.d.cal == "57";
+            bool rifle = p.rifle;
+            if (!hm.Dead && p.pull != null)
+            {   // the session's record: one hit per pull, a head shot if any of its rounds struck a head
+                bool head = hm.PartOf(hit.collider) == Human.Part.Head;
+                if (!p.pull.hit) { p.pull.hit = true; p.pull.head = head; Stats.HitPerson(head); }
+                else if (head && !p.pull.head) { p.pull.head = true; Stats.Headshots++; }
+            }
             float dep = rifle ? (p.d.cal == "57" ? 0.75f : 0.45f) : 0.92f;
             if (!hm.Dead) hm.Hit(E * dep, hit.collider, hit.point, dir, p.owner, !rifle);
             else if (hit.rigidbody) hit.rigidbody.AddForceAtPosition(dir * p.d.bulletKg * v * dep, hit.point, ForceMode.Impulse);
@@ -222,25 +250,24 @@ public class Projectiles : MonoBehaviour
             vel = dir * v * Mathf.Sqrt(1f - dep);
             return false;
         }
-        var veh = hit.collider.GetComponentInParent<Vehicle>();
         if (veh != null)
         {
             veh.BulletHit(E, hit.point, dir, p.owner);
             Effects.Sparks(hit.point, hit.normal);
-            hit.rigidbody?.AddForceAtPosition(dir * p.d.bulletKg * v * 0.5f, hit.point, ForceMode.Impulse);
+            if (hit.rigidbody) hit.rigidbody.AddForceAtPosition(dir * p.d.bulletKg * v * 0.5f, hit.point, ForceMode.Impulse);
             // car body panels are ~0.8 mm steel: rifle rounds pass through and slow; handgun rounds often do too, at a larger loss
             if (++p.pens > 3 || E < 150f) return true;
             vel = dir * v * (E > 1000f ? 0.85f : 0.6f);
             return false;
         }
-        var heli = hit.collider.GetComponentInParent<Heli>();
-        if (heli != null) { heli.Damage(E, p.owner); Effects.Sparks(hit.point, hit.normal); return E < 1500f; }
+        Heli heli = null;
+        if (hit.rigidbody && hit.rigidbody.TryGetComponent(out heli)) { heli.Damage(E, p.owner); Effects.Sparks(hit.point, hit.normal); return E < 1500f; }
         float cosI = Vector3.Dot(-dir, hit.normal);
         // ricochet off hard surfaces at grazing incidence (under ~15 degrees from the surface), with most speed lost
         if (cosI < 0.26f && Random.value < 0.7f)
         {
             Effects.Dust(hit.point, hit.normal, 0.5f);
-            Fire(hit.point + hit.normal * 0.01f, Vector3.Reflect(vel, hit.normal) * 0.55f + Random.insideUnitSphere * v * 0.05f, p.d, p.owner, false);
+            Launch(hit.point + hit.normal * 0.01f, Vector3.Reflect(vel, hit.normal) * 0.55f + Random.insideUnitSphere * v * 0.05f, p.d, p.owner, false, p.pull);
             return true;
         }
         if (hit.rigidbody) hit.rigidbody.AddForceAtPosition(dir * p.d.bulletKg * v, hit.point, ForceMode.Impulse);

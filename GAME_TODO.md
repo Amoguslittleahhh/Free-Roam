@@ -40,7 +40,18 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - Tests ran in a windowless editor: `Unity.exe -batchmode -projectPath .` (no Hub, no window). It has no keyboard, so `Player.Update` does nothing until you add one: `InputSystem.AddDevice<Keyboard>()` and `<Mouse>()`.
 - Uploads: `python Tools/slow_push.py <commits>` waits while Roblox runs, then pushes at up to 100 KB/s and backs off when ping rises.
 - Fixed: first-person gloves and chest gear stayed on screen after switching back to third person; first person now shows the gun in hand.
-- Open: remaining frame spikes (377 ms worst while teleporting across the city, 89 ms in a calm run; not from the spans logged by `Hitch`), measure again when nothing else uses the machine. First-person SAR-21 view keeps its own hands (strict Rule 7 gaps as before); support hand on a sprinting carry not looked at.
+- Open: First-person SAR-21 view keeps its own hands (strict Rule 7 gaps as before); support hand on a sprinting carry not looked at.
+
+## Done 2026-12-23 (interface and code)
+- Interface rebuilt on UI Toolkit (the old one was IMGUI). `Game/UI/`: `Ui` (panel, DIN typeface, colours, sounds), `Shapes` (vector icons, shades), `CityMap` (radar, big map, street names, route), `Pages` (title, map, record, settings, controls), `Shops` (gun store, weapons, hospital, turning 3D gun), `Wheel` (hold Q). Live display in `Game/Hud.cs`; all styles in `Resources/UI/Game.uss`. `Hud` alone sets the clock, the mouse and the sound pause.
+- `GameSettings` (saved options, quality levels), `Stats` (session record). Gun pictures: `GunIcons.Shoot()` in play, `Tools/make_gun_icons.py`, `GunIcons.Import()` (not during play: a refresh there reloads the scripts).
+- Keys: Q tap = next gun, hold = wheel; M map; first person X fire mode, T strike, C ice pack.
+- First person: rounds go through the game's projectiles (they did no harm before), magazine and reserve are shared with third person, clashing keys separated.
+- Simulation: `Warmup` prepares guns, sounds, models and shaders at start; one spawn per frame (`Budget`); pooled sounds, tracers and marks; parked cars sleep; endless police reinforcements, stuck searches, sirens of empty cars and others fixed.
+- Arrest: the player stayed on the spot instead of waking at the station. Lamp posts and trunks no longer push the camera into the player's back.
+- Measured (integrated Arc 140T, 2880 x 1565, windowless editor): standing 39 fps, worst frame 36 ms; driving 54 fps, two frames over 50 ms, both during test commands.
+- Interface pictures without a window: `Tools/ui_shots.sh` (`uion`, `uishot name '<C#>'`). In batch mode the title page is skipped.
+- Open: the shade tree's leaves are a solid lump up close (its scan); the gauge and menus are not tried with a gamepad; nothing is saved between sessions except the options.
 
 ## To do next
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.

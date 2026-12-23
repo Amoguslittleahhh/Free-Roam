@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 // The player: third-person over-the-shoulder camera (V switches to first person with the SAR-21 viewmodel), human running speeds with stamina,
 // real jump height and fall injuries, guns from an inventory, and getting into any car (taking it from its driver if needed).
@@ -15,7 +16,6 @@ public class Player : MonoBehaviour
     public bool FirstPerson;
     public int Money = 2500;
     public float Stamina = 1f;
-    public static float Sens = 1f; public static bool InvertY;
     public static float DbgThrottle = -1f, DbgSteer, DbgBrake; public static bool DbgFire; public static Vector3? DbgAim;
     // test hook: x = right, y = forward input; z: 0 jog, 1 walk, 2 sprint, 3 aim (walk facing the camera)
     public static Vector3? DbgMove;
@@ -23,8 +23,11 @@ public class Player : MonoBehaviour
     float yaw, pitch = 10f, vy, camDist = 3.2f, lastMouse, kick, airPeak, enterT;
     Vector3 moveVel;
     float raisedAt; bool wasUp, triggerHeld;
-    bool aiming;
-    Vehicle entering;
+    bool aiming; public bool Aiming => FirstPerson ? fp && fp.AimAmount > 0.5f : aiming;
+    Vehicle entering; public bool Entering => entering != null;
+    float qDown = -1f;   // when Q went down: a tap takes the next gun, holding opens the wheel
+    KeyControl[] digits; Keyboard digitsOf;
+    static readonly RaycastHit[] hits = new RaycastHit[32];
     public bool Paused;
 
     public static Player Create(Transform parent, Vector3 pos)
@@ -43,7 +46,7 @@ public class Player : MonoBehaviour
         p.cam = Camera.main;
         if (p.cam == null) { p.cam = new GameObject("Main Camera").AddComponent<Camera>(); p.cam.tag = "MainCamera"; p.cam.gameObject.AddComponent<AudioListener>(); }
         p.cam.transform.SetParent(null, true);
-        p.cam.nearClipPlane = 0.05f; p.cam.farClipPlane = 1800f; p.cam.fieldOfView = 60f;
+        p.cam.nearClipPlane = 0.05f; p.cam.farClipPlane = 1800f; p.cam.fieldOfView = GameSettings.Fov;
         // the first-person SAR-21 view (the hand-fitted viewmodel) is built once and switched on with V
         p.fp = p.cam.gameObject.AddComponent<WeaponAim>(); p.fp.Init(p.cam);
         p.SetFirstPerson(false);
@@ -68,7 +71,7 @@ public class Player : MonoBehaviour
         if (FirstPerson) fp.Show(System.Array.FindIndex(WeaponData.All, w => w.id == FpModel(arms.Cur.d.model)));   // the gun in hand, or its nearest first-person model
         body.SetVisible(!FirstPerson);
         if (arms.model) arms.model.gameObject.SetActive(!FirstPerson);
-        if (!FirstPerson) cam.fieldOfView = 60f;
+        if (!FirstPerson) cam.fieldOfView = GameSettings.Fov;
     }
 
     void Update()
@@ -76,13 +79,16 @@ public class Player : MonoBehaviour
         var kb = Keyboard.current; var mouse = Mouse.current;
         if (kb == null || mouse == null) return;
         Effects.Tick();
-        if (Paused || Game.Over) return;
-        if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && Application.isFocused && !Hud.MenuOpen) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+        if (FirstPerson && (body.Dead || body.Ragdolled)) SetFirstPerson(false);   // the fall is seen from outside
+        if (Paused || Game.Over || Hud.MenuOpen) { qDown = -1f; return; }
+        Stats.Tick(this, Time.deltaTime);
+        if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && Application.isFocused) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         bool locked = Cursor.lockState == CursorLockMode.Locked;
-        Vector2 md = locked ? mouse.delta.ReadValue() * 0.08f * Sens : Vector2.zero;
+        Vector2 md = locked ? mouse.delta.ReadValue() * 0.08f * GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f) : Vector2.zero;
+        if (Hud.WheelOpen) { Hud.WheelMove(md * (6f / (GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f)))); md = Vector2.zero; }   /* the mouse points into the weapon wheel */
         if (FirstPerson && fp) md *= fp.SensScale;
         if (md.sqrMagnitude > 0.0001f) lastMouse = Time.time;
-        yaw += md.x; pitch = Mathf.Clamp(pitch + (InvertY ? md.y : -md.y), -70f, 80f);
+        yaw += md.x; pitch = Mathf.Clamp(pitch + (GameSettings.InvertY ? md.y : -md.y), -70f, 80f);
 
         if (body.Dead) return;
         if (body.Ragdolled) { cc.enabled = false; return; }
@@ -105,7 +111,7 @@ public class Player : MonoBehaviour
         int dm = DbgMove.HasValue ? Mathf.RoundToInt(DbgMove.Value.z) : -1;
         if (dm >= 0) inp = new Vector2(DbgMove.Value.x, DbgMove.Value.y);
         if (inp.sqrMagnitude > 1f) inp.Normalize();
-        aiming = (mouse.rightButton.isPressed || dm == 3) && !FirstPerson && !arms.Cur.d.melee;
+        aiming = (mouse.rightButton.isPressed && !Hud.WheelOpen || dm == 3) && !FirstPerson && !arms.Cur.d.melee;
         bool sprint = (kb.leftShiftKey.isPressed || dm == 2) && inp.y > 0.3f && !aiming && Stamina > 0.05f;
         bool walk = kb.leftCtrlKey.isPressed || dm == 1 || aiming;
         // speeds: walk 1.4 m/s, jog 3.2 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
@@ -133,12 +139,10 @@ public class Player : MonoBehaviour
         body.Velocity = cc.velocity; body.Grounded = cc.isGrounded;
 
         // weapons
-        if (!FirstPerson)
+        PickGun(kb, mouse);
+        if (FirstPerson) { arms.Tick(); body.Aiming = Aiming; if (body.Aiming) body.AimPoint = AimPoint(); }   // the first-person view fires and reloads by itself; the world still sees a raised gun
+        else
         {
-            var digits = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key, kb.digit6Key, kb.digit7Key, kb.digit8Key, kb.digit9Key };
-            for (int i = 0; i < digits.Length && i < arms.slots.Count; i++) if (digits[i].wasPressedThisFrame) arms.Select(i);
-            float wheel = mouse.scroll.ReadValue().y;
-            if (wheel > 0.1f || kb.qKey.wasPressedThisFrame) arms.Select(arms.cur + 1); else if (wheel < -0.1f) arms.Select(arms.cur - 1);
             if (kb.rKey.wasPressedThisFrame) arms.Reload();
             arms.Tick();
             body.Aiming = aiming;
@@ -150,7 +154,7 @@ public class Player : MonoBehaviour
             bool wantUp = aiming || (mouse.leftButton.isPressed && !arms.Cur.d.melee && !sprint) || DbgFire;
             if (wantUp && !wasUp) raisedAt = Time.time + (arms.Cur.d.handgun ? 0.2f : 0.3f);
             wasUp = wantUp; if (wantUp) body.Aiming = true;
-            bool trig = (mouse.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked && !sprint) || DbgFire;
+            bool trig = (mouse.leftButton.isPressed && !Hud.WheelOpen && Cursor.lockState == CursorLockMode.Locked && !sprint) || DbgFire;
             if (trig && (arms.Cur.d.melee || Time.time >= raisedAt) && (aiming || arms.Cur.d.melee || mouse.leftButton.isPressed || DbgFire))
             {
                 if (!aiming && !arms.Cur.d.melee) { body.Aiming = true; }   // hip fire: the gun comes up as it fires
@@ -166,6 +170,23 @@ public class Player : MonoBehaviour
         }
     }
 
+    // Q: tap for the next gun, hold for the wheel. The number keys and the scroll wheel choose directly.
+    void PickGun(Keyboard kb, Mouse mouse)
+    {
+        if (digitsOf != kb) { digitsOf = kb; digits = new KeyControl[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key, kb.digit6Key, kb.digit7Key, kb.digit8Key, kb.digit9Key }; }
+        if (kb.qKey.wasPressedThisFrame) qDown = Time.unscaledTime;
+        if (qDown >= 0f && !Hud.WheelOpen && kb.qKey.isPressed && Time.unscaledTime - qDown > 0.18f) Hud.OpenWheel();
+        if (qDown >= 0f && !kb.qKey.isPressed) { qDown = -1f; if (Hud.WheelOpen) Hud.CloseWheel(true); else Equip(arms.cur + 1); }
+        if (Hud.WheelOpen) return;
+        for (int i = 0; i < digits.Length && i < arms.slots.Count; i++) if (digits[i].wasPressedThisFrame) Equip(i);
+        float roll = mouse.scroll.ReadValue().y; if (roll > 0.1f) Equip(arms.cur + 1); else if (roll < -0.1f) Equip(arms.cur - 1);
+    }
+    public void Equip(int i)
+    {
+        int n = arms.slots.Count; if (n == 0 || (i % n + n) % n == arms.cur && arms.model) return;
+        arms.Select(i); wasUp = false; if (FirstPerson) SetFirstPerson(true); else if (car != null && arms.model) arms.model.gameObject.SetActive(false);
+    }
+
     public Vector3 Muzzle()
     {
         if (arms.model == null) return body.Center + transform.forward * 0.4f;
@@ -175,12 +196,12 @@ public class Player : MonoBehaviour
     Vector3 AimPoint()
     {
         var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        var hits = Physics.RaycastAll(ray, 1500f, ~0, QueryTriggerInteraction.Ignore);
+        int n = Physics.RaycastNonAlloc(ray, hits, 1500f, ~0, QueryTriggerInteraction.Ignore);
         float best = 1500f; Vector3 pt = ray.origin + ray.direction * 1500f;
-        foreach (var h in hits)
+        for (int i = 0; i < n; i++)
         {
-            if (h.distance >= best || h.distance < 0.5f) continue;
-            var hm = h.collider.GetComponentInParent<Human>(); if (hm == body) continue;
+            var h = hits[i]; if (h.distance >= best || h.distance < 0.5f) continue;
+            var hm = Human.Of(h.collider); if (hm == body) continue;
             if (h.collider.GetComponentInParent<Player>() == this) continue;
             best = h.distance; pt = h.point;
         }
@@ -207,7 +228,7 @@ public class Player : MonoBehaviour
             Vector3 outward = best.transform.right * Mathf.Sign(best.transform.InverseTransformPoint(best.DoorPoint).x);   // away from the driver's door
             d.transform.position = best.DoorPoint + outward * 0.8f; d.transform.rotation = Quaternion.LookRotation(outward);
             Peds.Adopt(d, true, transform.position);
-            Crime.Report(Crime.Kind.Carjack, transform.position, body);
+            Crime.Report(Crime.Kind.Carjack, transform.position, body); Stats.CarsStolen++;
             best.throttle = 0f; best.brake = 1f;
             var ai = best.GetComponent<Driver>(); if (ai) Destroy(ai);
         }
@@ -226,6 +247,7 @@ public class Player : MonoBehaviour
         body.Seated = true; body.Aiming = false; body.Velocity = Vector3.zero;
         if (arms.model) arms.model.gameObject.SetActive(false);
         if (v.type == Vehicle.Type.Police) Crime.Report(Crime.Kind.Carjack, transform.position, body);
+        Hud.Hint("drive", "W+S", "Accelerate, brake", "A+D", "Steer", "Space", "Handbrake", "H", "Horn", "F", "Get out"); if (v.type == Vehicle.Type.Police) Hud.Hint("siren", "G", "Siren");
     }
 
     public void ExitCar()
@@ -273,7 +295,8 @@ public class Player : MonoBehaviour
     void LateUpdate()
     {
         if (cam == null) return;
-        float dt = Time.deltaTime;
+        if (Hud.TitleCamera(cam)) return;
+        float dt = Time.deltaTime; if (dt <= 0f) return;   // paused: nothing has moved
         kick = Mathf.MoveTowards(kick, 0f, dt * 12f);
         if (kick > 0f) pitch -= kick * dt * 10f;
         if (FirstPerson && car == null && !body.Ragdolled)
@@ -316,14 +339,16 @@ public class Player : MonoBehaviour
         // keep the camera out of walls: cast a small sphere from the pivot
         Vector3 d = wantPos - pivot; float len = d.magnitude;
         float best = len;
-        foreach (var h in Physics.SphereCastAll(pivot, 0.2f, d / Mathf.Max(len, 0.001f), len, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL)), QueryTriggerInteraction.Ignore))
+        int nh = Physics.SphereCastNonAlloc(pivot, 0.2f, d / Mathf.Max(len, 0.001f), hits, len, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL)), QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < nh; i++)
         {
-            if (ignoreRoot && h.collider.transform.IsChildOf(ignoreRoot)) continue;
+            var h = hits[i];
+            if (h.collider is CapsuleCollider || ignoreRoot && h.collider.transform.IsChildOf(ignoreRoot)) continue;   /* lamp posts and tree trunks pass by: they are too thin to hide anything */
             if (h.distance < best) best = Mathf.Max(0.2f, h.distance - 0.05f);
         }
         cam.transform.position = pivot + d.normalized * best;
         cam.transform.rotation = rot;
-        float fovT = car != null ? 60f + Mathf.Clamp(car.rb.linearVelocity.magnitude - 15f, 0f, 30f) * 0.4f : aiming ? 50f : 60f;
+        float fovT = car != null ? GameSettings.Fov + Mathf.Clamp(car.rb.linearVelocity.magnitude - 15f, 0f, 30f) * 0.4f : aiming ? GameSettings.Fov * 0.83f : GameSettings.Fov;
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovT, dt * 4f);
     }
 
@@ -334,7 +359,9 @@ public class Player : MonoBehaviour
         var old = body;
         var look = new Human.Look { female = false, height = 1.76f, skin = new Color(0.82f, 0.64f, 0.48f), hair = new Color(0.05f, 0.04f, 0.035f), top = new Color(0.16f, 0.2f, 0.18f), bottom = new Color(0.14f, 0.15f, 0.2f), shoes = new Color(0.1f, 0.1f, 0.1f), player = true };
         old.transform.SetParent(null, true); Destroy(old.gameObject, old.Dead ? 20f : 0f);   // a body that died stays a while where it fell; after an arrest there is no one left behind
-        transform.position = at; transform.rotation = Quaternion.identity;
+        cc.enabled = false;   // a live character controller puts the player back where it was: after an arrest you stayed on the spot instead of waking at the station
+        var blk = City.BlockAt(at.x, at.z); if (blk != null) { Vector3 street = at - new Vector3((blk.x0 + blk.x1) * 0.5f, at.y, (blk.z0 + blk.z1) * 0.5f); yaw = Mathf.Round(Mathf.Atan2(street.x, street.z) * Mathf.Rad2Deg / 90f) * 90f; pitch = 8f; }   /* out of the door, looking at the street */
+        transform.position = at; transform.rotation = Quaternion.Euler(0f, yaw, 0f);
         body = Human.Create(transform, at, look, "PlayerBody"); body.transform.localPosition = Vector3.zero;
         var keep = arms; arms = new Arsenal(body);
         foreach (var s in keep.slots) { var n = arms.Give(s.d, 0); n.inMag = s.inMag; n.reserve = s.reserve; }

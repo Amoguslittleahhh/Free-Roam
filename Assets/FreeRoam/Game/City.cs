@@ -19,7 +19,7 @@ public static class City
     public static Material LampMat, SignalRedA, SignalAmberA, SignalGreenA, SignalRedB, SignalAmberB, SignalGreenB, WalkA, WalkB;
     public static Vector3 HospitalDoor, PoliceDoor, GunShopDoor, PlayerStart;
     static Transform root;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); LampMat = SignalRedA = SignalAmberA = SignalGreenA = SignalRedB = SignalAmberB = SignalGreenB = WalkA = WalkB = null; root = null; asphaltM = walkM = kerbM = grassM = roofM = paintW = paintY = poleM = darkM = trunkM = leafM = leafM2 = dirtM = benchM = glassM = signM = redCrossM = policeBlueM = metalM = concreteM = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { signalsWere = -1; shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); LampMat = SignalRedA = SignalAmberA = SignalGreenA = SignalRedB = SignalAmberB = SignalGreenB = WalkA = WalkB = null; root = null; asphaltM = walkM = kerbM = grassM = roofM = paintW = paintY = poleM = darkM = trunkM = leafM = leafM2 = dirtM = benchM = glassM = signM = redCrossM = policeBlueM = metalM = concreteM = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static float Road(int k) => -HALF + k * P;                         // centre line of road k (k = 0..N)
     public static float BlockMin(int i) => Road(i) + ROAD * 0.5f;
@@ -48,15 +48,17 @@ public static class City
         return t < GREEN ? GREEN - t : t < GREEN + AMBER ? GREEN + AMBER - t : CYCLE - t;
     }
 
+    static int signalsWere = -1;
     public static void UpdateSignals()
     {
         void Set(Material m, bool on, Color c) { if (m) m.SetColor("_EmissionColor", on ? c * 6f : c * 0.02f); }
         var a = Signal(0); var b = Signal(1);
+        // pedestrians cross the road that runs along the OTHER axis: they walk while that traffic is held
+        bool walkA = b == Sig.Red && SignalTimeLeft(1) > 8f, walkB = a == Sig.Red && SignalTimeLeft(0) > 8f;
+        int now = (int)a | (int)b << 2 | (walkA ? 16 : 0) | (walkB ? 32 : 0); if (now == signalsWere || !SignalRedA) return; signalsWere = now;   // the lamps are written only when one changes
         Color R = new Color(1f, 0.08f, 0.05f), A = new Color(1f, 0.55f, 0.05f), G = new Color(0.1f, 1f, 0.55f);
         Set(SignalRedA, a == Sig.Red, R); Set(SignalAmberA, a == Sig.Amber, A); Set(SignalGreenA, a == Sig.Green, G);
         Set(SignalRedB, b == Sig.Red, R); Set(SignalAmberB, b == Sig.Amber, A); Set(SignalGreenB, b == Sig.Green, G);
-        // pedestrians cross the road that runs along the OTHER axis: they walk while that traffic is held
-        bool walkA = b == Sig.Red && SignalTimeLeft(1) > 8f, walkB = a == Sig.Red && SignalTimeLeft(0) > 8f;
         Set(WalkA, walkA, new Color(0.2f, 1f, 0.4f)); Set(WalkB, walkB, new Color(0.2f, 1f, 0.4f));
     }
     // can a pedestrian walk across a road running along 'roadAxis' now?
@@ -68,12 +70,14 @@ public static class City
     public static void Build(Transform parent)
     {
         root = new GameObject("City").transform; root.SetParent(parent, false);
-        asphaltM = GameKit.Mat(Color.white, 0.18f, 0f, GameKit.Asphalt, key: "asphalt");
-        walkM = GameKit.Mat(Color.white, 0.12f, 0f, GameKit.Pavement, key: "walk");
-        kerbM = GameKit.Mat(Color.white, 0.1f, 0f, GameKit.Curb, key: "kerb");
-        grassM = GameKit.Mat(Color.white, 0.05f, 0f, GameKit.Grass, key: "grass");
-        roofM = GameKit.Mat(Color.white, 0.1f, 0f, GameKit.Roof, key: "roof");
-        dirtM = GameKit.Mat(Color.white, 0.05f, 0f, GameKit.Dirt, key: "dirt");
+        // the stand-in textures are computed in code (over a million noise pixels): only when a photographed ground is missing
+        bool photo = Shader.Find("FreeRoam/Ground") is Shader gs && gs && gs.isSupported; foreach (var set in new[] { "Asphalt", "Paving", "Grass", "Concrete" }) photo &= Resources.Load<Material>("PBR/" + set + "/" + set) != null;
+        asphaltM = GameKit.Mat(Color.white, 0.18f, 0f, photo ? null : GameKit.Asphalt, key: "asphalt");
+        walkM = GameKit.Mat(Color.white, 0.12f, 0f, photo ? null : GameKit.Pavement, key: "walk");
+        kerbM = GameKit.Mat(Color.white, 0.1f, 0f, photo ? null : GameKit.Curb, key: "kerb");
+        grassM = GameKit.Mat(Color.white, 0.05f, 0f, photo ? null : GameKit.Grass, key: "grass");
+        roofM = GameKit.Mat(Color.white, 0.1f, 0f, photo ? null : GameKit.Roof, key: "roof");
+        dirtM = GameKit.Mat(Color.white, 0.05f, 0f, photo ? null : GameKit.Dirt, key: "dirt");
         paintW = GameKit.Mat(new Color(0.92f, 0.92f, 0.88f), 0.35f, key: "paintW");
         paintY = GameKit.Mat(new Color(0.95f, 0.75f, 0.1f), 0.35f, key: "paintY");
         poleM = GameKit.Mat(new Color(0.27f, 0.285f, 0.29f), 0.36f, 0.55f, key: "pole");

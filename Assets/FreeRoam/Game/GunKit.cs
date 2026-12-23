@@ -14,6 +14,7 @@ public static class GunKit
     public static Info Get(string id)
     {
         if (cache.TryGetValue(id, out var info) && info.proto) return info;
+        using var span = Hitch.Span("new gun");
         var ta = Resources.Load<TextAsset>("Guns/" + id); if (ta == null) { Debug.LogError("Missing gun mesh Guns/" + id); return null; }
         var g = JsonUtility.FromJson<GunFile>(ta.text);
         bool mirror = id == "awm";   // this model came in mirrored: the real rifle's bolt is on the right
@@ -63,18 +64,18 @@ public static class GunKit
     // corner normals for an unshared triangle list: the area-weighted mean of the faces around each point that lie within 'crease' degrees of this one
     public static Vector3[] Smooth(Vector3[] v, float crease)
     {
-        int nt = v.Length / 3; var fn = new Vector3[nt]; var at = new Dictionary<Vector3Int, List<int>>(v.Length);
+        int nt = v.Length / 3; var fn = new Vector3[nt]; var un = new Vector3[nt]; var at = new Dictionary<Vector3Int, List<int>>(v.Length);
         Vector3Int K(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 1e4f), Mathf.RoundToInt(p.y * 1e4f), Mathf.RoundToInt(p.z * 1e4f));
         for (int i = 0; i < nt; i++)
         {
-            fn[i] = Vector3.Cross(v[3 * i + 1] - v[3 * i], v[3 * i + 2] - v[3 * i]) * 1e4f;
+            fn[i] = Vector3.Cross(v[3 * i + 1] - v[3 * i], v[3 * i + 2] - v[3 * i]) * 1e4f; un[i] = fn[i].normalized;
             for (int k = 0; k < 3; k++) { var key = K(v[3 * i + k]); if (!at.TryGetValue(key, out var l)) at[key] = l = new List<int>(6); l.Add(i); }
         }
         float cs = Mathf.Cos(crease * Mathf.Deg2Rad); var o = new Vector3[v.Length];
         for (int i = 0; i < v.Length; i++)
         {
-            Vector3 f = fn[i / 3], u = f.normalized, sum = Vector3.zero;
-            foreach (int j in at[K(v[i])]) if (Vector3.Dot(fn[j].normalized, u) >= cs) sum += fn[j];
+            Vector3 u = un[i / 3], sum = Vector3.zero;
+            foreach (int j in at[K(v[i])]) if (Vector3.Dot(un[j], u) >= cs) sum += fn[j];
             o[i] = sum.sqrMagnitude > 1e-12f ? sum.normalized : (u.sqrMagnitude > 0.5f ? u : Vector3.up);
         }
         return o;

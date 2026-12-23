@@ -7,15 +7,15 @@ public class Ped : MonoBehaviour
 {
     public Human h;
     City.Block b; float s; int dirSign = 1; float off, speed, runSpeed = 5f;
-    enum Mode { Walk, Wait, Cross, Free }
-    Mode mode;
+    enum Mode { Walk, Wait, Cross, Free, Go }
+    Mode mode, after; Vector3 goal; bool down;   // Go: straight to a spot, then on with "after"
     Vector3 crossFrom, crossTo; City.Block crossBlock; float crossS, crossT, crossLen; int crossAxis;
     float panicUntil, freeUntil; Vector3 threat; bool decided;
     float lastCorner = -1f;
 
     public void Init(City.Block blk, float startS, float offset)
     {
-        h = GetComponent<Human>(); b = blk; s = startS; off = offset;
+        h = GetComponent<Human>(); h.Walker = this; b = blk; s = startS; off = offset;
         speed = Mathf.Clamp(1.34f + Random.Range(-0.25f, 0.2f) - (h.H < 1.55f ? 0.1f : 0f), 0.9f, 1.7f);
         runSpeed = Random.Range(4.2f, 5.6f) * h.H / 1.75f;
         dirSign = Random.value < 0.5f ? 1 : -1; mode = Mode.Walk;
@@ -34,10 +34,11 @@ public class Ped : MonoBehaviour
         threat = from; panicUntil = Mathf.Max(panicUntil, Time.time + secs); h.Panic = 1f;
         if (mode == Mode.Walk || mode == Mode.Wait)
         {   // run the way that leads away from the danger
+            if (mode == Mode.Wait) s = Along(transform.position);   // from the crossing, not from the corner before it
             Vector3 ahead = Pos(); float s0 = s; s += 2f; Vector3 p1 = Pos(); s = s0;
             dirSign = Vector3.Dot(p1 - ahead, ahead - from) >= 0f ? 1 : -1; mode = Mode.Walk;
         }
-        if (Random.value < 0.3f) Synth.At(Synth.Scream(), h.HeadPos, 0.5f, Random.Range(0.85f, 1.25f), 3f, 80f);
+        if (Time.time >= h.ScreamAt && Random.value < 0.3f) { h.ScreamAt = Time.time + Random.Range(3f, 7f); Synth.At(Synth.Scream(), h.HeadPos, 0.5f, Random.Range(0.85f, 1.25f), 3f, 80f); }   // a scream lasts a second: automatic fire used to start a new one with every shot
     }
 
     public void SetFree(Vector3 runFrom, float secs) { mode = Mode.Free; threat = runFrom; freeUntil = Time.time + secs; panicUntil = Time.time + secs + 10f; h.Panic = 1f; }
@@ -46,8 +47,9 @@ public class Ped : MonoBehaviour
     {
         if (h == null) return;
         if (h.Dead) { enabled = false; return; }
-        if (h.Ragdolled || h.Busy) { if (h.Busy) h.Velocity = Vector3.zero; return; }
-        float dt = Time.deltaTime;
+        if (h.Ragdolled || h.Busy) { down = true; if (h.Busy) h.Velocity = Vector3.zero; return; }
+        float dt = Time.deltaTime; if (dt <= 0f) return;   // paused
+        if (down) { down = false; if (mode != Mode.Free) Rejoin(); }   // back on their feet where they fell: walk to the pavement from there (they used to jump back to it)
         bool panic = Time.time < panicUntil;
         h.Panic = panic ? 1f : Mathf.MoveTowards(h.Panic, 0f, dt);
         float v = panic ? runSpeed : speed;   // each person runs at their own steady pace
@@ -71,7 +73,16 @@ public class Ped : MonoBehaviour
                 Vector3 np = Vector3.Lerp(crossFrom, crossTo, Mathf.Clamp01(crossT));
                 np.y = City.BlockAt(np.x, np.z) != null ? City.KERB : 0f;
                 Place(np, (np - prev) / Mathf.Max(dt, 1e-4f));
-                if (crossT >= 1f) { b = crossBlock; s = crossS; mode = Mode.Walk; lastCorner = s; }
+                if (crossT >= 1f) { b = crossBlock; s = Along(transform.position); mode = Mode.Walk; lastCorner = crossS; }
+                return;
+            }
+            case Mode.Go:
+            {
+                Vector3 to = goal - transform.position; to.y = 0f; float left = to.magnitude;
+                if (left <= v * dt) { mode = after; Place(goal, h.Velocity); return; }
+                Vector3 np = transform.position + to * (v * dt / left);
+                np.y = City.BlockAt(np.x, np.z) != null ? City.KERB : 0f;
+                Place(np, (np - prev) / dt);
                 return;
             }
             case Mode.Wait:
@@ -114,11 +125,11 @@ public class Ped : MonoBehaviour
         Vector3 along = ew ? new Vector3(0, 0, (c == 0 || c == 1) ? 7f - off : off - 7f) : new Vector3((c == 0 || c == 3) ? 7f - off : off - 7f, 0, 0);
         crossFrom = from + along; crossTo = to + along;
         crossBlock = nb; crossS = nc * City.BLOCK; crossAxis = ew ? 1 : 0;
-        mode = Mode.Wait;
-        Place(crossFrom, Vector3.zero);
+        Go(crossFrom, Mode.Wait);   // walk along the kerb to the crossing, then wait there
     }
     Vector3 Corner(City.Block k, int c) => c == 0 ? new Vector3(k.x0 + off, City.KERB, k.z0 + off) : c == 1 ? new Vector3(k.x1 - off, City.KERB, k.z0 + off) : c == 2 ? new Vector3(k.x1 - off, City.KERB, k.z1 - off) : new Vector3(k.x0 + off, City.KERB, k.z1 - off);
 
+    void Go(Vector3 to, Mode then) { goal = to; after = then; mode = Mode.Go; }
     // back onto the nearest pavement loop
     void Rejoin()
     {
@@ -130,12 +141,16 @@ public class Ped : MonoBehaviour
             nb = City.Blocks[i, j];
         }
         b = nb;
-        // perimeter coordinate of the closest point
+        s = Along(p);
+        Go(Pos(), Mode.Walk);
+    }
+    // how far round this block's pavement loop the point nearest to p lies
+    float Along(Vector3 p)
+    {
         float dx0 = p.x - b.x0, dx1 = b.x1 - p.x, dz0 = p.z - b.z0, dz1 = b.z1 - p.z;
         float m = Mathf.Min(Mathf.Min(dx0, dx1), Mathf.Min(dz0, dz1));
         float B = City.BLOCK;
-        if (m == dz0) s = Mathf.Clamp(p.x - b.x0, 0, B); else if (m == dx1) s = B + Mathf.Clamp(p.z - b.z0, 0, B); else if (m == dz1) s = 2 * B + Mathf.Clamp(b.x1 - p.x, 0, B); else s = 3 * B + Mathf.Clamp(b.z1 - p.z, 0, B);
-        mode = Mode.Walk;
+        return m == dz0 ? Mathf.Clamp(p.x - b.x0, 0, B) : m == dx1 ? B + Mathf.Clamp(p.z - b.z0, 0, B) : m == dz1 ? 2 * B + Mathf.Clamp(b.x1 - p.x, 0, B) : 3 * B + Mathf.Clamp(b.z1 - p.z, 0, B);
     }
 
     void Place(Vector3 p, Vector3 vel)
@@ -153,14 +168,16 @@ public static class Peds
     public static readonly List<Human> People = new List<Human>();
     static float timer;
     public static int Target = 46;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; People.Clear(); timer = 0f; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    public static bool Full { get; private set; }   // as many walkers as there should be
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; People.Clear(); timer = 0f; Full = false; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static void Init(Transform parent) { Root = new GameObject("People").transform; Root.SetParent(parent, false); }
 
-    public static Human Spawn(Vector3 near, float minD, float maxD)
+    public static Human Spawn(Vector3 near, float minD, float maxD) => Spawn(near, minD, maxD, false);
+    public static Human Spawn(Vector3 near, float minD, float maxD, bool avoidView)
     {
         var p = City.SidewalkPoint(near, minD, maxD, out var blk, out int side);
-        if (blk == null) return null;
+        if (blk == null || (avoidView && Traffic.InView(p, Vector3.Distance(p, near), 110f))) return null;   // nobody appears out of thin air close by; the next try is soon
         var h = Human.Create(Root, p, Human.RandomLook());
         var ped = h.gameObject.AddComponent<Ped>();
         float off = Random.Range(1.7f, 2.7f);
@@ -175,19 +192,22 @@ public static class Peds
     public static void Watch(Human h)
     {
         if (!People.Contains(h)) People.Add(h);
-        h.OnHurt += (who, dmg, by) =>
-        {
-            if (by == null || !by.IsPlayer) { if (by != null) Panic(who.transform.position, 25f, 12f); return; }
-            Crime.Report(who.Dead ? (who.IsCop ? Crime.Kind.KillCop : Crime.Kind.Kill) : (who.IsCop ? Crime.Kind.AssaultCop : Crime.Kind.Assault), who.transform.position, by);
-            Panic(who.transform.position, 30f, 20f);
-            if (who.Dead && !who.IsCop && Random.value < 0.7f) Pickups.Cash(who.transform.position + Vector3.up * 0.3f, Random.Range(5, 120));
-        };
+        if (h.Watched) return; h.Watched = true; h.OnHurt += Hurt;   // listened to once, however often they change hands
+    }
+    static void Hurt(Human who, float dmg, Human by)
+    {
+        if (by == null || !by.IsPlayer) { if (by != null) Panic(who.transform.position, 25f, 12f); return; }
+        if (who.Dead) Stats.Kill(who.IsCop);
+        Crime.Report(who.Dead ? (who.IsCop ? Crime.Kind.KillCop : Crime.Kind.Kill) : (who.IsCop ? Crime.Kind.AssaultCop : Crime.Kind.Assault), who.transform.position, by);
+        Panic(who.transform.position, 30f, 20f);
+        if (who.Dead && !who.IsCop && Random.value < 0.7f) Pickups.Cash(who.transform.position + Vector3.up * 0.3f, Random.Range(5, 120));
     }
     public static void Forget(Human h) { People.Remove(h); }
 
     public static void Adopt(Human h, bool panic, Vector3 from)
     {
-        h.transform.SetParent(Root, true);
+        h.transform.SetParent(Root, true); h.Wheel = null; Watch(h);
+        if (h.Dead) { if (!h.Ragdolled) h.Ragdoll(Vector3.zero, h.Center); return; }   // someone who died at the wheel and is pulled out falls; they used to be left sitting in the air
         Vector3 at = h.transform.position;   // Init places a walker on its block's pavement: keep them where they actually are
         var ped = h.gameObject.GetComponent<Ped>();
         if (ped == null) ped = h.gameObject.AddComponent<Ped>();
@@ -195,7 +215,6 @@ public static class Peds
         ped.Init(blk, 0f, 2f);
         h.transform.position = new Vector3(at.x, City.BlockAt(at.x, at.z) != null ? City.KERB : 0f, at.z);
         ped.SetFree(from, panic ? 5f : 1f);
-        if (!People.Contains(h)) Watch(h);
     }
 
     // people within 'radius' who can hear or see something terrible run from it
@@ -204,28 +223,28 @@ public static class Peds
         foreach (var h in People)
         {
             if (h == null || h.Dead || h.IsCop) continue;
-            float d = Vector3.Distance(h.transform.position, at); if (d > radius) continue;
-            var p = h.GetComponent<Ped>(); if (p) p.Scare(at, secs);
+            if (h.Walker && (h.transform.position - at).sqrMagnitude <= radius * radius) h.Walker.Scare(at, secs);
         }
     }
 
     public static void Tick(Vector3 player)
     {
-        timer -= Time.deltaTime; if (timer > 0f) return; timer = 0.3f;
+        timer -= Time.deltaTime; if (timer > 0f && !Traffic.Rush) return; timer = 0.3f;
         int alive = 0;
         for (int i = People.Count - 1; i >= 0; i--)
         {
             var h = People[i];
             if (h == null) { People.RemoveAt(i); continue; }
-            if (h.Seated || h.IsCop) continue;
-            float d = Vector3.Distance(h.transform.position, player);
-            if ((d > 170f) || (h.Dead && d > 90f) || (h.Dead && h.TryGetComponent<DeadTimer>(out var t) && t.Expired))
-            { People.RemoveAt(i); Object.Destroy(h.gameObject); continue; }
-            if (h.Dead && !h.GetComponent<DeadTimer>()) h.gameObject.AddComponent<DeadTimer>();
+            if (h.Seated || (h.IsCop && !h.Walker)) continue;   // officers belong to Crime, except one the player threw out of a car: that one walks off like anyone else
+            float d2 = (h.transform.position - player).sqrMagnitude;
+            if (d2 > 170f * 170f || (h.Dead && (d2 > 90f * 90f || (h.TryGetComponent<DeadTimer>(out var t) && t.Expired))))
+            { People.RemoveAt(i); Object.Destroy(h.gameObject); timer = 0f; return; }   // one per frame
+            if (h.Dead && !h.TryGetComponent<DeadTimer>(out _)) h.gameObject.AddComponent<DeadTimer>();
             if (!h.Dead) alive++;
         }
         float hr = DayNight.Hours, density = hr > 23.5f || hr < 5.5f ? 0.25f : hr < 7f || hr > 21f ? 0.6f : 1f;
-        if (alive < Target * density * (DayNight.Rain01 > 0.5f ? 0.5f : 1f)) Spawn(player, 45f, 150f);
+        Full = alive >= Target * density * (DayNight.Rain01 > 0.5f ? 0.5f : 1f); if (Full) return;
+        if (!Budget.Free) timer = 0f; else if (Spawn(player, 45f, 150f, !Traffic.Rush) == null) timer = 0.05f;
     }
 }
 
@@ -254,7 +273,8 @@ public static class Pickups
         {
             var it = items[i];
             if (it.go == null) { items.RemoveAt(i); continue; }
-            if (Time.time - it.t > 0.8f && Vector3.Distance(it.go.transform.position, player) < 1.2f)
+            if (!Player.I) return;
+            if (Time.time - it.t > 0.8f && (it.go.transform.position - player).sqrMagnitude < 1.2f * 1.2f)
             {
                 Player.I.Money += it.amount; Hud.Toast("+$" + it.amount);
                 Synth.Play2D(Synth.Click(), 0.4f);

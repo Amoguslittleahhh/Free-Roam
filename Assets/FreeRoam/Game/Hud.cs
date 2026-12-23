@@ -1,280 +1,286 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
-// The screen: a rotating radar map (bottom left) with health and armour under it, clock / cash / wanted stars / weapon (top right),
-// a speedometer with gear and rev counter in cars, a crosshair that opens with the real spread, hit markers, messages, the pause menu and the shop.
-public class Hud : MonoBehaviour
+// Everything the player reads: the live display while playing (this file), the weapon wheel, and the full-screen pages (UI/Pages.cs, UI/Shops.cs).
+// This class alone decides which page is up, and with it whether the game's clock runs, whether sound plays and who has the mouse.
+public partial class Hud : MonoBehaviour
 {
+    public enum Note { Info, Police, Good, Bad, Money }
+    public enum Page { None, Title, Pause, Guns, Hospital }
     public static Hud I;
-    public static bool MenuOpen => I != null && (I.paused || I.shop != Shop.None);
-    Texture2D map, white, circle, arrow, star, starOff, ring;
-    const float MPP = 1.5f;   // map metres per pixel
-    int mapPx;
-    static string toast; static float toastT, hitT; static bool hitHead;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; toast = null; toastT = hitT = 0f; hitHead = false; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
-    bool paused; enum Shop { None, Guns, Hospital } Shop shop;
-    GUIStyle big, mid, small, mono, shadow, center;
-    Vector2 scroll;
+    public static Page Open { get; private set; }
+    public static bool MenuOpen => Open != Page.None;
+    public static bool WheelOpen { get; private set; }
+    public static Vehicle LastCar;   // the car the player left last, marked on the map
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Open = Page.None; WheelOpen = false; LastCar = null; queue.Clear(); hitT = 0f; hinted.Clear(); clock = 1f; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
-    public static Hud Create(Transform parent) { var go = new GameObject("Hud"); go.transform.SetParent(parent, false); I = go.AddComponent<Hud>(); I.BuildMap(); FpsCounter.Create(parent); return I; }
-    public static void Toast(string s) { toast = s; toastT = Time.unscaledTime + 3.5f; }
-    public static void HitMarker(bool head) { hitT = Time.unscaledTime + 0.18f; hitHead = head; }
+    static readonly Queue<(string, Note)> queue = new Queue<(string, Note)>(); static float hitT; static bool hitHead; static readonly HashSet<string> hinted = new HashSet<string>();
+    public static void Toast(string s, Note kind = Note.Info) { queue.Enqueue((s, kind)); }
+    public static void HitMarker(bool head) { hitT = Time.unscaledTime; hitHead = head; }
 
-    void BuildMap()
+    VisualElement hud, radarBox, status, starRow, gunRow, prompt, feed, hint, dash, heat, pages, big, fader, corner; Label street, district, promptKey, promptText, clockL, tempL, unitL, carL, gearL, gunName, gunMode, heatL, packL, bigL, bigSub, moneyDelta, wayL;
+    NumberLabel money, mag, reserve, speed; CityMap radar; IconEl weather, damageIcon; readonly IconEl[] stars = new IconEl[5];
+    PaintEl bars, gauge, aim; VisualElement gunPic, heatFill; Shade hurtEdge;
+    float shownMoney = -1f, deltaT, gap = 20f, gapAlpha, hurtFlash, promptT; int delta; Human watched; string gunShown;
+    readonly List<(Vector3 from, float t)> hurts = new List<(Vector3, float)>();
+
+    public static Hud Create(Transform parent)
     {
-        float E = City.HALF + City.ROAD;
-        mapPx = Mathf.CeilToInt(2f * E / MPP);
-        var px = new Color32[mapPx * mapPx];
-        Color32 water = new Color32(20, 34, 44, 255), road = new Color32(58, 62, 68, 255), walk = new Color32(96, 98, 100, 255), bld = new Color32(150, 152, 156, 255), park = new Color32(52, 96, 52, 255), lot = new Color32(70, 74, 80, 255), plaza = new Color32(120, 116, 104, 255);
-        for (int y = 0; y < mapPx; y++)
-            for (int x = 0; x < mapPx; x++)
-            {
-                float wx = -E + x * MPP, wz = -E + y * MPP;
-                Color32 c = Mathf.Abs(wx) > City.HALF + City.ROAD * 0.5f || Mathf.Abs(wz) > City.HALF + City.ROAD * 0.5f ? new Color32(40, 60, 40, 255) : road;
-                var b = City.BlockAt(wx, wz);
-                if (b != null)
-                {
-                    c = b.kind == City.Kind.Park ? park : b.kind == City.Kind.Parking ? lot : b.kind == City.Kind.Plaza ? plaza : walk;
-                    foreach (var bb in b.buildings) if (wx > bb.min.x && wx < bb.max.x && wz > bb.min.z && wz < bb.max.z) { byte v = (byte)Mathf.Clamp(120 + bb.size.y * 0.8f, 120, 230); c = new Color32(v, v, (byte)(v + 4), 255); }
-                }
-                px[y * mapPx + x] = c;
-            }
-        map = new Texture2D(mapPx, mapPx, TextureFormat.RGBA32, true); map.SetPixels32(px); map.Apply(); map.wrapMode = TextureWrapMode.Clamp; map.filterMode = FilterMode.Bilinear;
-        white = Texture2D.whiteTexture;
-        circle = GameKit.Tex(64, 64, (x, y) => { float d = new Vector2(x - 31.5f, y - 31.5f).magnitude; return new Color(1, 1, 1, Mathf.Clamp01(32f - d)); }, false);
-        ring = GameKit.Tex(128, 128, (x, y) => { float d = new Vector2(x - 63.5f, y - 63.5f).magnitude; return new Color(1, 1, 1, Mathf.Clamp01(2f - Mathf.Abs(d - 61f)) * 0.9f); }, false);
-        arrow = GameKit.Tex(64, 64, (x, y) => { float u = (x - 31.5f) / 32f, v = (y - 31.5f) / 32f; bool inside = v > -0.7f && v < 0.9f && Mathf.Abs(u) < (0.9f - v) * 0.55f && !(v < -0.2f && Mathf.Abs(u) < (-0.2f - v) * 0.9f); return inside ? Color.white : Color.clear; }, false);
-        star = StarTex(true); starOff = StarTex(false);
+        var go = new GameObject("Hud"); go.transform.SetParent(parent, false); I = go.AddComponent<Hud>();
+        CityMap.Paint(); Ui.Create(go); I.Build(); FpsCounter.Create(parent, I.corner); GameSettings.Apply();
+        if (!Application.isBatchMode) I.Show(Page.Title);   // (automated tests start straight in the city)
+        return I;
     }
-    static Texture2D StarTex(bool fill) => GameKit.Tex(64, 64, (x, y) =>
-    {
-        Vector2 p = new Vector2(x - 31.5f, y - 31.5f) / 30f; float a = Mathf.Atan2(p.y, p.x) + Mathf.PI / 2f, r = p.magnitude;
-        float k = Mathf.Repeat(a, 2f * Mathf.PI / 5f) / (2f * Mathf.PI / 5f); float edge = Mathf.Lerp(1f, 0.45f, Mathf.Abs(k - 0.5f) * 2f); edge = Mathf.Lerp(0.45f, 1f, 1f - Mathf.Abs(k - 0.5f) * 2f);
-        bool inside = r < edge; bool rim = r < edge && r > edge - 0.14f;
-        return fill ? (inside ? Color.white : Color.clear) : (rim ? new Color(1, 1, 1, 0.6f) : Color.clear);
-    }, false);
 
-    void Styles()
+    void Build()
     {
-        if (big != null) return;
-        big = new GUIStyle(GUI.skin.label) { fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        mid = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold };
-        small = new GUIStyle(GUI.skin.label) { fontSize = 14 };
-        mono = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight };
-        center = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+        hud = Ui.Box(Ui.Root, "fill"); corner = Ui.Box(Ui.Root, "corner");
+        hurtEdge = new Shade(Shade.From.Edges, Ui.A(Ui.Red, 0.55f), "fill"); hurtEdge.style.opacity = 0f; hud.Add(hurtEdge);
+        aim = new PaintEl("fill", DrawAim); hud.Add(aim);
+
+        radarBox = Ui.Box(hud, "radar-box"); feed = Ui.Box(radarBox, "feed");
+        street = Ui.Label(radarBox, "", "street shadow"); var under = Ui.Box(radarBox, "row"); district = Ui.Label(under, "", "district shadow"); wayL = Ui.Label(under, "", "way shadow");
+        var frame = Ui.Box(radarBox, "radar-frame"); radar = new CityMap("radar") { pickingMode = PickingMode.Ignore }; frame.Add(radar);
+        bars = new PaintEl("bars", DrawBars); radarBox.Add(bars);
+
+        status = Ui.Box(hud, "status"); var top = Ui.Box(status, "row end"); weather = new IconEl(Ico.Sun, Ui.Text, "s26 mr8"); top.Add(weather); tempL = Ui.Label(top, "", "temp shadow"); clockL = Ui.Label(top, "", "clock shadow");
+        money = new NumberLabel(Ui.Label(status, "", "money shadow"), v => "$" + v.ToString("N0")); moneyDelta = Ui.Label(status, "", "money-delta shadow");
+        starRow = Ui.Box(status, "row end stars"); for (int i = 0; i < 5; i++) { stars[i] = new IconEl(Ico.StarEmpty, Ui.A(Ui.Text, 0.4f), "s34 ml6"); starRow.Add(stars[i]); }
+        gunRow = Ui.Box(status, "gun-row"); gunPic = Ui.Box(gunRow, "gun-pic"); var am = Ui.Box(gunRow, "row end base"); mag = new NumberLabel(Ui.Label(am, "", "mag shadow"), v => v < 0 ? "" : v.ToString()); reserve = new NumberLabel(Ui.Label(am, "", "reserve shadow"), v => v < 0 ? "" : "/ " + v);
+        gunName = Ui.Label(gunRow, "", "gun-name shadow"); gunMode = Ui.Label(gunRow, "", "gun-mode shadow");
+        heat = Ui.Box(gunRow, "heat"); heatL = Ui.Label(heat, "", "heat-text shadow"); heatFill = Ui.Box(Ui.Box(heat, "heat-track"), "heat-fill"); packL = Ui.Label(heat, "", "heat-text shadow");
+
+        dash = Ui.Box(hud, "dash"); gauge = new PaintEl("fill", DrawGauge); dash.Add(gauge); var mid = Ui.Box(dash, "dash-mid"); speed = new NumberLabel(Ui.Label(mid, "", "speed shadow"), v => v.ToString()); unitL = Ui.Label(mid, "", "unit shadow"); gearL = Ui.Label(dash, "", "gear"); carL = Ui.Label(dash, "", "car-name shadow");
+        damageIcon = new IconEl(Ico.Wrench, Ui.Amber, "damage"); dash.Add(damageIcon);
+
+        prompt = Ui.Box(hud, "prompt"); promptKey = Ui.Label(prompt, "", "keycap"); promptText = Ui.Label(prompt, "", "prompt-text"); Ui.Show(prompt, false);
+        hint = Ui.Box(corner, "hint"); Ui.Show(hint, false);
+        BuildWheel(hud);
+        big = Ui.Box(Ui.Root, "big"); bigL = Ui.Label(big, "", "big-text"); bigSub = Ui.Label(big, "", "big-sub"); Ui.Show(big, false);
+        pages = Ui.Box(Ui.Root, "fill"); fader = Ui.Box(Ui.Root, "fill fader"); fader.style.opacity = 0f;
+        BuildPages(pages);
+    }
+
+    public static void ApplySettings()
+    {
+        if (I == null || I.radarBox == null) return;
+        var s = new Scale(Vector3.one * GameSettings.UiScale); foreach (var e in new[] { I.radarBox, I.status, I.dash }) e.style.scale = s;
+        I.unitL.Set(GameSettings.SpeedUnit); I.speed.Refresh();
+    }
+
+    // ---------- pages, clock and mouse ----------
+    static float clock = 1f; float homeT;
+    public void Show(Page p)
+    {
+        if (p == Open) return;
+        if (Game.Over && p != Page.None) return;   // Wasted and Busted run to their end first
+        if (WheelOpen) CloseWheel(false);
+        var was = Open; Open = p; LeavePage(was); EnterPage(p);
+        bool still = p == Page.Pause || p == Page.Guns || p == Page.Hospital;
+        AudioListener.pause = still; Ui.Show(hud, p == Page.None); Ui.Show(corner, p == Page.None);
+        UnityEngine.Cursor.lockState = p == Page.None ? CursorLockMode.Locked : CursorLockMode.None; UnityEngine.Cursor.visible = p != Page.None;
+        SetClock();
+    }
+    void SetClock()
+    {
+        float want = Open == Page.Pause || Open == Page.Guns || Open == Page.Hospital ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
+        if (Mathf.Abs(want - clock) > 0.001f) { clock = want; Time.timeScale = want; }   // written only on a change, so tests may set their own speed
+    }
+    void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Application.isBatchMode) Show(Page.Pause); }   // switching to another program pauses the game
+    void OnDestroy() { AudioListener.pause = false; Time.timeScale = 1f; }
+
+    // black for a moment, then the new place: used when the player wakes up somewhere else
+    public static void Cut() { if (I == null) return; I.fader.RemoveFromClassList("fader-out"); I.fader.style.opacity = 1f; I.fader.schedule.Execute(() => { I.fader.AddToClassList("fader-out"); I.fader.style.opacity = 0f; }).ExecuteLater(250); }
+
+    // a help box, once per session
+    public static void Hint(string id, params string[] keysAndTexts)
+    {
+        if (I == null || !hinted.Add(id)) return;
+        var h = I.hint; h.Clear(); for (int i = 0; i + 1 < keysAndTexts.Length; i += 2) Ui.Key(h, keysAndTexts[i], keysAndTexts[i + 1]);
+        Ui.Show(h, true); h.schedule.Execute(() => Ui.Show(h, false)).ExecuteLater(9000);
     }
 
     void Update()
     {
-        var kb = Keyboard.current; if (kb == null) return;
-        if (kb.escapeKey.wasPressedThisFrame)
+        var p = Player.I; var kb = Keyboard.current;
+        if (kb != null) Keys(kb, p);
+        if (WheelOpen && (p == null || Game.Over || p.car || p.body.Ragdolled)) CloseWheel(false);
+        SetClock();
+        if (p == null) return;
+        if (Open == Page.None) using (Hitch.Span("hud")) Live(p);
+        else TickPage(p);
+        BigMessage();
+    }
+
+    void Keys(Keyboard kb, Player p)
+    {
+        bool esc = kb.escapeKey.wasPressedThisFrame;
+        if (esc || kb.pKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame)
         {
-            if (shop != Shop.None) shop = Shop.None; else paused = !paused;
-            if (Player.I) Player.I.Paused = paused || shop != Shop.None;
-            Time.timeScale = paused ? 0f : 1f;
-            Cursor.lockState = MenuOpen ? CursorLockMode.None : CursorLockMode.Locked; Cursor.visible = MenuOpen;
+            if (Open == Page.None) { if (kb.mKey.wasPressedThisFrame) tab = 0; Show(Page.Pause); if (Open == Page.Pause) Ui.SndOk(); }
+            else if (Open != Page.Title && (esc || Open == Page.Pause)) { Ui.SndBack(); Show(Page.None); }
+            else if (Open == Page.Title && esc && titleOptions) TitleOptions(false);
         }
-        var p = Player.I; if (p == null || p.car != null) return;
-        if (kb.bKey.wasPressedThisFrame && shop == Shop.None)
+        if (p == null || p.car != null || Open != Page.None || Game.Over) return;
+        if (kb.bKey.wasPressedThisFrame) { if (Near(p, City.GunShopDoor)) Show(Page.Guns); else if (Near(p, City.HospitalDoor)) Show(Page.Hospital); }
+    }
+    static bool Near(Player p, Vector3 door) => (p.transform.position - door).sqrMagnitude < 16f;
+
+    // ---------- the live display ----------
+    void Live(Player p)
+    {
+        if (watched != p.body) { if (watched) watched.OnHurt -= Hurt; watched = p.body; watched.OnHurt += Hurt; }
+        float now = Time.unscaledTime, dt = Time.unscaledDeltaTime; bool alive = !Game.Over;
+        Ui.Show(radarBox, alive); Ui.Show(status, alive);
+        Vector3 at = p.car ? p.car.transform.position : p.transform.position; Nav.Tick(at);
+
+        // radar: the camera's heading is up; it shows more ground at speed
+        var cam = p.cam; float want = (p.car ? 300f + Mathf.Abs(p.car.Kmh) * 1.1f : 210f) / GameSettings.MapZoom;
+        radar.Center = new Vector2(at.x, at.z); radar.Yaw = GameSettings.RadarTurns && cam ? cam.transform.eulerAngles.y : 0f; radar.Scale = Mathf.Lerp(radar.Scale, 340f / want, 1f - Mathf.Exp(-dt * 3f));
+        radar.Collect(p, false); radar.Redraw();
+        if (now > homeT) { homeT = now + 0.3f; street.Set(Nav.Street(at)); district.Set(Nav.District(at)); wayL.Set(Nav.Target != null ? GameSettings.Distance(Nav.WayLength) : ""); bars.MarkDirtyRepaint(); }
+
+        // time, weather, money
+        clockL.Set(DayNight.Clock); int deg = Mathf.RoundToInt(Atmosphere.AirTempC); if (deg != lastDeg) { lastDeg = deg; tempL.text = deg + "\u00b0"; }
+        weather.Set(DayNight.Rain01 > 0.2f ? Ico.Rain : DayNight.Cloud > 0.62f ? Ico.Cloud : DayNight.Night01 > 0.6f ? Ico.Moon : Ico.Sun, Ui.Text);
+        if (shownMoney < 0f) { shownMoney = p.Money; lastMoney = p.Money; }
+        if (p.Money != lastMoney) { delta = (deltaT > now ? delta : 0) + p.Money - lastMoney; if (p.Money > lastMoney) Stats.Earned += p.Money - lastMoney; lastMoney = p.Money; deltaT = now + 2.5f; moneyDelta.text = (delta < 0 ? "-$" : "+$") + Mathf.Abs(delta).ToString("N0"); moneyDelta.style.color = delta < 0 ? Ui.Red : Ui.Green; }
+        shownMoney = Mathf.MoveTowards(shownMoney, p.Money, Mathf.Max(60f, Mathf.Abs(p.Money - shownMoney) * 6f) * dt); money.Set(Mathf.RoundToInt(shownMoney)); moneyDelta.style.opacity = Mathf.Clamp01((deltaT - now) * 2f);
+
+        // wanted stars: they blink while the police have lost sight, faster as the search runs out
+        bool blink = Crime.Stars > 0 && !Crime.Seen && Mathf.Repeat(now, Mathf.Lerp(0.35f, 0.9f, Crime.SearchLeft01)) < Mathf.Lerp(0.17f, 0.45f, Crime.SearchLeft01);
+        Ui.Show(starRow, Crime.Stars > 0); for (int i = 0; i < 5; i++) { bool on = i < Crime.Stars; stars[i].Set(on ? Ico.Star : Ico.StarEmpty, on ? (blink ? Ui.A(Ui.Text, 0.35f) : Ui.Amber) : Ui.A(Ui.Text, 0.4f)); }
+
+        Gun(p); Dash(p); Prompt(p, now); Feed();
+        hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
+        Aim(p, now, dt);
+        if (WheelOpen) TickWheel(p);
+        if (p.car && p.car != LastCar) LastCar = p.car;
+    }
+    int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastArmor, lastStam;
+
+    void Hurt(Human who, float dmg, Human by)
+    {
+        hurtFlash = Mathf.Clamp01(hurtFlash + 0.25f + dmg / 60f); bars.MarkDirtyRepaint();
+        if (by != null && by != who) { hurts.RemoveAll(h => (h.from - by.transform.position).sqrMagnitude < 4f); hurts.Add((by.transform.position, Time.unscaledTime)); if (hurts.Count > 6) hurts.RemoveAt(0); }
+    }
+
+    void Gun(Player p)
+    {
+        var s = p.arms.Cur; bool show = s != null && p.car == null; Ui.Show(gunRow, show); if (!show) return;
+        if (gunShown != s.d.name) { gunShown = s.d.name; gunName.text = s.d.name; SetGunPic(gunPic, s.d); }
+        bool gun = !s.d.melee, reloading = p.arms.Reloading; string mode = ""; bool hot = false;
+        if (p.FirstPerson && p.fp && p.fp.Artist)
         {
-            if (Vector3.Distance(p.transform.position, City.GunShopDoor) < 4f) shop = Shop.Guns;
-            else if (Vector3.Distance(p.transform.position, City.HospitalDoor) < 4f) shop = Shop.Hospital;
-            if (shop != Shop.None) { p.Paused = true; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            var i = p.fp.Artist.Info(); reloading |= i.reloading; mode = i.mode == "AUTO" ? "Automatic" : i.mode == "SEMI" ? "Semi-automatic" : i.mode == "SINGLE" ? "Single shot" : ""; hot = i.showHeat && i.barrelC > 45f || i.packOn;
+            if (hot)
+            {
+                int c = Mathf.RoundToInt(i.barrelC); if (c != heatC) { heatC = c; heatL.text = "Barrel " + c + " \u00b0C" + (i.groupMoa >= 0.3f ? ", group +" + i.groupMoa.ToString("0.0") + " MOA" : ""); heatFill.style.width = Length.Percent(Mathf.Clamp01(i.barrelC / 800f) * 100f); heatFill.style.backgroundColor = Color.Lerp(Ui.Amber, Ui.Red, i.heat01); }
+                int pk = i.packOn ? Mathf.RoundToInt(i.packLeft01 * 100f) : -1 - i.packs; if (pk != packShown) { packShown = pk; packL.text = i.packOn ? "Ice pack " + pk + "% left, C to remove" : i.sar && i.packs > 0 ? "C: ice pack (" + i.packs + " left)" : ""; }
+            }
         }
+        Ui.Show(heat, hot); mag.Set(gun ? s.inMag : -1); reserve.Set(gun ? s.reserve : -1);
+        gunMode.Set(!gun ? "" : reloading ? "Reloading" : s.inMag == 0 && s.reserve == 0 ? "Empty" : mode); gunRow.EnableInClassList("empty", gun && s.inMag <= Mathf.Max(1, s.d.mag / 5));
+    }
+    int heatC = -999, packShown = -999;
+    public static void SetGunPic(VisualElement e, GunDef d) { var t = d.melee ? null : Resources.Load<Texture2D>("UI/Guns/" + d.model); e.style.backgroundImage = t ? new StyleBackground(t) : new StyleBackground(StyleKeyword.None); }
+
+    void Dash(Player p)
+    {
+        Ui.Show(dash, p.car != null && !Game.Over); var v = p.car; if (v == null) return;
+        speed.Set(Mathf.RoundToInt(GameSettings.Speed(Mathf.Abs(v.Kmh)))); gearL.Set(v.gear < 0 ? "R" : Mathf.Abs(v.Kmh) < 1f && v.throttle < 0.1f ? "N" : v.S.ev ? "D" : Gears[Mathf.Clamp(v.gear, 0, 9)]);
+        carL.Set(v.Title); damageIcon.Set(v.Health < 600f ? Ico.Wrench : Ico.None, v.Health < 300f ? Ui.Red : Ui.Amber);
+        rpm01 = Mathf.Lerp(rpm01, Mathf.Clamp01(v.rpm / v.S.redline), 1f - Mathf.Exp(-Time.unscaledDeltaTime * 18f)); gauge.MarkDirtyRepaint();
+    }
+    static readonly string[] Gears = { "N", "1", "2", "3", "4", "5", "6", "7", "8", "9" }; float rpm01;
+    void DrawGauge(Painter2D p, Rect r)
+    {
+        var c = new Vector2(r.width * 0.5f, r.height * 0.5f); float R = r.width * 0.5f - 12f; const float A0 = 140f, A1 = 400f, RED = 0.88f; float mid = Mathf.Lerp(A0, A1, RED), a = Mathf.Lerp(A0, A1, rpm01);
+        p.fillColor = Ui.A(Ui.Ink, 0.45f); Draw.Dot(p, c, R + 10f); p.Fill(); p.lineCap = LineCap.Butt; p.lineWidth = 9f;
+        p.strokeColor = Ui.A(Ui.Text, 0.16f); Draw.ArcLine(p, c, R, A0, mid - 1f); p.strokeColor = Ui.A(Ui.Red, 0.45f); Draw.ArcLine(p, c, R, mid + 1f, A1);
+        p.strokeColor = Ui.Text; Draw.ArcLine(p, c, R, A0, Mathf.Min(a, mid - 1f)); if (a > mid) { p.strokeColor = Ui.Red; Draw.ArcLine(p, c, R, mid + 1f, a); }
+        p.strokeColor = Ui.Amber; p.lineWidth = 4f; float q = a * Mathf.Deg2Rad; var d = new Vector2(Mathf.Cos(q), Mathf.Sin(q)); p.BeginPath(); p.MoveTo(c + d * (R - 16f)); p.LineTo(c + d * (R + 8f)); p.Stroke();
     }
 
-    void Text(Rect r, string s, GUIStyle st, Color c)
+    void DrawBars(Painter2D p, Rect r)
     {
-        var old = GUI.color; GUI.color = new Color(0, 0, 0, 0.7f * c.a); GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), s, st);
-        GUI.color = c; GUI.Label(r, s, st); GUI.color = old;
+        var pl = Player.I; if (pl == null) return; float h = 9f, y = 3f, w1 = r.width * 0.62f, w2 = r.width - w1 - 8f, hp = Mathf.Clamp01(pl.body.Health / 100f), ar = Mathf.Clamp01(pl.body.Armor / 100f);
+        void Bar(float x, float y0, float w, float hh, float v, Color c) { p.fillColor = Ui.A(Ui.Ink, 0.62f); Draw.Rect(p, x, y0, w, hh); p.Fill(); if (v <= 0f) return; p.fillColor = c; Draw.Rect(p, x, y0, w * v, hh); p.Fill(); }
+        Bar(0f, y, w1, h, hp, hp < 0.3f ? Ui.Red : Ui.Green); Bar(w1 + 8f, y, w2, h, ar, Ui.Blue); if (pl.Stamina < 0.99f) Bar(0f, y + h + 4f, r.width, 4f, pl.Stamina, Ui.Amber);
     }
-    void Box(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
 
-    void OnGUI()
+    void Prompt(Player p, float now)
     {
-        Styles();
-        var p = Player.I; if (p == null) return;
-        float W = Screen.width, H = Screen.height;
-
-        if (!Game.Over) DrawRadar(p, 24, H - 24 - 230, 230);
-        // health (green) and armour (blue) bars under the radar
-        float bx = 24, by = H - 20;
-        Box(new Rect(bx, by, 230, 8), new Color(0, 0, 0, 0.5f));
-        Box(new Rect(bx, by, 150 * Mathf.Clamp01(p.body.Health / 100f), 8), p.body.Health < 30f && Mathf.Repeat(Time.time, 0.8f) < 0.4f ? new Color(0.9f, 0.2f, 0.2f) : new Color(0.3f, 0.75f, 0.35f));
-        Box(new Rect(bx + 154, by, 76 * Mathf.Clamp01(p.body.Armor / 100f), 8), new Color(0.3f, 0.55f, 0.95f));
-        if (p.Stamina < 0.99f) Box(new Rect(bx, by - 6, 230 * p.Stamina, 3), new Color(0.95f, 0.85f, 0.3f, 0.8f));
-
-        // top right: clock, money, stars, weapon
-        float rx = W - 24;
-        Text(new Rect(rx - 300, 18, 300, 34), DayNight.Clock, mono, Color.white);
-        Text(new Rect(rx - 300, 50, 300, 34), "$" + p.Money.ToString("N0"), mono, new Color(0.45f, 0.85f, 0.45f));
-        for (int i = 0; i < 5; i++)
+        if (Mathf.Abs(p.body.Health - lastHealth) > 0.4f || Mathf.Abs(p.body.Armor - lastArmor) > 0.4f || Mathf.Abs(p.Stamina - lastStam) > 0.004f) { lastHealth = p.body.Health; lastArmor = p.body.Armor; lastStam = p.Stamina; bars.MarkDirtyRepaint(); }
+        if (now < promptT) return; promptT = now + 0.12f;
+        string key = null, what = null;
+        if (p.car == null && !Game.Over && !p.Entering)
         {
-            bool on = i < Crime.Stars;
-            bool flash = on && !Crime.Seen && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
-            var o = GUI.color; GUI.color = on ? (flash ? new Color(1, 1, 1, 0.35f) : new Color(1f, 0.85f, 0.3f)) : new Color(1, 1, 1, 0.35f);
-            GUI.DrawTexture(new Rect(rx - 36 - (4 - i) * 38, 88, 32, 32), on ? star : starOff); GUI.color = o;
+            if (Near(p, City.GunShopDoor)) { key = "B"; what = "Browse the gun store"; }
+            else if (Near(p, City.HospitalDoor)) { key = "B"; what = "Hospital reception"; }
+            else
+            {
+                float best = 9f; Vehicle v = null; foreach (var o in Vehicle.All) if (o && !o.Wrecked) { float d = (o.DoorPoint - p.transform.position).sqrMagnitude; if (d < best) { best = d; v = o; } }
+                if (v) { key = "F"; what = (v.driver ? "Take the " : "Get in the ") + v.Title; }
+            }
         }
-        var cur = p.arms.Cur;
-        if (cur != null && !p.FirstPerson)
+        Ui.Show(prompt, key != null); if (key != null) { promptKey.Set(key); promptText.Set(what); }
+    }
+
+    void Feed()
+    {
+        while (queue.Count > 0)
         {
-            Text(new Rect(rx - 300, 126, 300, 30), cur.d.name.ToUpper(), new GUIStyle(mid) { alignment = TextAnchor.UpperRight }, new Color(1, 1, 1, 0.9f));
-            if (!cur.d.melee) Text(new Rect(rx - 300, 154, 300, 34), p.arms.Reloading ? "RELOADING" : cur.inMag + " / " + cur.reserve, mono, cur.inMag == 0 ? new Color(1f, 0.4f, 0.3f) : Color.white);
+            var (s, k) = queue.Dequeue(); while (feed.childCount > 3) feed.RemoveAt(0);
+            var e = Ui.Box(feed, "note note-in"); var c = k == Note.Police ? Ui.Blue : k == Note.Good || k == Note.Money ? Ui.Green : k == Note.Bad ? Ui.Red : Ui.Amber;
+            e.Add(new IconEl(k == Note.Police ? Ico.Siren : k == Note.Money ? Ico.Cash : k == Note.Good ? Ico.Check : Ico.Info, c, "s22 mr10")); Ui.Label(e, s, "note-text"); e.style.borderLeftColor = c;
+            e.schedule.Execute(() => e.RemoveFromClassList("note-in")).ExecuteLater(20); e.schedule.Execute(() => e.AddToClassList("note-in")).ExecuteLater(5200); e.schedule.Execute(() => e.RemoveFromHierarchy()).ExecuteLater(5600);
         }
+    }
 
-        if (p.car != null) Speedo(p.car, W, H);
-        else if (!p.FirstPerson && !Game.Over) Crosshair(p, W, H);
-        if (Time.unscaledTime < hitT) { var c = hitHead ? new Color(1f, 0.25f, 0.2f) : Color.white; float cx = W / 2, cy = H / 2; for (int i = 0; i < 4; i++) { var m = GUI.matrix; GUIUtility.RotateAroundPivot(45 + i * 90, new Vector2(cx, cy)); Box(new Rect(cx + 7, cy - 1, 9, 2), c); GUI.matrix = m; } }
-
-        // prompts
-        string prompt = null;
-        if (p.car == null && !Game.Over)
+    // ---------- crosshair, hit marks, where shots came from ----------
+    float aimSum;
+    void Aim(Player p, float now, float dt)
+    {
+        var d = p.arms.Cur?.d; float a = 0f, g = 6f;
+        if (d != null && p.car == null && !Game.Over && GameSettings.Crosshair && !WheelOpen)
         {
-            if (Vector3.Distance(p.transform.position, City.GunShopDoor) < 4f) prompt = "B  Gun store";
-            else if (Vector3.Distance(p.transform.position, City.HospitalDoor) < 4f) prompt = "B  Hospital: treatment";
-            else foreach (var v in Vehicle.All) if (v && !v.Wrecked && Vector3.Distance(p.transform.position, v.DoorPoint) < 3f) { prompt = (v.driver ? "F  Take " : "F  Enter ") + v.S.name.ToLower(); break; }
+            if (p.FirstPerson && p.fp && p.fp.Artist) { var i = p.fp.Artist.Info(); a = i.melee ? 0.5f : i.crossAlpha; g = i.crossGapPx * 1080f / Mathf.Max(1f, UnityEngine.Screen.height); }
+            else
+            {   // the gap in pixels that the real spread covers at the screen's focal length
+                float spread = d.melee ? 0f : (p.Aiming ? 0.004f : 0.03f) + d.spreadRad + p.body.Velocity.magnitude * 0.006f;
+                g = d.melee ? 0f : Mathf.Clamp(spread * 540f / Mathf.Tan(p.cam.fieldOfView * 0.5f * Mathf.Deg2Rad), 3f, 90f); a = p.Aiming ? 0.95f : 0.55f;
+            }
         }
-        if (prompt != null) { Box(new Rect(W / 2 - 160, H - 140, 320, 36), new Color(0, 0, 0, 0.55f)); Text(new Rect(W / 2 - 160, H - 140, 320, 36), prompt, center, Color.white); }
-        if (Time.unscaledTime < toastT && toast != null) { Box(new Rect(W / 2 - 260, 26, 520, 40), new Color(0, 0, 0, 0.55f)); Text(new Rect(W / 2 - 260, 26, 520, 40), toast, center, Color.white); }
-        if (DayNight.Rain01 > 0.2f && !Game.Over) Text(new Rect(rx - 300, 190, 300, 24), "Rain  " + Atmosphere.AirTempC.ToString("0") + "°C", new GUIStyle(small) { alignment = TextAnchor.UpperRight }, new Color(0.8f, 0.85f, 1f, 0.8f));
-        else Text(new Rect(rx - 300, 190, 300, 24), Atmosphere.AirTempC.ToString("0") + "°C", new GUIStyle(small) { alignment = TextAnchor.UpperRight }, new Color(1f, 1f, 1f, 0.6f));
-
-        if (Game.Over)
+        gap = Mathf.Lerp(gap, g, 1f - Mathf.Exp(-dt * 16f)); gapAlpha = Mathf.MoveTowards(gapAlpha, a, dt * 8f);
+        hurts.RemoveAll(h => now - h.t > 1.6f);
+        float sum = gap + gapAlpha * 100f + (now - hitT < 0.35f ? now : 0f) + (hurts.Count > 0 ? now : 0f); if (Mathf.Abs(sum - aimSum) > 0.05f) { aimSum = sum; aim.MarkDirtyRepaint(); }
+    }
+    void DrawAim(Painter2D p, Rect r)
+    {
+        var c = r.center; float now = Time.unscaledTime; var pl = Player.I; if (pl == null) return; p.lineCap = LineCap.Butt;
+        if (gapAlpha > 0.02f)
+            for (int pass = 0; pass < 2; pass++)
+            {
+                p.strokeColor = pass == 0 ? Ui.A(Ui.Ink, gapAlpha * 0.55f) : Ui.A(Ui.Text, gapAlpha); p.lineWidth = pass == 0 ? 4.5f : 2f; float o = pass == 0 ? 1.2f : 0f;
+                p.fillColor = p.strokeColor; Draw.Dot(p, c, pass == 0 ? 2.8f : 1.6f); p.Fill(); if (gap < 1f) continue;
+                for (int i = 0; i < 4; i++) { var d = i == 0 ? Vector2.up : i == 1 ? Vector2.down : i == 2 ? Vector2.left : Vector2.right; p.BeginPath(); p.MoveTo(c + d * (gap - o)); p.LineTo(c + d * (gap + 10f + o)); p.Stroke(); }
+            }
+        float hk = 1f - (now - hitT) / 0.35f;
+        if (hk > 0f && hk <= 1f) { p.strokeColor = Ui.A(hitHead ? Ui.Red : Ui.Text, hk); p.lineWidth = 3f; float a0 = 9f + (1f - hk) * 5f; for (int i = 0; i < 4; i++) { var d = new Vector2((i & 1) == 0 ? 0.707f : -0.707f, i < 2 ? 0.707f : -0.707f); p.BeginPath(); p.MoveTo(c + d * a0); p.LineTo(c + d * (a0 + 12f)); p.Stroke(); } }
+        foreach (var h in hurts)
         {
-            float k = Mathf.Clamp01((Time.unscaledTime - Game.OverAt) / 1.5f);
-            Box(new Rect(0, H / 2 - 60, W, 120), new Color(0, 0, 0, 0.55f * k));
-            Text(new Rect(0, H / 2 - 60, W, 120), Game.OverText, big, Game.OverText == "WASTED" ? new Color(0.85f, 0.15f, 0.12f, k) : new Color(0.9f, 0.9f, 0.95f, k));
+            Vector3 to = h.from - pl.transform.position; float ang = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - (pl.cam ? pl.cam.transform.eulerAngles.y : 0f) - 90f, k = Mathf.Clamp01(1f - (now - h.t) / 1.6f);
+            p.strokeColor = Ui.A(Ui.Red, k * 0.9f); p.lineWidth = 10f; Draw.ArcLine(p, c, 190f, ang - 16f, ang + 16f);
         }
-        if (paused) Pause(W, H);
-        if (shop == Shop.Guns) GunShop(p, W, H);
-        if (shop == Shop.Hospital) HospitalMenu(p, W, H);
-        if (Cursor.lockState != CursorLockMode.Locked && !MenuOpen && !Game.Over) Text(new Rect(0, H / 2 + 40, W, 30), "Click to play", center, new Color(1, 1, 1, 0.8f));
     }
 
-    void Crosshair(Player p, float W, float H)
+    void BigMessage()
     {
-        var d = p.arms.Cur?.d; if (d == null) return;
-        bool aim = Mouse.current != null && Mouse.current.rightButton.isPressed;
-        float spread = d.melee ? 0f : (aim ? 0.004f : 0.03f) + d.spreadRad + p.body.Velocity.magnitude * 0.006f;
-        // the gap in pixels that the spread covers at the screen's focal length
-        float f = Screen.height * 0.5f / Mathf.Tan(Camera.main.fieldOfView * 0.5f * Mathf.Deg2Rad);
-        float gap = Mathf.Clamp(spread * f, 2f, 80f);
-        float cx = W / 2, cy = H / 2; var c = new Color(1, 1, 1, aim ? 0.95f : 0.6f);
-        Box(new Rect(cx - 1, cy - 1, 2, 2), c);
-        if (d.melee) return;
-        Box(new Rect(cx - gap - 8, cy - 1, 8, 2), c); Box(new Rect(cx + gap, cy - 1, 8, 2), c);
-        Box(new Rect(cx - 1, cy - gap - 8, 2, 8), c); Box(new Rect(cx - 1, cy + gap, 2, 8), c);
-    }
-
-    void Speedo(Vehicle v, float W, float H)
-    {
-        float x = W - 260, y = H - 130;
-        Box(new Rect(x, y, 236, 106), new Color(0, 0, 0, 0.45f));
-        float kmh = Mathf.Abs(v.Kmh);
-        Text(new Rect(x + 10, y + 4, 150, 60), kmh.ToString("0"), new GUIStyle(mid) { fontSize = 48 }, Color.white);
-        Text(new Rect(x + 130, y + 30, 100, 30), "km/h", small, new Color(1, 1, 1, 0.7f));
-        string g = v.gear < 0 ? "R" : v.rb.linearVelocity.magnitude < 0.3f && v.throttle < 0.1f ? "N" : v.gear.ToString();
-        Text(new Rect(x + 180, y + 4, 50, 40), g, new GUIStyle(mid) { fontSize = 32, alignment = TextAnchor.UpperRight }, new Color(1f, 0.85f, 0.4f));
-        float r = Mathf.Clamp01(v.rpm / v.S.redline);
-        Box(new Rect(x + 10, y + 70, 216, 10), new Color(1, 1, 1, 0.15f));
-        Box(new Rect(x + 10, y + 70, 216 * r, 10), r > 0.9f ? new Color(1f, 0.3f, 0.2f) : new Color(0.9f, 0.9f, 0.9f));
-        Text(new Rect(x + 10, y + 82, 216, 20), (v.rpm).ToString("0") + " rpm   " + v.S.name + (v.Health < 400 ? "   DAMAGED" : ""), small, new Color(1, 1, 1, 0.7f));
-    }
-
-    void DrawRadar(Player p, float x, float y, float size)
-    {
-        var cam = Camera.main; if (cam == null) return;
-        Vector3 c = p.car ? p.car.transform.position : p.transform.position;
-        float yaw = cam.transform.eulerAngles.y;
-        float range = p.car ? 260f + p.car.rb.linearVelocity.magnitude * 4f : 190f;   // metres across the radar
-        float E = City.HALF + City.ROAD;
-        Box(new Rect(x - 3, y - 3, size + 6, size + 6), new Color(0, 0, 0, 0.6f));
-        GUI.BeginGroup(new Rect(x, y, size, size));
-        float scale = size / range;   // pixels per metre
-        var m = GUI.matrix;
-        Vector2 pivot = new Vector2(size / 2, size / 2);
-        GUIUtility.RotateAroundPivot(-yaw, pivot);
-        // the map texture: world (-E,-E) at its bottom-left
-        float mapSize = 2f * E * scale;
-        float ox = pivot.x - (c.x + E) * scale, oy = pivot.y - (E - c.z) * scale;
-        GUI.color = new Color(1, 1, 1, 0.95f); GUI.DrawTexture(new Rect(ox, oy, mapSize, mapSize), map); GUI.color = Color.white;
-        Vector2 W2S(Vector3 w) => new Vector2(pivot.x + (w.x - c.x) * scale, pivot.y - (w.z - c.z) * scale);
-        // search area while the police have lost sight
-        if (Crime.Stars > 0 && !Crime.Seen) { float rr = (40f + Crime.Stars * 25f) * scale; var q = W2S(Crime.LastKnown); var o = GUI.color; GUI.color = new Color(0.4f, 0.5f, 1f, 0.5f); GUI.DrawTexture(new Rect(q.x - rr, q.y - rr, rr * 2, rr * 2), ring); GUI.color = o; }
-        Blip(W2S(City.HospitalDoor), new Color(0.95f, 0.3f, 0.3f), 9);
-        Blip(W2S(City.PoliceDoor), new Color(0.3f, 0.5f, 1f), 9);
-        Blip(W2S(City.GunShopDoor), new Color(0.95f, 0.75f, 0.25f), 9);
-        foreach (var cop in Crime.Cops) if (cop && !cop.h.Dead) Blip(W2S(cop.transform.position), Mathf.Repeat(Time.time, 0.5f) < 0.25f ? Color.red : new Color(0.3f, 0.5f, 1f), 6);
-        foreach (var v in Vehicle.All) if (v && v.type == Vehicle.Type.Police && v.SirenOn) Blip(W2S(v.transform.position), Mathf.Repeat(Time.time, 0.5f) < 0.25f ? Color.red : new Color(0.3f, 0.5f, 1f), 8);
-        GUI.matrix = m;
-        GUI.EndGroup();
-        // the player arrow (heading relative to the camera) and north marker
-        var mm = GUI.matrix;
-        float heading = (p.car ? p.car.transform.eulerAngles.y : p.transform.eulerAngles.y) - yaw;
-        Vector2 ctr = new Vector2(x + size / 2, y + size / 2);
-        GUIUtility.RotateAroundPivot(heading, ctr);
-        GUI.DrawTexture(new Rect(ctr.x - 9, ctr.y - 9, 18, 18), arrow);
-        GUI.matrix = mm;
-        Vector2 n = ctr + (Vector2)(Quaternion.Euler(0, 0, -yaw) * new Vector3(0, -size / 2 + 10, 0));
-        Text(new Rect(n.x - 10, n.y - 10, 20, 20), "N", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold }, Color.white);
-    }
-    void Blip(Vector2 p, Color c, float r) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(new Rect(p.x - r / 2, p.y - r / 2, r, r), circle); GUI.color = o; }
-
-    void Pause(float W, float H)
-    {
-        Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.6f));
-        GUILayout.BeginArea(new Rect(W / 2 - 260, H / 2 - 260, 520, 520));
-        GUILayout.Label("PAUSED", new GUIStyle(big) { fontSize = 48 });
-        GUILayout.Label("Mouse sensitivity  " + Player.Sens.ToString("0.00"), mid);
-        Player.Sens = GUILayout.HorizontalSlider(Player.Sens, 0.2f, 3f);
-        Player.InvertY = GUILayout.Toggle(Player.InvertY, "  Invert vertical look");
-        GUILayout.Space(10);
-        GUILayout.Label("WASD move · Shift sprint · Ctrl walk · Space jump/handbrake\nMouse look · LMB fire · RMB aim · R reload · Q / wheel / 1-9 weapons\nF enter/exit car · H horn · G siren (police car) · V first person (SAR-21 hands)\nB shop / hospital at the door · Esc pause", small);
-        GUILayout.Space(10);
-        GUILayout.Label("Time " + DayNight.Clock + "   Air " + Atmosphere.AirTempC.ToString("0.0") + " °C   Wind " + Atmosphere.WindMs.ToString("0.0") + " m/s", small);
-        if (GUILayout.Button("Resume", GUILayout.Height(40))) { paused = false; Time.timeScale = 1f; Player.I.Paused = false; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-        GUILayout.EndArea();
-    }
-
-    static readonly (GunDef d, int rounds)[] stock = { (Guns.Glock, 34), (Guns.MP5, 60), (Guns.R870, 16), (Guns.AK, 60), (Guns.M16, 60), (Guns.SAR21, 60), (Guns.P90, 100), (Guns.AWM, 15) };
-    void GunShop(Player p, float W, float H)
-    {
-        Box(new Rect(W / 2 - 300, H / 2 - 280, 600, 560), new Color(0.05f, 0.05f, 0.06f, 0.92f));
-        GUILayout.BeginArea(new Rect(W / 2 - 280, H / 2 - 270, 560, 540));
-        GUILayout.Label("GUN STORE      $" + p.Money.ToString("N0"), mid);
-        scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(420));
-        foreach (var (d, rounds) in stock)
-        {
-            bool owned = p.arms.slots.Exists(sl => sl.d == d);
-            int price = owned ? Mathf.CeilToInt(rounds * (d.cal == "338" ? 6f : d.cal == "12ga" ? 1.5f : 0.8f)) : d.price;
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(d.name + (owned ? "  — ammo x" + rounds : "  (" + d.cal + ", " + d.mag + " rd)"), small, GUILayout.Width(330));
-            GUI.enabled = p.Money >= price;
-            if (GUILayout.Button("$" + price, GUILayout.Width(120), GUILayout.Height(28))) { p.Money -= price; p.arms.Give(d, owned ? rounds : d.mag + rounds); Synth.Play2D(Synth.Reload(), 0.5f); }
-            GUI.enabled = true;
-            GUILayout.EndHorizontal();
-        }
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Body armour (NIJ IIIA soft vest: stops handgun rounds)", small, GUILayout.Width(330));
-        GUI.enabled = p.Money >= 900 && p.body.Armor < 100f;
-        if (GUILayout.Button("$900", GUILayout.Width(120), GUILayout.Height(28))) { p.Money -= 900; p.body.Armor = 100f; }
-        GUI.enabled = true; GUILayout.EndHorizontal();
-        GUILayout.EndScrollView();
-        if (GUILayout.Button("Leave (Esc)", GUILayout.Height(34))) { shop = Shop.None; p.Paused = false; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-        GUILayout.EndArea();
-    }
-    void HospitalMenu(Player p, float W, float H)
-    {
-        Box(new Rect(W / 2 - 240, H / 2 - 110, 480, 220), new Color(0.05f, 0.05f, 0.06f, 0.92f));
-        GUILayout.BeginArea(new Rect(W / 2 - 220, H / 2 - 100, 440, 200));
-        GUILayout.Label("HOSPITAL — treatment", mid);
-        int cost = Mathf.CeilToInt((100f - p.body.Health) * 8f);
-        GUILayout.Label("Health " + p.body.Health.ToString("0") + "%.  Treatment costs $" + cost + ".", small);
-        GUI.enabled = cost > 0 && p.Money >= cost;
-        if (GUILayout.Button("Pay and be treated", GUILayout.Height(34))) { p.Money -= cost; p.body.Health = 100f; }
-        GUI.enabled = true;
-        if (GUILayout.Button("Leave (Esc)", GUILayout.Height(34))) { shop = Shop.None; p.Paused = false; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-        GUILayout.EndArea();
+        bool on = Game.Over && Open == Page.None; Ui.Show(big, on); if (!on) { big.RemoveFromClassList("big-on"); return; }
+        bool dead = !Game.WasBusted; bigL.Set(dead ? "WASTED" : "BUSTED"); bigSub.Set(dead ? "An ambulance is on its way" : "You are under arrest"); bigL.EnableInClassList("red", dead);
+        if (Time.unscaledTime - Game.OverAt > 0.5f) big.AddToClassList("big-on");
     }
 }

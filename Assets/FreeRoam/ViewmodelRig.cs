@@ -221,7 +221,7 @@ public partial class ViewmodelRig : MonoBehaviour
     {
         var kb = Keyboard.current; var mouse = Mouse.current;
         if (kb == null || mouse == null || an == null) return;
-        bool ok = !aim.WheelOpen && Cursor.lockState == CursorLockMode.Locked;
+        bool ok = !aim.WheelOpen && Cursor.lockState == CursorLockMode.Locked && !WeaponAim.InputBlocked;
         if (reloadT >= 0f) { reloadT += Time.deltaTime; if (reloadT >= Dur) FinishReload(); }
         else if (ok)
         {
@@ -441,6 +441,7 @@ public partial class ViewmodelRig : MonoBehaviour
 
     void OnGUI()
     {
+        if (Player.I != null || Event.current.type != EventType.Repaint) return;   // the game has its own HUD
         if (!string.IsNullOrEmpty(LabStatus)) GUI.Label(new Rect(20, 20, 1100, 40), LabStatus);
         if (an == null || aim.WheelOpen) return;
         if (hud == null) { hud = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight }; hud.normal.textColor = Color.white; }

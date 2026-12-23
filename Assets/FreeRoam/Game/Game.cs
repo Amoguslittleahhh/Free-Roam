@@ -8,7 +8,7 @@ public class Game : MonoBehaviour
     public static Transform Root;
     public static bool Over; public static float OverAt; public static string OverText;
     ColorAdjustments grade; AudioSource cityHum;
-    float overUntil; bool busted;
+    float overUntil; bool busted; public static bool WasBusted => inst && inst.busted;
     static Game inst;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; Over = false; OverAt = 0f; OverText = null; inst = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
@@ -25,12 +25,12 @@ public class Game : MonoBehaviour
         DayNight.Create(Root);
         Traffic.Init(Root); Peds.Init(Root); Crime.Init(Root);
         var start = City.Blocks[8, 8];
-        var p = Player.Create(Root, new Vector3(start.x0 + 20f, City.KERB + 0.05f, start.z0 + 1.6f));
+        var p = Player.Create(Root, new Vector3(start.x0 + 20f, City.KERB + 0.05f, start.z0 + 8f));
         // a car waiting at the kerb next to the player
         Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(start.x0 + 14f, 0.05f, start.z0 - City.ROAD * 0.5f + City.LANE * 1.5f), 90f);
-        Hud.Create(Root);
         inst.Setup();
-        Hud.Toast("Welcome to the city. Esc for controls.");
+        Hud.Create(Root);   // last: it applies the saved settings to everything above
+        inst.StartCoroutine(Warmup.Run());
     }
 
     void Setup()
@@ -54,7 +54,6 @@ public class Game : MonoBehaviour
         if (cam) { var data = cam.GetUniversalAdditionalCameraData(); data.renderPostProcessing = true; }
         GraphicsTier.Apply();
         cityHum = Synth.Loop(gameObject, Synth.City(), 0.12f); cityHum.spatialBlend = 0f;
-        AudioListener.volume = 1f;
     }
 
     void Update()
@@ -64,7 +63,7 @@ public class Game : MonoBehaviour
         Vector3 pp = p.car ? p.car.transform.position : p.transform.position;
         using (Hitch.Span("traffic")) Traffic.Tick(pp); using (Hitch.Span("people")) Peds.Tick(pp); Pickups.Tick(pp);
         if (!Over) using (Hitch.Span("police")) Crime.Tick(p);
-        if (!Over && p.body.Dead) { Over = true; busted = false; OverAt = Time.unscaledTime; OverText = "WASTED"; overUntil = Time.unscaledTime + 5f; Time.timeScale = 0.35f; Crime.Clear(); }
+        if (!Over && p.body.Dead) { Over = true; busted = false; OverAt = Time.unscaledTime; OverText = "WASTED"; overUntil = Time.unscaledTime + 5f; Stats.TimesWasted++; Crime.Clear(); }   // (Hud slows the clock while this lasts)
         if (Over)
         {
             if (grade != null) { grade.saturation.value = Mathf.MoveTowards(grade.saturation.value, -100f, Time.unscaledDeltaTime * 80f); }
@@ -77,7 +76,7 @@ public class Game : MonoBehaviour
     {
         if (Over) return;
         var p = Player.I;
-        Over = true; inst.busted = true; OverAt = Time.unscaledTime; OverText = "BUSTED"; inst.overUntil = Time.unscaledTime + 4f;
+        Over = true; inst.busted = true; Stats.TimesBusted++; OverAt = Time.unscaledTime; OverText = "BUSTED"; inst.overUntil = Time.unscaledTime + 4f;
         p.body.HandsUp = true; p.Paused = true;
         Crime.Clear();
     }
@@ -85,7 +84,7 @@ public class Game : MonoBehaviour
     void Respawn()
     {
         var p = Player.I;
-        Over = false; Time.timeScale = 1f; p.Paused = false;
+        Over = false; p.Paused = false; Hud.Cut();
         if (busted)
         {   // weapons are confiscated, a fine is paid; released at the police station
             p.Money = Mathf.Max(0, p.Money - 500);
@@ -99,7 +98,7 @@ public class Game : MonoBehaviour
             int bill = Mathf.Min(p.Money, 1000);
             p.Money -= bill;
             p.Respawn(City.HospitalDoor + Vector3.up * 0.05f);
-            Hud.Toast("Discharged from hospital. Bill: $" + bill);
+            Hud.Toast("Discharged from hospital. Bill: $" + bill.ToString("N0"));
         }
         p.body.Health = 100f;
     }

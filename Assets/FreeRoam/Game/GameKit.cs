@@ -7,10 +7,14 @@ public static class GameKit
     static Material template;
     static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
     public static System.Random R = new System.Random(1965);   // the year Singapore became independent: a fixed seed so the city is the same every run
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { template = null; cache.Clear(); R = new System.Random(1965); asphalt = pavement = grass = roof = curb = dirt = null; facades.Clear(); prims.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { template = null; cache.Clear(); R = new System.Random(1965); asphalt = pavement = grass = roof = curb = dirt = null; facades.Clear(); prims.Clear(); cam = null; camFrame = -1; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     public static float Rf(float a, float b) => a + (float)R.NextDouble() * (b - a);
     public static int Ri(int a, int b) => R.Next(a, b);
     public static T Pick<T>(T[] a) => a[R.Next(a.Length)];
+
+    // the main camera, looked up once per frame (Camera.main searches by tag every time)
+    static Camera cam; static int camFrame = -1;
+    public static Camera Cam { get { if (camFrame != Time.frameCount || !cam) { camFrame = Time.frameCount; cam = Camera.main; } return cam; } }
 
     static Material Template()
     {
@@ -288,7 +292,6 @@ public static class GameKit
                 }
         }
 
-        // a side profile (points in z,y running around the outline, convex) extruded across x from -w/2..w/2, with the top edges pulled in by 'tumble'
         // a side profile (points (z, y) around the outline, convex or not) extruded across x from -w/2..w/2, with the top edges pulled in by 'tumble'
         public void Profile(Vector2[] pts, float w, float tumble = 0f, float xOff = 0f)
         {
@@ -384,7 +387,7 @@ public static class GameKit
     public static Mesh Prim(PrimitiveType p)
     {
         if (prims.TryGetValue(p, out var m) && m) return m;
-        var g = GameObject.CreatePrimitive(p); m = g.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(g);
+        var g = GameObject.CreatePrimitive(p); g.SetActive(false); m = g.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(g);
         prims[p] = m; return m;
     }
 }

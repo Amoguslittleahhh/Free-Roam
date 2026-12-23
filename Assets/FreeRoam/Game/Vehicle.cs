@@ -74,12 +74,24 @@ public class Vehicle : MonoBehaviour
     public static bool UseModels = true;
     [System.NonSerialized] public float born; readonly Vector3[] trail = new Vector3[12]; int trailN; float trailT;
     public static string LastCrash; public static readonly List<string> CrashLog = new List<string>();
-    static Material carGlass;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { All.Clear(); LastCrash = null; CrashLog.Clear(); carGlass = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    static Material carGlass; static PhysicsMaterial bodyMat;
+    [System.NonSerialized] public Driver ai;                      // the program driving this car, if any
+    public bool Resting { get; private set; }                     // nobody in it and standing still: the physics body sleeps until something touches it
+    float still, restLen; bool restDrawn; int lampsWere = -1, barWas = -1;
+    // the name on the badge, for display
+    static readonly Dictionary<string, string> Badges = new Dictionary<string, string> { { "HondaE", "Honda e" }, { "Camry", "Toyota Camry" }, { "Accent", "Hyundai Accent" }, { "Prius", "Toyota Prius" }, { "Fortuner", "Toyota Fortuner" }, { "Porsche930", "Porsche 930 Turbo" }, { "Vellfire", "Toyota Vellfire" } };
+    string title;
+    public string Title => title ??= S.model != null && Badges.TryGetValue(S.model, out var b) ? (type == Type.Police ? "Police " + b : b) : S.name;
+    // the car a collider belongs to (its body, not the people in it)
+    public static Vehicle Of(Collider c) => c.attachedRigidbody is Rigidbody r && r && r.TryGetComponent<Vehicle>(out var v) ? v : null;
+    static readonly Dictionary<string, CarModel> bodies = new Dictionary<string, CarModel>();
+    static CarModel Body(string n) { if (!bodies.TryGetValue(n, out var m) || !m) { var g = Resources.Load<GameObject>("Cars/" + n + "/" + n); bodies[n] = m = g ? g.GetComponent<CarModel>() : null; } return m; }
+    public static void Preload(string n, GameObject g) { if (g) bodies[n] = g.GetComponent<CarModel>(); }   // the warm-up loads the models in the background and hands them over
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { All.Clear(); LastCrash = null; CrashLog.Clear(); carGlass = null; bodyMat = null; bodies.Clear(); lampKinds.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static Vehicle Create(Transform parent, Type t, Vector3 pos, float yawDeg, Color? paintOverride = null)
     {
-        var s = Specs[t];
+        Budget.Use(); var s = Specs[t];
         var go = new GameObject(s.name); go.transform.SetParent(parent, false);
         go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yawDeg, 0));
         var v = go.AddComponent<Vehicle>(); v.type = t; v.S = s;
@@ -88,10 +100,9 @@ public class Vehicle : MonoBehaviour
         if (UseModels && TypeModels.TryGetValue(t, out var names))
         {
             string mn = names[Random.Range(0, names.Length)];
-            var pf = Resources.Load<GameObject>("Cars/" + mn + "/" + mn);
-            if (pf != null && Models.TryGetValue(mn, out var ms))
+            var cm = Body(mn);
+            if (cm != null && Models.TryGetValue(mn, out var ms))
             {
-                var cm = pf.GetComponent<CarModel>();
                 var x = ms.Clone(); x.name = s.name; x.paints = s.paints; x.price = s.price;
                 x.L = cm.size.z; x.r = cm.radius;
                 x.wheelbase = (cm.hubs[0].z + cm.hubs[1].z - cm.hubs[2].z - cm.hubs[3].z) * 0.5f;
@@ -105,12 +116,13 @@ public class Vehicle : MonoBehaviour
 
     void Build()
     {
-        born = Time.time;
+        born = Time.time; restLen = Sag() + 0.12f;   // static sag plus droop travel
         rb = gameObject.AddComponent<Rigidbody>();
         rb.mass = S.mass; rb.linearDamping = 0f; rb.angularDamping = 0.05f; rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         float L = S.L, Wd = S.W, Hh = S.H, ground = S.r * 0.95f;   // body floor height above the road
-        var pm = new PhysicsMaterial("car") { dynamicFriction = 0.35f, staticFriction = 0.4f, bounciness = 0.05f, frictionCombine = PhysicsMaterialCombine.Average };
+        if (!bodyMat) bodyMat = new PhysicsMaterial("car") { dynamicFriction = 0.35f, staticFriction = 0.4f, bounciness = 0.05f, frictionCombine = PhysicsMaterialCombine.Average };
+        var pm = bodyMat;
         if (model != null)
         {
             // body origin sits one static sag below the road at rest (see RestLen): the model's ground is at y = sag
@@ -143,13 +155,21 @@ public class Vehicle : MonoBehaviour
         if (type == Type.Police) { sirenSrc = Synth.Loop(gameObject, Synth.Siren(), 0f, 10f, 600f); }
         All.Add(this);
     }
-    float RestLen() => 9.81f / Mathf.Pow(2f * Mathf.PI * S.freq, 2f) + 0.12f;   // static sag plus droop travel
+    float RestLen() => restLen;
     float Sag() => 9.81f / Mathf.Pow(2f * Mathf.PI * S.freq, 2f);
 
     // ---------- the look from a real car's 3D model ----------
     [System.NonSerialized] public CarModel model;
     readonly List<Material> headMats = new List<Material>(), tailMats = new List<Material>();
     static readonly string[] HEAD = { "head", "front_light", "ledfront", "farol", "foglight", "frontlight" }, TAIL = { "tail", "tailight", "rear_light", "ledrear", "lanterna", "rearlamp", "vidro_vermelho", "revlight" };
+    // which of a model's materials are the paint (1), head lamps (2) and tail lamps (4): read from their names once per model
+    static readonly Dictionary<CarModel, Dictionary<Material, int>> lampKinds = new Dictionary<CarModel, Dictionary<Material, int>>();
+    static int Kind(CarModel cm, Material m)
+    {
+        if (!lampKinds.TryGetValue(cm, out var d)) lampKinds[cm] = d = new Dictionary<Material, int>();
+        if (!d.TryGetValue(m, out int k)) { string n = m.name; d[m] = k = (n == cm.paintMaterial ? 1 : 0) | (Has(n, HEAD) ? 2 : 0) | (Has(n, TAIL) ? 4 : 0); }
+        return k;
+    }
     static bool Has(string n, string[] keys) { n = n.ToLowerInvariant(); foreach (var k in keys) if (n.Contains(k)) return true; return false; }
     void BuildModel()
     {
@@ -166,8 +186,8 @@ public class Vehicle : MonoBehaviour
             for (int i = 0; i < ms.Length; i++)
             {
                 var m = ms[i]; if (m == null) continue;
-                bool isPaint = m.name == model.paintMaterial, isHead = Has(m.name, HEAD), isTail = Has(m.name, TAIL);
-                if (!isPaint && !isHead && !isTail) continue;
+                int kind = Kind(model, m); if (kind == 0) continue;
+                bool isPaint = (kind & 1) != 0, isHead = (kind & 2) != 0, isTail = (kind & 4) != 0;
                 if (!copies.TryGetValue(m, out var c))
                 {
                     c = new Material(m); copies[m] = c; owned.Add(c);
@@ -217,7 +237,8 @@ public class Vehicle : MonoBehaviour
         }
         headL = MakeHeadlight(-Wd / 2 + 0.3f, sag + 0.68f, f); headR = MakeHeadlight(Wd / 2 - 0.3f, sag + 0.68f, f);
     }
-    void SetLamps(List<Material> ms, Color c) { foreach (var m in ms) if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", c); }
+    static readonly int idGlow = Shader.PropertyToID("emissiveFactor"), idEmission = Shader.PropertyToID("_EmissionColor");
+    void SetLamps(List<Material> ms, Color c) { foreach (var m in ms) if (m.HasProperty(idGlow)) m.SetColor(idGlow, c); }
 
     // ---------- the look: side profile of the body extruded across the width, glasshouse, bumpers, lamps, plates, wheels ----------
     void BuildBody()
@@ -314,10 +335,9 @@ public class Vehicle : MonoBehaviour
             GameKit.Render(w.visual, "tyre", tyreMesh, tyreM);
             var rr = GameKit.Render(w.visual, "rim", rimMesh, chrome); if (!w.left) { } else rr.transform.localScale = new Vector3(-1, 1, 1);
         }
-        if (true)
-        {
-            headL = MakeHeadlight(-Wd / 2 + 0.3f, g + 0.48f, f); headR = MakeHeadlight(Wd / 2 - 0.3f, g + 0.48f, f);
-        }
+        headL = MakeHeadlight(-Wd / 2 + 0.3f, g + 0.48f, f); headR = MakeHeadlight(Wd / 2 - 0.3f, g + 0.48f, f);
+        foreach (var mf in vis.GetComponentsInChildren<MeshFilter>()) { owned.Add(mf.sharedMesh); if (mf.name == "taxisign") owned.Add(mf.GetComponent<MeshRenderer>().sharedMaterial); }
+        owned.Add(tyreMesh); owned.Add(rimMesh); owned.Add(headMat); owned.Add(tailMat); if (barRed) { owned.Add(barRed); owned.Add(barBlue); }
     }
     // a wheel arch cut into the bottom edge of the body: a half circle 6 cm clear of the tyre, centred on the axle
     void Arch(List<Vector2> pts, float axleZ, float g)
@@ -344,6 +364,10 @@ public class Vehicle : MonoBehaviour
     void FixedUpdate()
     {
         if (rb == null) return;
+        // a car left standing sleeps (parked cars ran the whole tyre model a hundred times a second); a push, a shot, a blast or a driver wakes it
+        bool nobody = !PlayerDriving && (driver == null || driver.Dead) && (ai == null || !ai.enabled);
+        Resting = nobody && rb.IsSleeping(); if (Resting) return;
+        using var span = Hitch.Span("cars");
         float dt = Time.fixedDeltaTime;
         float mu = Mathf.Lerp(1.0f, 0.7f, DayNight.Wetness), mu0 = mu;   // tyre-road friction: ~1.0 dry asphalt, ~0.7 wet
         if (Wrecked) { throttle = 0f; }
@@ -512,11 +536,14 @@ public class Vehicle : MonoBehaviour
         Vector3 air = rb.linearVelocity - Atmosphere.WindVec;
         rb.AddForce(-air * air.magnitude * 0.5f * Atmosphere.AirDensity * S.CdA);
         PedestrianContact(dt);
+        still = nobody && rb.linearVelocity.sqrMagnitude < 0.0025f && rb.angularVelocity.sqrMagnitude < 0.0025f ? still + dt : 0f;
+        if (still > 1f) { still = 0f; rb.Sleep(); }
         if (Time.time > trailT) { trailT = Time.time + 0.25f; trail[trailN % 12] = new Vector3(transform.position.x, transform.eulerAngles.y, transform.position.z); trailN++; }
     }
 
     void LateUpdate()
     {
+        if (Resting && driver == null && Health >= 400f && !Burning && !SirenOn) { if (restDrawn) return; restDrawn = true; } else restDrawn = false;   // nothing moves or glows on a parked car: drawn once, then left alone
         float rest = RestLen();
         foreach (var w in W)
         {
@@ -529,22 +556,28 @@ public class Vehicle : MonoBehaviour
         // lamps: headlights at dusk and night, brake lights brighten under braking
         bool night = DayNight.Night01 > 0.3f || DayNight.Rain01 > 0.6f;
         bool occupied = driver != null || PlayerDriving;
-        if (headMat) headMat.SetColor("_EmissionColor", night && occupied && !Wrecked ? Color.white * 3f : Color.black);
         bool braking = (gear > 0 ? brake : throttle) > 0.1f;
-        if (tailMat) tailMat.SetColor("_EmissionColor", !occupied || Wrecked ? Color.black : new Color(1f, 0.05f, 0.03f) * (braking ? 5f : night ? 1.2f : 0f));
-        if (model != null)
+        int lamps = !occupied || Wrecked ? 0 : 1 | (night ? 2 : 0) | (braking ? 4 : 0); bool change = lamps != lampsWere; lampsWere = lamps;   // materials are written only when a lamp switches
+        if (change && headMat) headMat.SetColor(idEmission, night && occupied && !Wrecked ? Color.white * 3f : Color.black);
+        if (change && tailMat) tailMat.SetColor(idEmission, !occupied || Wrecked ? Color.black : new Color(1f, 0.05f, 0.03f) * (braking ? 5f : night ? 1.2f : 0f));
+        if (change && model != null)
         {
             SetLamps(headMats, night && occupied && !Wrecked ? new Color(1f, 0.97f, 0.9f) * 6f : Color.black);
             SetLamps(tailMats, !occupied || Wrecked ? Color.black : new Color(1f, 0.04f, 0.02f) * (braking ? 6f : night ? 1.5f : 0f));
         }
-        bool beams = night && occupied && !Wrecked && (PlayerDriving || type == Type.Police || (Camera.main && (transform.position - Camera.main.transform.position).sqrMagnitude < 60f * 60f));
+        bool beams = night && occupied && !Wrecked && (PlayerDriving || type == Type.Police || (GameKit.Cam && (transform.position - GameKit.Cam.transform.position).sqrMagnitude < 60f * 60f));
         headL.enabled = headR.enabled = beams; headL.intensity = headR.intensity = 18f;
         if (type == Type.Police)
         {
             float t = Time.time * 2.5f; bool red = Mathf.Repeat(t, 1f) < 0.5f;
-            barRed.SetColor("_EmissionColor", SirenOn && red ? new Color(1f, 0.05f, 0.05f) * 8f : Color.black);
-            barBlue.SetColor("_EmissionColor", SirenOn && !red ? new Color(0.1f, 0.2f, 1f) * 8f : Color.black);
-            barLight.intensity = SirenOn ? 5f : 0f; barLight.color = red ? Color.red : new Color(0.2f, 0.3f, 1f);
+            int bar = !SirenOn ? 0 : red ? 1 : 2;
+            if (bar != barWas)
+            {
+                barWas = bar;
+                barRed.SetColor(idEmission, SirenOn && red ? new Color(1f, 0.05f, 0.05f) * 8f : Color.black);
+                barBlue.SetColor(idEmission, SirenOn && !red ? new Color(0.1f, 0.2f, 1f) * 8f : Color.black);
+                barLight.enabled = SirenOn; barLight.intensity = SirenOn ? 5f : 0f; barLight.color = red ? Color.red : new Color(0.2f, 0.3f, 1f);
+            }
             sirenSrc.volume = SirenOn && Siren ? 0.9f : 0f;
         }
         // sound: firing frequency = rpm / 60 x 2 for a four-cylinder; the clip is recorded at 900 rpm
@@ -570,18 +603,23 @@ public class Vehicle : MonoBehaviour
         exploded = true; Wrecked = true;
         Effects.Explosion(transform.position + Vector3.up);
         Synth.At(Synth.Explosion(), transform.position, 1f, 1f, 10f, 2000f);
-        foreach (var h in FindObjectsByType<Human>())
+        bool mine = lastAttacker != null && lastAttacker.IsPlayer;   // the player shot it up: the deaths are the player's
+        for (int i = Human.All.Count - 1; i >= 0; i--)
         {
+            var h = Human.All[i]; if (!h || h.Dead) continue;
             float d = Vector3.Distance(h.Center, transform.position);
-            if (d < 7f && !h.Dead) { h.Damage(220f * (1f - d / 7f), null); if (h.Dead) h.Ragdoll((h.Center - transform.position).normalized * 120f * (1f - d / 7f), h.Center); }
+            if (d < 7f) { h.Damage(220f * (1f - d / 7f), null); if (h.Dead && mine && !h.IsPlayer) Stats.Kill(h.IsCop); if (h.Dead) h.Ragdoll((h.Center - transform.position).normalized * 120f * (1f - d / 7f), h.Center); }
         }
-        foreach (var c in Physics.OverlapSphere(transform.position, 8f))
-            if (c.attachedRigidbody && c.attachedRigidbody != rb) c.attachedRigidbody.AddExplosionForce(c.attachedRigidbody.mass * 3f, transform.position, 8f, 0.5f, ForceMode.Impulse);
+        int nb = Physics.OverlapSphereNonAlloc(transform.position, 8f, blast);
+        for (int i = 0; i < nb; i++)
+        {
+            var c = blast[i]; if (c.attachedRigidbody && c.attachedRigidbody != rb) c.attachedRigidbody.AddExplosionForce(c.attachedRigidbody.mass * 3f, transform.position, 8f, 0.5f, ForceMode.Impulse);
+        }
         rb.AddForce(Vector3.up * S.mass * 2.5f, ForceMode.Impulse);
         foreach (var r in GetComponentsInChildren<Renderer>()) if (r.sharedMaterial && r.name == "paint") r.sharedMaterial = GameKit.Mat(new Color(0.08f, 0.07f, 0.06f), 0.1f, key: "burnt");
         Crime.Report(Crime.Kind.Explosion, transform.position, lastAttacker);
     }
-    Human lastAttacker;
+    Human lastAttacker; static readonly Collider[] blast = new Collider[256];
 
     // ---------- collisions ----------
     void OnCollisionEnter(Collision col)
@@ -595,7 +633,7 @@ public class Vehicle : MonoBehaviour
         if (dv > 12f) Effects.Sparks(col.GetContact(0).point, col.GetContact(0).normal);
         if (driver != null && dv > 25f) driver.Damage((dv - 25f) * 3f, null);
         if (PlayerDriving && dv > 25f) Player.I?.body.Damage((dv - 25f) * 2.5f, null);
-        var other = col.collider.GetComponentInParent<Vehicle>();
+        var other = Of(col.collider);
         if (other != null && PlayerDriving) Crime.Report(Crime.Kind.CarCrash, transform.position, Player.I?.body);
         // fire after a crash is uncommon (a few per cent of severe crashes); it starts in the engine bay
         if (Health <= 0f && !Wrecked) { Wrecked = true; if (dv > 45f && Random.value < 0.15f) Burning = true; }
@@ -607,7 +645,7 @@ public class Vehicle : MonoBehaviour
 
     public void BulletHit(float energyJ, Vector3 p, Vector3 dir, Human attacker)
     {
-        lastAttacker = attacker;
+        lastAttacker = attacker; if (rb.IsSleeping()) rb.WakeUp();
         Health -= energyJ * 0.02f;
         // tyres: a round through the sidewall deflates it
         foreach (var w in W) if ((transform.TransformPoint(new Vector3(w.local.x, S.r, w.local.z)) - p).sqrMagnitude < S.r * S.r * 1.1f) w.flat = true;
@@ -629,12 +667,15 @@ public class Vehicle : MonoBehaviour
         int n = Physics.OverlapBoxNonAlloc(c, new Vector3(S.W * 0.5f + 0.05f, S.H * 0.45f, S.L * 0.5f + 0.1f), near, transform.rotation, 1 << Human.LAYER, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
         {
-            var h = near[i].GetComponentInParent<Human>();
-            if (h == null || h.Dead || h.Ragdolled || h == driver || h.Seated) continue;
+            var h = Human.Of(near[i]);
+            if (h == null || h.Dead || h.Ragdolled || h == driver || h.Seated || Time.time < h.StruckUntil) continue;
             Vector3 pv = rb.GetPointVelocity(h.Center);
             Vector3 rel = pv - h.Velocity;
             if (Vector3.Dot(rel, h.Center - transform.position) <= 0f) continue;   // moving away from them
+            h.StruckUntil = Time.time + 0.5f;   // one contact is one blow (a nudge at walking pace hurt again for each limb in every physics step, and killed)
             h.HitByVehicle(pv, h.Center, S.mass);
+            if (h.Dead) { if (PlayerDriving && !h.IsPlayer) Stats.Kill(h.IsCop); }
+            else if (!h.Ragdolled && h.Walker) h.Walker.SetFree(transform.position, 1.5f);   // only nudged: they hurry out of the way
             rb.linearVelocity -= rel * (h.Mass / (S.mass + h.Mass));
             Synth.At(Synth.Thud(), h.Center, 1f);
             if (PlayerDriving) Crime.Report(Crime.Kind.RunOver, h.transform.position, Player.I?.body);

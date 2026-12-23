@@ -26,26 +26,33 @@ public class GraphicsTier : MonoBehaviour
             urp = Object.Instantiate(src); urp.name = src.name + " (runtime)";
             QualitySettings.renderPipeline = urp;
         }
-        if (urp != null)
-        {
-            urp.renderScale = Integrated ? 0.7f : 1f;
-            urp.upscalingFilter = Integrated ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto;
-            urp.fsrOverrideSharpness = true; urp.fsrSharpness = 0.85f;
-            urp.shadowDistance = Integrated ? 70f : 120f;
-            urp.shadowCascadeCount = Integrated ? 2 : 4;
-            urp.mainLightShadowmapResolution = 2048;
-            urp.msaaSampleCount = 1;
-        }
-        QualitySettings.meshLodThreshold = Integrated ? 6f : 4f;
-        if (Integrated) { Traffic.Target = 26; Peds.Target = 36; }
+        pipe = urp;
         var cam = Camera.main;
         if (cam)
         {
             var d = cam.GetUniversalAdditionalCameraData();
-            d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; d.antialiasingQuality = Integrated ? AntialiasingQuality.Low : AntialiasingQuality.High;
-            cam.farClipPlane = Integrated ? 900f : 1500f;
+            d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             cam.gameObject.AddComponent<GraphicsTier>(); StreetReflection.Create(cam.transform);
         }
+    }
+
+    // (scale, shadow distance, cascades, coarser-mesh threshold, far plane, cars, people) of Low, Medium, High, Ultra
+    static readonly (float scale, float shadow, int cascades, float lod, float far, int cars, int people)[] levels =
+        { (0.58f, 45f, 1, 8f, 700f, 18, 26), (0.70f, 70f, 2, 6f, 900f, 26, 36), (0.85f, 95f, 3, 5f, 1200f, 30, 42), (1f, 120f, 4, 4f, 1500f, 34, 46) };
+    static UniversalRenderPipelineAsset pipe;
+
+    // the quality level of the settings page (Auto: Medium on an integrated GPU, Ultra on a dedicated one)
+    public static void ApplyQuality()
+    {
+        int q = GameSettings.Graphics == GameSettings.Quality.Auto ? (Integrated ? 1 : 3) : (int)GameSettings.Graphics - 1; var l = levels[q];
+        float scale = GameSettings.RenderScale > 0 ? GameSettings.RenderScale / 100f : l.scale;
+        if (pipe != null)
+        {
+            pipe.renderScale = scale; pipe.upscalingFilter = scale < 0.99f ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto; pipe.fsrOverrideSharpness = true; pipe.fsrSharpness = 0.85f;
+            pipe.shadowDistance = l.shadow; pipe.shadowCascadeCount = l.cascades; pipe.mainLightShadowmapResolution = 2048; pipe.msaaSampleCount = 1;
+        }
+        QualitySettings.meshLodThreshold = l.lod; Traffic.Target = l.cars; Peds.Target = l.people;
+        var cam = Camera.main; if (cam) { cam.farClipPlane = l.far; cam.GetUniversalAdditionalCameraData().antialiasingQuality = q < 2 ? AntialiasingQuality.Low : AntialiasingQuality.High; }
     }
 
     void OnDestroy() { if (changedPipeline) { QualitySettings.renderPipeline = prevQuality; changedPipeline = false; } }   // back to the project's own asset when play ends

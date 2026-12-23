@@ -6,11 +6,11 @@ public static class Effects
 {
     static ParticleSystem blood, dust, sparks, smoke, fire, flash, debris;
     static Material particleMat;
-    static readonly Queue<GameObject> holes = new Queue<GameObject>();
+    const int HOLES = 300; static readonly GameObject[] holes = new GameObject[HOLES]; static int nextHole;   // the oldest hole is moved to the newest hit
     static Material holeMat;
     static Light flashLight; static float flashUntil;
     static Transform root;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { blood = dust = sparks = smoke = fire = flash = debris = null; particleMat = holeMat = addMat = null; holes.Clear(); flashLight = null; flashUntil = 0f; root = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { blood = dust = sparks = smoke = fire = flash = debris = null; particleMat = holeMat = addMat = null; System.Array.Clear(holes, 0, HOLES); nextHole = 0; flashLight = null; flashUntil = 0f; root = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     static Material PMat()
     {
@@ -55,7 +55,13 @@ public static class Effects
         fire = Sys("fire", 0.7f, 0.9f, -0.4f, true, 3000);
         flash = Sys("flash", 0.05f, 0.25f, 0f, true);
         debris = Sys("debris", 2f, 0.08f, 1f);
-        flashLight = new GameObject("muzzleLight").AddComponent<Light>(); flashLight.type = LightType.Point; flashLight.range = 8f; flashLight.color = new Color(1f, 0.75f, 0.4f); flashLight.intensity = 0f; flashLight.transform.SetParent(root, false);
+        flashLight = new GameObject("muzzleLight").AddComponent<Light>(); flashLight.type = LightType.Point; flashLight.range = 8f; flashLight.color = new Color(1f, 0.75f, 0.4f); flashLight.intensity = 0f; flashLight.enabled = false; flashLight.transform.SetParent(root, false);
+    }
+
+    // the warm-up shows one of each at a hidden spot, so the first shot of the game builds nothing
+    public static void Warm(Vector3 p)
+    {
+        Muzzle(p, Vector3.back, 1f); Blood(p, Vector3.back); Dust(p, Vector3.back, 1f); Sparks(p, Vector3.back); Smoke(p, Vector3.zero, 1f, Color.grey); Fire(p, 1f); Hole(p, Vector3.back, null);
     }
 
     static void Emit(ParticleSystem ps, Vector3 p, Vector3 v, float size, Color c, float life, int n = 1, float spread = 0f)
@@ -69,9 +75,9 @@ public static class Effects
         Ensure();
         Emit(flash, p + dir * 0.05f, dir * 2f, 0.18f * k, new Color(1f, 0.8f, 0.45f), 0.04f, 3, 1.5f);
         Emit(smoke, p, dir * 1.5f, 0.15f * k, new Color(0.8f, 0.8f, 0.8f, 0.25f), 1.2f, 2, 0.3f);
-        flashLight.transform.position = p; flashLight.intensity = 3f * k; flashUntil = Time.time + 0.03f;
+        flashLight.transform.position = p; flashLight.intensity = 3f * k; flashLight.enabled = true; flashUntil = Time.time + 0.03f;
     }
-    public static void Tick() { if (flashLight && Time.time > flashUntil) flashLight.intensity = 0f; }
+    public static void Tick() { if (flashLight && flashLight.enabled && Time.time > flashUntil) { flashLight.intensity = 0f; flashLight.enabled = false; } }
 
     public static void Blood(Vector3 p, Vector3 n) { Ensure(); Emit(blood, p, n * 1.5f, 0.04f, new Color(0.35f, 0.02f, 0.02f), 0.6f, 12, 1.4f); }
     public static void Dust(Vector3 p, Vector3 n, float k) { Ensure(); Emit(dust, p + n * 0.02f, n * 1.2f, 0.12f * k, new Color(0.62f, 0.6f, 0.56f, 0.7f), 1.0f, 6, 0.8f); Emit(debris, p, n * 2.5f, 0.02f, new Color(0.5f, 0.5f, 0.48f), 1f, 4, 2f); }
@@ -90,12 +96,16 @@ public static class Effects
 
     public static void Hole(Vector3 p, Vector3 n, Transform parent)
     {
+        Ensure();
         if (holeMat == null) holeMat = GameKit.Mat(new Color(0.05f, 0.05f, 0.05f), 0.1f, key: "hole");
-        var g = new GameObject("hole"); g.transform.position = p + n * 0.004f; g.transform.rotation = Quaternion.LookRotation(-n);
-        g.transform.localScale = Vector3.one * Random.Range(0.025f, 0.04f);
-        g.AddComponent<MeshFilter>().sharedMesh = GameKit.Prim(PrimitiveType.Quad);
-        var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = holeMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        if (parent && !parent.gameObject.isStatic) g.transform.SetParent(parent, true);
-        holes.Enqueue(g); if (holes.Count > 300) Object.Destroy(holes.Dequeue());
+        var g = holes[nextHole];
+        if (!g)
+        {   // the first time round, or it went with the car it was in
+            holes[nextHole] = g = new GameObject("hole"); g.AddComponent<MeshFilter>().sharedMesh = GameKit.Prim(PrimitiveType.Quad);
+            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = holeMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        nextHole = (nextHole + 1) % HOLES;
+        var t = g.transform; t.SetParent(root, false); t.SetPositionAndRotation(p + n * 0.004f, Quaternion.LookRotation(-n)); t.localScale = Vector3.one * Random.Range(0.025f, 0.04f);
+        if (parent && !parent.gameObject.isStatic) t.SetParent(parent, true);
     }
 }

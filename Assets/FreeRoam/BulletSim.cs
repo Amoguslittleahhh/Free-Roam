@@ -12,14 +12,15 @@ public class BulletSurface : MonoBehaviour
 }
 
 // Real-ballistics projectiles for 5.56x45 NATO (SS109/M855-type): G7 drag (in the current air: density and sound speed from the temperature, wind relative) + gravity, stepped every 1/480 s (~2 m at muzzle speed),
-// each step ray-cast against the world. Walls are penetrated using Ammo556.PenetrationDepth / ExitSpeed (ESTIMATED, see ledger).
+// each step ray-cast against the world. Used by the stand-alone viewer only: in the game rounds are Projectiles (Weapons.cs), which can hurt people. Walls are penetrated using Ammo556.PenetrationDepth / ExitSpeed (ESTIMATED, see ledger).
 public class BulletSim : MonoBehaviour
 {
     class Bullet { public Vector3 pos, vel, start; public float age; public int pens; public LineRenderer lr; }
     static BulletSim inst;
     static BulletSim I { get { if (inst == null) inst = new GameObject("BulletSim").AddComponent<BulletSim>(); return inst; } }
-    readonly List<Bullet> live = new List<Bullet>();
-    readonly Queue<GameObject> decals = new Queue<GameObject>();
+    readonly List<Bullet> live = new List<Bullet>(); readonly Stack<Bullet> spare = new Stack<Bullet>();   // spent rounds with their tracers, used again
+    readonly Queue<Transform> decals = new Queue<Transform>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { inst = null; tracerMat = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     const float SubDt = 1f / 480f, MaxAge = 12f, ZeroRange = 100f;   // zero range is a design choice, not a published value
     const int MaxDecals = 250, MaxPens = 6;
     static float zeroRad = -1f;
@@ -36,7 +37,7 @@ public class BulletSim : MonoBehaviour
     }
     static LineRenderer NewTracer()
     {
-        var go = new GameObject("tracer"); var lr = go.AddComponent<LineRenderer>();
+        var go = new GameObject("tracer"); go.transform.SetParent(I.transform, false); var lr = go.AddComponent<LineRenderer>();
         lr.positionCount = 2; lr.useWorldSpace = true; lr.sharedMaterial = TracerMat(); lr.alignment = LineAlignment.View; lr.numCapVertices = 2;
         lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.receiveShadows = false; lr.enabled = false;
         return lr;
@@ -57,6 +58,27 @@ public class BulletSim : MonoBehaviour
         return zeroRad = 0.5f * (lo + hi);
     }
 
+    static readonly Dictionary<GunDef, float> zeros = new Dictionary<GunDef, float>();
+    /// <summary>The same launch angle (rad) for any of the game's guns, flown exactly as Projectiles does. Sighted in at 25 m (handguns), 50 m (submachine guns, shotguns) or 100 m (rifles): design choices.</summary>
+    public static float ZeroAngle(GunDef d)
+    {
+        if (zeros.TryGetValue(d, out float a)) return a;
+        float range = d.handgun ? 25f : d.cal == "9mm" || d.cal == "12ga" ? 50f : ZeroRange, lo = 0f, hi = 0.05f, bc = d.bcG7 * 703.0696f; const float h = 1f / 240f;
+        for (int k = 0; k < 30; k++)
+        {
+            a = 0.5f * (lo + hi); Vector3 p = Vector3.zero, v = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * d.v0, q = p;
+            for (int guard = 0; p.x < range && guard < 2000; guard++)
+            {
+                float m = v.magnitude; q = p;
+                Vector3 nv = v - v * (Mathf.PI / 8f * Ammo556.AirDensity * m * Ammo556.G7Cd(m / Ammo556.SpeedOfSound) / bc * h) + Vector3.down * (9.81f * h);
+                p += (v + nv) * (0.5f * h); v = nv;
+            }
+            float y = Mathf.LerpUnclamped(q.y, p.y, (range - q.x) / Mathf.Max(p.x - q.x, 1e-4f));   // the height at the zero range itself, between two steps
+            if (y > 0f) hi = a; else lo = a;
+        }
+        return zeros[d] = 0.5f * (lo + hi);
+    }
+
     /// <summary>Fire one round along the camera's line of sight.</summary>
     public static void Fire(Transform cam) { Fire(cam, Quaternion.identity); }
     /// <summary>dev: extra rotation of the shot (a hot barrel throws rounds off the line of sight).</summary>
@@ -64,12 +86,14 @@ public class BulletSim : MonoBehaviour
     {
         Vector3 dir = dev * (Quaternion.AngleAxis(-ZeroAngle() * Mathf.Rad2Deg, cam.right) * cam.forward);
         Vector3 p0 = cam.position + cam.forward * 0.2f;
-        I.live.Add(new Bullet { pos = p0, start = p0, vel = dir.normalized * Ammo556.MuzzleVelocity, lr = NewTracer() });
+        var b = I.spare.Count > 0 ? I.spare.Pop() : new Bullet { lr = NewTracer() };
+        b.pos = b.start = p0; b.vel = dir.normalized * Ammo556.MuzzleVelocity; b.age = 0f; b.pens = 0; I.live.Add(b);
     }
 
     void Update()
     {
-        float remaining = Mathf.Min(Time.deltaTime, 0.05f);
+        if (live.Count == 0) return;
+        float remaining = Mathf.Min(Time.deltaTime, 0.05f); var cm = Camera.main; Vector3 eye = cm != null ? cm.transform.position : Vector3.zero;
         for (int i = live.Count - 1; i >= 0; i--)
         {
             var b = live[i]; bool dead = false;
@@ -88,13 +112,13 @@ public class BulletSim : MonoBehaviour
             }
             if (b.lr != null)
             {
-                var cm = Camera.main; float far = cm != null ? Vector3.Distance(cm.transform.position, b.pos) : 50f, flown = Vector3.Distance(b.start, b.pos);
+                float far = cm != null ? Vector3.Distance(eye, b.pos) : 50f, flown = Vector3.Distance(b.start, b.pos);
                 float L = Mathf.Min(b.vel.magnitude * 0.010f, flown);
                 b.lr.SetPosition(0, b.pos - b.vel.normalized * L); b.lr.SetPosition(1, b.pos);
                 b.lr.widthMultiplier = Mathf.Clamp(far * 0.0018f, 0.004f, 2f);
                 b.lr.enabled = !dead && flown > 6f;
             }
-            if (dead) { if (b.lr != null) Destroy(b.lr.gameObject); live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1); }
+            if (dead) { live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1); if (b.lr != null) spare.Push(b); }
         }
     }
 
@@ -129,11 +153,13 @@ public class BulletSim : MonoBehaviour
 
     void Decal(Vector3 p, Vector3 n)
     {
-        var g = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        Destroy(g.GetComponent<Collider>());
-        g.transform.position = p + n * 0.003f; g.transform.rotation = Quaternion.LookRotation(-n); g.transform.localScale = Vector3.one * 0.03f;
-        g.GetComponent<Renderer>().sharedMaterial = CityBuilder.Mat(new Color(0.05f, 0.05f, 0.05f));
-        decals.Enqueue(g);
-        if (decals.Count > MaxDecals) Destroy(decals.Dequeue());
+        Transform t = decals.Count >= MaxDecals ? decals.Dequeue() : null;   // the oldest mark moves to the new hole
+        if (t == null)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(g.GetComponent<Collider>()); t = g.transform; t.SetParent(transform, false);
+            g.GetComponent<Renderer>().sharedMaterial = CityBuilder.Mat(new Color(0.05f, 0.05f, 0.05f));
+        }
+        t.position = p + n * 0.003f; t.rotation = Quaternion.LookRotation(-n); t.localScale = Vector3.one * 0.03f;
+        decals.Enqueue(t);
     }
 }

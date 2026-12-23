@@ -15,12 +15,12 @@ public class DayNight : MonoBehaviour
     public static int DayOfYear = 321;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Cloud = 0.42f; Hours = 9.5f; Rain01 = Wetness = 0f; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     const float LAT = 1.29f, LON = 103.85f, TZ = 8f;
-    Light sun; Material sky; ParticleSystem rain; AudioSource rainAudio;
+    Light sun; Material sky; ParticleSystem rain; Material rainMat; AudioSource rainAudio; int lampState = -1; float winWas = -1f, wetWas = -1f;
     readonly List<Light> lampPool = new List<Light>(); readonly List<(float, Vector3)> near = new List<(float, Vector3)>(); static readonly System.Comparison<(float, Vector3)> byDist = (a, b) => a.Item1.CompareTo(b.Item1);
     float lampTimer, rainTarget, rainTimer = 120f, flashT;
     Material asphalt, walk; bool ownSky, rainMatSet;
     public static float Cloud = 0.42f;   // share of the sky under cloud
-    static readonly int idSun = Shader.PropertyToID("_FRSunDir"), idMoon = Shader.PropertyToID("_FRMoonDir"), idCloud = Shader.PropertyToID("_FRCloud"), idRain = Shader.PropertyToID("_FRRain"), idWet = Shader.PropertyToID("_FRWet"), idNight = Shader.PropertyToID("_FRNight"), idWin = Shader.PropertyToID("_FRWin");
+    static readonly int idSun = Shader.PropertyToID("_FRSunDir"), idMoon = Shader.PropertyToID("_FRMoonDir"), idCloud = Shader.PropertyToID("_FRCloud"), idRain = Shader.PropertyToID("_FRRain"), idWet = Shader.PropertyToID("_FRWet"), idNight = Shader.PropertyToID("_FRNight"), idWin = Shader.PropertyToID("_FRWin"), idEmission = Shader.PropertyToID("_EmissionColor"), idBase = Shader.PropertyToID("_BaseColor"), idSmooth = Shader.PropertyToID("_Smoothness");
 
     public static DayNight Create(Transform parent)
     {
@@ -63,7 +63,7 @@ public class DayNight : MonoBehaviour
         var shape = rain.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(40f, 1f, 40f); shape.position = new Vector3(0, 8f, 0);
         var em = rain.emission; em.rateOverTime = 0f;
         var r = rain.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 1f; r.maxParticleSize = 0.12f;
-        r.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        r.sharedMaterial = rainMat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
         r.sharedMaterial.SetColor("_BaseColor", new Color(0.8f, 0.85f, 0.9f, 0.35f));
         r.sharedMaterial.SetFloat("_Surface", 1f); r.sharedMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); r.sharedMaterial.renderQueue = 3000;
         r.sharedMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha); r.sharedMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha); r.sharedMaterial.SetInt("_ZWrite", 0);
@@ -126,10 +126,10 @@ public class DayNight : MonoBehaviour
 
         // street lamps: on below about +2 degrees (a photocell switches at roughly 35 lux), windows light up toward evening
         bool lampsOn = el < 2f || Rain01 > 0.8f;
-        City.LampMat?.SetColor("_EmissionColor", lampsOn ? Mathf.CorrelatedColorTemperatureToRGB(4000f) * 4f : Color.black);
+        if (lampState != (lampsOn ? 1 : 0) && City.LampMat) { lampState = lampsOn ? 1 : 0; City.LampMat.SetColor(idEmission, lampsOn ? Mathf.CorrelatedColorTemperatureToRGB(4000f) * 4f : Color.black); }
         float win = Mathf.Clamp01((6f - el) / 10f);
         Shader.SetGlobalFloat(idWin, win * 1.6f);
-        foreach (var m in City.WindowMats) m.SetColor("_EmissionColor", Color.white * (win * 1.6f));
+        if (Mathf.Abs(win - winWas) > 0.002f || (win != winWas && (win == 0f || win == 1f))) { winWas = win; foreach (var m in City.WindowMats) m.SetColor(idEmission, Color.white * (win * 1.6f)); }
         City.UpdateSignals();
         lampTimer -= dt;
         if (lampTimer <= 0f) { lampTimer = 0.4f; PlaceLampLights(lampsOn); }
@@ -141,7 +141,7 @@ public class DayNight : MonoBehaviour
 
     void PlaceLampLights(bool on)
     {
-        var cam = Camera.main; if (cam == null) return;
+        var cam = GameKit.Cam; if (cam == null) return;
         Vector3 c = cam.transform.position;
         // the nearest lamp heads get real lights; the rest only glow
         near.Clear();
@@ -167,17 +167,21 @@ public class DayNight : MonoBehaviour
         }
         Rain01 = Mathf.MoveTowards(Rain01, rainTarget, dt * 0.05f);
         Wetness = Mathf.MoveTowards(Wetness, Rain01 > 0.1f ? 1f : 0f, dt * (Rain01 > 0.1f ? 0.03f : 0.004f * (1f + Mathf.Max(0f, SunElevation) / 20f)));
-        var cam = Camera.main;
+        var cam = GameKit.Cam;
         if (cam) rain.transform.position = cam.transform.position + cam.transform.forward * 8f;
         var em = rain.emission; em.rateOverTime = Rain01 * 5000f;
         rainAudio.volume = Rain01 * 0.5f;
-        if (Rain01 > 0.01f || !rainMatSet) { float g = Mathf.Lerp(0.62f, 0.10f, Night01); rainMatSet = true; rain.GetComponent<ParticleSystemRenderer>().sharedMaterial.SetColor("_BaseColor", new Color(g, g * 1.04f, g * 1.10f, 0.30f)); }   // unlit streaks: they carry the light of the sky
+        if (Rain01 > 0.01f || !rainMatSet) { float g = Mathf.Lerp(0.62f, 0.10f, Night01); rainMatSet = true; rainMat.SetColor(idBase, new Color(g, g * 1.04f, g * 1.10f, 0.30f)); }   // unlit streaks: they carry the light of the sky
         if (asphalt == null) { asphalt = GameKit.Mat(Color.white, key: "asphalt"); walk = GameKit.Mat(Color.white, key: "walk"); }
         // (these two are only the stand-ins used when the photographed materials are missing; the real ground reads _FRWet)
-        asphalt.SetFloat("_Smoothness", Mathf.Lerp(0.18f, 0.82f, Wetness));
-        asphalt.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(0.6f, 0.6f, 0.62f), Wetness));
-        walk.SetFloat("_Smoothness", Mathf.Lerp(0.12f, 0.6f, Wetness));
-        walk.SetColor("_BaseColor", Color.Lerp(Color.white, new Color(0.7f, 0.7f, 0.7f), Wetness));
+        if (Mathf.Abs(Wetness - wetWas) > 0.002f || (Wetness != wetWas && (Wetness == 0f || Wetness == 1f)))
+        {
+            wetWas = Wetness;
+            asphalt.SetFloat(idSmooth, Mathf.Lerp(0.18f, 0.82f, Wetness));
+            asphalt.SetColor(idBase, Color.Lerp(Color.white, new Color(0.6f, 0.6f, 0.62f), Wetness));
+            walk.SetFloat(idSmooth, Mathf.Lerp(0.12f, 0.6f, Wetness));
+            walk.SetColor(idBase, Color.Lerp(Color.white, new Color(0.7f, 0.7f, 0.7f), Wetness));
+        }
         // lightning in heavy rain: a flash, then thunder after the light's head start (sound covers ~343 m per second)
         if (Rain01 > 0.75f && Random.value < dt * 0.03f) { flashT = 0.15f; float dist = Random.Range(500f, 4000f); Synth.Play2D(Synth.Thunder(), Mathf.Clamp01(1500f / dist), dist / Atmosphere.SpeedOfSound); }
         if (flashT > 0f) { flashT -= dt; RenderSettings.ambientSkyColor += Color.white * 2f * flashT / 0.15f; }

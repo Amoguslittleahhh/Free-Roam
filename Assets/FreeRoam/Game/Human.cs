@@ -20,6 +20,11 @@ public class Human : MonoBehaviour
     public string GunId; public float GunSightY, GunButtZ; public Transform GunMag; public Vector3 GunMagRest, GunMagMid;   // the held model: sight line, butt plate, magazine
     public float ReloadT = -1f;          // 0..1 through a reload, -1 when not reloading
     [System.NonSerialized] public System.Action<Human, float, Human> OnHurt;
+    [System.NonSerialized] public Ped Walker; [System.NonSerialized] public bool Watched; [System.NonSerialized] public float StruckUntil, ScreamAt;   // the script that walks this body, whether the crime system listens to it, the end of the last push by a car, when it may scream again
+    public static readonly List<Human> All = new List<Human>();
+    // whose body part is this collider? (every shot, car and driver asks: looking it up beats searching up through the parents)
+    static readonly Dictionary<Collider, Human> owners = new Dictionary<Collider, Human>();
+    public static Human Of(Collider c) => owners.TryGetValue(c, out var h) ? h : null;
     public Human LastAttacker;
     public float Panic;                  // 0..1, drives running and arm flailing for NPCs
 
@@ -63,10 +68,12 @@ public class Human : MonoBehaviour
     public static Human Create(Transform parent, Vector3 pos, Look look, string name = "Person")
     {
         var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.position = pos;
-        var h = go.AddComponent<Human>();
-        h.Build(look);
-        return h;
+        var h = go.AddComponent<Human>(); Budget.Use();
+        h.Build(look); foreach (var c in h.parts.Keys) owners[c] = h;
+        All.Add(h); return h;
     }
+
+    void OnDestroy() { All.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); }
 
     Material Mat(Color c, float sm = 0.25f) => GameKit.Mat(c, sm);
 
@@ -111,11 +118,16 @@ public class Human : MonoBehaviour
         }
     }
     static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; gaitM = gaitF = null; triedLoad = false; models.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; gaitM = gaitF = null; triedLoad = false; models.Clear(); All.Clear(); owners.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     // hands: finger joints (thumb, index, middle, ring, little x 3), the rest pose of the wrists, and how the elbows are swung
     readonly Transform[] finL = new Transform[15], finR = new Transform[15]; Quaternion restL = Quaternion.identity, restR = Quaternion.identity;
     float modelScale = 1f, swingL, swingR; string bodyName; Renderer skin;
     static GameObject Model(string n) { if (!models.TryGetValue(n, out var g)) models[n] = g = Resources.Load<GameObject>("People/" + n); return g; }
+
+    // the warm-up loads the four bodies in the background and hands them over
+    public static readonly string[] Bodies = { "Remy", "Lewis", "Jody", "Swat" };
+    public static void Preload(string n, GameObject g) { if (g) models[n] = g; }
+    static readonly int aVelX = Animator.StringToHash("VelX"), aVelZ = Animator.StringToHash("VelZ"), aLand = Animator.StringToHash("Land"), aFalling = Animator.StringToHash("Falling"), aCower = Animator.StringToHash("Cower"), aSeated = Animator.StringToHash("Seated"), aAim = Animator.StringToHash("Aim");
 
     bool BuildMocap(Look L)
     {
@@ -333,7 +345,7 @@ public class Human : MonoBehaviour
     {
         if (Ragdolled) { (hitBody ?? bodies[1]).AddForceAtPosition(impulse, at, ForceMode.Impulse); return; }
         Ragdolled = true;
-        if (Gun) { Gun.SetParent(null, true); var gr = Gun.gameObject.AddComponent<Rigidbody>(); gr.mass = 3f; gr.linearVelocity = Velocity; Gun.gameObject.AddComponent<BoxCollider>(); Destroy(Gun.gameObject, 30f); Gun = null; }
+        if (Gun) { Drop(Gun, Velocity); Gun = null; GunMag = null; }
         SetLayer(RAGDOLL);
         if (anim) anim.enabled = false;
         foreach (var rb in bodies)
@@ -345,6 +357,21 @@ public class Human : MonoBehaviour
         var target = hitBody != null && bodies.Contains(hitBody) ? hitBody : bodies[1];
         target.AddForceAtPosition(impulse, at, ForceMode.Impulse);
         enabled = false;
+    }
+
+    // a gun let go of: a rigid box of the gun's own size (a plain BoxCollider was a metre wide, so it hung in the air), on the ragdoll layer so that traffic does not stop for it
+    static void Drop(Transform gun, Vector3 vel)
+    {
+        gun.SetParent(null, true); var b = new Bounds(); bool any = false;
+        foreach (var mf in gun.GetComponentsInChildren<MeshFilter>(true))
+        {
+            mf.gameObject.layer = RAGDOLL; if (!mf.sharedMesh) continue;
+            var m = gun.worldToLocalMatrix * mf.transform.localToWorldMatrix; var mb = mf.sharedMesh.bounds; Vector3 e = m.MultiplyVector(mb.size);
+            var pb = new Bounds(m.MultiplyPoint3x4(mb.center), new Vector3(Mathf.Abs(e.x), Mathf.Abs(e.y), Mathf.Abs(e.z))); if (any) b.Encapsulate(pb); else { b = pb; any = true; }
+        }
+        gun.gameObject.layer = RAGDOLL; var box = gun.gameObject.AddComponent<BoxCollider>(); if (any) { box.center = b.center; box.size = Vector3.Max(b.size, Vector3.one * 0.03f); }
+        var rb = gun.gameObject.AddComponent<Rigidbody>(); rb.mass = 3f; rb.linearVelocity = vel;
+        Destroy(gun.gameObject, 30f);
     }
 
     // struck by a vehicle: the body takes the car's speed at the contact (a plastic impact), thrown up over the bonnet
@@ -402,6 +429,7 @@ public class Human : MonoBehaviour
     void LateUpdate()
     {
         if (Dead) return;
+        using var span = Hitch.Span("poses");
         if (mocap)
         {
             Vector3 hv = Velocity; hv.y = 0f;
@@ -425,14 +453,14 @@ public class Human : MonoBehaviour
             }
             // airborne: falling pose after a moment in the air (a step down a kerb is not a fall), landing when it ends
             airT = Grounded || Seated ? (airT > 0.6f && !Seated ? -1f : 0f) : Mathf.Max(airT, 0f) + dtA;
-            if (airT < 0f) { anim.SetTrigger("Land"); airT = 0f; }
-            anim.SetBool("Falling", airT > 0.3f);
+            if (airT < 0f) { anim.SetTrigger(aLand); airT = 0f; }
+            anim.SetBool(aFalling, airT > 0.3f);
             if (airT > 0.3f) rate = 1f;
             anim.speed = rate;
-            anim.SetFloat("VelX", p.x, 0.06f, dtA); anim.SetFloat("VelZ", p.y, 0.06f, dtA);
-            anim.SetBool("Cower", !IsPlayer && Panic > 0.5f && m < 0.3f && !Seated);
-            anim.SetBool("Seated", Seated);
-            anim.SetInteger("Aim", Gun != null && Aiming ? (TwoHanded ? 1 : 2) : 0);
+            anim.SetFloat(aVelX, p.x, 0.06f, dtA); anim.SetFloat(aVelZ, p.y, 0.06f, dtA);
+            anim.SetBool(aCower, !IsPlayer && Panic > 0.5f && m < 0.3f && !Seated);
+            anim.SetBool(aSeated, Seated);
+            anim.SetInteger(aAim, Gun != null && Aiming ? (TwoHanded ? 1 : 2) : 0);
             var model = anim.transform;
             model.localPosition = Vector3.zero;
             if (Seated)
@@ -520,11 +548,14 @@ public class Human : MonoBehaviour
     }
 
     // the right hand on the grip, the left on the forend; the gun points at the aim point (or hangs low-ready when not aiming)
+    // the fitted holds of the gun in hand and of the steering wheel, looked up once (their keys are joined strings: a new one for every hand every frame)
+    HandHold heldR, heldL, heldMag, wheelR, wheelL; string heldId; bool wheelRead;
     void HoldGun()
     {
         if (mocap)
         {
-            var hr = GripHolds.Get(bodyName, GunId, false); var hl = GripHolds.Get(bodyName, GunId, true);
+            if (heldId != GunId) { heldId = GunId; heldR = GripHolds.Get(bodyName, GunId, false); heldL = GripHolds.Get(bodyName, GunId, true); heldMag = GripHolds.Get(bodyName, GunId + ".mag", true); }
+            var hr = heldR; var hl = heldL;
             if (hr != null && hl != null) { HoldFitted(hr, hl); return; }
         }
         Vector3 aim = Aiming ? (AimPoint - (chest.position + Vector3.up * 0.15f)).normalized : (TwoHanded ? (transform.forward * 0.55f + Vector3.down * 0.8f - transform.right * 0.25f) : (transform.forward * 0.35f + Vector3.down * 0.95f)).normalized;
@@ -624,7 +655,7 @@ public class Human : MonoBehaviour
     // the support hand strips the magazine, carries it to the belt, brings a fresh one up and seats it, then goes back to the forend
     void Reload(HandHold hl, float s)
     {
-        var hm = GripHolds.Get(bodyName, GunId + ".mag", true); bool mag = hm != null && GunMag; if (hm == null) hm = hl;
+        var hm = heldMag; bool mag = hm != null && GunMag; if (hm == null) hm = hl;
         float t = ReloadT; Quaternion gq = Gun.rotation; Vector3 gp = Gun.position;
         // a ghost of the gun's frame that the hand and magazine travel in: at the well, drawn 17 cm out of it, at the belt pouch
         Vector3 pulled = gp + gq * new Vector3(0f, -0.17f, 0f); Quaternion bq = Quaternion.LookRotation(transform.forward - transform.right * 0.4f, transform.up);
@@ -648,17 +679,18 @@ public class Human : MonoBehaviour
     void HoldWheel()
     {
         if (!Posed) return;
+        if (!wheelRead) { wheelRead = true; wheelL = GripHolds.Get(bodyName, "wheel", true); wheelR = GripHolds.Get(bodyName, "wheel", false); }
         // reach: whatever the arms lack, the driver leans forward from the hips
         for (int k = 0; k < 9; k++)
         {
             bool ok = true;
-            for (int i = 0; i < 2 && ok; i++) { bool left = i == 0; Wheel.WheelHand(left, out var p, out var q); var h = GripHolds.Get(bodyName, "wheel", left); if (h != null) p += q * h.p; Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; ok = Vector3.Distance(u.position, p) < (Vector3.Distance(u.position, l.position) + Vector3.Distance(l.position, hd.position)) * 0.985f; }
+            for (int i = 0; i < 2 && ok; i++) { bool left = i == 0; Wheel.WheelHand(left, out var p, out var q); var h = left ? wheelL : wheelR; if (h != null) p += q * h.p; Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; ok = Vector3.Distance(u.position, p) < (Vector3.Distance(u.position, l.position) + Vector3.Distance(l.position, hd.position)) * 0.985f; }
             if (ok) break;
             Quaternion look = head.rotation; spine.rotation = Quaternion.AngleAxis(2.5f, transform.right) * spine.rotation; head.rotation = look;
         }
         for (int i = 0; i < 2; i++)
         {
-            bool left = i == 0; Wheel.WheelHand(left, out var p, out var q); var h = GripHolds.Get(bodyName, "wheel", left);
+            bool left = i == 0; Wheel.WheelHand(left, out var p, out var q); var h = left ? wheelL : wheelR;
             if (h == null) { Ik(left ? uaL : uaR, left ? faL : faR, left ? hdL : hdR, p, (left ? hdL : hdR).position + transform.right * (left ? -0.3f : 0.3f) + Vector3.down * 0.3f); continue; }
             Arm(left, p + q * h.p, q * h.q); Fingers(left, h, null, 0f);
         }
@@ -676,13 +708,13 @@ public class Human : MonoBehaviour
         if (down.sqrMagnitude < 0.01f) down = side;
         Vector3 point = rot * (fin[6] ? fin[6].localPosition.normalized : Vector3.up);   // from the wrist to the knuckles
         Vector3 belly = hips.position, trunk = chest.position - belly; float tall = trunk.magnitude; trunk /= Mathf.Max(tall, 1e-3f);
-        float best = float.MaxValue, bestA = 0f, axis = (left ? -1f : 1f);
+        float best = float.MaxValue, bestA = 0f, axis = (left ? -1f : 1f); Vector3 upB = transform.up, rtB = transform.right, fwB = transform.forward, waist = spine.position;
         for (int i = -11; i <= 12; i++)
         {
             float ang = i * 15f; /* all the way round: across the chest the only clear way is elbow up and forward */ Vector3 e = root + (dir * c + Quaternion.AngleAxis(ang * axis, dir) * down * sn) * a;
-            float w = Vector3.Angle(at - e, point), hi = Mathf.Max(0f, Vector3.Dot(e - root, transform.up) + 0.06f), ribs = Mathf.Max(0f, 0.20f * H / 1.75f - Vector3.Dot(e - spine.position, side));
+            float w = Vector3.Angle(at - e, point), hi = Mathf.Max(0f, Vector3.Dot(e - root, upB) + 0.06f), ribs = Mathf.Max(0f, 0.20f * H / 1.75f - Vector3.Dot(e - waist, side));
             float cut = 0f;   // the arm must pass in front of or beside the belly and chest, never through them
-            for (int k = -1; k <= 3; k++) { Vector3 q = (k < 0 ? Vector3.Lerp(root, e, 0.65f) : Vector3.Lerp(e, at, k * 0.25f)) - belly; q -= trunk * Mathf.Clamp(Vector3.Dot(q, trunk), 0f, tall); float x = Vector3.Dot(q, transform.right) / 0.21f, z = Vector3.Dot(q, transform.forward) / 0.17f, y = Vector3.Dot(q, transform.up) / 0.17f; cut = Mathf.Max(cut, 1f - Mathf.Sqrt(x * x + y * y + z * z) / (H / 1.75f)); }
+            for (int k = -1; k <= 3; k++) { Vector3 q = (k < 0 ? Vector3.Lerp(root, e, 0.65f) : Vector3.Lerp(e, at, k * 0.25f)) - belly; q -= trunk * Mathf.Clamp(Vector3.Dot(q, trunk), 0f, tall); float x = Vector3.Dot(q, rtB) / 0.21f, z = Vector3.Dot(q, fwB) / 0.17f, y = Vector3.Dot(q, upB) / 0.17f; cut = Mathf.Max(cut, 1f - Mathf.Sqrt(x * x + y * y + z * z) / (H / 1.75f)); }
             float cost = w * w * 0.01f + ang * ang * 0.0011f + hi * hi * (Aiming ? 1200f : 2500f) + ribs * ribs * 4000f + cut * cut * 6000f; if (cost < best) { best = cost; bestA = ang; }
         }
         float now = left ? swingL : swingR; now = Mathf.LerpAngle(now, bestA, 1f - Mathf.Exp(-12f * Time.deltaTime)); if (left) swingL = now; else swingR = now;

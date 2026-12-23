@@ -1,0 +1,99 @@
+using System;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+// Everything on screen that is drawn rather than written: icons, stars, gauges, crosshair, weapon wheel, shaded edges. All vector shapes, sharp at any size.
+public enum Ico { None, Heart, Shield, Run, Star, StarEmpty, Hospital, Police, Gun, Pin, Car, Cash, Info, Sun, Moon, Rain, Cloud, Wrench, Arrow, Siren, Check }
+
+public static class Draw
+{
+    public static void Poly(Painter2D p, Vector2 o, float s, params float[] xy)
+    {
+        p.BeginPath(); p.MoveTo(o + new Vector2(xy[0], xy[1]) * s); for (int i = 2; i < xy.Length; i += 2) p.LineTo(o + new Vector2(xy[i], xy[i + 1]) * s); p.ClosePath();
+    }
+    public static void Rect(Painter2D p, float x, float y, float w, float h) { p.BeginPath(); p.MoveTo(new Vector2(x, y)); p.LineTo(new Vector2(x + w, y)); p.LineTo(new Vector2(x + w, y + h)); p.LineTo(new Vector2(x, y + h)); p.ClosePath(); }
+    public static void Dot(Painter2D p, Vector2 c, float r) { p.BeginPath(); p.Arc(c, r, Angle.Degrees(0f), Angle.Degrees(360f)); p.ClosePath(); }
+    public static void ArcLine(Painter2D p, Vector2 c, float r, float a0, float a1) { if (Mathf.Abs(a1 - a0) < 0.05f) return; p.BeginPath(); p.Arc(c, r, Angle.Degrees(a0), Angle.Degrees(a1)); p.Stroke(); }
+    static void Star(Painter2D p, Vector2 c, float r)
+    {
+        p.BeginPath();
+        for (int i = 0; i < 10; i++) { float a = (-90f + i * 36f) * Mathf.Deg2Rad, q = (i & 1) == 0 ? r : r * 0.45f; var v = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * q; if (i == 0) p.MoveTo(v); else p.LineTo(v); }
+        p.ClosePath();
+    }
+
+    // an icon inside the square at o with side s
+    public static void Icon(Painter2D p, Ico k, Vector2 o, float s, Color c)
+    {
+        Vector2 V(float x, float y) => o + new Vector2(x, y) * s; Vector2 m = V(0.5f, 0.5f);
+        p.fillColor = c; p.strokeColor = c; p.lineWidth = s * 0.10f; p.lineCap = LineCap.Round; p.lineJoin = LineJoin.Round;
+        void Line(params float[] q) { p.BeginPath(); p.MoveTo(V(q[0], q[1])); for (int i = 2; i < q.Length; i += 2) p.LineTo(V(q[i], q[i + 1])); p.Stroke(); }
+        switch (k)
+        {
+            case Ico.Heart: p.BeginPath(); p.MoveTo(V(0.5f, 0.92f)); p.BezierCurveTo(V(0.05f, 0.62f), V(-0.02f, 0.12f), V(0.27f, 0.12f)); p.BezierCurveTo(V(0.40f, 0.12f), V(0.48f, 0.20f), V(0.5f, 0.30f)); p.BezierCurveTo(V(0.52f, 0.20f), V(0.60f, 0.12f), V(0.73f, 0.12f)); p.BezierCurveTo(V(1.02f, 0.12f), V(0.95f, 0.62f), V(0.5f, 0.92f)); p.Fill(); break;
+            case Ico.Shield: p.BeginPath(); p.MoveTo(V(0.5f, 0.04f)); p.LineTo(V(0.90f, 0.18f)); p.LineTo(V(0.90f, 0.5f)); p.BezierCurveTo(V(0.90f, 0.75f), V(0.70f, 0.90f), V(0.5f, 0.97f)); p.BezierCurveTo(V(0.30f, 0.90f), V(0.10f, 0.75f), V(0.10f, 0.5f)); p.LineTo(V(0.10f, 0.18f)); p.ClosePath(); p.Fill(); break;
+            case Ico.Run: Poly(p, o, s, 0.60f, 0.02f, 0.16f, 0.56f, 0.46f, 0.56f, 0.38f, 0.98f, 0.84f, 0.42f, 0.54f, 0.42f); p.Fill(); break;
+            case Ico.Star: Star(p, V(0.5f, 0.54f), s * 0.5f); p.Fill(); break;
+            case Ico.StarEmpty: Star(p, V(0.5f, 0.54f), s * 0.45f); p.lineWidth = s * 0.07f; p.Stroke(); break;
+            case Ico.Hospital: Poly(p, o, s, 0.35f, 0.08f, 0.65f, 0.08f, 0.65f, 0.35f, 0.92f, 0.35f, 0.92f, 0.65f, 0.65f, 0.65f, 0.65f, 0.92f, 0.35f, 0.92f, 0.35f, 0.65f, 0.08f, 0.65f, 0.08f, 0.35f, 0.35f, 0.35f); p.Fill(); break;
+            case Ico.Police: Icon(p, Ico.Shield, o, s, c); p.fillColor = Ui.Ink; Star(p, V(0.5f, 0.5f), s * 0.25f); p.Fill(); break;
+            case Ico.Gun: Poly(p, o, s, 0.04f, 0.24f, 0.96f, 0.24f, 0.96f, 0.46f, 0.62f, 0.46f, 0.56f, 0.60f, 0.40f, 0.60f, 0.32f, 0.88f, 0.08f, 0.88f, 0.18f, 0.46f, 0.04f, 0.46f); p.Fill(); break;
+            case Ico.Pin: p.BeginPath(); p.Arc(V(0.5f, 0.38f), s * 0.34f, Angle.Degrees(155f), Angle.Degrees(385f)); p.LineTo(V(0.5f, 1f)); p.ClosePath(); p.Fill(); p.fillColor = Ui.Ink; Dot(p, V(0.5f, 0.38f), s * 0.13f); p.Fill(); break;
+            case Ico.Car: Poly(p, o, s, 0.04f, 0.72f, 0.04f, 0.50f, 0.20f, 0.44f, 0.32f, 0.24f, 0.68f, 0.24f, 0.82f, 0.46f, 0.96f, 0.52f, 0.96f, 0.72f); p.Fill(); Dot(p, V(0.26f, 0.74f), s * 0.12f); p.Fill(); Dot(p, V(0.75f, 0.74f), s * 0.12f); p.Fill(); break;
+            case Ico.Cash: Rect(p, o.x, o.y + s * 0.22f, s, s * 0.56f); p.Fill(); p.fillColor = Ui.Ink; Dot(p, m, s * 0.15f); p.Fill(); break;
+            case Ico.Info: Dot(p, m, s * 0.46f); p.Fill(); p.fillColor = Ui.Ink; Dot(p, V(0.5f, 0.28f), s * 0.07f); p.Fill(); Rect(p, o.x + s * 0.44f, o.y + s * 0.42f, s * 0.12f, s * 0.34f); p.Fill(); break;
+            case Ico.Sun: Dot(p, m, s * 0.22f); p.Fill(); for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4f; var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * s; p.BeginPath(); p.MoveTo(m + d * 0.34f); p.LineTo(m + d * 0.45f); p.Stroke(); } break;
+            case Ico.Moon: p.BeginPath(); p.Arc(m, s * 0.42f, Angle.Degrees(-50f), Angle.Degrees(130f), ArcDirection.CounterClockwise); p.BezierCurveTo(V(0.52f, 0.72f), V(0.52f, 0.40f), m + new Vector2(Mathf.Cos(-50f * Mathf.Deg2Rad), Mathf.Sin(-50f * Mathf.Deg2Rad)) * s * 0.42f); p.ClosePath(); p.Fill(); break;
+            case Ico.Cloud: case Ico.Rain:
+                float y0 = k == Ico.Rain ? -0.12f : 0f; Dot(p, V(0.30f, 0.58f + y0), s * 0.19f); p.Fill(); Dot(p, V(0.52f, 0.46f + y0), s * 0.25f); p.Fill(); Dot(p, V(0.74f, 0.60f + y0), s * 0.17f); p.Fill(); Rect(p, o.x + s * 0.30f, o.y + s * (0.56f + y0), s * 0.44f, s * 0.21f); p.Fill();
+                if (k == Ico.Rain) { p.lineWidth = s * 0.07f; Line(0.32f, 0.78f, 0.26f, 0.94f); Line(0.54f, 0.78f, 0.48f, 0.94f); Line(0.76f, 0.78f, 0.70f, 0.94f); } break;
+            case Ico.Wrench: p.lineWidth = s * 0.17f; Line(0.18f, 0.84f, 0.60f, 0.42f); p.lineWidth = s * 0.14f; p.lineCap = LineCap.Butt; ArcLine(p, V(0.70f, 0.31f), s * 0.20f, -10f, 280f); break;
+            case Ico.Arrow: Poly(p, o, s, 0.5f, 0.03f, 0.88f, 0.94f, 0.5f, 0.74f, 0.12f, 0.94f); p.Fill(); break;
+            case Ico.Siren: Rect(p, o.x + s * 0.12f, o.y + s * 0.78f, s * 0.76f, s * 0.14f); p.Fill(); p.BeginPath(); p.Arc(V(0.5f, 0.62f), s * 0.27f, Angle.Degrees(180f), Angle.Degrees(360f)); p.LineTo(V(0.77f, 0.72f)); p.LineTo(V(0.23f, 0.72f)); p.ClosePath(); p.Fill(); p.lineWidth = s * 0.08f; Line(0.5f, 0.06f, 0.5f, 0.20f); Line(0.12f, 0.20f, 0.23f, 0.31f); Line(0.88f, 0.20f, 0.77f, 0.31f); break;
+            case Ico.Check: p.lineWidth = s * 0.15f; Line(0.14f, 0.54f, 0.40f, 0.80f, 0.86f, 0.24f); break;
+        }
+    }
+}
+
+public class IconEl : VisualElement
+{
+    Ico icon; Color tint = Ui.Text;
+    public IconEl(Ico i, Color c, string cls) { icon = i; tint = c; pickingMode = PickingMode.Ignore; Ui.Cls(this, "icon " + cls); generateVisualContent += G; }
+    public void Set(Ico i, Color c) { if (i == icon && c == tint) return; icon = i; tint = c; MarkDirtyRepaint(); }
+    void G(MeshGenerationContext m) { var r = contentRect; if (r.width < 1f || icon == Ico.None) return; Draw.Icon(m.painter2D, icon, r.position, Mathf.Min(r.width, r.height), tint); }
+}
+
+// an element drawn by a function; call MarkDirtyRepaint() when what it shows has changed
+public class PaintEl : VisualElement
+{
+    public PaintEl(string cls, Action<Painter2D, Rect> draw) { pickingMode = PickingMode.Ignore; Ui.Cls(this, cls); generateVisualContent += m => { var r = contentRect; if (r.width >= 1f && r.height >= 1f) draw(m.painter2D, r); }; }
+}
+
+// darkening from one edge (or all round) so white text stays readable on a bright street
+public class Shade : VisualElement
+{
+    public enum From { Left, Right, Top, Bottom, Edges }
+    static readonly ushort[] quad = { 0, 1, 2, 0, 2, 3 };
+    readonly From from; Color c;
+    public Shade(From f, Color col, string cls) { from = f; c = col; pickingMode = PickingMode.Ignore; Ui.Cls(this, cls); generateVisualContent += G; }
+    void G(MeshGenerationContext m)
+    {
+        var r = contentRect; if (r.width < 1f) return; Color z = Ui.A(c, 0f);
+        void Quad(Rect q, Color tl, Color tr, Color br, Color bl)
+        {   // vertex colours: no gradient texture needed
+            var w = m.Allocate(4, 6); float d = Vertex.nearZ;
+            w.SetNextVertex(new Vertex { position = new Vector3(q.xMin, q.yMin, d), tint = tl }); w.SetNextVertex(new Vertex { position = new Vector3(q.xMax, q.yMin, d), tint = tr });
+            w.SetNextVertex(new Vertex { position = new Vector3(q.xMax, q.yMax, d), tint = br }); w.SetNextVertex(new Vertex { position = new Vector3(q.xMin, q.yMax, d), tint = bl }); w.SetAllIndices(quad);
+        }
+        switch (from)
+        {
+            case From.Left: Quad(r, c, z, z, c); break;
+            case From.Right: Quad(r, z, c, c, z); break;
+            case From.Top: Quad(r, c, c, z, z); break;
+            case From.Bottom: Quad(r, z, z, c, c); break;
+            default:
+                float ex = r.width * 0.22f, ey = r.height * 0.28f;
+                Quad(new Rect(r.xMin, r.yMin, ex, r.height), c, z, z, c); Quad(new Rect(r.xMax - ex, r.yMin, ex, r.height), z, c, c, z);
+                Quad(new Rect(r.xMin, r.yMin, r.width, ey), c, c, z, z); Quad(new Rect(r.xMin, r.yMax - ey, r.width, ey), z, z, c, c); break;
+        }
+    }
+}

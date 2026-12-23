@@ -9,6 +9,16 @@ except Exception: pass
 GAMES = ("robloxplayerbeta.exe",); GAMING, IDLE = 0, 100; NOWIN = 0x08000000
 rate = 6000.0; sent = 0; tokens = 0.0; lock = threading.Lock()
 GOOD, BAD = 150, 300; FLOOR = 6; ping_ms = 9999; bad_since = good_since = None; cap = 0
+def playing():   # a game of GAMES with a real window (also a minimised one); Roblox closed to the tray keeps running with an empty window and does not count
+    from ctypes import wintypes as w
+    out = subprocess.run(['tasklist', '/fo', 'csv', '/nh'], capture_output=True, text=True, creationflags=NOWIN).stdout.lower(); pids = {int(l.split('","')[1]) for l in out.splitlines() if l.startswith(tuple('"' + g for g in GAMES))}
+    if not pids: return False
+    u = ctypes.windll.user32; hit = []
+    def each(h, _):
+        pid = w.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(pid)); r = w.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+        if pid.value in pids and u.IsWindowVisible(h) and (u.IsIconic(h) or r.right - r.left > 100): hit.append(h)
+        return True
+    u.EnumWindows(ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)(each), 0); return bool(hit)
 def measure():   # median of 3 small pings, 9999 when lost
     t = subprocess.run(['ping', '-n', '3', '-w', '2000', '1.1.1.1'], capture_output=True, text=True, creationflags=NOWIN).stdout; v = sorted(int(x) for x in re.findall(r'time[=<](\d+)ms', t)); v += [9999] * (3 - len(v)); return v[1]
 def watch():
@@ -16,7 +26,7 @@ def watch():
     while True:
         try:
             v = open('_work/push_speed.txt').read().strip() if os.path.exists('_work/push_speed.txt') else ''
-            t = subprocess.run(['tasklist', '/fo', 'csv', '/nh'], capture_output=True, text=True, creationflags=NOWIN).stdout.lower(); cap = float(v) if v else GAMING if any(g in t for g in GAMES) else IDLE
+            cap = float(v) if v else GAMING if playing() else IDLE
             ping_ms = measure(); now = time.time(); k = rate / 1000
             if ping_ms <= GOOD: k = k * 1.25 + 1; bad_since = None; good_since = good_since or now
             else: k *= .5 if ping_ms > BAD else .8; good_since = None; bad_since = (bad_since or now) if ping_ms > BAD else None

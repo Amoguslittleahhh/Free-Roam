@@ -16,10 +16,26 @@ public class Driver : MonoBehaviour
     public float Blocked, DbgVt, DbgGap;
     Vector3 lastWp; bool hasLast;
     readonly Queue<(Vector3 J, Vector3 inDir, int turn)> junctions = new Queue<(Vector3, Vector3, int)>();
+    public bool Waiting;   // the car is on the road, the person at the wheel is built in a later frame (both at once made one long frame)
+    static int turns; int tick; float gap = float.MaxValue; bool wait;   // looking around is done every fourth physics step (25 times a second), a different step for each driver
+    static readonly Vector3[] ways = new Vector3[3];
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { turns = 0; scenery.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+
+    void Update() { if (Waiting && Budget.Free) TakeSeat(); }
+    public void TakeSeat()
+    {
+        Waiting = false; if (person != null || !v || v.Wrecked || v.PlayerDriving) return;
+        var look = Human.RandomLook(); if (Police) { look.cop = true; look.top = new Color(0.12f, 0.16f, 0.3f); look.bottom = new Color(0.1f, 0.12f, 0.2f); }
+        person = Human.Create(v.transform, v.Seat(), look, Police ? "Officer" : "Driver");
+        person.transform.rotation = v.transform.rotation; person.Seated = true; person.IsCop = Police;
+        v.driver = person; Peds.Watch(person);
+    }
+    // the chase is over: back to an ordinary drive at an ordinary speed
+    public void StandDown() { Chasing = false; Police = false; Cruise = Random.Range(12.5f, 15f); if (v) v.SirenOn = v.Siren = false; }
 
     public void Init(Vector3 heading, float lane)
     {
-        v = GetComponent<Vehicle>();
+        v = GetComponent<Vehicle>(); v.ai = this; tick = turns++ & 3;
         dir = heading; laneOff = lane;
         Vector3 p = transform.position;
         // the next junction ahead along the heading
@@ -42,20 +58,16 @@ public class Driver : MonoBehaviour
         path.Add(nextJ - dir * 17.6f + side * laneOff); stopAt.Add(true);
         path.Add(entry); stopAt.Add(false);
         // choose a way out: not back, not off the map; police head for their target
-        var options = new List<Vector3>();
-        foreach (var d in new[] { dir, new Vector3(-dir.z, 0, dir.x), new Vector3(dir.z, 0, -dir.x) })
-            if (Inside(nextJ + d * City.P)) options.Add(d);
-        if (options.Count == 0) options.Add(-dir);
-        Vector3 nd;
+        int nw = 0; Vector3 left = new Vector3(-dir.z, 0, dir.x), right = new Vector3(dir.z, 0, -dir.x); bool ahead = Inside(nextJ + dir * City.P);
+        if (ahead) ways[nw++] = dir; if (Inside(nextJ + left * City.P)) ways[nw++] = left; if (Inside(nextJ + right * City.P)) ways[nw++] = right;
+        if (nw == 0) ways[nw++] = -dir;
+        Vector3 nd = ways[0];
         if (Chasing)
         {
-            nd = options[0]; float best = float.MaxValue;
-            foreach (var d in options) { float dd = Vector3.Distance(nextJ + d * City.P, Target); if (dd < best) { best = dd; nd = d; } }
+            float best = float.MaxValue;
+            for (int i = 0; i < nw; i++) { float dd = Vector3.Distance(nextJ + ways[i] * City.P, Target); if (dd < best) { best = dd; nd = ways[i]; } }
         }
-        else
-        {
-            float r = Random.value; nd = options.Contains(dir) && r < 0.6f ? dir : options[Random.Range(0, options.Count)];
-        }
+        else if (!ahead || Random.value >= 0.6f) nd = ways[Random.Range(0, nw)];
         int turn = Vector3.Dot(nd, dir) > 0.5f ? 0 : Vector3.Dot(nd, City.KeepSide(dir)) > 0.5f ? 1 : -1;   // 1 = turn toward the kerb side, -1 = across oncoming traffic
         junctions.Enqueue((nextJ, dir, turn));
         Vector3 side2 = City.KeepSide(nd);
@@ -71,9 +83,10 @@ public class Driver : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (v == null || v.Wrecked || person == null || person.Dead) { if (v) { v.throttle = 0; v.brake = 1f; } enabled = false; return; }
+        if (v == null || v.Wrecked || (person == null && !Waiting) || (person != null && person.Dead)) { if (v) { v.throttle = 0; v.brake = 1f; } enabled = false; return; }
         if (v.PlayerDriving) { Destroy(this); return; }
-        float dt = Time.fixedDeltaTime;
+        using var span = Hitch.Span("drivers");
+        float dt = Time.fixedDeltaTime; bool look = (++tick & 3) == 0;
         Vector3 pos = transform.position, fw = transform.forward;
         float speed = Vector3.Dot(v.rb.linearVelocity, fw);
         // drop waypoints already reached or passed
@@ -126,29 +139,34 @@ public class Driver : MonoBehaviour
             // only before the stop line: once past it a driver commits and clears the junction
             if (toJ > 11.5f && toJ < 30f)
             {
-                bool wait = false;
-                foreach (var o in Vehicle.All)
+                if (look)
                 {
-                    if (o == null || o == v) continue;
-                    Vector3 op = o.transform.position, ov = o.rb.linearVelocity; ov.y = 0;
-                    Vector3 rel = Flat(op - J);
-                    bool crossing = ov.magnitude > 0.8f && Mathf.Abs(Vector3.Dot(ov.normalized, inDir)) < 0.7f;
-                    if (crossing && Mathf.Abs(rel.x) < 8.5f && Mathf.Abs(rel.z) < 8.5f) { wait = true; break; }
-                    // a crossing car still clearing on the change of lights, about to enter within ~1.5 s: let it through
-                    // (not one that is going to stop at its own red: it is still short of its stop line and its light is red)
-                    if (crossing && ov.magnitude > 4f && Vector3.Dot(-rel, ov) > 0f && rel.magnitude < 8.5f + ov.magnitude * 1.5f
-                        && !(City.Signal(Mathf.Abs(ov.x) > Mathf.Abs(ov.z) ? 0 : 1) == City.Sig.Red && rel.magnitude > 11.5f)) { wait = true; break; }
-                    if (turn == -1 && ov.magnitude > 1.5f && Vector3.Dot(ov.normalized, -inDir) > 0.8f)
+                    wait = false;
+                    foreach (var o in Traffic.Movers())
                     {
-                        float oTo = Vector3.Dot(Flat(J - op), -inDir);
-                        if (oTo > -6f && oTo < 10f + ov.magnitude * 3.5f) { wait = true; break; }   // oncoming car within ~3.5 s of the junction
+                        if (o.v == v) continue;
+                        Vector3 rel = o.p - J; rel.y = 0f; if (Mathf.Abs(rel.x) > 120f || Mathf.Abs(rel.z) > 120f) continue;   // too far away to matter
+                        Vector3 ov = o.vel; float os = o.speed, along = Vector3.Dot(ov, inDir) / os;
+                        bool crossing = Mathf.Abs(along) < 0.7f;
+                        if (crossing && Mathf.Abs(rel.x) < 8.5f && Mathf.Abs(rel.z) < 8.5f) { wait = true; break; }
+                        // a crossing car still clearing on the change of lights, about to enter within ~1.5 s: let it through
+                        // (not one that is going to stop at its own red: it is still short of its stop line and its light is red)
+                        if (crossing && os > 4f && Vector3.Dot(-rel, ov) > 0f && rel.magnitude < 8.5f + os * 1.5f
+                            && !(City.Signal(Mathf.Abs(ov.x) > Mathf.Abs(ov.z) ? 0 : 1) == City.Sig.Red && rel.magnitude > 11.5f)) { wait = true; break; }
+                        if (turn == -1 && os > 1.5f && along < -0.8f)
+                        {
+                            float oTo = Vector3.Dot(rel, inDir);
+                            if (oTo > -6f && oTo < 10f + os * 3.5f) { wait = true; break; }   // oncoming car within ~3.5 s of the junction
+                        }
                     }
                 }
                 if (wait) vt = Mathf.Min(vt, Mathf.Sqrt(Mathf.Max(0f, 2f * 3.5f * (toJ - 12.5f))));
             }
+            else wait = false;
         }
         // the gap ahead: two seconds, never closer than 3 m
-        float gap = ClearAhead(pos, fw, Mathf.Max(4f + Mathf.Max(speed, 0f) * 2.2f, 34f));
+        if (!look) { if (gap < float.MaxValue) gap = Mathf.Max(0f, gap - Mathf.Max(speed, 0f) * dt); }   // between two looks: closer by what the car has driven
+        else gap = ClearAhead(pos, fw, Mathf.Max(4f + Mathf.Max(speed, 0f) * 2.2f, 34f));
         // yellow-box rule: do not enter a junction unless there is room to leave it on the far side
         if (junctions.Count > 0 && !(Police && Chasing))
         {
@@ -181,11 +199,14 @@ public class Driver : MonoBehaviour
         v.brake = err < -0.6f || vt < 0.3f ? Mathf.Clamp01(-err * 0.35f + (vt < 0.3f ? 0.4f : 0f)) : 0f;
         v.handbrake = false;
         v.SirenOn = Police && Chasing; v.Siren = v.SirenOn;
-        person.Wheel = v;
+        if (person != null) person.Wheel = v;
     }
 
     static Vector3 Flat(Vector3 a) { a.y = 0; return a; }
     static readonly RaycastHit[] hits = new RaycastHit[12];
+    // kerbs and signal poles beside the road: fixed things that are not buildings (remembered per collider: reading a name makes garbage)
+    static readonly Dictionary<Collider, bool> scenery = new Dictionary<Collider, bool>();
+    static bool Scenery(Collider c) { if (!scenery.TryGetValue(c, out bool s)) scenery[c] = s = c.gameObject.isStatic && c.name != "building"; return s; }
     float ClearAhead(Vector3 pos, Vector3 fw, float range)
     {
         Vector3 o = pos + Vector3.up * 0.8f + fw * (v.S.L * 0.5f + 0.3f);
@@ -193,10 +214,11 @@ public class Driver : MonoBehaviour
         float best = float.MaxValue;
         for (int i = 0; i < n; i++)
         {
-            var h = hits[i]; if (h.collider.transform.IsChildOf(transform)) continue;
-            if (h.collider.gameObject.isStatic && h.collider.name != "building") continue;   // kerbs, signal poles beside the road
-            if (Chasing && Police && h.collider.GetComponentInParent<Player>() != null) continue;
-            var hm = h.collider.GetComponentInParent<Human>(); if (hm != null && (hm.Dead || hm.Seated)) continue;
+            var h = hits[i]; var c = h.collider;
+            if (h.rigidbody == v.rb || (h.rigidbody && c.gameObject.layer == Human.LAYER && c.transform.IsChildOf(transform))) continue;   // the car itself and the people in it
+            if (!h.rigidbody && Scenery(c)) continue;
+            if (Chasing && Police && Player.I && (c == Player.I.cc || (c.gameObject.layer == Human.LAYER && c.transform.IsChildOf(Player.I.transform)))) continue;
+            var hm = Human.Of(c); if (hm != null && (hm.Dead || hm.Seated)) continue;
             best = Mathf.Min(best, h.distance);
         }
         return best;
@@ -208,13 +230,37 @@ public static class Traffic
 {
     public static Transform Root;
     public static int Target = 34;
-    static float timer;
-    static readonly List<Vehicle> parked = new List<Vehicle>();
+    static float timer, parkTimer; static int parkNext;
+    public static bool Rush;                          // the loading screen is up: fill the streets as fast as one per frame allows
+    public static bool Full { get; private set; }     // as many cars as there should be
     static readonly HashSet<int> parkedSpots = new HashSet<int>();
     static readonly Dictionary<Vehicle, int> spotOf = new Dictionary<Vehicle, int>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; timer = 0f; parked.Clear(); parkedSpots.Clear(); spotOf.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; timer = parkTimer = 0f; parkNext = 0; Rush = Full = false; movers.Clear(); moversAt = -1f; parkedSpots.Clear(); spotOf.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static void Init(Transform parent) { Root = new GameObject("Traffic").transform; Root.SetParent(parent, false); }
+
+    // the cars that move, with position and velocity (on the ground plane), read once per physics step for all drivers
+    public struct Mover { public Vehicle v; public Vector3 p, vel; public float speed; }
+    static readonly List<Mover> movers = new List<Mover>(); static float moversAt = -1f;
+    public static List<Mover> Movers()
+    {
+        if (moversAt == Time.fixedTime) return movers;
+        moversAt = Time.fixedTime; movers.Clear();
+        foreach (var o in Vehicle.All)
+        {
+            if (!o || !o.rb || o.Resting) continue;
+            Vector3 u = o.rb.linearVelocity; u.y = 0f; float s = u.magnitude; if (s > 0.8f) movers.Add(new Mover { v = o, p = o.transform.position, vel = u, speed = s });
+        }
+        return movers;
+    }
+
+    // would the player see something appear at p?
+    public static bool InView(Vector3 p, float d, float maxD)
+    {
+        var cam = GameKit.Cam; if (!cam || d >= maxD) return false;
+        Vector3 vp = cam.WorldToViewportPoint(p + Vector3.up);
+        return vp.z > 0 && vp.x > -0.1f && vp.x < 1.1f && vp.y > -0.1f && vp.y < 1.1f && !Physics.Linecast(cam.transform.position, p + Vector3.up, 1 << 0);
+    }
 
     public static Vehicle.Type RandomType()
     {
@@ -225,7 +271,6 @@ public static class Traffic
     public static Vehicle SpawnOnRoad(Vector3 near, float minD, float maxD, Vehicle.Type type, bool police, out Driver drv, bool avoidView = true)
     {
         drv = null;
-        var cam = Camera.main;
         for (int tries = 0; tries < 30; tries++)
         {
             int k = Random.Range(1, City.N); bool alongZ = Random.value < 0.5f;
@@ -239,23 +284,14 @@ public static class Traffic
             Vector3 p = (alongZ ? new Vector3(rc, 0, along) : new Vector3(along, 0, rc)) + City.KeepSide(dir) * lane;
             float d = Vector3.Distance(p, near);
             if (d < minD || d > maxD) continue;
-            if (avoidView && cam)
-            {
-                Vector3 vp = cam.WorldToViewportPoint(p + Vector3.up);
-                if (vp.z > 0 && vp.x > -0.1f && vp.x < 1.1f && vp.y > -0.1f && vp.y < 1.1f && d < 200f && !Physics.Linecast(cam.transform.position, p + Vector3.up, 1 << 0)) continue;
-            }
+            if (avoidView && InView(p, d, 200f)) continue;
             bool clash = false; foreach (var o in Vehicle.All) if (o && (o.transform.position - p).sqrMagnitude < 12f * 12f) { clash = true; break; }
             if (clash) continue;
             var veh = Vehicle.Create(Root, type, p + Vector3.up * 0.05f, Quaternion.LookRotation(dir).eulerAngles.y);
             veh.rb.linearVelocity = dir * (police ? 12f : 10f);
-            var look = Human.RandomLook(); if (police) { look.cop = true; look.top = new Color(0.12f, 0.16f, 0.3f); look.bottom = new Color(0.1f, 0.12f, 0.2f); }
-            var person = Human.Create(veh.transform, veh.Seat(), look, police ? "Officer" : "Driver");
-            person.transform.rotation = veh.transform.rotation; person.Seated = true; person.IsCop = police;
-            veh.driver = person;
-            drv = veh.gameObject.AddComponent<Driver>(); drv.person = person; drv.Police = police;
+            drv = veh.gameObject.AddComponent<Driver>(); drv.Police = police; drv.Waiting = true;   // takes the seat in a later frame
             drv.Cruise = Random.Range(12.5f, 15f);
             drv.Init(dir, lane);
-            Peds.Watch(person);
             return veh;
         }
         return null;
@@ -263,38 +299,42 @@ public static class Traffic
 
     public static void Tick(Vector3 player)
     {
-        timer -= Time.deltaTime; if (timer > 0f) return; timer = 0.5f;
-        int count = 0;
+        parkTimer -= Time.deltaTime; if (parkTimer <= 0f || Rush) Park(player);   // (parked cars, too, wait for their turn in a frame)
+        timer -= Time.deltaTime; if (timer > 0f && !Rush) return; timer = 0.5f;
+        int count = 0; bool waiting = false;
         for (int i = Vehicle.All.Count - 1; i >= 0; i--)
         {
             var v = Vehicle.All[i]; if (v == null) continue;
             if (v.PlayerDriving || (Player.I && Player.I.car == v)) continue;
-            float d = Vector3.Distance(v.transform.position, player);
-            var drv = v.GetComponent<Driver>();
-            bool police = drv && drv.Police;
-            if (d > 290f || (v.Wrecked && d > 120f) || (drv == null && !spotOf.ContainsKey(v) && d > 180f))
-            {
+            float d2 = (v.transform.position - player).sqrMagnitude;
+            var drv = v.ai; bool police = drv && drv.Police;
+            if (d2 > 290f * 290f || (v.Wrecked && d2 > 120f * 120f) || (!drv && d2 > 180f * 180f && !spotOf.ContainsKey(v)))
+            {   // one per frame: after a long jump across the city dozens went at once
                 if (spotOf.TryGetValue(v, out int s)) { parkedSpots.Remove(s); spotOf.Remove(v); }
                 if (v.driver) Peds.Forget(v.driver);
-                Object.Destroy(v.gameObject); continue;
+                Object.Destroy(v.gameObject); timer = 0f; return;
             }
             if (drv && !police) count++;
+            if (drv && drv.Waiting) { waiting = true; if (Budget.Free) drv.TakeSeat(); }
         }
         float density = DayNight.Hours > 23f || DayNight.Hours < 5.5f ? 0.45f : 1f;   // fewer cars late at night
-        if (count < Target * density) SpawnOnRoad(player, 90f, 260f, RandomType(), false, out _);
-        // parked cars in the car parks near the player
-        int put = 0;   // at most two per half second: filling a whole car park at once made one long frame
-        for (int i = 0; i < City.ParkingSpots.Count && put < 2; i++)
+        bool enough = count >= Target * density; Full = enough && !waiting; if (enough) return;
+        if (Budget.Free) SpawnOnRoad(player, 90f, 260f, RandomType(), false, out _); else timer = 0f;
+    }
+
+    // parked cars in the car parks near the player, one at a time: filling a whole car park at once made one long frame
+    static void Park(Vector3 player)
+    {
+        parkTimer = 0.25f; int n = City.ParkingSpots.Count;
+        for (int k = 0; k < n; k++)
         {
-            if (parkedSpots.Contains(i)) continue;
+            int i = (parkNext + k) % n; if (parkedSpots.Contains(i)) continue;
             Vector3 p = City.ParkingSpots[i];
-            float d = Vector3.Distance(p, player);
-            if (d < 160f && d > 40f)
-            {
-                var v = Vehicle.Create(Root, RandomType(), p + Vector3.up * 0.1f, City.ParkingHeadings[i] + Random.Range(-3f, 3f));
-                v.handbrake = true; v.brake = 1f; put++;
-                parkedSpots.Add(i); spotOf[v] = i;
-            }
+            float d2 = (p - player).sqrMagnitude; if (d2 >= 160f * 160f || d2 <= 40f * 40f) continue;
+            if (!Budget.Free) { parkTimer = 0f; return; }
+            var v = Vehicle.Create(Root, RandomType(), p + Vector3.up * 0.1f, City.ParkingHeadings[i] + Random.Range(-3f, 3f));
+            v.handbrake = true; v.brake = 1f; parkedSpots.Add(i); spotOf[v] = i; parkNext = i + 1;
+            return;
         }
     }
 }
