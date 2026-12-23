@@ -42,11 +42,11 @@ public class Game : MonoBehaviour
             if (!prof.TryGet(out grade)) grade = prof.Add<ColorAdjustments>(true);
             grade.saturation.overrideState = true; grade.postExposure.overrideState = true;
             if (!prof.TryGet<Bloom>(out var bloom)) bloom = prof.Add<Bloom>(true);
-            bloom.intensity.overrideState = true; bloom.intensity.value = 0.6f; bloom.threshold.overrideState = true; bloom.threshold.value = 1.1f;
+            bloom.intensity.overrideState = true; bloom.intensity.value = 0.32f; bloom.threshold.overrideState = true; bloom.threshold.value = 1.25f; bloom.scatter.overrideState = true; bloom.scatter.value = 0.62f;
             if (!prof.TryGet<Tonemapping>(out var tm)) tm = prof.Add<Tonemapping>(true);
             tm.mode.overrideState = true; tm.mode.value = TonemappingMode.ACES;
             // a photographic grade: a little contrast and a soft lens vignette
-            grade.contrast.overrideState = true; grade.contrast.value = 12f;
+            grade.contrast.overrideState = true; grade.contrast.value = 9f;
             if (!prof.TryGet<Vignette>(out var vg)) vg = prof.Add<Vignette>(true);
             vg.intensity.overrideState = true; vg.intensity.value = 0.22f; vg.smoothness.overrideState = true; vg.smoothness.value = 0.45f;
         }
@@ -59,10 +59,11 @@ public class Game : MonoBehaviour
 
     void Update()
     {
+        if (grade != null) grade.postExposure.value = Mathf.Lerp(0.42f, 1.30f, Mathf.SmoothStep(0f, 1f, DayNight.Night01));   // the eye (and any camera) opens up in the dark
         var p = Player.I; if (p == null) return;
         Vector3 pp = p.car ? p.car.transform.position : p.transform.position;
-        Traffic.Tick(pp); Peds.Tick(pp); Pickups.Tick(pp);
-        if (!Over) Crime.Tick(p);
+        using (Hitch.Span("traffic")) Traffic.Tick(pp); using (Hitch.Span("people")) Peds.Tick(pp); Pickups.Tick(pp);
+        if (!Over) using (Hitch.Span("police")) Crime.Tick(p);
         if (!Over && p.body.Dead) { Over = true; busted = false; OverAt = Time.unscaledTime; OverText = "WASTED"; overUntil = Time.unscaledTime + 5f; Time.timeScale = 0.35f; Crime.Clear(); }
         if (Over)
         {

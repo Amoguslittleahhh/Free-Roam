@@ -29,7 +29,7 @@ class Hand:
         for k in range(K): bw+=wt[:,k:k+1]*(np.einsum('nij,nj->ni',np.stack([wm[b][:3,:3] for b in idx[:,k]]),loc[:,k])+np.stack([wm[b][:3,3] for b in idx[:,k]]))
         Fc=np.array(Fc); nr=np.zeros((N,3)); fn=np.cross(bw[Fc[:,1]]-bw[Fc[:,0]],bw[Fc[:,2]]-bw[Fc[:,0]]); [np.add.at(nr,Fc[:,k],fn) for k in range(3)]; nr/=np.linalg.norm(nr,axis=1,keepdims=True)+1e-12
         cen=bw.mean(0)
-        s.faces=Fc; s.bind=bw; pos=[m[:3,3] for m in wm]
+        s.faces=Fc; s.dots=False; s.bind=bw; pos=[m[:3,3] for m in wm]
         hb={b[2]:i for i,b in enumerate(B) if b[2]>=0}; s.hb=hb   # human bone 0..14 (thumb, index, middle, ring, little x3) -> list index
         def ch(i): return [j for j in range(len(B)) if B[j][1]==i]
         fdir=pos[hb[6]]-pos[hand]; fdir/=np.linalg.norm(fdir); lit=pos[hb[12]]-pos[hb[3]]; lit-=fdir*(lit@fdir); lit/=np.linalg.norm(lit)
@@ -41,6 +41,13 @@ class Hand:
         s.fl=np.zeros((15,3)); s.sp=np.zeros((5,3)); s.seglen={}; s.pad=np.zeros((N,),bool); dom=idx[np.arange(N),wt.argmax(1)]; s.dom=dom
         inv={v:k for k,v in hb.items()}
         s.seg=np.array([inv.get(d,-1) for d in dom]); s.seg[dom==0]=-2
+        if body=='Swat':   # its exported triangles are unusable (second sub-mesh offset lost): take each vertex's outward direction from the bone it hangs on
+            nr=np.zeros((N,3))
+            for i in range(N):
+                b=dom[i]; k=[j for j in range(len(B)) if B[j][1]==b]; a0=pos[b]
+                if s.seg[i]==-1: o=(bw[i]-a0)@pn; nr[i]=pn*np.sign(o) if abs(o)>.003 else 0; continue
+                e=(pos[k[0]] if k else a0+(a0-pos[B[b][1]]))-a0; t=np.clip((bw[i]-a0)@e/(e@e),0,1); q=bw[i]-a0-t*e; nr[i]=q/(np.linalg.norm(q)+1e-9)
+            Fc=np.stack([np.arange(N)]*3,1); s.faces=Fc; s.dots=True
         for h in range(15):
             i=hb[h]; c=ch(i); tip=pos[hb[h+1]] if h%3<2 else (pos[c[0]] if c else pos[i]+(pos[i]-pos[B[i][1]])); d=tip-pos[i]; d/=np.linalg.norm(d)
             if h<3: tow=lit-d*(lit@d); tow/=np.linalg.norm(tow); q=pn-d*(pn@d); q/=np.linalg.norm(q); pd=.45*q+.9*tow; pd/=np.linalg.norm(pd)
@@ -88,7 +95,9 @@ def rod(v):
 def gun_tris(n):
     g=json.load(open(f'Assets/Resources/Guns/{n}.json')); T=[]
     for p in g['parts']: T.append(np.array(p['v'],float).reshape(-1,3,3)+np.array(p.get('pv') or [0,0,0]))
-    return np.concatenate(T)
+    T=np.concatenate(T)
+    if n=='awm': T=(T*np.array([-1.,1,1]))[:,::-1].copy()   # the model came in mirrored (bolt on the left): the game flips it too
+    return T
 def samples(T,h):
     out=[]
     for a,b,c in T:
@@ -121,7 +130,7 @@ class SDF:
                     w=(f[...,0] if a else 1-f[...,0])*(f[...,1] if b else 1-f[...,1])*(f[...,2] if e else 1-f[...,2]); r=r+w*s.g[i[...,0]+a,i[...,1]+b,i[...,2]+e]
         return r+ext
 D2R=math.pi/180
-def fit(h,sdf,at,f,n,flex,thumb,index_straight=False,iters=450,starts=None,wpos=0.,verbose=False,ori=30.,avoid=None,thumbdir=None,web=None,webw=.06,tips=(),cmcs=None):
+def fit(h,sdf,at,f,n,flex,thumb,index_straight=False,iters=450,starts=None,wpos=0.,verbose=False,ori=30.,avoid=None,thumbdir=None,web=None,webw=.06,tips=(),cmcs=None,palmw=1.2):
     """at: where the palm centre should start (target space), f/n: wrist->knuckles and palm-facing directions"""
     f=np.array(f,float); f/=np.linalg.norm(f); n=np.array(n,float); n-=f*(n@f); n/=np.linalg.norm(n); l=np.cross(f,n) if h.side=='R' else np.cross(n,f)
     A=np.stack([f,n,l],1)@np.stack([h.f,h.pn,h.l],1).T
@@ -140,7 +149,7 @@ def fit(h,sdf,at,f,n,flex,thumb,index_straight=False,iters=450,starts=None,wpos=
         if m.sum()<3: continue
         if index_straight and k in (3,4,5): continue
         w={0:.25,1:.8,2:1.4}.get(k, (1.1,1.,1.4)[k%3]); groups.append((m.nonzero()[:,0],w))
-    for k,w in ((0,1.2),(1,1.3),(2,1.3)): groups.append(((patch==k).nonzero()[:,0],w))
+    for k,w in ((0,palmw),(1,palmw*1.1),(2,palmw*1.1)): groups.append(((patch==k).nonzero()[:,0],w))
     idxv=(seg>=3)&(seg<=5); idxi=idxv.nonzero()[:,0]; solidi=solid.nonzero()[:,0]
     order=lambda a:a
     for it in range(iters):
@@ -191,6 +200,8 @@ def render(items,view,centre,half,size=520):
     """painter-free z-buffer render: items = [(verts, faces, rgb)] ; view = rotation matrix rows (right, up, toward viewer)"""
     img=np.full((size,size,3),245,np.uint8); zb=np.full((size,size),-1e9); V=np.array(view,float); L=np.array([.35,.6,.72]); L/=np.linalg.norm(L)
     for v,f,c in items:
+        if len(f)==len(v) and (f[:,0]==f[:,1]).all():   # points only: a little cross of triangles at each vertex
+            e=.0028*np.array([[1,0,0],[-.5,.87,0],[-.5,-.87,0],[0,1,0],[0,-.5,.87],[0,-.5,-.87],[0,0,1],[.87,0,-.5],[-.87,0,-.5]]); v=(v[:,None]+e[None]).reshape(-1,3); f=np.arange(len(v)).reshape(-1,3)
         q=(v-np.array(centre))@V.T; px=(q[:,0]/half+1)*size/2; py=(1-q[:,1]/half)*size/2; t=np.stack([px,py,q[:,2]],1)[f]; w=q[f]; nn=np.cross(w[:,1]-w[:,0],w[:,2]-w[:,0]); nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-12
         sh=.35+.65*np.abs(nn@L)
         for k in range(len(t)):

@@ -16,7 +16,9 @@ public class Human : MonoBehaviour
     public Vector3 AimPoint;
     public Transform Gun;                // a held weapon model (parented to the right hand)
     public Vector3 GunGrip = new Vector3(0, -0.02f, 0), GunFore = new Vector3(0, 0, 0.3f);   // grip and forend in gun space
-    public Vector3 SteerL, SteerR;       // world points for the hands when driving
+    public Vehicle Wheel;                // the car whose steering wheel this person holds
+    public string GunId; public float GunSightY, GunButtZ; public Transform GunMag; public Vector3 GunMagRest, GunMagMid;   // the held model: sight line, butt plate, magazine
+    public float ReloadT = -1f;          // 0..1 through a reload, -1 when not reloading
     [System.NonSerialized] public System.Action<Human, float, Human> OnHurt;
     public Human LastAttacker;
     public float Panic;                  // 0..1, drives running and arm flailing for NPCs
@@ -110,6 +112,9 @@ public class Human : MonoBehaviour
     }
     static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; gaitM = gaitF = null; triedLoad = false; models.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    // hands: finger joints (thumb, index, middle, ring, little x 3), the rest pose of the wrists, and how the elbows are swung
+    readonly Transform[] finL = new Transform[15], finR = new Transform[15]; Quaternion restL = Quaternion.identity, restR = Quaternion.identity;
+    float modelScale = 1f, swingL, swingR; string bodyName; Renderer skin;
     static GameObject Model(string n) { if (!models.TryGetValue(n, out var g)) models[n] = g = Resources.Load<GameObject>("People/" + n); return g; }
 
     bool BuildMocap(Look L)
@@ -132,11 +137,13 @@ public class Human : MonoBehaviour
         // scale the model to this stature (the head joint sits at about 0.87 of standing height)
         var headB = B(HumanBodyBones.Head);
         float modelH = (headB.position.y - transform.position.y) / 0.87f;
-        if (modelH > 0.5f) m.transform.localScale = Vector3.one * (H / modelH);
+        if (modelH > 0.5f) { modelScale = H / modelH; m.transform.localScale = Vector3.one * modelScale; }
+        bodyName = name; skin = m.GetComponentInChildren<SkinnedMeshRenderer>();
+        for (int i = 0; i < 15; i++) { finL[i] = B(HumanBodyBones.LeftThumbProximal + i); finR[i] = B(HumanBodyBones.RightThumbProximal + i); }
         hips = B(HumanBodyBones.Hips); spine = B(HumanBodyBones.Spine); chest = B(HumanBodyBones.Chest) ?? spine; neck = B(HumanBodyBones.Neck) ?? chest; head = headB;
         shL = B(HumanBodyBones.LeftShoulder) ?? chest; shR = B(HumanBodyBones.RightShoulder) ?? chest;
         uaL = B(HumanBodyBones.LeftUpperArm); uaR = B(HumanBodyBones.RightUpperArm); faL = B(HumanBodyBones.LeftLowerArm); faR = B(HumanBodyBones.RightLowerArm);
-        hdL = B(HumanBodyBones.LeftHand); hdR = B(HumanBodyBones.RightHand);
+        hdL = B(HumanBodyBones.LeftHand); hdR = B(HumanBodyBones.RightHand); restL = hdL.localRotation; restR = hdR.localRotation;
         thL = B(HumanBodyBones.LeftUpperLeg); thR = B(HumanBodyBones.RightUpperLeg); shnL = B(HumanBodyBones.LeftLowerLeg); shnR = B(HumanBodyBones.RightLowerLeg);
         ftL = B(HumanBodyBones.LeftFoot); ftR = B(HumanBodyBones.RightFoot);
         ua = Vector3.Distance(uaR.position, faR.position); fa = Vector3.Distance(faR.position, hdR.position);
@@ -179,6 +186,7 @@ public class Human : MonoBehaviour
 
     void Build(Look L)
     {
+        using var span = Hitch.Span("new person");
         if (BuildMocap(L)) return;
         H = L.height; Female = L.female; IsCop = L.cop; IsPlayer = L.player;
         float s = H / 1.75f;
@@ -429,17 +437,18 @@ public class Human : MonoBehaviour
             model.localPosition = Vector3.zero;
             if (Seated)
             {   // sit the pelvis on the seat cushion (the clip's own hip height differs from the car's seat)
-                Vector3 want = transform.position + transform.up * 0.1f * H / 1.75f;
+                Vector3 want = transform.position + transform.up * 0.1f * H / 1.75f + (Wheel != null ? transform.forward * Mathf.Clamp((1.75f - H) * 0.45f, -0.04f, 0.10f) : Vector3.zero);   // short drivers slide the seat forward
                 model.position -= hips.position - want;
             }
-            if (Seated && SteerL != Vector3.zero)
+            if (Seated && Wheel != null)
             {   // feet on the pedals / footwell floor: ~0.75 m ahead of the hip and ~0.3 m below it, knees up
                 float s2 = H / 1.75f;
                 Vector3 fw = transform.forward, up = transform.up, rt = transform.right;
                 Ik(thR, shnR, ftR, hips.position + fw * 0.78f * s2 - up * 0.32f * s2 + rt * 0.12f * s2, hips.position + fw * 0.6f + up * 0.6f);
                 Ik(thL, shnL, ftL, hips.position + fw * 0.74f * s2 - up * 0.32f * s2 - rt * 0.14f * s2, hips.position + fw * 0.6f + up * 0.6f);
+                HoldWheel();
             }
-            if (Seated) { if (SteerL != Vector3.zero) { Ik(uaL, faL, hdL, SteerL, hdL.position - transform.right * 0.3f + Vector3.down * 0.3f); Ik(uaR, faR, hdR, SteerR, hdR.position + transform.right * 0.3f + Vector3.down * 0.3f); } return; }
+            if (Seated) { if (Wheel == null && Gun) HoldGun(); return; }
             if (HandsUp)
             {   // hands raised: palms beside the head, elbows out and down
                 float s3 = H / 1.75f; Vector3 up = transform.up, rt = transform.right, fw2 = transform.forward;
@@ -447,7 +456,7 @@ public class Human : MonoBehaviour
                 Ik(uaR, faR, hdR, head.position + up * 0.22f * s3 + rt * 0.24f * s3 + fw2 * 0.04f, uaR.position + rt * 0.4f - up * 0.2f);
                 return;
             }
-            if (Gun) HoldGun();
+            if (Gun) HoldGun(); else if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands();
             return;
         }
         float dt = Time.deltaTime;
@@ -503,12 +512,21 @@ public class Human : MonoBehaviour
         thL.localRotation = Quaternion.Euler(-80f, 0, -4f); thR.localRotation = Quaternion.Euler(-80f, 0, 4f);
         shnL.localRotation = Quaternion.Euler(70f, 0, 0); shnR.localRotation = Quaternion.Euler(70f, 0, 0);
         ftL.localRotation = Quaternion.Euler(10, 0, 0); ftR.localRotation = Quaternion.Euler(10, 0, 0);
-        if (SteerL != Vector3.zero) { Ik(uaL, faL, hdL, SteerL, transform.position + transform.up * H * 0.5f - transform.right * 0.6f); Ik(uaR, faR, hdR, SteerR, transform.position + transform.up * H * 0.5f + transform.right * 0.6f); }
+        if (Wheel != null)
+        {
+            Wheel.WheelHand(true, out var pl, out _); Wheel.WheelHand(false, out var pr, out _);
+            Ik(uaL, faL, hdL, pl, transform.position + transform.up * H * 0.5f - transform.right * 0.6f); Ik(uaR, faR, hdR, pr, transform.position + transform.up * H * 0.5f + transform.right * 0.6f);
+        }
     }
 
     // the right hand on the grip, the left on the forend; the gun points at the aim point (or hangs low-ready when not aiming)
     void HoldGun()
     {
+        if (mocap)
+        {
+            var hr = GripHolds.Get(bodyName, GunId, false); var hl = GripHolds.Get(bodyName, GunId, true);
+            if (hr != null && hl != null) { HoldFitted(hr, hl); return; }
+        }
         Vector3 aim = Aiming ? (AimPoint - (chest.position + Vector3.up * 0.15f)).normalized : (TwoHanded ? (transform.forward * 0.55f + Vector3.down * 0.8f - transform.right * 0.25f) : (transform.forward * 0.35f + Vector3.down * 0.95f)).normalized;
         if (aim.sqrMagnitude < 0.01f) aim = transform.forward;
         // turn the upper body toward the aim (people aim with the trunk, not only the arms)
@@ -543,6 +561,148 @@ public class Human : MonoBehaviour
         Ik(uaR, faR, hdR, grip, shoulder + transform.right * 0.4f + Vector3.down * 0.5f);
         Ik(uaL, faL, hdL, TwoHanded ? fore : grip, (mocap ? uaL.position : shL.position) - transform.right * 0.4f + Vector3.down * 0.5f);
     }
+
+    // ---------- fitted holds ----------
+    // Is this body posed this frame? Off-screen people keep their old pose, so turning joints again would add up frame after frame.
+    bool Posed => IsPlayer || skin == null || skin.isVisible;
+
+    void HoldFitted(HandHold hr, HandHold hl)
+    {
+        float s = H / 1.75f; Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right;
+        if (!Aiming && !TwoHanded && ReloadT < 0f)
+        {   // a pistol carried at the side: the hand stays where the arm swing puts it and the gun sits in the closed fingers
+            Fingers(false, hr, null, 0f);
+            Gun.rotation = hdR.rotation * Quaternion.Inverse(hr.q); Gun.position = hdR.position - Gun.rotation * hr.p; RestMag();
+            return;
+        }
+        Vector3 eye = head.position + up * 0.075f * s;
+        Vector3 aim = Aiming ? (AimPoint - eye).normalized : TwoHanded ? (fw * 0.78f - up * 0.42f - rt * 0.46f).normalized : (fw * 0.9f - up * 0.25f).normalized;   // low ready: muzzle down and across
+        if (ReloadT >= 0f && TwoHanded) aim = (fw * 0.9f + up * 0.12f - rt * 0.30f).normalized;   // reloading: muzzle up and a little across
+        if (aim.sqrMagnitude < 0.01f) aim = fw;
+        bool posed = Posed;
+        if (Aiming && ReloadT < 0f && posed)
+        {   // turn the trunk toward the aim (people aim with the trunk, not only the arms); the clip already squares the body
+            Vector3 flat = aim; flat.y = 0f; float yaw = flat.sqrMagnitude > 0.01f ? Mathf.Clamp(Vector3.SignedAngle(fw, flat, up), -60f, 60f) : 0f, pitch = -Mathf.Asin(Mathf.Clamp(aim.y, -1f, 1f)) * Mathf.Rad2Deg;
+            Quaternion q = Quaternion.AngleAxis(pitch * 0.35f, rt) * Quaternion.AngleAxis(yaw * 0.35f, up); spine.rotation = q * spine.rotation; chest.rotation = q * chest.rotation;
+        }
+        float reachL = Vector3.Distance(uaL.position, faL.position) + Vector3.Distance(faL.position, hdL.position);
+        for (int k = 0; k < 5; k++)
+        {
+            PlaceGun(aim, s);
+            if (!posed || ReloadT >= 0f || Vector3.Distance(uaL.position, Gun.position + Gun.rotation * hl.p) < reachL * 0.975f) break;
+            // the support arm is too short: bring that shoulder forward, as a shooter blades the body to a long rifle; the head stays on the target
+            Quaternion hq = head.rotation; chest.rotation = Quaternion.AngleAxis(7f, up) * chest.rotation; head.rotation = hq;
+        }
+        if (!posed) return;
+        if (Aiming && TwoHanded && ReloadT < 0f)
+        {   // cheek on the stock: the head leans over the sight line
+            neck.rotation = Quaternion.AngleAxis(-9f, aim) * neck.rotation; head.rotation = Quaternion.AngleAxis(-7f, aim) * head.rotation;
+        }
+        Arm(false, Gun.position + Gun.rotation * hr.p, Gun.rotation * hr.q); Fingers(false, hr, null, 0f);
+        if (ReloadT >= 0f) { Reload(hl, s); return; }
+        RestMag();
+        Arm(true, Gun.position + Gun.rotation * hl.p, Gun.rotation * hl.q); Fingers(true, hl, null, 0f);
+    }
+
+    void PlaceGun(Vector3 aim, float s)
+    {
+        Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right; Quaternion rot = Quaternion.LookRotation(aim, up);
+        Vector3 eye = head.position + up * 0.075f * s + fw * 0.07f * s, sight = new Vector3(0f, GunSightY, 0f), pos;
+        if (!TwoHanded) pos = Aiming ? eye + aim * 0.385f * s - rot * sight : Vector3.Lerp(uaL.position, uaR.position, 0.55f) + fw * 0.36f * s - up * 0.10f * s;   // pistol: arms out, sights at eye height
+        else if (Aiming && ReloadT < 0f)
+        {   // the butt plate in the pocket of the shoulder, then raised until the sights come near the eye
+            Vector3 pocket = uaR.position - rt * 0.055f * s + Vector3.ProjectOnPlane(aim, up).normalized * 0.05f * s;
+            pos = pocket - rot * new Vector3(0f, 0f, GunButtZ);
+            pos += up * Mathf.Clamp(Vector3.Dot(eye - (pos + rot * sight), up) * 0.85f, -0.04f, 0.13f * s);
+        }
+        else if (ReloadT >= 0f) pos = Vector3.Lerp(uaL.position, uaR.position, 0.62f) - up * 0.20f * s + fw * 0.36f * s - rot * (GunMag ? GunMagMid : GunGrip);   // the magazine well in front of the chest, where both hands can work (a bullpup's is far back)
+        else pos = uaR.position - up * 0.25f * s + fw * 0.21f * s - rt * 0.03f * s - rot * GunGrip;
+        Gun.SetPositionAndRotation(pos, rot);
+    }
+    void RestMag() { if (GunMag) { GunMag.localPosition = GunMagRest; GunMag.localRotation = Quaternion.identity; } }
+
+    // the support hand strips the magazine, carries it to the belt, brings a fresh one up and seats it, then goes back to the forend
+    void Reload(HandHold hl, float s)
+    {
+        var hm = GripHolds.Get(bodyName, GunId + ".mag", true); bool mag = hm != null && GunMag; if (hm == null) hm = hl;
+        float t = ReloadT; Quaternion gq = Gun.rotation; Vector3 gp = Gun.position;
+        // a ghost of the gun's frame that the hand and magazine travel in: at the well, drawn 17 cm out of it, at the belt pouch
+        Vector3 pulled = gp + gq * new Vector3(0f, -0.17f, 0f); Quaternion bq = Quaternion.LookRotation(transform.forward - transform.right * 0.4f, transform.up);
+        Vector3 pouch = hips.position - transform.right * 0.17f * s + transform.forward * 0.29f * s + transform.up * 0.14f * s - bq * hm.p;
+        float S(float a, float b) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
+        float toMag = S(0f, 0.14f), draw = S(0.16f, 0.26f), belt = S(0.24f, 0.46f), back = S(0.54f, 0.76f), seat = S(0.76f, 0.86f), home = S(0.88f, 1f);
+        Vector3 fp = Vector3.Lerp(gp, pulled, draw - seat); Quaternion fq = gq; float away = belt - back;
+        fp = Vector3.Lerp(fp, pouch, away) + transform.up * 0.02f * Mathf.Sin(away * Mathf.PI); fq = Quaternion.Slerp(fq, bq, away);
+        float onMag = toMag - home;
+        Vector3 p = Vector3.Lerp(gp + gq * hl.p, fp + fq * hm.p, onMag); Quaternion q = Quaternion.Slerp(gq * hl.q, fq * hm.q, onMag);
+        // clear of the metal while changing holds
+        float hop = Mathf.Sin(Mathf.Clamp01(onMag) * Mathf.PI) * 0.06f; p += gq * new Vector3(-hop, -hop * 0.8f, 0f);
+        Arm(true, p, q); Fingers(true, hl, hm, onMag);
+        if (mag)
+        {
+            if (t > 0.15f && t < 0.86f) { GunMag.position = fp + fq * GunMagRest; GunMag.rotation = fq; }
+            else RestMag();
+        }
+    }
+
+    void HoldWheel()
+    {
+        if (!Posed) return;
+        // reach: whatever the arms lack, the driver leans forward from the hips
+        for (int k = 0; k < 9; k++)
+        {
+            bool ok = true;
+            for (int i = 0; i < 2 && ok; i++) { bool left = i == 0; Wheel.WheelHand(left, out var p, out var q); var h = GripHolds.Get(bodyName, "wheel", left); if (h != null) p += q * h.p; Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; ok = Vector3.Distance(u.position, p) < (Vector3.Distance(u.position, l.position) + Vector3.Distance(l.position, hd.position)) * 0.985f; }
+            if (ok) break;
+            Quaternion look = head.rotation; spine.rotation = Quaternion.AngleAxis(2.5f, transform.right) * spine.rotation; head.rotation = look;
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            bool left = i == 0; Wheel.WheelHand(left, out var p, out var q); var h = GripHolds.Get(bodyName, "wheel", left);
+            if (h == null) { Ik(left ? uaL : uaR, left ? faL : faR, left ? hdL : hdR, p, (left ? hdL : hdR).position + transform.right * (left ? -0.3f : 0.3f) + Vector3.down * 0.3f); continue; }
+            Arm(left, p + q * h.p, q * h.q); Fingers(left, h, null, 0f);
+        }
+    }
+
+    // wrist at 'wrist' with the hand turned to 'rot'. The elbow can swing around the shoulder-wrist line: take the swing that keeps the wrist straightest
+    // with the elbow low and off the ribs; the twist the hand still needs is shared with the forearm (radius over ulna), not wrung into the wrist.
+    void Arm(bool left, Vector3 wrist, Quaternion rot)
+    {
+        Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; var fin = left ? finL : finR;
+        Vector3 root = u.position; float a = Vector3.Distance(root, l.position), b = Vector3.Distance(l.position, hd.position);
+        Vector3 to = wrist - root; float d = Mathf.Clamp(to.magnitude, Mathf.Abs(a - b) + 0.02f, a + b - 0.002f); Vector3 dir = to.normalized, at = root + dir * d;
+        float c = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f), sn = Mathf.Sqrt(1f - c * c);
+        Vector3 side = transform.right * (left ? -1f : 1f), down = Vector3.ProjectOnPlane(side * 0.45f - transform.up - transform.forward * 0.15f, dir).normalized;
+        if (down.sqrMagnitude < 0.01f) down = side;
+        Vector3 point = rot * (fin[6] ? fin[6].localPosition.normalized : Vector3.up);   // from the wrist to the knuckles
+        Vector3 belly = hips.position, trunk = chest.position - belly; float tall = trunk.magnitude; trunk /= Mathf.Max(tall, 1e-3f);
+        float best = float.MaxValue, bestA = 0f, axis = (left ? -1f : 1f);
+        for (int i = -11; i <= 12; i++)
+        {
+            float ang = i * 15f; /* all the way round: across the chest the only clear way is elbow up and forward */ Vector3 e = root + (dir * c + Quaternion.AngleAxis(ang * axis, dir) * down * sn) * a;
+            float w = Vector3.Angle(at - e, point), hi = Mathf.Max(0f, Vector3.Dot(e - root, transform.up) + 0.06f), ribs = Mathf.Max(0f, 0.20f * H / 1.75f - Vector3.Dot(e - spine.position, side));
+            float cut = 0f;   // the arm must pass in front of or beside the belly and chest, never through them
+            for (int k = -1; k <= 3; k++) { Vector3 q = (k < 0 ? Vector3.Lerp(root, e, 0.65f) : Vector3.Lerp(e, at, k * 0.25f)) - belly; q -= trunk * Mathf.Clamp(Vector3.Dot(q, trunk), 0f, tall); float x = Vector3.Dot(q, transform.right) / 0.21f, z = Vector3.Dot(q, transform.forward) / 0.17f, y = Vector3.Dot(q, transform.up) / 0.17f; cut = Mathf.Max(cut, 1f - Mathf.Sqrt(x * x + y * y + z * z) / (H / 1.75f)); }
+            float cost = w * w * 0.01f + ang * ang * 0.0011f + hi * hi * (Aiming ? 1200f : 2500f) + ribs * ribs * 4000f + cut * cut * 6000f; if (cost < best) { best = cost; bestA = ang; }
+        }
+        float now = left ? swingL : swingR; now = Mathf.LerpAngle(now, bestA, 1f - Mathf.Exp(-12f * Time.deltaTime)); if (left) swingL = now; else swingR = now;
+        Vector3 elbow = root + (dir * c + Quaternion.AngleAxis(now * axis, dir) * down * sn) * a;
+        u.rotation = Quaternion.FromToRotation(l.position - root, elbow - root) * u.rotation;
+        l.rotation = Quaternion.FromToRotation(hd.position - l.position, at - l.position) * l.rotation;
+        Vector3 ax = (at - l.position).normalized; Quaternion dq = rot * Quaternion.Inverse(l.rotation * (left ? restL : restR));
+        float tw = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(dq.x * ax.x + dq.y * ax.y + dq.z * ax.z, dq.w) * Mathf.Rad2Deg);
+        l.rotation = Quaternion.AngleAxis(tw * 0.6f, ax) * l.rotation;
+        hd.rotation = rot; LastWrist = Vector3.Angle(ax, point); LastMiss = Vector3.Distance(hd.position, wrist);
+    }
+    [System.NonSerialized] public float LastWrist, LastMiss;   // debug: wrist bend of the last posed arm (deg) and how far it fell short of its hold (m)
+
+    // close the fingers into a hold (or part-way from one hold to another), and give the hand the size it was fitted at
+    void Fingers(bool left, HandHold a, HandHold b, float k)
+    {
+        var fin = left ? finL : finR; (left ? hdL : hdR).localScale = Vector3.one * (a.s / modelScale);
+        for (int i = 0; i < 15; i++) if (fin[i]) fin[i].localRotation = b == null ? a.f[i] : Quaternion.Slerp(a.f[i], b.f[i], k);
+    }
+    void OpenHands() { if (hdL) hdL.localScale = Vector3.one; if (hdR) hdR.localScale = Vector3.one; }
 
     // two-bone IK: place the hand at 'target', elbow pointing toward 'pole'. Bones hang along their local -Y.
     void Ik(Transform upper, Transform lower, Transform hand, Vector3 target, Vector3 pole)

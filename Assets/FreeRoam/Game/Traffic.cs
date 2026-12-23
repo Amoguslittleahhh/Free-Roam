@@ -181,7 +181,7 @@ public class Driver : MonoBehaviour
         v.brake = err < -0.6f || vt < 0.3f ? Mathf.Clamp01(-err * 0.35f + (vt < 0.3f ? 0.4f : 0f)) : 0f;
         v.handbrake = false;
         v.SirenOn = Police && Chasing; v.Siren = v.SirenOn;
-        person.SteerL = v.WheelPos(true); person.SteerR = v.WheelPos(false);
+        person.Wheel = v;
     }
 
     static Vector3 Flat(Vector3 a) { a.y = 0; return a; }
@@ -283,7 +283,8 @@ public static class Traffic
         float density = DayNight.Hours > 23f || DayNight.Hours < 5.5f ? 0.45f : 1f;   // fewer cars late at night
         if (count < Target * density) SpawnOnRoad(player, 90f, 260f, RandomType(), false, out _);
         // parked cars in the car parks near the player
-        for (int i = 0; i < City.ParkingSpots.Count; i++)
+        int put = 0;   // at most two per half second: filling a whole car park at once made one long frame
+        for (int i = 0; i < City.ParkingSpots.Count && put < 2; i++)
         {
             if (parkedSpots.Contains(i)) continue;
             Vector3 p = City.ParkingSpots[i];
@@ -291,7 +292,7 @@ public static class Traffic
             if (d < 160f && d > 40f)
             {
                 var v = Vehicle.Create(Root, RandomType(), p + Vector3.up * 0.1f, City.ParkingHeadings[i] + Random.Range(-3f, 3f));
-                v.handbrake = true; v.brake = 1f;
+                v.handbrake = true; v.brake = 1f; put++;
                 parkedSpots.Add(i); spotOf[v] = i;
             }
         }

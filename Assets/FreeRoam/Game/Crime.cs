@@ -283,7 +283,7 @@ public class Heli : MonoBehaviour
         var trb = new GameKit.MB(); trb.Box(new Vector3(0, -0.6f, -0.05f), new Vector3(0.03f, 0.6f, 0.05f)); GameKit.Render(tailRotor, "tblades", trb.ToMesh(), GameKit.Mat(new Color(0.1f, 0.1f, 0.1f), 0.3f, key: "blade"));
         var col = gameObject.AddComponent<BoxCollider>(); col.center = new Vector3(0, 0, 0.5f); col.size = new Vector3(2f, 2.2f, 4.5f);
         spot = new GameObject("searchlight").AddComponent<Light>(); spot.transform.SetParent(transform, false); spot.transform.localPosition = new Vector3(0, -1.2f, 1.6f);
-        spot.type = LightType.Spot; spot.spotAngle = 12f; spot.range = 220f; spot.intensity = 0f; spot.color = Mathf.CorrelatedColorTemperatureToRGB(6000f); spot.shadows = LightShadows.Hard;
+        spot.type = LightType.Spot; spot.spotAngle = 12f; spot.range = 220f; spot.intensity = 0f; spot.color = Mathf.CorrelatedColorTemperatureToRGB(6000f).gamma; spot.shadows = LightShadows.Hard;
         snd = Synth.Loop(gameObject, Synth.Rotor(), 1f, 25f, 900f);
         var look = Human.RandomLook(); look.cop = true; look.top = new Color(0.1f, 0.12f, 0.15f);
         gunner = Human.Create(transform, transform.TransformPoint(1.2f, -0.6f, 0.8f), look, "Marksman"); gunner.Seated = true; gunner.IsCop = true; gunner.transform.localRotation = Quaternion.Euler(0, 90, 0);

@@ -28,14 +28,22 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - `MixamoSetup.Build()` now measures each clip's real ground speed (planted foot) and builds a 2D directional blend per body type (`People.controller`, `PeopleF.controller`, gaits in `*_gait.txt`). `Human` feeds body-frame velocity scaled to height and scales playback rate so the feet keep pace; aiming plays strafe/back clips. Fall/land, punch layer, get-up after knock-downs (people can't move until standing), cower when panicked and still, hands-up IK.
 - Measured in play (`FootSlipProbe`, `Player.DbgMove` test hook): planted-foot slip walk ~3 %, jog ~7 %, sprint ~5 %, aim back ~7 %, strafe 5–10 % (was 37–52 % for jog/sprint).
 
-## Paused 2026-12-22: graphics + grips pass (nothing of this is in the game yet)
-- Third-person hands: `Human.HoldGun` puts the wrist joint on the grip and never fits the fingers. Offline fitter started in `Tools/grip_fit/` (see its README for the state and next steps).
-- Drivers: hands reach for a guessed point, and the seat points in `Vehicle.cs` sit inside the backrest in most cars; real wheel and seat positions are measured in `Tools/grip_fit/`.
-- Graphics faults seen: blue cast (ambient too saturated), `Road011A` has its own yellow lines baked in (use `Asphalt031`), white grass at night, flat single-colour guns, no clouds, procedural shopfronts.
-- Hitches: `FpsCounter.Bench` shows 50-304 ms spikes; one suspect is `Guns.Model` parsing the gun JSON on every weapon switch.
+## Done 2026-12-23 (graphics and grips)
+- Hands: 48 holds fitted offline on the real meshes (`Tools/grip_fit/`, data `Resources/GripHolds.json`): 8 guns x player and police, magazines, steering wheel x 4 bodies. `Human.HoldFitted / PlaceGun / Reload / HoldWheel / Arm`: butt in the shoulder pocket, sights at eye level, elbow swung to keep the wrist straight and the arm out of the body, forearm shares the twist. Hands land on every hold with 0 mm miss; deepest skin in metal 2.8 mm. Third-person reload carries the magazine to the belt and back.
+- Drivers sit on their models' real seats and hold the models' real wheels (`Spec.wheelC/wheelTilt/wheelR`); they lean or slide the seat if their arms are short.
+- `GunKit`: gun meshes parsed once (was at every weapon change), merged per material, creased smooth normals, steel / polymer / wood shader. The AWM was mirrored (bolt on the left): fixed.
+- Shaders in `Resources/Shaders`: Ground (asphalt with wheel tracks, oil, patches, cracks, manholes; paving; grass; concrete; worn paint; puddles and ripples), Facade, Shop (interiors behind the glass, 32 made-up shop names, shutters at night), Gun, Sky (scattering, clouds, stars, moon). `CityArt.Sky` is the same formula in C# and drives ambient, fog and sun colour.
+- Root causes fixed: the Road texture had its own yellow lines (now Asphalt); real-time reflection probes were off in the quality settings, so everything always mirrored one frozen daytime sky (white grass and blue glass at night); lamp and sun colours were converted twice (orange lamps); rain never wetted the photographed roads; leaves were metallic.
+- `StreetReflection` replaces Unity's reflection probe, which crashed the D3D12 driver twice in this Unity version. Do not turn `realtimeReflectionProbes` back on.
+- `ModelTex` (editor): compressed 2048 px copies of the models' 4096 px uncompressed textures: graphics memory 6.7 GB -> 1.9 GB. Run once per model after CarPrep / PropPrep.
+- `Hitch.Span("name")`: slow frames in the FPS bench list which part of the game took the time. `Tools/compile_check.sh` compiles all scripts without Unity. `Tools/shots.sh`: test pictures from a running (windowless) game.
+- Tests ran in a windowless editor: `Unity.exe -batchmode -projectPath .` (no Hub, no window). It has no keyboard, so `Player.Update` does nothing until you add one: `InputSystem.AddDevice<Keyboard>()` and `<Mouse>()`.
+- Uploads: `python Tools/slow_push.py <commits>` waits while Roblox runs, then pushes at up to 100 KB/s and backs off when ping rises.
+- Fixed: first-person gloves and chest gear stayed on screen after switching back to third person; first person now shows the gun in hand.
+- Open: remaining frame spikes (377 ms worst while teleporting across the city, 89 ms in a calm run; not from the spans logged by `Hitch`), measure again when nothing else uses the machine. First-person SAR-21 view keeps its own hands (strict Rule 7 gaps as before); support hand on a sprinting carry not looked at.
 
 ## To do next
-1. Visual quality, next steps: HDRI sky, wet-road reflections in rain, shopfront ground floors (still procedural), roof details, decals (oil stains, cracks, manholes), better street lamps and signals (models). GPU budget on the Arc 140T: ~19-26 ms now.
+1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.
 2. Try Direct3D11 instead of Direct3D12 on Intel (often faster in the Editor); make a standalone build to measure real fps.
 2. Remaining junction scrapes (turning conflicts, ~1 per minute across 34 cars). Crash log: `Vehicle.CrashLog`.
 3. More Sketchfab models: traffic signals/poles/signs (`Assets/Sketchfab/Props/TrafficAssets.glb` is downloaded but needs splitting into parts), concrete barriers/cones for road works, the office tower (`City/Office.glb`, too wide for a lot at real scale), HDB-style housing, a bus and a lorry, a police helicopter livery (`Cars/EC135.glb` is downloaded, not used yet; it says POLITIA).
@@ -43,7 +51,6 @@ Original open-world city game in the style of a crime sandbox, built from code a
 5. Car details: number plates (models carry their own, e.g. the Camry's "ItsDiyor" plate), door opening, steering-wheel turning, damage deformation.
 6. More pedestrian variety; police uniform closer to SPF.
 7. Player in-car: driving camera, enter/exit and carjack animations.
-8. Gun hold polish in third person.
 9. Pedestrians: avoid each other, react to cars on pavements, cower when shot at.
 10. Traffic: lane changes, overtaking, buses/lorries, smarter police chases.
 11. Map edge check.

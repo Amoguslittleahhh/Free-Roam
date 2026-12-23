@@ -63,7 +63,7 @@ public static class WeaponData
             var vs = new Vector3[n]; var tr = new int[n];
             for (int k = 0; k < n; k++) { vs[k] = new Vector3(p.v[3 * k], p.v[3 * k + 1], p.v[3 * k + 2]); tr[k] = k; }
             var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.vertices = vs; mesh.triangles = tr; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            mesh.vertices = vs; mesh.triangles = tr; mesh.normals = GunKit.Smooth(vs, 35f); mesh.RecalculateBounds();
             Transform parent = h;
             if (!string.IsNullOrEmpty(p.n))
             {   // functional part (slide, magazine, pump...): one pivot object per name so it can be moved or rotated as a unit
@@ -73,7 +73,7 @@ public static class WeaponData
             var go = new GameObject("part");
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = CityBuilder.Mat(new Color(p.c[0], p.c[1], p.c[2]));
+            go.AddComponent<MeshRenderer>().sharedMaterial = GunKit.Mat(new Color(p.c[0], p.c[1], p.c[2]), s.id, p.n);
         }
     }
     static float HipDz(string id)

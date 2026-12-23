@@ -175,3 +175,6 @@ LightingData.asset     binary
 *.gltf                  lfs
 Assets/Resources/Cars/**/*.asset   lfs
 Assets/Resources/Props/**/*.asset  lfs
+
+# Exported geometry dumps
+*.bin                   lfs

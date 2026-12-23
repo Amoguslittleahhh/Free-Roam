@@ -67,7 +67,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -2317110199934127957, guid: e6b938c61d740be48a812162f6801ffb, type: 3}
+  - {fileID: 2100000, guid: 4152e00cabd32ce4ea31420d18179025, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -107,10 +107,11 @@ MonoBehaviour:
   - {fileID: 4300000, guid: c6565eed309327d43b90b1f521942ef2, type: 2}
   - {fileID: 4300000, guid: 44da2a47754809345b6af9f6964d8bc9, type: 2}
   - {fileID: 4300000, guid: 76805346ba863d441a138e5e9043098f, type: 2}
+  forceLod: 
   lodDistance:
   - 20
   - 60
   drawDistance: 120
   radius: 0.9959751
   materials:
-  - {fileID: -2317110199934127957, guid: e6b938c61d740be48a812162f6801ffb, type: 3}
+  - {fileID: 2100000, guid: 4152e00cabd32ce4ea31420d18179025, type: 2}

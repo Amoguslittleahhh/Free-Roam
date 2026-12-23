@@ -53,12 +53,19 @@ public class Player : MonoBehaviour
 
     void OnApplicationFocus(bool f) { if (!f && Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
 
+    static string FpModel(string m) => m == "glock17" ? "pistol" : m == "mp5" || m == "p90" ? "smg" : m == "ak47" ? "ak" : m == "r870" ? "sawn" : string.IsNullOrEmpty(m) ? "knife" : "sar21";
     public void SetFirstPerson(bool on)
     {
         FirstPerson = on && car == null;
         var av = cam.GetComponent<ArtistView>();
         fp.enabled = FirstPerson; if (av) av.enabled = FirstPerson;
-        var holder = cam.transform.Find("Weapon"); if (holder) holder.gameObject.SetActive(FirstPerson);
+        // everything of the first-person view hangs on the camera: the gun, our own arms and the chest gear (only the gun was hidden: the gloves stayed on screen)
+        foreach (Transform t in cam.transform)
+        {
+            if (t.name == "Weapon" || t.name == "OwnArms" || t.name == "waist_gear") t.gameObject.SetActive(FirstPerson);
+            else if (!FirstPerson && t.name == "scope_cam" && t.TryGetComponent<Camera>(out var sc)) sc.enabled = false;
+        }
+        if (FirstPerson) fp.Show(System.Array.FindIndex(WeaponData.All, w => w.id == FpModel(arms.Cur.d.model)));   // the gun in hand, or its nearest first-person model
         body.SetVisible(!FirstPerson);
         if (arms.model) arms.model.gameObject.SetActive(!FirstPerson);
         if (!FirstPerson) cam.fieldOfView = 60f;
@@ -162,9 +169,7 @@ public class Player : MonoBehaviour
     public Vector3 Muzzle()
     {
         if (arms.model == null) return body.Center + transform.forward * 0.4f;
-        var spec = arms.Cur.d;
-        float len = spec.handgun ? 0.11f : 0.45f;
-        return arms.model.position + arms.model.forward * len;
+        return arms.MuzzlePoint;
     }
 
     Vector3 AimPoint()
@@ -232,7 +237,7 @@ public class Player : MonoBehaviour
         transform.SetParent(Game.Root, true);
         Vector3 door = v.DoorPoint; door.y = v.transform.position.y + 0.2f;
         transform.position = door; transform.rotation = Quaternion.Euler(0, v.transform.eulerAngles.y, 0);
-        body.Seated = false; body.SteerL = body.SteerR = Vector3.zero;
+        body.Seated = false; body.Wheel = null;
         if (arms.model) arms.model.gameObject.SetActive(true);
         if (speed > 4f)
         {   // bailing out at speed: you leave the car with its velocity and hit the road
@@ -259,7 +264,7 @@ public class Player : MonoBehaviour
         if (DbgThrottle >= 0f) { car.throttle = DbgThrottle; car.steer = DbgSteer; car.brake = DbgBrake; }
         if (kb.hKey.wasPressedThisFrame) Synth.At(Synth.Horn(), car.transform.position, 1f, 1f, 8f, 400f);
         if (car.type == Vehicle.Type.Police && kb.gKey.wasPressedThisFrame) { car.SirenOn = !car.SirenOn; car.Siren = car.SirenOn; }
-        body.SteerL = car.WheelPos(true); body.SteerR = car.WheelPos(false);
+        body.Wheel = car;
         transform.position = car.Seat(); transform.rotation = car.transform.rotation;
         body.Velocity = car.rb.linearVelocity;
     }

@@ -1,13 +1,13 @@
-# Third-person grip fitter (in progress, paused 2026-12-22)
+# Third-person grip fitter
 
-Fits the real Mixamo hand meshes onto the real gun meshes offline (PyTorch, CPU), so the game only has to load finished poses. Nothing here is used by the game yet.
+Fits the real Mixamo hand meshes onto the real gun, magazine and steering-wheel shapes offline (PyTorch, CPU); the game only loads the finished poses
+(`Assets/Resources/GripHolds.json`, read by `Game/GripHolds.cs`, applied in `Human.HoldFitted / Reload / HoldWheel`).
 
 - `dump.cs`, `wheels.cs`: edit-mode evals (`GripShots/fx.sh` `ev`) that export hand meshes and car cockpits to `_work/grip/d/` (git-ignored, regenerate first).
-- `fit.py`: hand skinning, gun distance field, optimiser (no clipping, pads and palm touching, strong index straight). `guns.py`: per-gun hold targets. `t2.py <body> <gun,gun> <iters>`: fit and render a contact sheet.
-- `wheelfit.py` -> `wheels.json`: steering wheel circle and seat surfaces per car. The Porsche and Fortuner entries are bad fits; use the values below (relative to the seat point in `Vehicle.cs`):
-  - Porsche930: centre (0.064, 0.343, 0.86), tilt 27, r 0.175, tube 0.012
-  - Fortuner: centre (-0.026, 0.494, 0.69), tilt 22, r 0.176, tube 0.017
+- `fit.py`: skinning, distance field of the object, optimiser. `guns.py`: where each hold goes (web of the hand, index line, palm under the forend, magazine).
+- `bake.py <body> <iters> <guns|all> [-f redo] [-l left hand only]`, `magbake.py <body>`, `wheelgrip.py <bodies>`, `redo.py` / `swatsar.py` (single refits): write `_work/grip/out/*.pkl` and pictures. Finished fits are kept in `fits/`.
+- `export.py`: packs every fit into `GripHolds.json` and lists the deepest skin-in-metal. Now: 48 holds, worst 2.8 mm (skin pressed flat), most under 2 mm.
+- `wheelfit.py`: steering-wheel circle and seat surfaces per car (values are in `Vehicle.cs` as `wheelC / wheelTilt / wheelR`, `seatZ`, `hipY`).
 
-The scripts expect to live in `_work/grip/` and run from the project root: copy them there.
-
-State: M16 and Glock looked good on the Remy body before the fingertip targets were added; the run with those targets got through the Glock and MP5 (its left hand still 2.2 mm in) and was cut off. Next: all 8 guns on Remy and Swat, steering wheels on all 4 bodies, then load the poses in `Human.HoldGun`.
+The scripts expect to live in `_work/grip/` and run from the project root.
+Rules: no visible clipping, palm and pads on the surface, strong index straight along the receiver, never on the trigger, thumb round the grip, clear of the trigger.

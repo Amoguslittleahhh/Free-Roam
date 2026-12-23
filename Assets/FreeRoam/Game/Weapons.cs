@@ -24,13 +24,10 @@ public static class Guns
     public static readonly GunDef P90 = new GunDef { name = "FN P90", model = "p90", cal = "57", bulletKg = 0.002f, v0 = 715f, bcG7 = 0.08f, spreadRad = 0.0016f, rpm = 900f, auto = true, mag = 50, reload = 2.8f, kickDeg = 0.6f, grip = new Vector3(0, -0.055f, 0.0f), fore = new Vector3(0, -0.05f, 0.12f), price = 3800 };
     public static readonly GunDef[] All = { Fists, Glock, MP5, SAR21, M16, AK, R870, AWM, P90 };
 
-    public static Transform Model(GunDef d, Transform parent)
+    public static Transform Model(GunDef d, Transform parent, out GunKit.Info info)
     {
-        var t = new GameObject(d.name).transform; t.SetParent(parent, false);
-        if (string.IsNullOrEmpty(d.model)) return t;
-        WeaponData.BuildModel(t, new WeaponSpec { id = d.model });
-        foreach (var r in t.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; r.gameObject.layer = Human.LAYER; }
-        return t;
+        info = null; if (string.IsNullOrEmpty(d.model)) { var e = new GameObject(d.name).transform; e.SetParent(parent, false); return e; }
+        var t = GunKit.Spawn(d.model, parent, out info); t.name = d.name; return t;
     }
 }
 
@@ -46,6 +43,7 @@ public class Arsenal
     public bool Reloading => Time.time < reloadEnd;
     public Slot Cur => slots.Count > 0 ? slots[Mathf.Clamp(cur, 0, slots.Count - 1)] : null;
     int shotCount;
+    GunKit.Info info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center;
 
     public Arsenal(Human h) { owner = h; }
     public Slot Give(GunDef d, int rounds)
@@ -57,14 +55,16 @@ public class Arsenal
     public void Select(int i)
     {
         if (slots.Count == 0) return;
-        cur = (i % slots.Count + slots.Count) % slots.Count; reloadEnd = 0f;
+        cur = (i % slots.Count + slots.Count) % slots.Count; reloadEnd = 0f; owner.ReloadT = -1f; owner.GunMag = null;
         if (model) Object.Destroy(model.gameObject);
         owner.Gun = null;
         var d = Cur.d;
         if (!d.melee)
         {
-            model = Guns.Model(d, owner.transform);
-            owner.Gun = model; owner.GunGrip = d.grip; owner.GunFore = d.fore; owner.TwoHanded = !d.handgun;
+            model = Guns.Model(d, owner.transform, out info);
+            owner.Gun = model; owner.GunGrip = d.grip; owner.GunFore = d.fore; owner.TwoHanded = !d.handgun; owner.GunId = d.model;
+            if (info != null) { owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
+            owner.GunMag = model.Find("mag"); if (owner.GunMag) { owner.GunMagRest = owner.GunMag.localPosition; var mf = owner.GunMag.GetComponentInChildren<MeshFilter>(); owner.GunMagMid = owner.GunMagRest + (mf ? mf.sharedMesh.bounds.center : Vector3.zero); }
         }
     }
     public void Reload()
@@ -76,6 +76,7 @@ public class Arsenal
     public void Tick()
     {
         var s = Cur; if (s == null) return;
+        owner.ReloadT = Reloading ? Mathf.Clamp01(1f - (reloadEnd - Time.time) / Mathf.Max(s.d.reload, 0.1f)) : -1f;
         if (reloadEnd > 0f && Time.time >= reloadEnd)
         {
             reloadEnd = 0f;

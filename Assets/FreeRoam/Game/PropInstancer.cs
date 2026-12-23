@@ -26,7 +26,15 @@ public class PropInstancer : MonoBehaviour
         k = new Kind { lods = pl.lods, force = pl.forceLod, lodDist = pl.lodDistance, maxDist = pl.drawDistance, radius = pl.radius };
         // instancing-enabled copies of the materials (the imported ones are read-only sub-assets)
         k.mats = new Material[pl.materials.Length];
-        for (int i = 0; i < k.mats.Length; i++) { k.mats[i] = new Material(pl.materials[i]) { enableInstancing = true }; }
+        for (int i = 0; i < k.mats.Length; i++) {
+            var m = k.mats[i] = new Material(pl.materials[i]) { enableInstancing = true };
+            if (key == "Palm" || key == "RainTree" || key == "Plants")
+            {   // leaves and bark are never metal or glossy (the source files leave both at 1, which turned the trees grey-white under lamps)
+                if (m.HasFloat("metallicFactor")) m.SetFloat("metallicFactor", 0f); if (m.HasFloat("roughnessFactor")) m.SetFloat("roughnessFactor", Mathf.Max(m.GetFloat("roughnessFactor"), 0.8f));
+                if (key == "RainTree") foreach (var cp in new[] { "baseColorFactor", "_BaseColor" }) if (m.HasColor(cp)) m.SetColor(cp, new Color(0.66f, 0.80f, 0.50f));   // its scan is overexposed: chalky leaves
+                if (m.HasFloat("_Metallic")) m.SetFloat("_Metallic", 0f); if (m.HasFloat("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Min(m.GetFloat("_Smoothness"), 0.25f));
+            }
+        }
         k.bucket = new List<Matrix4x4>[k.lods.Length]; for (int i = 0; i < k.lods.Length; i++) k.bucket[i] = new List<Matrix4x4>();
         kinds[key] = k;
         return k;
@@ -44,6 +52,7 @@ public class PropInstancer : MonoBehaviour
     readonly List<Matrix4x4> chunk = new List<Matrix4x4>(1023);
     void LateUpdate()
     {
+        using var span = Hitch.Span("props");
         var cam = Camera.main; if (cam == null) return;
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         Vector3 cp = cam.transform.position;

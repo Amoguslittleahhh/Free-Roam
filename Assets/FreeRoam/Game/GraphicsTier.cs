@@ -4,13 +4,12 @@ using UnityEngine.Rendering.Universal;
 
 // Picks render settings for the machine. Integrated GPUs (Intel Arc/Iris/UHD, AMD Radeon 7xxM/8xxM) share system memory
 // (~120 GB/s against 400+ on a dedicated card), so pixels are the expensive part: render fewer of them and upscale with FSR,
-// keep shadows to two cascades, and show a little less traffic. A real-time reflection probe follows the camera so car paint,
+// keep shadows to two cascades, and show a little less traffic. StreetReflection follows the camera so car paint,
 // glass and wet roads reflect the actual sky and street (refreshed one face at a time, a few times a second).
 public class GraphicsTier : MonoBehaviour
 {
     public static bool Integrated;
     static RenderPipelineAsset prevQuality; static bool changedPipeline;
-    ReflectionProbe probe; float nextProbe;
 
     public static void Apply()
     {
@@ -45,27 +44,9 @@ public class GraphicsTier : MonoBehaviour
             var d = cam.GetUniversalAdditionalCameraData();
             d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; d.antialiasingQuality = Integrated ? AntialiasingQuality.Low : AntialiasingQuality.High;
             cam.farClipPlane = Integrated ? 900f : 1500f;
-            cam.gameObject.AddComponent<GraphicsTier>();
+            cam.gameObject.AddComponent<GraphicsTier>(); StreetReflection.Create(cam.transform);
         }
     }
 
-    void Start()
-    {
-        var go = new GameObject("ReflectionProbe"); go.transform.SetParent(transform, false);
-        probe = go.AddComponent<ReflectionProbe>();
-        probe.mode = ReflectionProbeMode.Realtime; probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
-        probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-        probe.resolution = Integrated ? 128 : 256; probe.size = new Vector3(2000f, 600f, 2000f); probe.boxProjection = false;
-        probe.hdr = true; probe.clearFlags = ReflectionProbeClearFlags.Skybox; probe.farClipPlane = 400f; probe.shadowDistance = 0f;
-        probe.importance = 1; probe.intensity = 1f;
-    }
-
     void OnDestroy() { if (changedPipeline) { QualitySettings.renderPipeline = prevQuality; changedPipeline = false; } }   // back to the project's own asset when play ends
-
-    void LateUpdate()
-    {
-        if (probe == null) return;
-        probe.transform.position = transform.position + Vector3.up * 1.5f;
-        if (Time.unscaledTime > nextProbe) { nextProbe = Time.unscaledTime + (Integrated ? 0.6f : 0.25f); probe.RenderProbe(); }
-    }
 }

@@ -13,6 +13,7 @@ public class Vehicle : MonoBehaviour
         public string name; public float mass, L, W, H, wheelbase, track, r, cogH, freq, Tpeak, rpmPeak, redline, CdA, maxSteerDeg = 35f;
         public float[] gears; public float final; public bool fwd, rwd; public Color[] paints; public float price;
         public string model; public bool ev, noTCS; public float Pmax;          // ev: an electric motor (constant torque, then constant power), Pmax in W
+        public Vector3 wheelC; public float wheelTilt = 25f, wheelR = 0.18f;   // the model's own steering wheel: rim centre (above the road), rake, rim radius
         public float seatX = 0.38f, seatZ = -0.15f, hipY = 0.5f;         // driver's hip point: +x = right-hand drive; hipY above the road
         public Spec Clone() => (Spec)MemberwiseClone();
     }
@@ -20,19 +21,19 @@ public class Vehicle : MonoBehaviour
     public static readonly Dictionary<string, Spec> Models = new Dictionary<string, Spec>
     {
         // Honda e Advance (2020): 113 kW / 315 Nm rear motor, single reduction, 145 km/h limited, 1543 kg, Cd 0.32
-        { "HondaE",     new Spec { model = "HondaE", mass = 1543, W = 1.752f, H = 1.512f, cogH = 0.48f, freq = 1.6f, ev = true, Pmax = 113000, Tpeak = 315, rpmPeak = 3500, redline = 11300, gears = new[] { 1f }, final = 9.5f, rwd = true, CdA = 0.70f, seatX = -0.37f, seatZ = -0.25f, hipY = 0.55f } },
+        { "HondaE",     new Spec { model = "HondaE", mass = 1543, W = 1.752f, H = 1.512f, cogH = 0.48f, freq = 1.6f, ev = true, Pmax = 113000, Tpeak = 315, rpmPeak = 3500, redline = 11300, gears = new[] { 1f }, final = 9.5f, rwd = true, CdA = 0.70f, seatX = -0.37f, seatZ = -0.05f, hipY = 0.57f, wheelC = new Vector3(-0.338f, 0.996f, 0.331f), wheelTilt = 19f, wheelR = 0.158f } },
         // Toyota Camry 2.5 (XV70): A25A-FKS 152 kW @ 6600, 243 Nm @ 4400-5000, 8-speed auto, 1530 kg, Cd 0.28
-        { "Camry",      new Spec { model = "Camry", mass = 1530, W = 1.840f, H = 1.445f, cogH = 0.53f, freq = 1.4f, Tpeak = 243, rpmPeak = 4700, redline = 6600, gears = new[] { 5.519f, 3.184f, 2.050f, 1.492f, 1.235f, 1.000f, 0.801f, 0.673f }, final = 2.796f, fwd = true, CdA = 0.64f, seatX = -0.37f, seatZ = -0.35f, hipY = 0.50f } },
+        { "Camry",      new Spec { model = "Camry", mass = 1530, W = 1.840f, H = 1.445f, cogH = 0.53f, freq = 1.4f, Tpeak = 243, rpmPeak = 4700, redline = 6600, gears = new[] { 5.519f, 3.184f, 2.050f, 1.492f, 1.235f, 1.000f, 0.801f, 0.673f }, final = 2.796f, fwd = true, CdA = 0.64f, seatX = -0.37f, seatZ = -0.05f, hipY = 0.46f, wheelC = new Vector3(-0.376f, 0.878f, 0.464f), wheelTilt = 19f, wheelR = 0.219f } },
         // Hyundai Accent 1.6 (RB): Gamma 91.9 kW @ 6300, 156 Nm @ 4200, 6-speed auto, 1150 kg
-        { "Accent",     new Spec { model = "Accent", mass = 1150, W = 1.700f, H = 1.450f, cogH = 0.52f, freq = 1.5f, Tpeak = 156, rpmPeak = 4200, redline = 6500, gears = new[] { 4.400f, 2.726f, 1.834f, 1.392f, 1.000f, 0.774f }, final = 3.648f, fwd = true, CdA = 0.63f, seatX = -0.36f, seatZ = -0.35f, hipY = 0.52f } },
+        { "Accent",     new Spec { model = "Accent", mass = 1150, W = 1.700f, H = 1.450f, cogH = 0.52f, freq = 1.5f, Tpeak = 156, rpmPeak = 4200, redline = 6500, gears = new[] { 4.400f, 2.726f, 1.834f, 1.392f, 1.000f, 0.774f }, final = 3.648f, fwd = true, CdA = 0.63f, seatX = -0.36f, seatZ = 0.14f, hipY = 0.45f, wheelC = new Vector3(-0.369f, 0.904f, 0.546f), wheelTilt = 17f, wheelR = 0.158f } },
         // Toyota Prius (XW50) hybrid: 90 kW system power; the e-CVT is modelled as one fixed reduction with the power limit; 1380 kg, Cd 0.24
-        { "Prius",      new Spec { model = "Prius", mass = 1380, W = 1.760f, H = 1.470f, cogH = 0.52f, freq = 1.4f, ev = true, Pmax = 90000, Tpeak = 200, rpmPeak = 3000, redline = 11500, gears = new[] { 1f }, final = 8.0f, fwd = true, CdA = 0.53f, seatX = -0.37f, seatZ = -0.40f, hipY = 0.52f } },
+        { "Prius",      new Spec { model = "Prius", mass = 1380, W = 1.760f, H = 1.470f, cogH = 0.52f, freq = 1.4f, ev = true, Pmax = 90000, Tpeak = 200, rpmPeak = 3000, redline = 11500, gears = new[] { 1f }, final = 8.0f, fwd = true, CdA = 0.53f, seatX = -0.37f, seatZ = -0.08f, hipY = 0.53f, wheelC = new Vector3(-0.358f, 0.877f, 0.373f), wheelTilt = 14f, wheelR = 0.176f } },
         // Toyota Fortuner 2.8 GD-6 (AN160): 150 kW @ 3400, 500 Nm @ 1600-2800, 6-speed auto, 4WD, 2135 kg
-        { "Fortuner",   new Spec { model = "Fortuner", mass = 2135, W = 1.855f, H = 1.835f, cogH = 0.74f, freq = 1.3f, Tpeak = 500, rpmPeak = 2200, redline = 4400, gears = new[] { 3.600f, 2.090f, 1.488f, 1.000f, 0.687f, 0.580f }, final = 3.909f, fwd = true, rwd = true, CdA = 1.10f, seatX = 0.40f, seatZ = -0.25f, hipY = 0.72f } },
+        { "Fortuner",   new Spec { model = "Fortuner", mass = 2135, W = 1.855f, H = 1.835f, cogH = 0.74f, freq = 1.3f, Tpeak = 500, rpmPeak = 2200, redline = 4400, gears = new[] { 3.600f, 2.090f, 1.488f, 1.000f, 0.687f, 0.580f }, final = 3.909f, fwd = true, rwd = true, CdA = 1.10f, seatX = 0.40f, seatZ = 0.02f, hipY = 0.79f, wheelC = new Vector3(0.374f, 1.214f, 0.44f), wheelTilt = 22f, wheelR = 0.176f } },
         // Porsche 911 Turbo 3.0 (930, 1975): 191 kW @ 5500, 343 Nm @ 4000, 4-speed, rear-engined, 1140 kg
-        { "Porsche930", new Spec { model = "Porsche930", mass = 1140, W = 1.775f, H = 1.310f, cogH = 0.47f, freq = 1.9f, Tpeak = 343, rpmPeak = 4000, redline = 6950, gears = new[] { 2.250f, 1.304f, 0.893f, 0.656f }, final = 4.222f, rwd = true, noTCS = true, CdA = 0.71f, maxSteerDeg = 33f, seatX = -0.36f, seatZ = -0.55f, hipY = 0.42f } },
+        { "Porsche930", new Spec { model = "Porsche930", mass = 1140, W = 1.775f, H = 1.310f, cogH = 0.47f, freq = 1.9f, Tpeak = 343, rpmPeak = 4000, redline = 6950, gears = new[] { 2.250f, 1.304f, 0.893f, 0.656f }, final = 4.222f, rwd = true, noTCS = true, CdA = 0.71f, maxSteerDeg = 33f, seatX = -0.36f, seatZ = -0.16f, hipY = 0.32f, wheelC = new Vector3(-0.296f, 0.763f, 0.31f), wheelTilt = 27f, wheelR = 0.175f } },
         // Toyota Vellfire 3.5 (AH30): 2GR-FKS 221 kW @ 6600, 361 Nm @ 4600, 8-speed auto, 2140 kg
-        { "Vellfire",   new Spec { model = "Vellfire", mass = 2140, W = 1.850f, H = 1.895f, cogH = 0.78f, freq = 1.4f, Tpeak = 361, rpmPeak = 4600, redline = 6600, gears = new[] { 4.596f, 2.724f, 1.863f, 1.464f, 1.231f, 1.000f, 0.824f, 0.685f }, final = 3.1f, fwd = true, CdA = 0.96f, seatX = 0.42f, seatZ = 0.15f, hipY = 0.75f } },
+        { "Vellfire",   new Spec { model = "Vellfire", mass = 2140, W = 1.850f, H = 1.895f, cogH = 0.78f, freq = 1.4f, Tpeak = 361, rpmPeak = 4600, redline = 6600, gears = new[] { 4.596f, 2.724f, 1.863f, 1.464f, 1.231f, 1.000f, 0.824f, 0.685f }, final = 3.1f, fwd = true, CdA = 0.96f, seatX = 0.42f, seatZ = 0.22f, hipY = 0.81f, wheelC = new Vector3(0.408f, 1.17f, 0.702f), wheelTilt = 30f, wheelR = 0.163f } },
     };
     public static readonly Dictionary<Type, string[]> TypeModels = new Dictionary<Type, string[]>
     {
@@ -152,6 +153,7 @@ public class Vehicle : MonoBehaviour
     static bool Has(string n, string[] keys) { n = n.ToLowerInvariant(); foreach (var k in keys) if (n.Contains(k)) return true; return false; }
     void BuildModel()
     {
+        using var span = Hitch.Span("new car");
         float sag = Sag(), Hh = S.H, Wd = S.W, f = S.L / 2f;
         var inst = Instantiate(model.gameObject, transform, false); inst.name = "body";
         Destroy(inst.GetComponent<CarModel>());
@@ -168,8 +170,9 @@ public class Vehicle : MonoBehaviour
                 if (!isPaint && !isHead && !isTail) continue;
                 if (!copies.TryGetValue(m, out var c))
                 {
-                    c = new Material(m); copies[m] = c;
+                    c = new Material(m); copies[m] = c; owned.Add(c);
                     if (isPaint && c.HasProperty("baseColorFactor")) c.SetColor("baseColorFactor", paint);
+                    if (isPaint && c.HasFloat("roughnessFactor")) { c.SetFloat("roughnessFactor", 0.16f); c.SetFloat("metallicFactor", 0.25f); }   // clear-coated paint
                     if (isHead) headMats.Add(c); else if (isTail) tailMats.Add(c);
                 }
                 ms[i] = c;
@@ -206,6 +209,11 @@ public class Vehicle : MonoBehaviour
             var vis = new GameObject("taxisign").transform; vis.SetParent(transform, false);
             var sign = new GameKit.MB(); sign.Box(new Vector3(-0.3f, roof, z - 0.12f), new Vector3(0.3f, roof + 0.17f, z + 0.12f));
             GameKit.Render(vis, "taxisign", sign.ToMesh("taxisign"), GameKit.Glow(new Color(0.9f, 0.9f, 0.85f), new Color(1f, 0.6f, 0.1f) * 0.6f), false);
+        }
+        foreach (var vn in new[] { "lightbar", "taxisign" })
+        {
+            var vt = transform.Find(vn); if (vt == null) continue;
+            foreach (var mf in vt.GetComponentsInChildren<MeshFilter>()) { owned.Add(mf.sharedMesh); var mm = mf.GetComponent<MeshRenderer>().sharedMaterial; if (mf.name != "barBase") owned.Add(mm); }
         }
         headL = MakeHeadlight(-Wd / 2 + 0.3f, sag + 0.68f, f); headR = MakeHeadlight(Wd / 2 - 0.3f, sag + 0.68f, f);
     }
@@ -327,7 +335,7 @@ public class Vehicle : MonoBehaviour
     {
         var l = new GameObject("headlight").AddComponent<Light>(); l.transform.SetParent(transform, false);
         l.transform.localPosition = new Vector3(x, y, z + 0.1f); l.transform.localRotation = Quaternion.Euler(4f, 0, 0);
-        l.type = LightType.Spot; l.spotAngle = 60f; l.innerSpotAngle = 25f; l.range = 45f; l.intensity = 0f; l.color = Mathf.CorrelatedColorTemperatureToRGB(5500f); l.shadows = LightShadows.None;
+        l.type = LightType.Spot; l.spotAngle = 60f; l.innerSpotAngle = 25f; l.range = 45f; l.intensity = 0f; l.color = Mathf.CorrelatedColorTemperatureToRGB(5500f).gamma; l.shadows = LightShadows.None;
         l.enabled = false;
         return l;
     }
@@ -639,9 +647,17 @@ public class Vehicle : MonoBehaviour
     public Vector3 DoorPoint => model != null
         ? transform.TransformPoint(new Vector3(Mathf.Sign(S.seatX) * (S.W * 0.5f + 0.6f), Sag(), S.seatZ + 0.25f))
         : transform.TransformPoint(new Vector3((City.LeftHandTraffic ? 1f : -1f) * (S.W * 0.5f + 0.6f), 0f, type == Type.Van ? S.L * 0.3f : 0f));
-    public Vector3 WheelPos(bool left) => model != null
-        ? transform.TransformPoint(new Vector3(S.seatX + (left ? -0.18f : 0.18f), Sag() + S.hipY + 0.4f, S.seatZ + 0.48f))
-        : transform.TransformPoint(new Vector3(left ? -0.18f : 0.18f, S.r * 0.95f + 0.62f, (type == Type.Van ? S.L * 0.3f : -0.15f) + 0.48f)) + transform.right * (City.LeftHandTraffic ? 0.38f : -0.38f);
+    // where a hand holds the steering wheel: a little above 9 and 3 o'clock (10 and 2 on the 930, whose model has only the upper half of the rim).
+    // The frame's origin lies on the rim's centre line, x across the wheel, y up in its plane, z away from the driver.
+    public void WheelHand(bool left, out Vector3 p, out Quaternion q)
+    {
+        Vector3 c = model != null ? S.wheelC + Vector3.up * Sag() : new Vector3(City.LeftHandTraffic ? 0.38f : -0.38f, S.r * 0.95f + 0.62f, (type == Type.Van ? S.L * 0.3f : -0.15f) + 0.48f);
+        float t = S.wheelTilt * Mathf.Deg2Rad; Quaternion w = Quaternion.LookRotation(new Vector3(0f, -Mathf.Sin(t), Mathf.Cos(t)), new Vector3(0f, Mathf.Cos(t), Mathf.Sin(t)));
+        q = w * Quaternion.AngleAxis((S.model == "Porsche930" ? 32f : 14f) * (left ? -1f : 1f), Vector3.forward);
+        p = transform.TransformPoint(c + q * new Vector3(left ? -S.wheelR : S.wheelR, 0f, 0f)); q = transform.rotation * q;
+    }
 
-    void OnDestroy() { All.Remove(this); }
+    // each car owns its paint, lamp and sign materials and the small meshes made for it: Unity does not free those with the object
+    readonly List<Object> owned = new List<Object>();
+    void OnDestroy() { All.Remove(this); foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 }

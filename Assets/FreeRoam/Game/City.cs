@@ -19,7 +19,7 @@ public static class City
     public static Material LampMat, SignalRedA, SignalAmberA, SignalGreenA, SignalRedB, SignalAmberB, SignalGreenB, WalkA, WalkB;
     public static Vector3 HospitalDoor, PoliceDoor, GunShopDoor, PlayerStart;
     static Transform root;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); LampMat = SignalRedA = SignalAmberA = SignalGreenA = SignalRedB = SignalAmberB = SignalGreenB = WalkA = WalkB = null; root = null; asphaltM = walkM = kerbM = grassM = roofM = paintW = paintY = poleM = darkM = trunkM = leafM = leafM2 = dirtM = benchM = glassM = signM = redCrossM = policeBlueM = metalM = concreteM = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); LampMat = SignalRedA = SignalAmberA = SignalGreenA = SignalRedB = SignalAmberB = SignalGreenB = WalkA = WalkB = null; root = null; asphaltM = walkM = kerbM = grassM = roofM = paintW = paintY = poleM = darkM = trunkM = leafM = leafM2 = dirtM = benchM = glassM = signM = redCrossM = policeBlueM = metalM = concreteM = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static float Road(int k) => -HALF + k * P;                         // centre line of road k (k = 0..N)
     public static float BlockMin(int i) => Road(i) + ROAD * 0.5f;
@@ -76,7 +76,7 @@ public static class City
         dirtM = GameKit.Mat(Color.white, 0.05f, 0f, GameKit.Dirt, key: "dirt");
         paintW = GameKit.Mat(new Color(0.92f, 0.92f, 0.88f), 0.35f, key: "paintW");
         paintY = GameKit.Mat(new Color(0.95f, 0.75f, 0.1f), 0.35f, key: "paintY");
-        poleM = GameKit.Mat(new Color(0.32f, 0.35f, 0.36f), 0.45f, 0.7f, key: "pole");
+        poleM = GameKit.Mat(new Color(0.27f, 0.285f, 0.29f), 0.36f, 0.55f, key: "pole");
         darkM = GameKit.Mat(new Color(0.06f, 0.06f, 0.07f), 0.4f, key: "dark");
         trunkM = GameKit.Mat(new Color(0.30f, 0.23f, 0.17f), 0.1f, key: "trunk");
         leafM = GameKit.Mat(new Color(0.17f, 0.33f, 0.12f), 0.15f, key: "leaf");
@@ -89,7 +89,14 @@ public static class City
         metalM = GameKit.Mat(new Color(0.6f, 0.62f, 0.64f), 0.6f, 0.8f, key: "metal");
         concreteM = GameKit.Mat(new Color(0.62f, 0.61f, 0.58f), 0.15f, key: "concrete");
         // photographed ground materials where available (tile sizes: road sheet 4 m, pavement 2.4 m, grass 3 m, concrete 3 m)
-        asphaltM = Pbr("Road", 4f, 4f, asphaltM); walkM = Pbr("Paving", 2.4f, 2.4f, walkM); grassM = Pbr("Grass", 3f, 3f, grassM); concreteM = Pbr("Concrete", 3f, 3f, concreteM);
+        // (the Road photograph has its own yellow lines, which ran across every junction: the plain asphalt sheet is used instead)
+        asphaltM = CityArt.Ground("Asphalt", 0, new Color(0.62f, 0.62f, 0.63f), 3f, Pbr("Asphalt", 4f, 4f, asphaltM));
+        walkM = CityArt.Ground("Paving", 1, new Color(0.80f, 0.84f, 1.02f), 2.4f, Pbr("Paving", 2.4f, 2.4f, walkM));
+        grassM = CityArt.Ground("Grass", 2, Color.white, 1.4f, Pbr("Grass", 3f, 3f, grassM));
+        var con = Pbr("Concrete", 3f, 3f, concreteM);
+        concreteM = CityArt.Ground("Concrete", 3, new Color(0.80f, 0.79f, 0.76f), 1.6f, con); kerbM = CityArt.Ground("Concrete", 3, new Color(0.66f, 0.65f, 0.62f), 1.1f, kerbM);
+        roofM = CityArt.Ground("Concrete", 3, new Color(0.46f, 0.455f, 0.44f), 2.2f, roofM); dirtM = CityArt.Ground("Concrete", 3, new Color(0.52f, 0.385f, 0.265f), 1.3f, dirtM);
+        paintW = CityArt.Ground("Asphalt", 4, new Color(0.74f, 0.74f, 0.71f), 3f, paintW); paintY = CityArt.Ground("Asphalt", 4, new Color(0.78f, 0.50f, 0.055f), 3f, paintY);
         LampMat = GameKit.Glow(new Color(0.95f, 0.92f, 0.85f), Color.black);
         Color off = Color.black;
         SignalRedA = GameKit.Glow(new Color(0.3f, 0.02f, 0.02f), off); SignalAmberA = GameKit.Glow(new Color(0.3f, 0.18f, 0.02f), off); SignalGreenA = GameKit.Glow(new Color(0.02f, 0.25f, 0.1f), off);
@@ -181,6 +188,7 @@ public static class City
             { var p = Edge(b, side, 12.5f, 0.75f); if (Place(t, "Bin", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) { var bc = GameKit.Solid(t, p + new Vector3(-0.3f, 0f, -0.3f), p + new Vector3(0.3f, 1f, 0.3f), "bin"); } }
             if (side % 2 == 0) { var p = Edge(b, side, 26f, 0.6f); if (Place(t, "Hydrant", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) { var hc = GameKit.Solid(t, p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), "hydrant"); } }
         }
+        if (b.kind != Kind.Parking && (b.i * 7 + b.j * 3) % 5 < 2) Shelter(c, t, b, (b.i + b.j) % 4);
         // traffic signal poles on the four corners
         Signals(c, t, b);
 
@@ -367,7 +375,7 @@ public static class City
         float mx = (x0 + x1) * 0.5f, mz = (z0 + z1) * 0.5f;
         // a fountain basin with a low wall and water
         c[concreteM].Cylinder(new Vector3(mx, KERB, mz), new Vector3(mx, KERB + 0.5f, mz), 4f, 4f, 24);
-        var water = GameKit.Mat(new Color(0.1f, 0.25f, 0.3f), 0.97f, 0f, key: "water");
+        var water = GameKit.Mat(new Color(0.022f, 0.050f, 0.050f), 0.965f, 0f, key: "water");
         c[water].Cylinder(new Vector3(mx, KERB + 0.5f, mz), new Vector3(mx, KERB + 0.52f, mz), 3.7f, 3.7f, 24);
         c[concreteM].Cylinder(new Vector3(mx, KERB, mz), new Vector3(mx, KERB + 2.2f, mz), 0.4f, 0.25f, 12);
         var col = new GameObject("fountain").AddComponent<CapsuleCollider>(); col.transform.SetParent(t, false);
@@ -489,9 +497,9 @@ public static class City
 
     static Material FacadeMat(GameKit.Facade f, int variant)
     {
-        if (f != GameKit.Facade.Shop)
         {   // real photographed facades: red brick, grey brick, tan brick walk-ups and slabs, glass and office curtain walls
-            string n = f == GameKit.Facade.Glass ? (variant % 3 == 0 ? "FacadeOffice" : "FacadeGlass") : f == GameKit.Facade.Brick ? "FacadeBrickRed" : f == GameKit.Facade.Housing ? "FacadeBrickTan" : (variant % 2 == 0 ? "FacadeBrickGrey" : "FacadeBrickTan");
+            string n = f == GameKit.Facade.Glass ? (variant % 3 == 0 ? "FacadeOffice" : "FacadeGlass") : f == GameKit.Facade.Brick ? "FacadeBrickRed" : f == GameKit.Facade.Shop ? (variant % 2 == 0 ? "FacadeBrickTan" : "FacadeBrickRed") : f == GameKit.Facade.Housing ? "FacadeBrickTan" : (variant % 2 == 0 ? "FacadeBrickGrey" : "FacadeBrickTan");
+            var fm = CityArt.Facade(n, new Vector2(GameKit.BAY * 8f / pbrMetres[n], GameKit.FLOOR * 8f / pbrMetres[n])); if (fm != null) return fm;
             var pm = Pbr(n, GameKit.BAY * 8f, GameKit.FLOOR * 8f, null);
             if (pm != null) { if (pm.HasTexture("_EmissionMap") && pm.GetTexture("_EmissionMap") != null && !WindowMats.Contains(pm)) WindowMats.Add(pm); return pm; }
         }
@@ -502,6 +510,33 @@ public static class City
         return m;
     }
 
+    // ground-floor walls as whole shop units about 4 m wide; uv.x counts 4 per unit to the viewer's right, uv.y is metres above the pavement (see Shop.shader)
+    static int shopLot;
+    static void ShopWalls(GameKit.MB mb, Vector3 a, Vector3 b)
+    {
+        int lot = shopLot++ % 40;
+        void Wall(int side, Vector3 l, Vector3 r, Vector3 n)
+        {
+            float w = Vector3.Distance(l, r), u0 = (lot * 40 + side * 10) * 4f, u1 = u0 + Mathf.Clamp(Mathf.RoundToInt(w / 4f), 1, 10) * 4f; float h = b.y - a.y; Vector3 up = Vector3.up * h;
+            mb.Quad(l, l + up, r + up, r, n, new Vector2(u0, 0f), new Vector2(u0, h), new Vector2(u1, h), new Vector2(u1, 0f));   // seen from outside: l on the left, r on the right
+        }
+        Wall(0, new Vector3(b.x, a.y, b.z), new Vector3(a.x, a.y, b.z), Vector3.forward); Wall(1, new Vector3(a.x, a.y, a.z), new Vector3(b.x, a.y, a.z), Vector3.back);
+        Wall(2, new Vector3(b.x, a.y, a.z), new Vector3(b.x, a.y, b.z), Vector3.right); Wall(3, new Vector3(a.x, a.y, b.z), new Vector3(a.x, a.y, a.z), Vector3.left);
+    }
+
+    // a bus shelter at the kerb: steel frame, glass back, flat roof, bench
+    static void Shelter(Chunk c, Transform t, Block b, int side)
+    {
+        Vector3 p = Edge(b, side, 22.6f, 0.95f), inw = Inward(side); var m = Matrix4x4.TRS(p, Quaternion.LookRotation(inw), Vector3.one);   // local z points away from the road
+        c[darkM].Box(new Vector3(-1.7f, 2.45f, -0.75f), new Vector3(1.7f, 2.56f, 0.62f), 1, 1, true, true, 0f, m);
+        foreach (float x in new[] { -1.62f, 0f, 1.62f }) c[poleM].Box(new Vector3(x - 0.035f, 0f, 0.48f), new Vector3(x + 0.035f, 2.45f, 0.55f), 1, 1, false, false, 0f, m);
+        if (shelterGlass == null) shelterGlass = GameKit.Transparent(new Color(0.55f, 0.65f, 0.66f, 0.16f), 0.96f);
+        c[shelterGlass].Box(new Vector3(-1.58f, 0.25f, 0.505f), new Vector3(1.58f, 2.3f, 0.52f), 1, 1, false, false, 0f, m);
+        c[metalM].Box(new Vector3(-1.2f, 0.42f, 0.12f), new Vector3(1.2f, 0.47f, 0.44f), 1, 1, true, true, 0f, m); foreach (float x in new[] { -1.0f, 1.0f }) c[poleM].Box(new Vector3(x - 0.025f, 0f, 0.24f), new Vector3(x + 0.025f, 0.42f, 0.32f), 1, 1, false, false, 0f, m);
+        var col = GameKit.Solid(t, Vector3.zero, Vector3.one, "shelter"); col.transform.position = p; col.transform.rotation = Quaternion.LookRotation(inw); col.center = new Vector3(0f, 1.2f, 0.34f); col.size = new Vector3(3.3f, 2.4f, 0.46f);
+    }
+    static Material shelterGlass;
+
     static void Building(Chunk c, Transform t, Block b, Rect r, int floors, GameKit.Facade f, int variant)
     {
         float h = floors * GameKit.FLOOR, y0 = KERB;
@@ -510,8 +545,9 @@ public static class City
         // ground floor: shop fronts (4.2 m tall) under the upper floors on commercial buildings
         if (f != GameKit.Facade.Housing && floors > 2)
         {
-            var shop = FacadeMat(GameKit.Facade.Shop, variant % 3);
-            c[shop].Box(mn, new Vector3(mx.x, y0 + 4.2f, mx.z), GameKit.BAY * 8f, GameKit.FLOOR * 8f, false, false, GameKit.Rf(0, 1));
+            var shop = CityArt.Shop();
+            if (shop != null) ShopWalls(c[shop], mn, new Vector3(mx.x, y0 + 4.2f, mx.z)); else c[FacadeMat(GameKit.Facade.Shop, variant % 3)].Box(mn, new Vector3(mx.x, y0 + 4.2f, mx.z), GameKit.BAY * 8f, GameKit.FLOOR * 8f, false, false);
+            GameKit.Rf(0, 1);   // keeps the city's random sequence as it was
             mn.y = y0 + 4.2f;
             // a canopy over the pavement (shelter from tropical rain)
             c[concreteM].Box(new Vector3(r.xMin - 1.5f, y0 + 3.9f, r.yMin - 1.5f), new Vector3(r.xMax + 1.5f, y0 + 4.2f, r.yMax + 1.5f), 4, 4, true, true);
@@ -559,7 +595,7 @@ public static class City
     {
         var r = Rect.MinMaxRect(x0 + 2f, z0 + 8f, x1 - 2f, z1 - 2f);
         float h = floors * GameKit.FLOOR;
-        var wm = GameKit.Mat(wall, 0.25f, key: "special" + wall);
+        var wm = CityArt.Ground("Concrete", 3, wall * 1.15f, 2.4f, GameKit.Mat(wall, 0.25f, key: "special" + wall));
         var fm = FacadeMat(GameKit.Facade.Glass, 7);
         c[wm].Box(new Vector3(r.xMin, KERB, r.yMin), new Vector3(r.xMax, KERB + h, r.yMax), 4, 4, true);
         c[fm].Box(new Vector3(r.xMin + 3f, KERB + 3.2f, r.yMin - 0.05f), new Vector3(r.xMax - 3f, KERB + h - 1f, r.yMin + 0.01f), GameKit.BAY * 8f, GameKit.FLOOR * 8f, false);

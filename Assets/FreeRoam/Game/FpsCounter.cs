@@ -31,14 +31,14 @@ public class FpsCounter : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null && kb.f3Key.wasPressedThisFrame) { if (kb.shiftKey.isPressed) ResetStats(); else Show = !Show; }
 
-        float dt = Time.unscaledDeltaTime;
+        float dt = Time.unscaledDeltaTime; string why = Hitch.Frame(dt > 0.05f);
         if (dt <= 0f || Time.unscaledTime - startT < 1f) return;
         if (dt > 0.5f) { stalls++; return; }   // editor stalls, breakpoints, alt-tab freezes: counted, kept out of the FPS stats
         frames++; total += dt; if (dt > worst) worst = dt;
         hist[Mathf.Min((int)(dt / BIN), BINS - 1)]++;
         ring[head] = dt; head = (head + 1) % RING; if (count < RING) count++;
 
-        if (dt > 0.05f && benchEnd > 0f && hitches.Count < 200) hitches.Add((Time.unscaledTime - benchStart).ToString("0.0") + "s " + (dt * 1000f).ToString("0") + "ms");
+        if (dt > 0.05f && benchEnd > 0f && hitches.Count < 200) hitches.Add((Time.unscaledTime - benchStart).ToString("0.0") + "s " + (dt * 1000f).ToString("0") + "ms" + why);
         if (Time.unscaledTime >= refreshT) { refreshT = Time.unscaledTime + 0.25f; Refresh(); }
     }
 

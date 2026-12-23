@@ -23,7 +23,7 @@ public class FootSlipProbe : MonoBehaviour
             System.Func<Vector3, string> V = q => q.x.ToString("F4") + " " + q.y.ToString("F4") + " " + q.z.ToString("F4");
             trace.AppendLine(Time.time.ToString("F4") + " " + h.transform.position.x.ToString("F4") + " " + h.transform.position.z.ToString("F4") + " " + h.Velocity.x.ToString("F3") + " " + h.Velocity.z.ToString("F3") + " " + h.anim.speed.ToString("F3") + " " + h.anim.GetFloat("VelZ").ToString("F3") + " " + V(h.ftL.position) + " " + V(h.ftR.position) + " " + V(tl.position) + " " + V(tr.position) + " " + StateName(h.anim));
         }
-        foreach (var h in FindObjectsByType<Human>(FindObjectsSortMode.None))
+        foreach (var h in FindObjectsByType<Human>())
         {
             if (h.anim == null || h.Dead || h.Ragdolled || h.Seated || !h.anim.isActiveAndEnabled) continue;
             var r = h.GetComponentInChildren<SkinnedMeshRenderer>(); if (r == null || !r.isVisible) continue;

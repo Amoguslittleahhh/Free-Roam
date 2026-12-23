@@ -59,6 +59,7 @@ public class WeaponAim : MonoBehaviour
         Select(keep); sweeping = false; Debug.Log("GripShots saved: " + dir);
     }
 
+    public void Show(int i) { if (i >= 0 && i < WeaponData.All.Length && i != current) Select(i); }
     void Select(int i)
     {
         current = i;
