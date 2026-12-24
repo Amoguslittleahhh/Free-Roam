@@ -91,3 +91,7 @@ ALL EIGHT player holds APPROVED (R870, AWM, AK in this round). Reloads APPROVED:
 - G1 M16 empty: fingers through the handguard on the return, 0R 071-072 (12R clean). G2 SAR-21: index through the scope mount's front leg, 066-067. G3 M16 with rounds left: hand through the spare magazine after the stow, 12R 032-036 (same path on SAR-21, UMP: film them).
 - G4 AWM: handle stays behind, only a rod moves; hand holds the rod; wrist 70-80. G5 R870: ring and little fingertips through the shells. G6 P90: spare magazine through the left forearm while carried.
 Officer: Glock hold and reload APPROVED. SAR-21 and UMP FAILED: H1 left fingers through receiver / magazine well on the return; H2 firing thumb not round the grip; H3 trigger finger straight beside the blade; H4 SAR-21 fingers sunk in the grip; H6 UMP stock in the vest while carried; H7 wrist folded to the belt.
+
+### After round 5 (2026-12-24, evening)
+The old check (`pen`) missed real clipping; `_work/grip/true6.py` (the grip page's own measure) is the judge now. All player holds at most 0.7 mm in metal, officer hands rebuilt (thumb round the grip, trigger finger on the blade). G1-G6, H1, H6, H7 worked on: reach in the reload stance (`LeftK`, `Nearer`, `reachYaw`), palm first then fingers, AWM bolt with a real handle, belt moves outward. EXCEPTION: `Remy/sar21/L`, `/R`, `.trg/R` are the USER'S OWN and override all rules: not to be refitted, not to be failed for clipping.
+Round 6 pending.
