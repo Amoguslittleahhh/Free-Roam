@@ -101,3 +101,6 @@ Holds APPROVED: M16, Glock, P90, AK (R870, AWM from round 5). Reloads APPROVED: 
 - J1/F1 SAR-21 lever, AWM bolt (P90, AK too) do not move the SECOND time the same kind of gun is taken up: `Drills()` kept the destroyed object. J2 spare magazine pops onto the belt during a reload (`refillAt`).
 - J3 M16, J4 UMP with rounds left: hand through the spare after the stow (`KeptAt` further back). J5 UMP trigger finger beside the blade (player); H3 same on the officer's UMP and SAR-21.
 - H6 officer's stock and SAR-21 magazine in the vest while carried (`CopOut`); long guns pass through the body when drawn (`Round`, `DrawOut`).
+
+## Round 7, 2026-12-24
+APPROVED now: UMP hold (player), officer SAR-21 and UMP hold and reload, reloads SAR-21, M16, UMP, AWM, AK, R870. FAILED: K1 Glock with rounds left, support thumb through the guard (8R 082-083); K2 P90, fingertip through the receiver at the knob (0R 088); B1 officer's butt 4-6 cm in the vest at the low ready; B2 stock through the right upper arm in the draw. Untested fixes for all four are on branch `wip-2026-12-24`. Halted here; round 8 is only these four.
