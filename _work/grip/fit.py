@@ -96,7 +96,9 @@ def gun_tris(n):
     g=json.load(open(f'Assets/Resources/Guns/{n}.json')); T=[]
     for p in g['parts']: T.append(np.array(p['v'],float).reshape(-1,3,3)+np.array(p.get('pv') or [0,0,0]))
     T=np.concatenate(T)
-    if n=='awm': T=(T*np.array([-1.,1,1]))[:,::-1].copy()   # the model came in mirrored (bolt on the left): the game flips it too
+    if n in('awm','r870'): T=(T*np.array([-1.,1,1]))[:,::-1].copy()   # these models came in mirrored (bolt, port on the left): the game flips them too
+    if n=='awm':   # the grip two centimetres longer, as in GunKit.AwmGrip
+        ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); z=T[:,:,2]; T[:,:,1]-=np.where((z>-.264)|(z<-.40),0,.022*ss(-.055,-.095,T[:,:,1])*ss(-.385,-.310,z))
     return T
 def samples(T,h):
     out=[]

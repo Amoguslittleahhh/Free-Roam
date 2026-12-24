@@ -42,3 +42,33 @@ Extra pictures wanted: SAR-21 trigger and Glock guard close up, AK rack and AWM 
 All of B1-B15 worked on: trigger-guard rule and face contact in `fit6.py`, new holds, open hands before and after every hold (`Off`), belt with real spare magazines and shells, UMP and P90 parts sorted, eyes above the comb, Glock slide locked open, longer AWM magazine.
 Pictures for round 3 are in `_work/film/` (grip_*.jpg, re_*.jpg, police re_*_cop*.jpg). Round 3 has not been run: the user halted the work.
 Seen but not fixed: the shotgun's spare shells reappear 4 s after loading; the later films were taken in rain and dusk, so they are darker.
+
+## Round 3, 2026-12-24 (player only): FAILED
+Passed: AK hold, R870 firing hand, SAR-21 fore-end palm, SAR-21/M16/UMP magazine grips, bolt-catch thumbs, M16 kept magazine, Glock magazine change and rack. Finger thickness normal everywhere. Blocking, worst first:
+- C1 R870 reload: left arm through the chest (3L 014-016, 038-039), elbow pinched, wrist 70-90 at the belt. Elbow 15 cm out, 10-15 down, palm to the body.
+- C2 Glock: support index passes through the guard's bottom bar; fingers down 1.5 cm.
+- C3 SAR-21: fingers through the right side of the handguard on the return (0R 075-077); route 6 cm left, 5 below.
+- C4 M16, UMP empty reload: left hand sweeps through the magazine (0R 011-013); 8 cm left first.
+- C5 M16: right wall of the magazine well leaves with the magazine, spike in front, ledge on the magazine.
+- C6 P90 reload: a) firing little finger through the grip bar (0L 014-024); b) old magazine through the sight bridge post; c) support index jumps through the hand stop (0R 081-086).
+- C7 SAR-21 trigger finger 2.5 cm above and 2 cm in front of the blade. C12 the same for P90 and UMP (2 cm back, 1-1.5 in).
+- C8 M16: nose in the stock.
+- C9 AWM: open bolt knob floats without a bolt body; the hand closes 3-4 cm off the knob.
+- C10 R870 fore-end: hand 3 cm forward, tips 1.5 cm down, off the barrel.
+- C11 M16, UMP firing hand: three fingers 2-2.5 cm further round.
+- C13 AK magazine hand: wrist 65-80 degrees. C14 AWM magazine drops through the fingers (0R 043-045).
+- C15 AWM: little finger in the air (hand up 1.5-2 cm); left wrist 40-45, elbow in under the rifle.
+- C16 M16 and R870 support thumbs 1.5-2 cm off. C17 P90 skin slivers beside the trigger (crack in the model).
+Minor: M16 right index should press the magazine release; index across the guard during M16/UMP reloads; AK racking thumb and small fingers hang; R870 case leaves the solid right side (port is on the left of the model); shell vanishes early.
+Own finds: every face was turned about 45 degrees to the right of the target while aiming (clips), officers' stocks sank 7-12 cm into the vest.
+
+### After round 3 (halted by the user on 2026-12-24; fixes made, NOT filmed and NOT reviewed)
+In the code and data, compiled, only checked in the fitter's own pictures:
+- Faces look down the barrel (`Twist`, `toward` in HumanGuns, `clipYaw` in HumanMove): seen in the game, good. C8 probably solved by this.
+- Officers' pocket lies over the vest (`IsCop` in AimPose) and the loop no longer turns the chest after placing the gun: depth not measured again.
+- Refitted, player: UMP, M16, AWM, P90 firing hands and trigger fingers; resting index above the guard (`rest.py`); fore-ends M16, AWM, R870; Glock and P90 support hands. Swat: the same guns.
+- P90: the middle finger went through the trigger (the cause of C17); the hand is now below the guard. C6a was no fault: the bottom between the two grips is open. C7 is disputed: the SAR-21's trigger is the wide block with the hollow front, and the pad lies on it (`cut.py`, `slice.py` show it).
+- Models (GunKit): M16 well and rim stay on the gun, magazine has a top; AWM bolt body and a grip 2 cm longer; crack behind the P90's trigger closed; R870 mirrored (port on the right).
+- Reload paths: hands pass waypoints without stopping (`Via`, `Speed`); C3, C4 go out to the left first; P90 magazine is drawn out backwards; AWM and P90 magazines go back on the belt (C14).
+Still to do: C1 (R870 arm at the belt; try other `ShellGrab` angles), C13 (AK magazine wrist), check C9's hand on the knob; Swat Glock support hand (2.7 mm deep), Swat resting index on UMP and AWM (16-27 mm off).
+Next: `grips` for every gun, look, `refilm`, `cop`/`copre` (weather is now cleared by `stagef`), then round 4. Not started: first person, police in play, frame rate.

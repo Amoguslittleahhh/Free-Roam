@@ -44,9 +44,15 @@ public partial class Human
     }
 
     // ---------- the head ----------
-    [System.NonSerialized] public Vector3? LookAt; float lookY, lookP;
+    [System.NonSerialized] public Vector3? LookAt; float lookY, lookP, clipYaw;
     void TurnHead(float dt)
     {
+        if (trunk != null && Gun)
+        {   // the rifle and pistol clips stand with the face turned well to the side: take that out, keep the small movements
+            Vector3 f = Quaternion.Inverse(transform.rotation) * head.rotation * Quaternion.Inverse(trunk.headRest) * Vector3.forward; float a = Mathf.Abs(f.y) < 0.95f && !Busy ? Mathf.Clamp(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, -75f, 75f) : 0f;
+            clipYaw = Mathf.Lerp(clipYaw, a, 1f - Mathf.Exp(-6f * dt)); neck.rotation = Quaternion.AngleAxis(-clipYaw * 0.45f, Vector3.up) * neck.rotation; head.rotation = Quaternion.AngleAxis(-clipYaw * 0.55f, Vector3.up) * head.rotation;
+        }
+        else clipYaw = 0f;
         Vector3? to = LookAt; Vector3 fw = transform.forward; float wy = 0f, wp = 0f;
         if (ReloadT >= 0f && Gun && ReloadT < 0.72f) to = Gun.TransformPoint(GunMag ? GunMagMid : Vector3.zero);   // the eyes go to the magazine well
         if (to.HasValue && (!Aiming || ReloadT >= 0f) && !Busy)

@@ -17,7 +17,7 @@ public static class GunKit
         using var span = Hitch.Span("new gun");
         var ta = Resources.Load<TextAsset>("Guns/" + id); if (ta == null) { Debug.LogError("Missing gun mesh Guns/" + id); return null; }
         var g = JsonUtility.FromJson<GunFile>(ta.text);
-        bool mirror = id == "awm";   // this model came in mirrored: the real rifle's bolt is on the right
+        bool mirror = id == "awm" || id == "r870";   // these models came in mirrored: the real rifle's bolt and the shotgun's port are on the right
         info = new Info { sightY = g.sightY, buttZ = g.bmin[2] };
         var root = new GameObject("proto_" + id); root.SetActive(false); if (Game.Root) root.transform.SetParent(Game.Root, false); info.proto = root;
         var groups = new Dictionary<(string, Material), List<Vector3>>(); var pivots = new Dictionary<string, Vector3>();
@@ -39,6 +39,7 @@ public static class GunKit
                 }
                 Vector3 cen = new Vector3((p.v[i] + p.v[i + 3] + p.v[i + 6]) / 3f * (mirror ? -1f : 1f), (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f, (p.v[i + 2] + p.v[i + 5] + p.v[i + 8]) / 3f) + (n == "" ? off : Vector3.one * 99f);
                 bool knob = id == "awm" && cen.x > 0.006f && cen.y < 0.075f && cen.z > -0.262f && cen.z < -0.205f && p.c[1] < 0.06f && cen.x + cen.y > 0.030f, lever = id == "sar21" && Mathf.Abs(cen.x) < 0.02f && cen.y > 0.0885f && cen.y < 0.112f && cen.z > -0.005f && cen.z < 0.062f;
+                knob |= id == "awm" && cen.z < -0.2580f && cen.z > -0.2640f && Mathf.Abs(cen.x + 0.013f) < 0.0125f && cen.y > 0.018f && cen.y < 0.044f && p.c[1] < 0.06f;   // the end of the bolt behind the receiver
                 if (knob || lever) { pivots["bolt"] = Vector3.zero; var bk = ("bolt", key.Item2); if (!groups.TryGetValue(bk, out tri)) groups[bk] = tri = new List<Vector3>(); }   // the bolt handle, the cocking lever: parts that move
                 if (id == "ak47" && n != "mag" && p.c[0] < 0.03f)
                 {   // only the lower half of this model's magazine was marked as one
@@ -52,19 +53,20 @@ public static class GunKit
                 if (id == "m16a4" && n == "mag")
                 {   // the model's magazine part came with the trigger guard and the inside of the well: only what is below the well is the magazine
                     float cy = (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f + off.y + pivots[n].y, cz = (p.v[i + 2] + p.v[i + 5] + p.v[i + 8]) / 3f + off.z + pivots[n].z;
-                    if (cy > -0.004f || cz < -0.095f) { stay = true; var gk = ("", key.Item2); if (!groups.TryGetValue(gk, out tri)) groups[gk] = tri = new List<Vector3>(); }
+                    if (cz < -0.095f || Rim(p, i, off + pivots[n])) { stay = true; var gk = ("", key.Item2); if (!groups.TryGetValue(gk, out tri)) groups[gk] = tri = new List<Vector3>(); }
                 }
                 for (int k = 0; k < 3; k++)
                 {
                     int j = i + 3 * (mirror ? 2 - k : k);
                     var v = new Vector3((p.v[j] + off.x) * (mirror ? -1f : 1f), p.v[j + 1] + off.y, p.v[j + 2] + off.z); if (stay) v += pivots[n]; else if (join) v += (n == "" ? Vector3.zero : pivots[n]) - pivots["mag"];
+                    if (id == "awm") v.y -= AwmGrip(v);
                     (tri ?? l).Add(v);
                     if (n != "mag" && v.z + (n == "" ? 0f : pivots[n].z) > g.bmax[2] - 0.004f) { my += v.y + (n == "" ? 0f : pivots[n].y); mn++; }
                 }
             }
         }
         info.muzzle = new Vector3(0f, mn > 0 ? my / mn : 0f, g.bmax[2]);
-        if (id == "sar21") SarWell(groups, pivots);
+        if (id == "sar21") SarWell(groups, pivots); else if (id == "m16a4" || id == "p90" || id == "awm") Extra(id, groups, pivots);
         foreach (var kv in groups)
         {
             Transform parent = root.transform;
@@ -91,6 +93,28 @@ public static class GunKit
     static bool P90Frame(GunPart p, int i, Vector3 o) { float x = Mathf.Abs((p.v[i] + p.v[i + 3] + p.v[i + 6]) / 3f + o.x), y = (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f + o.y, z = (p.v[i + 2] + p.v[i + 5] + p.v[i + 8]) / 3f + o.z; 
         bool legs = z > 0.03f && z < 0.08f; for (int k = 0; k < 3; k++) { float vx = Mathf.Abs(p.v[i + 3 * k] + o.x); legs &= vx > 0.0174f; }
         return legs || z > 0.02f && (y > 0.0595f || x > 0.0205f && y > 0.045f) || z > 0.150f || z > 0.135f && y > 0.0555f;   // the sight's legs, a sliver under the sight
+    }
+    // the model's grip is two fingers short of a hand: it goes on for another two centimetres
+    static float AwmGrip(Vector3 v) => v.z > -0.264f || v.z < -0.40f ? 0f : 0.022f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.055f, -0.095f, v.y)) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.385f, -0.310f, v.z));
+    // the lip round the mouth of the M16's magazine well: all of a face lies above the slanting edge
+    static bool Rim(GunPart p, int i, Vector3 o) { for (int k = 0; k < 3; k++) if (p.v[i + 3 * k + 1] + o.y < -0.0145f + 0.2256f * (p.v[i + 3 * k + 2] + o.z + 0.087f) - 0.001f) return false; return true; }
+    // what these models lack: the part of the magazine that stands in the well and the well's inside, the crack behind the P90's trigger, the body of the AWM's bolt
+    static void Extra(string id, Dictionary<(string, Material), List<Vector3>> groups, Dictionary<string, Vector3> pivots)
+    {
+        List<Vector3> Most(string n) { List<Vector3> m = null; foreach (var kv in groups) if (kv.Key.Item1 == n && (m == null || kv.Value.Count > m.Count)) m = kv.Value; return m; }
+        var body = Most("");
+        if (id == "p90") { Block(body, Vector3.zero, -0.0060f, 0.0060f, new Vector2(-0.0415f, 0.0745f), new Vector2(-0.0135f, 0.0745f), new Vector2(-0.0135f, 0.0645f), new Vector2(-0.0415f, 0.0645f)); return; }
+        if (id == "m16a4")
+        {
+            Block(Most("mag"), -pivots["mag"], -0.0112f, 0.0112f, new Vector2(0.002f, 0.0010f), new Vector2(0.042f, -0.0005f), new Vector2(0.046f, -0.0700f), new Vector2(-0.003f, -0.0722f));
+            for (int k = -1; k <= 1; k += 2) Block(body, Vector3.zero, k * 0.0150f - 0.0015f, k * 0.0150f + 0.0015f, new Vector2(0.0050f, 0.0060f), new Vector2(0.048f, 0.0060f), new Vector2(0.048f, -0.0790f), new Vector2(-0.0120f, -0.0790f));
+            Block(body, Vector3.zero, -0.0145f, 0.0145f, new Vector2(0.0050f, 0.0060f), new Vector2(0.048f, 0.0060f), new Vector2(0.048f, 0.0032f), new Vector2(0.0050f, 0.0032f));
+            Block(body, Vector3.zero, -0.0145f, 0.0145f, new Vector2(-0.0120f, -0.0790f), new Vector2(0.048f, -0.0790f), new Vector2(0.048f, -0.0755f), new Vector2(-0.0110f, -0.0755f));
+            Block(body, Vector3.zero, -0.0145f, 0.0145f, new Vector2(0.0465f, 0.0060f), new Vector2(0.049f, 0.0060f), new Vector2(0.049f, -0.0790f), new Vector2(0.0465f, -0.0790f)); return;
+        }
+        var bolt = Most("bolt"); if (bolt == null) return; const int N = 14; Vector3 c = new Vector3(-0.013f, 0.0325f, 0f);
+        void Tube(float r, float z0, float z1) { for (int i = 0; i < N; i++) { float a = i * 2f * Mathf.PI / N, b = (i + 1) * 2f * Mathf.PI / N; Vector3 A = c + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * r, B = c + new Vector3(Mathf.Cos(b), Mathf.Sin(b), 0f) * r, z = Vector3.forward; foreach (var q in new[] { A + z * z0, B + z * z1, A + z * z1, A + z * z0, B + z * z0, B + z * z1, c + z * z0, B + z * z0, A + z * z0, c + z * z1, A + z * z1, B + z * z1 }) bolt.Add(q); } }
+        Tube(0.0080f, -0.258f, -0.115f);
     }
     // the lip round the bottom of the UMP's magazine well
     static bool UmpWell(GunPart p, int i, Vector3 o) { bool wide = false; float y = (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f + o.y; for (int k = 0; k < 3; k++) wide |= Mathf.Abs(p.v[i + 3 * k] + o.x) > 0.0145f; return y > -0.03f && (wide || p.c[0] > 0.045f); }

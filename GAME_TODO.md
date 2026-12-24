@@ -83,3 +83,4 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - Debug hooks: `Player.DbgAim/DbgFire`, `Player.DbgThrottle/DbgSteer/DbgBrake`, `Player.I.EnterCar(v)`, `Vehicle.LastCrash`, `Vehicle.CrashLog` (with each car's last 3 s of path), `Vehicle.UseModels` (false = old procedural cars), `Driver.DbgVt/DbgGap`.
 - Rebuild people materials/animator: `MixamoSetup.Build()`.
 - FPS counter (experimental, top-left, `FpsCounter.cs`): now / session avg / 1% low (session and last 10 s) / worst frame / frame-time graph. F3 show/hide, Shift+F3 reset; `FpsCounter.I.Report()` from eval; hands-off run: `FpsCounter.Bench(15, 60)` then read `_work/fps/bench.txt` (no Editor calls while it measures). Frames over 0.5 s count as stalls, kept out of the stats.
+- 2026-12-24: strict grip review round 3 FAILED; most of its points are reworked but not filmed or reviewed (halted by the user). State and next steps: end of `Tools/grip_fit/REVIEW.md`.

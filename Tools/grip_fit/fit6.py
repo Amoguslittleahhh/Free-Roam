@@ -10,7 +10,7 @@ def wrist6(h,P,R,arm):
     for a in SW:
         bb=b*torch.cos(a)+x*torch.sin(a); E=S+(dr*c+bb*sn)*UA; EE.append(E); fo=P-E; fo=fo/fo.norm(dim=1,keepdim=True); w=torch.acos(torch.clamp((fo*f).sum(1),-.9999,.9999))/D2R; A.append(w); D.append(-torch.asin(torch.clamp((fo*l).sum(1),-.999,.999))/D2R); hi=torch.relu(E[:,1]-S[1]+.08); C.append(.01*w*w+arm[2]*(a/D2R)**2+2600*hi*hi)
     A,D,C=torch.stack(A),torch.stack(D),torch.stack(C); k=C.argmin(0,keepdim=True); wrist6.E=torch.stack(EE).gather(0,k[...,None].expand(-1,-1,3))[0]; return A.gather(0,k)[0],D.gather(0,k)[0],raw,k[0]
-b6=fit3.body.replace('def fit2(','def fit6(').replace('arm=None,','arm=None,cap=None,curl=5.,rolls=None,thw=1.,dev=(12.,25.),fw=1.,init=None,trigd=None,kn=None,xm=None,gb=None,fore=0.,tx=None,',1)
+b6=fit3.body.replace('def fit2(','def fit6(').replace('arm=None,','arm=None,cap=None,curl=5.,rolls=None,thw=1.,dev=(12.,25.),fw=1.,init=None,trigd=None,kn=None,xm=None,gb=None,fore=0.,tx=None,floor=None,zlo=None,',1)
 def rep(a,b,n=1):
     global b6
     assert b6.count(a)>=1,a; b6=b6.replace(a,b)
@@ -21,7 +21,7 @@ rep('.6*((a[:,3+3*s0:]-fl0[3+3*s0:])**2)','(curl*(a[:,3+3*s0:]-fl0[3+3*s0:])**2)
 rep('L=L+Lc*2','L=L+Lc*2.6+500*(torch.relu(sp.abs()-14*D2R)**2).sum(1)')
 rep("            wa,reach=wrist(h,p0+dp,R,arm); L=L+ww*torch.relu(wa-wmax)**2+4e4*torch.relu(reach-(UA+FA)*.985)**2\n","            wa,dv,reach,_=wrist6(h,p0+dp,R,arm); L=L+ww*torch.relu(wa-wmax)**2+.12*torch.relu(dv-dev[1])**2+.12*torch.relu(-dv-dev[0])**2+4e4*torch.relu(reach-(UA+FA)*.985)**2\n")
 rep("r['wrist']=float(wrist(h,P,R,arm)[0][b]) if arm is not None else -1","r['wrist'],r['dev'],r['swing']=(lambda q:(float(q[0][b]),float(q[1][b]),float(SW[q[3][b]]/D2R)))(wrist6(h,P,R,arm)) if arm is not None else (-1,0,0)")
-rep('        if zmax is not None:',"        if gb is not None: q=v[:,seg>=6]; L=L+GBW*(torch.relu((q[...,1]-gb[1])*1000)*(q[...,2]>gb[0])).pow(2).sum(1)\n        if tx is not None: q=v[:,(seg<=2)&(seg>=0)]; L=L+.5*torch.relu((q[...,0]-tx)*1000).pow(2).sum(1)\n        if fore>0 and arm is not None:\n            W=p0+dp; to=wrist6.E-W; to=to/to.norm(dim=1,keepdim=True); q=torch.stack([W+to*t for t in(.025,.05,.075,.10,.13)],1); L=L+fore*torch.relu(28.-sdf(q)*1000).pow(2).sum(1)\n        if cap is not None:\n            for q in (1,2,3,4): L=L+.03*torch.relu((v[:,tipv[q],1].max(1)[0]-cap)*1000)**2\n        if zmax is not None:")
+rep('        if zmax is not None:',"        if gb is not None: q=v[:,seg>=(gb[2] if len(gb)>2 else 6)]; L=L+(gb[3] if len(gb)>3 else GBW)*(torch.relu((q[...,1]-gb[1])*1000)*(q[...,2]>gb[0])).pow(2).sum(1)\n        if tx is not None: q=v[:,(seg<=2)&(seg>=0)]; L=L+.5*torch.relu((q[...,0]-tx)*1000).pow(2).sum(1)\n        if fore>0 and arm is not None:\n            W=p0+dp; to=wrist6.E-W; to=to/to.norm(dim=1,keepdim=True); q=torch.stack([W+to*t for t in(.025,.05,.075,.10,.13)],1); L=L+fore*torch.relu(28.-sdf(q)*1000).pow(2).sum(1)\n        if zlo is not None: q=v[:,seg>=3]; L=L+.3*(torch.relu((zlo-q[...,2])*1000)).pow(2).mean(1)*60\n        if floor is not None: q=v[:,seg>=floor[0]]; L=L+.5*(torch.relu((floor[1]-q[...,1])*1000)*(q[...,2]>floor[2])).pow(2).sum(1)\n        if cap is not None:\n            for q in (1,2,3,4): L=L+CW*torch.relu((v[:,tipv[q],1].max(1)[0]-cap)*1000)**2\n        if zmax is not None:")
 rep('    order=lambda a:a','    tipv={q:(seg==q*3+2).nonzero()[:,0] for q in (1,2,3,4)}')
 rep('w={0:.25,1:.8,2:1.4}.get(k,','w={0:.25*thw,1:.8*thw,2:1.4*thw}.get(k,')
 rep("    rv=torch.zeros(B,3,requires_grad=True)","    if PRE: init=PRE; rolls=None\n    if rolls is not None:\n        piv=torch.tensor(rolls[0],dtype=F); Z=torch.stack([rod(torch.tensor([[0,0,q*D2R]],dtype=F))[0] for q in rolls[1] for _ in range(B)]); n0=len(rolls[1]); Rs=Z@Rs.repeat(n0,1,1); p0=piv+(Z@(p0.repeat(n0,1)-piv)[...,None])[...,0]; B*=n0\n    rv=torch.zeros(B,3,requires_grad=True)")
@@ -32,7 +32,7 @@ rep("    opt=torch.optim.Adam([{'params':[rv]","""    if init is not None:   # g
         rv=torch.zeros(B,3,requires_grad=True); dp=torch.zeros(B,3,requires_grad=True); ang=a0.clone().requires_grad_(True); sp=s0_.clone().requires_grad_(True); cmc=c0.clone().requires_grad_(True)
     opt=torch.optim.Adam([{'params':[rv]""")
 rep('        if zmax is not None:',"        if kn is not None: q=(h.J[:,h.hb[3]]-torch.tensor(kn[:3],dtype=F)).norm(dim=1)*1000; L=L+kn[3]*torch.where(q<10,q*q/20,q-5)\n        if xm is not None: q=v[:,(seg>=xm[0]*3)&(seg<15)]; L=L+(torch.relu((q[...,0]-xm[1])*1000*xm[2])**2).mean(1)*.6\n        if trigd is not None: L=L+.06*torch.relu((h.J[:,h.hb[3]]-torch.tensor(trigd[:3],dtype=F)).norm(dim=1)*1000-trigd[3])**2\n        if trigd is not None and len(trigd)>4:\n            q=(h.J[:,h.hb[3]]-torch.tensor(trigd[4],dtype=F)).norm(dim=1)*1000; L=L+trigd[5]*torch.where(q<12,q*q/24,q-6)\n        if zmax is not None:")
-PRE=None; GBW=.25
+PRE=None; GBW=.25; CW=.03
 def mapped(bd,name,part=None):
     """a finished hold of the player's hand, turned into this body's bones"""
     d=pickle.load(open(f'_work/grip/out6/Remy_{name}.pkl','rb')); r=dict(d if isinstance(d,dict) else d[part]); side='R' if name.endswith('_R') or name in('ak47.rack','awm.bolt') else 'L'; a,b=Hand('Remy',side),Hand(bd,side); A=np.stack([a.f,a.pn,a.l],1); Bm=np.stack([b.f,b.pn,b.l],1); Ro=r['R']; r['R']=Ro@A@np.linalg.inv(Bm); U,_,V=np.linalg.svd(r['R']); r['R']=U@V; r['pos']=r['pos']+Ro@a.palmc-r['R']@b.palmc; return r
@@ -40,22 +40,23 @@ exec(b6)
 exec(open('_work/grip/trig6.py').read())
 def armL(g,k=.0022): return (SH[g][0],-1.,k)
 def armR(g,k=.0022): return (SH[g][1],1.,k)
-TG['mp5']=(0,.008,.029); TG['p90']=(0,-.030,.086); TG['sar21']=(0,-.001,-.014); RC['mp5'].update(idx=(.026,.020,.045),web=(.022,-.060)); RC['p90'].update(idx=(.028,-.020,.130),web=(-.026,.020)); RC['r870'].update(idx=(.024,-.010,-.138),web=(.030,-.254))
+TG['mp5']=(0,.008,.029); TG['p90']=(0,-.030,.086); TG['sar21']=(0,-.001,-.014); RC['mp5'].update(idx=(.026,.020,.045),web=(.022,-.060)); RC['p90'].update(idx=(.028,-.022,.120),web=(-.038,.018)); RC['r870'].update(idx=(.024,-.010,-.138),web=(.030,-.254))
 UN={ # palm place x, y; z; f, n; flex; cap; thumb end
  'ak47':dict(x=-.012,y=.055,z=.135,cap=.112,fl=[42,72,36]*4,th=(-.020,.080,.215),zm=.205),
- 'm16a4':dict(x=-.006,y=.058,z=.110,cap=.099,fl=[44,48,28]*4,th=(-.036,.085,.185),zm=.205),
+ 'm16a4':dict(x=-.006,y=.058,z=.110,cap=.099,fl=[44,48,28]*4,th=(-.036,.082,.185),zm=.205,thw=5.,ww=.15),
  'mp5':dict(x=-.014,y=.055,z=.185,cap=.102,curl=14.,fl=[36,66,32]*4,th=(-.029,.085,.262),zm=.284),
  'sar21':dict(x=-.008,y=-.012,z=.145,cap=.046,fl=[46,54,30]*4,th=(-.036,.012,.220),zm=.235),
- 'awm':dict(x=-.024,y=-.034,z=-.030,cap=.027,fl=[42,70,36]*4,th=(-.035,.004,.050),zm=.20),
- 'r870':dict(x=-.006,y=-.010,z=.100,cap=.025,fl=[50,66,40]*4,th=(-.028,.014,.150),zm=.172)}
+ 'awm':dict(x=-.018,y=-.034,z=-.030,cap=.027,fl=[42,70,36]*4,th=(-.035,.004,.050),zm=.20,ww=.25),
+ 'r870':dict(cw=.10,curl=14.,x=-.015,y=-.010,z=.106,cap=.021,fl=[50,66,40]*4,th=(-.028,.012,.165),zm=.186,thw=4.,zlo=.047,ww=.12)}
 F0=u(.74,.12,.66); N0=u(-.10,.97,-.10)
 def under(h,g,it,rolls=(12,0,-18,-36)):
+    global CW; CW=UN[g].get('cw',.03)
     T=gun_tris(g); c=UN[g]; xc=LC[g].get('xc',0.); y,z=c['y'],c['z']; s=SDF(T,(xc-.10,y-.06,z-.15),(xc+.10,y+.12,z+.15)); fl=c['fl']; PP=samples(T,.003); th=c['th']; th=(leftx(PP,th[1],th[2])-.0085,th[1],th[2])
-    return fit6(h,s,(xc+(c['x']-xc if g=='awm' else c['x']),y,z),F0,N0,fl,(25,0,5,8,8),arm=armL(g),cap=c['cap'],wmax=18.,ww=.05,iters=it,starts=[(0,0,0),(12,.004,0)],rolls=((xc,y+.028,z),rolls),palmw=3.,thw=1.6,cmcs=[(0,0),(25,0),(-25,0)],tips=[(0,th,2.2)],ori=10.,zmax=c['zm'],curl=c.get('curl',4.)),T
-GB={'m16a4':(-.150,-.007),'mp5':(-.006,-.012),'awm':(-.264,-.059),'ak47':(-.131,.012),'r870':(-.190,-.038),'glock17':(-.036,-.004)}
+    return fit6(h,s,(xc+(c['x']-xc if g=='awm' else c['x']),y,z),F0,N0,fl,(25,0,5,8,8),arm=armL(g),cap=c['cap'],wmax=18.,ww=c.get('ww',.05),zlo=c.get('zlo'),iters=it,starts=[(0,0,0),(12,.004,0)],rolls=((xc,y+.028,z),rolls),palmw=3.,thw=1.6,cmcs=[(0,0),(25,0),(-25,0)],tips=[(0,th,c.get('thw',2.2))],ori=10.,zmax=c['zm'],curl=c.get('curl',4.)),T
+GB={'p90':(.062,-.0485,6,.8),'m16a4':(-.150,-.007),'mp5':(-.006,-.012),'awm':(-.264,-.059),'ak47':(-.131,.012),'r870':(-.190,-.038),'glock17':(-.036,-.004)}
 FT={ # where the ends of the middle, ring and little finger lie on the left side of the grip (y,z)
  'ak47':[(.003,-.166),(-.016,-.174),(-.035,-.180)],'m16a4':[(-.016,-.178),(-.036,-.190),(-.054,-.200)],'mp5':[(-.021,-.030),(-.041,-.036),(-.060,-.043)],'sar21':[(-.034,-.080),(-.054,-.086),(-.073,-.090)],
- 'awm':[(-.068,-.290),(-.084,-.291),(-.099,-.292)],'r870':[(-.014,-.248),(-.030,-.254),(-.045,-.262)],'p90':[(-.045,.044),(-.061,.032),(-.075,.016)],'glock17':[(-.014,-.057),(-.033,-.062),(-.051,-.067)]}
+ 'awm':[(-.068,-.290),(-.084,-.291),(-.099,-.292)],'r870':[(-.014,-.248),(-.030,-.254),(-.045,-.262)],'p90':[(-.058,.036),(-.073,.020),(-.086,.002)],'glock17':[(-.014,-.057),(-.033,-.062),(-.051,-.067)]}
 PT={'r870':float(os.environ.get('R870P','14')),'glock17':4}
 TH={'r870':(-.026,.020,-.215),'glock17':(-.025,.016,-.012)}   # end of the thumb
 def leftx(P,y,z):
@@ -63,22 +64,30 @@ def leftx(P,y,z):
 WARM=not os.environ.get('NOWARM')
 def INIT(bd,g):
     o=[pickle.load(open(f'_work/grip/keep_b4_wrap/{bd}_{g}.pkl','rb'))['R']]
+    if g=='p90': o=[pickle.load(open(f'_work/grip/keep_r3/{bd}_p90_R.pkl','rb'))[0]]; o[0]['pos']=o[0]['pos']+np.array([0,-.014,0])
     if g=='r870': o=[pickle.load(open('_work/grip/r870_new3.pkl','rb'))]
     return o
+TW={'mp5':3.,'m16a4':3.}; TD={'mp5':64.,'m16a4':64.}; FLOOR={}; PSI={'r870':26,'p90':28}; WW={'r870':.12,'p90':.15}
+if os.environ.get('RV'):
+    for q in os.environ['RV'].split(';'): exec(q)   # try other numbers without editing
 def firing(h,g,it):
-    T=gun_tris(g); P0=samples(T,.003); c=RC[g]; y,z=c['web']; xc=c.get('xc',0.); s=SDF(T,(xc-.085,y-.15,z-.12),(xc+.085,y+.08,z+.19)); p=PT.get(g,c['pitch'])*D2R; psi=(26 if g=='r870' else 12)*D2R; fz=np.array([0,-math.sin(p),math.cos(p)]); f=math.cos(psi)*fz+math.sin(psi)*np.array([-1.,0,0]); n=-math.cos(psi)*np.array([1.,0,0])-math.sin(psi)*fz; l=np.cross(f,n)
-    tips=[(k+2,(leftx(P0,a,b)-.007,a,b),1.6 if (g,k) in(('p90',2),('r870',0),('r870',2)) else 1.1) for k,(a,b) in enumerate(FT[g])]
-    return fit6(h,s,np.array([xc+c['half'],y,z])+l*.038+f*.012,f,n,[3,3,2]+[66,76,40]*3,(25,0,10,15,20),arm=armR(g),wmax=42. if g=='r870' else 30.,ww=.12 if g=='r870' else .03,dev=(18.,32.),idz=300.,webw=.15,index_straight=True,iters=it,starts=[(0,0,0),(12,.004,0),(-12,-.004,0)],init=INIT(h.body,g) if WARM and not PRE else None,trigd=(*c['trig'],72.,(xc+c['half']+.014,c['trig'][1]+.006,c['trig'][2]-.056),{'r870':4.,'p90':2.5,'mp5':1.5}.get(g,.5)),web=[xc+.004,y+.004,z-.006],avoid=(*c['trig'],.014),gb=GB.get(g),tips=[(1,c['idx'],.7),(0,TH.get(g,(xc-c['half']-.009,y-.020,z+.052)),2.2)]+tips,cmcs=[(0,0),(20,0),(-25,0)],curl=1.5,thw=1.2),s,T
+    T=gun_tris(g); P0=samples(T,.003); c=RC[g]; y,z=c['web']; xc=c.get('xc',0.); s=SDF(T,(xc-.085,y-.15,z-.12),(xc+.085,y+.08,z+.19)); p=PT.get(g,c['pitch'])*D2R; psi=PSI.get(g,12)*D2R; fz=np.array([0,-math.sin(p),math.cos(p)]); f=math.cos(psi)*fz+math.sin(psi)*np.array([-1.,0,0]); n=-math.cos(psi)*np.array([1.,0,0])-math.sin(psi)*fz; l=np.cross(f,n)
+    tips=[(k+2,(leftx(P0,a,b)-.007,a,b),TW.get(g,1.6 if (g,k) in(('p90',2),('r870',0),('r870',2)) else 1.1)) for k,(a,b) in enumerate(FT[g])]
+    return fit6(h,s,np.array([xc+c['half'],y,z])+l*.038+f*.012,f,n,[3,3,2]+[66,76,40]*3,(25,0,10,15,20),arm=armR(g),wmax=42. if g=='r870' else 30.,ww=WW.get(g,.03),dev=(18.,32.),idz=300.,webw=.15,index_straight=True,iters=it,starts=[(0,0,0),(12,.004,0),(-12,-.004,0)],init=INIT(h.body,g) if WARM and not PRE else None,trigd=(*c['trig'],TD.get(g,72.),(xc+c['half']+.014,c['trig'][1]+.006,c['trig'][2]-.056),{'r870':4.,'p90':1.,'mp5':1.5}.get(g,.5)),web=[xc+.004,y+.004,z-.006] if g not in PSI or g=='r870' else [xc+.004,y+.004,z],avoid=(*c['trig'],.014),gb=GB.get(g),tips=[(1,c['idx'],.7),(0,TH.get(g,(xc-c['half']-.009,y-.020,z+.052)),2.2)]+tips,cmcs=[(0,0),(20,0),(-25,0)],curl=1.5,thw=1.2,floor=FLOOR.get(g)),s,T
+def PI(bd):
+    r=dict(pickle.load(open(f'_work/grip/keep_r3/{bd}_glock17_L.pkl','rb'))); o=[]
+    for d in (.008,.013): q=dict(r); q['pos']=r['pos']-np.array([0,d,0]); o.append(q)
+    return o
 def pistolL(h,g,it):
     """two-handed pistol hold: the support palm fills the free left side, its fingers over the firing fingers, thumb forward"""
     T=gun_tris(g); r,t=pickle.load(open(f'_work/grip/out6/{h.body}_{g}_R.pkl','rb')); HR=Hand(h.body,'R')
     if HR.dots: q=r['v'][:,None]+.004*np.array([[1,0,0],[-.5,.87,0],[-.5,-.87,0]])[None]; q2=r['v'][:,None]+.004*np.array([[0,1,0],[0,-.5,.87],[0,-.5,-.87]])[None]; HT=np.concatenate([q,q2])
     else: HT=r['v'][HR.faces]
     s=SDF(np.concatenate([T,HT]),(-.10,-.15,-.20),(.10,.09,.14))
-    return fit6(h,s,(-.022,-.026,-.052),u(.46,-.20,.86),u(.86,.10,-.46),[56,66,34]*4,(12,0,2,4,4),arm=armL(g),wmax=20.,ww=.05,iters=it,starts=ST,cmcs=[(0,0),(25,0),(-25,0)],palmw=1.8,curl=2.5,tips=[(0,(-.026,.018,.030),1.6),(1,(.036,-.020,-.040),.8),(2,(.038,-.037,-.046),.8),(3,(.036,-.053,-.052),.8),(4,(.032,-.068,-.058),.8)],ori=8.),np.concatenate([T,HT]) if False else T
+    return fit6(h,s,(-.022,-.026,-.052),u(.46,-.20,.86),u(.86,.10,-.46),[56,66,34]*4,(12,0,2,4,4),arm=armL(g),wmax=20.,ww=.05,iters=it,starts=ST,cmcs=[(0,0),(25,0),(-25,0)],palmw=1.8,curl=2.5,tips=[(0,(-.026,.018,.030),1.6),(1,(.036,-.020,-.040),.8),(2,(.038,-.037,-.046),.8),(3,(.036,-.053,-.052),.8),(4,(.032,-.068,-.058),.8)],ori=8.,gb=(-.036,-.0085,3,.6),init=PI(h.body)),np.concatenate([T,HT]) if False else T
 def p90L(h,g,it):
     """round the front grip, below the muzzle; the thumb goes through the opening behind it"""
-    T=gun_tris(g); P0=samples(T,.003); s=SDF(T,(-.10,-.16,.0),(.10,.06,.24)); tp=[(k+1,(-leftx(P0,a,b)+.007,a,b),1.) for k,(a,b) in enumerate([(-.040,.140),(-.057,.132),(-.073,.120),(-.086,.104)])]
+    T=gun_tris(g); P0=samples(T,.003); HR=Hand(h.body,'R'); q=pickle.load(open(f'_work/grip/out6/{h.body}_{g}_R.pkl','rb')); HT=np.concatenate([q[0]['v'][HR.faces],q[1]['v'][HR.faces]]) if not HR.dots else np.zeros((0,3,3)); s=SDF(np.concatenate([T,HT]),(-.10,-.16,.0),(.10,.06,.24)); tp=[(k+1,(-leftx(P0,a,b)+.007,a,b),1.) for k,(a,b) in enumerate([(-.040,.140),(-.057,.132),(-.073,.120),(-.086,.104)])]
     return fit6(h,s,(-.030,-.062,.108),u(.50,.32,.80),u(.86,.0,-.50),[56,64,34]*4,(25,0,10,15,20),arm=armL(g),wmax=22.,ww=.16,iters=it,starts=ST,cmcs=[(0,0),(25,0),(-25,0)],palmw=1.6,curl=2.5,kn=(-.036,-.036,.128,1.2),tips=[(0,(leftx(P0,-.014,.112)-.009,-.014,.112),2.)]+tp,tx=-.016,cap=-.022,ori=3.,zmax=.182,init=[pickle.load(open(f'_work/grip/keep_p90/{h.body}_p90_L.pkl','rb'))]),T
 RW={**fit3.WAY,'p90':(-4,26,-14,.44,.24)}
 def rarm(g,side):
