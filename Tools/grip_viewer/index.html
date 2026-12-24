@@ -443,12 +443,35 @@ const poseOf = k => store.edits[k] || original(k);
 const partner = k => { // the firing hand is one hand in two holds: only its index finger differs
   const g = gunOf(k), a = g.holds[0].R, b = g.holds[1].R; return k === a ? b : k === b ? a : null;
 };
+/* Every control has a value of its own that nothing else changes. In a pose,
+     set = what the bend, spread and thumb sliders say, off = how far the person moved things, in mm: for each finger the whole finger, middle joint, tip joint and fingertip, each right / up / forward.
+   ang, sp and cmc are the angles that follow from both; the game gets those. */
+const settings = p => { if (!p.set) p.set = { ang: [...p.ang], sp: [...p.sp], cmc: [...p.cmc] }; if (!p.off) p.off = Array(60).fill(0); return p; };
+const shifted = (p, f) => p.off.slice(f * 12, f * 12 + 12).some(v => v);
+function fingerWays(f) { // the joints that share the work of moving a finger: add, read, limits
+  const bend = (j, lo, hi) => [(p, v) => p.ang[f * 3 + j] += v, p => p.ang[f * 3 + j], lo, hi];
+  return f ? [bend(0, -20, 95), [(p, v) => p.sp[f - 1] += v, p => p.sp[f - 1], -28, 28], bend(1, 0, 108), bend(2, 0, 75)] : [bend(0, -30, 55), [(p, v) => p.cmc[0] += v, p => p.cmc[0], -70, 70], [(p, v) => p.cmc[1] += v, p => p.cmc[1], -70, 70], bend(1, -15, 65), bend(2, -20, 80)];
+}
+const goals = (h, p, f) => h.chain({ ...p, ...p.set }, f).map((v, i) => i ? v.map((x, c) => x + (p.off[f * 12 + c] + p.off[f * 12 + i * 3 + c]) / 1000) : v);   // where the joints of a finger should be
+function settle(k, p) { // angles from settings: each moved finger is bent so that its joints come as near to their places as bones of fixed length allow (damped least squares)
+  const h = hands[k.slice(-1)]; p.ang = [...p.set.ang]; p.sp = [...p.set.sp]; p.cmc = [...p.set.cmc];
+  for (let f = 0; f < 5; f++) if (shifted(p, f)) {
+    const to = goals(h, p, f), whole = p.off.slice(f * 12, f * 12 + 3).some(v => v), w = [1, 2, 3].map(i => whole || p.off.slice(f * 12 + i * 3, f * 12 + i * 3 + 3).some(v => v) ? 1 : .3), ways = fingerWays(f), n = ways.length;
+    const miss = q => h.chain(q, f).slice(1).flatMap((v, i) => v.map((x, c) => (to[i + 1][c] - x) * 1000 * w[i]));
+    for (let t = 0; t < 14; t++) {
+      const e = miss(p), J = ways.map(([add]) => { const q = { ...p, ang: [...p.ang], sp: [...p.sp], cmc: [...p.cmc] }; add(q, .5); return miss(q).map((v, i) => (e[i] - v) * 2); }), size = J.reduce((a, j) => a + j.reduce((b, v) => b + v * v, 0), 0) / n, M = J.map((a, i) => [...J.map((b, j) => a.reduce((x, v, c) => x + v * b[c], 0) + (i === j ? .01 * size + 1e-9 : 0)), a.reduce((x, v, c) => x + v * e[c], 0)]);
+      for (let i = 0; i < n; i++) for (let r = 0; r < n; r++) if (r !== i) { const m = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= m * M[i][c]; }
+      ways.forEach(([add, get, lo, hi], i) => { const now = get(p), to = Math.max(Math.min(lo, now), Math.min(Math.max(hi, now), now + Math.max(-12, Math.min(12, M[i][n] / M[i][i])))); add(p, to - now); });
+    }
+  }
+  return p;
+}
 const SAME = { p: 2e-6, q: 1e-5, ang: .003, sp: .003, cmc: .003, tip: .003 }, FIELDS = Object.keys(SAME);   // smaller differences are rounding
-const moved = k => { const a = original(k), b = store.edits[k]; return !!b && FIELDS.some(f => a[f].some((v, i) => Math.abs(v - b[f][i]) > SAME[f])); };
+const moved = k => { const a = original(k), b = store.edits[k]; return !!b && (b.off.some(v => v) || FIELDS.some(f => a[f].some((v, i) => Math.abs(v - b[f][i]) > SAME[f]))); };
 function change(k, edit) {
-  const pose = clone(poseOf(k)); edit(pose); store.edits[k] = pose;
+  const pose = settings(clone(poseOf(k))); edit(pose); store.edits[k] = settle(k, pose);
   const twin = partner(k);
-  if (twin) { const o = clone(poseOf(twin)); o.p = pose.p; o.q = pose.q; o.cmc = pose.cmc; o.ang = o.ang.map((v, i) => i > 2 && i < 6 ? v : pose.ang[i]); o.sp = o.sp.map((v, i) => i ? pose.sp[i] : v); o.tip = o.tip.map((v, i) => i % 5 === 1 ? v : pose.tip[i]); store.edits[twin] = clone(o); }
+  if (twin) { const o = settings(clone(poseOf(twin))); o.p = pose.p; o.q = pose.q; o.set.cmc = pose.set.cmc; o.set.ang = o.set.ang.map((v, i) => i > 2 && i < 6 ? v : pose.set.ang[i]); o.set.sp = o.set.sp.map((v, i) => i ? pose.set.sp[i] : v); o.off = o.off.map((v, i) => i > 11 && i < 24 ? v : pose.off[i]); o.tip = o.tip.map((v, i) => i % 5 === 1 ? v : pose.tip[i]); store.edits[twin] = settle(twin, clone(o)); }
   for (const x of [k, twin]) if (x && !moved(x)) delete store.edits[x];
 }
 
@@ -471,7 +494,7 @@ const state = () => ({ store, gun: gun.id, hold: hold.id, side, map: ui.map, gho
 function save() { try { localStorage.setItem('grip-editor-1', JSON.stringify(state())); } catch { } window.claude?.hot?.snapshot?.(state); }
 function restore(s) {
   if (!s || !s.store) return;
-  for (const p of Object.values(s.store.edits || {})) p.tip = p.tip || Array(10).fill(0);   // saved before the fingertip could turn
+  for (const p of Object.values(s.store.edits || {})) { p.tip = p.tip || Array(10).fill(0); settings(p); }   // saved by an earlier version of the page
   for (const [k, p] of Object.entries(s.store.edits || {})) if (gunOf(k) && FIELDS.every(f => Array.isArray(p[f]) && p[f].length === original(k)[f].length && p[f].every(Number.isFinite))) store.edits[k] = p;
   store.pins = (s.store.pins || []).filter(p => data.some(g => g.id === p.gun && g.holds.some(h => h.id === p.hold)) && (p.on === 'gun' || gunOf(p.on)));
   if ('map' in s) { ui.map = !!s.map; ui.ghost = !!s.ghost; } side = s.side === 'L' ? 'L' : 'R'; return s;
@@ -593,27 +616,30 @@ function setOffsets(k, { mm, turn }) {
 }
 
 // ---------------------------------------------------------------- sliders
-function slider({ id, name, min, max, soft, unit, get, set, start = begin, end = commit, digits = 0 }) {
+function slider({ id, name, min, max, soft, unit, get, set, note, start = begin, end = commit, digits = 0 }) {
   const d = document.createElement('div'); d.className = 'slide'; d.innerHTML = '<label></label><output></output><div class="rail"><input type="range" step="any"></div>'; const [l, o, r] = d.children, i = r.firstChild; l.textContent = name; i.id = id; l.htmlFor = id; o.htmlFor = id; i.min = min; i.max = max;
   if (soft) { const m = document.createElement('i'), at = v => (v - min) / (max - min); m.style.left = `calc(8px + (100% - 16px) * ${at(soft[0])})`; m.style.width = `calc((100% - 16px) * ${at(soft[1]) - at(soft[0])})`; r.prepend(m); i.setAttribute('aria-description', `Natural range ${soft[0]} to ${soft[1]}`); }
-  const show = () => { const v = get(), past = soft && (v < soft[0] - .5 || v > soft[1] + .5), t = Math.abs(v) < .5 / 10 ** digits ? 0 : v; i.value = v; o.textContent = `${t.toFixed(digits).replace('-', '−')}${unit === 'mm' ? ' mm' : unit}${past ? ', too far' : ''}`; o.className = past ? 'past' : ''; i.setAttribute('aria-valuetext', o.textContent); };
+  const show = () => { const v = get(), past = soft && (v < soft[0] - .5 || v > soft[1] + .5), t = Math.abs(v) < .5 / 10 ** digits ? 0 : v; i.value = v; o.textContent = `${t.toFixed(digits).replace('-', '−')}${unit === 'mm' ? ' mm' : unit}${past ? ', too far' : ''}${note ? note() : ''}`; o.className = past ? 'past' : ''; i.setAttribute('aria-valuetext', o.textContent); };
   i.oninput = () => { start(); set(+i.value); }; i.onchange = () => end();
   i.onkeydown = e => { const s = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (!s) return; e.preventDefault(); start(); set(Math.max(min, Math.min(max, get() + s * (e.shiftKey ? .1 : 1)))); }; i.onkeyup = e => { if (e.key.startsWith('Arrow')) end(); };
   d.show = show; return d;
 }
 const shareNote = () => { $('which').hidden = tab !== 'fingers' && tab !== 'hand'; $('shared').hidden = $('which').hidden || !partner(keyOf(side)); };
 const values = () => all(tab === 'photo' ? '#photo-slides .slide' : '#bends .slide, #moves .slide').forEach(d => d.show());
+const mine = () => settings(clone(poseOf(keyOf(side))));
+function short(i, c) { // how much of a move the bones do not allow, in mm (the whole finger counts by its fingertip)
+  const k = keyOf(side), p = mine(); if (!p.off[finger * 12 + i * 3 + c]) return ''; const h = hands[side], n = i || 3, miss = (goals(h, p, finger)[n][c] - h.chain(poseOf(k), finger)[n][c]) * 1000; return Math.abs(miss) > 1 ? `, ${Math.abs(miss).toFixed(0)} mm short` : '';
+}
 const edit = f => { change(keyOf(side), f); live(); };
 let madeFor = '';
 function makeBends() {
   if (madeFor === finger + side) return; madeFor = finger + side; const list = [], f = finger, sign = side === 'R' ? -1 : 1;   // so that plus means the same on both hands
   const bend = [['Base bend', 'Middle bend', 'Tip bend'], ['Knuckle bend', 'Middle bend', 'Tip bend']][f ? 1 : 0], soft = f ? [[-10, 92], [0, 108], [0, 72]] : [[-25, 45], [-15, 60], [-20, 75]];
-  list.push({ id: 'finger-up', name: 'Whole finger up and down', min: -30, max: 30, unit: 'mm', digits: 1, get: fingerUp, set: sendFinger });
-  for (const [i, n] of [[3, 'Fingertip up and down'], [2, 'Tip joint up and down'], [1, 'Middle joint up and down'], [0, 'Knuckle, moves the hand']]) list.push({ id: 'up-' + i, name: n, min: -40, max: 40, unit: 'mm', digits: 1, get: () => jointUp(i), set: v => sendJoint(i, v) });
-  list.push( { id: 'finger-along', name: 'Whole finger back and forward', min: -40, max: 40, unit: 'mm', get: () => wentTo(2), set: v => sendTo(2, v) });
-  for (let j = 0; j < 3; j++) list.push({ id: 'bend-' + j, name: bend[j], min: -40, max: 120, soft: soft[j], unit: '°', get: () => poseOf(keyOf(side)).ang[f * 3 + j], set: v => edit(p => p.ang[f * 3 + j] = v) });
-  if (f) list.push({ id: 'spread', name: 'Spread to little finger', min: -40, max: 40, soft: [-20, 20], unit: '°', get: () => sign * poseOf(keyOf(side)).sp[f - 1], set: v => edit(p => p.sp[f - 1] = sign * v) });
-  else list.push({ id: 'thumb-out', name: 'Swing across the palm', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * poseOf(keyOf(side)).cmc[0], set: v => edit(p => p.cmc[0] = sign * v) }, { id: 'thumb-twist', name: 'Twist', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * poseOf(keyOf(side)).cmc[1], set: v => edit(p => p.cmc[1] = sign * v) });
+  const shift = (id, name, i, c) => ({ id, name, min: -40, max: 40, unit: 'mm', digits: 1, note: () => short(i, c), get: () => mine().off[f * 12 + i * 3 + c], set: v => edit(p => p.off[f * 12 + i * 3 + c] = Math.abs(v) < .05 ? 0 : v) });
+  list.push(shift('finger-up', 'Whole finger up and down', 0, 1), shift('up-3', 'Fingertip up and down', 3, 1), shift('up-2', 'Tip joint up and down', 2, 1), shift('up-1', 'Middle joint up and down', 1, 1), shift('finger-along', 'Whole finger back and forward', 0, 2));
+  for (let j = 0; j < 3; j++) list.push({ id: 'bend-' + j, name: bend[j], min: -40, max: 120, soft: soft[j], unit: '°', get: () => mine().set.ang[f * 3 + j], set: v => edit(p => p.set.ang[f * 3 + j] = v) });
+  if (f) list.push({ id: 'spread', name: 'Spread to little finger', min: -40, max: 40, soft: [-20, 20], unit: '°', get: () => sign * mine().set.sp[f - 1], set: v => edit(p => p.set.sp[f - 1] = sign * v) });
+  else list.push({ id: 'thumb-out', name: 'Swing across the palm', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * mine().set.cmc[0], set: v => edit(p => p.set.cmc[0] = sign * v) }, { id: 'thumb-twist', name: 'Twist', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * mine().set.cmc[1], set: v => edit(p => p.set.cmc[1] = sign * v) });
   list.push({ id: 'tip-turn', name: 'Turn the nail', min: -90, max: 90, soft: [-15, 15], unit: '°', get: () => sign * poseOf(keyOf(side)).tip[f], set: v => edit(p => p.tip[f] = sign * v) }, { id: 'tip-side', name: 'Tip to the side', min: -40, max: 40, soft: [-8, 8], unit: '°', get: () => sign * poseOf(keyOf(side)).tip[f + 5], set: v => edit(p => p.tip[f + 5] = sign * v) });
   $('bends').replaceChildren(...list.map(slider));
 }
@@ -646,60 +672,8 @@ function handleAt(e) {
   if (!bone.visible) return -1; const reach = e.pointerType === 'touch' ? 26 : 15; let best = -1, near = reach;
   hands[side].chain(poseOf(keyOf(side)), finger).forEach((p, i) => { const [x, y] = onScreen(p), d = Math.hypot(x - e.clientX, y - e.clientY); if (d < near) { near = d; best = i; } }); return best;   // 0 is the knuckle
 }
-function pull(i, x, y) { // a joint goes where the pointer is, up, down or sideways; the fingertip stays as near as it can
-  const k = keyOf(side), f = finger, c0 = hands[side].chain(poseOf(k), f), tip = onScreen(drag.tip = drag.tip || c0[c0.length - 1]);
-  reach(k, f, p => { const c = hands[side].chain(p, f), a = onScreen(c[i]), b = onScreen(c[c.length - 1]); return [x - a[0], y - a[1], (tip[0] - b[0]) * .3, (tip[1] - b[1]) * .3]; });
-}
-function follow(i, x, y) { // the fingertip square: only the last joint bends and leans
-  if (i < 3) return pull(i, x, y);
-  const k = keyOf(side), f = finger, ways = [[(p, v) => p.ang[f * 3 + i - 1] += v, p => p.ang[f * 3 + i - 1], -40, 120]];
-  if (i === 1) ways.push(f ? [(p, v) => p.sp[f - 1] += v, p => p.sp[f - 1], -40, 40] : [(p, v) => p.cmc[0] += v, p => p.cmc[0], -100, 100]); if (i === 3) ways.push([(p, v) => p.tip[f + 5] += v, p => p.tip[f + 5], -40, 40]);
-  const pose = clone(poseOf(k)), at = p => onScreen(hands[side].chain(p, f)[i]);
-  for (let n = 0; n < 6; n++) {
-    const [px, py] = at(pose), ex = x - px, ey = y - py, J = ways.map(w => { const q = clone(pose); w[0](q, .5); const [a, b] = at(q); return [(a - px) * 2, (b - py) * 2]; }), soft = .02 * (J[0][0] ** 2 + J[0][1] ** 2) + 1e-3; let step;
-    if (J.length === 1) step = [(J[0][0] * ex + J[0][1] * ey) / (J[0][0] ** 2 + J[0][1] ** 2 + soft)];
-    else { const a = J[0][0] ** 2 + J[0][1] ** 2 + soft, b = J[0][0] * J[1][0] + J[0][1] * J[1][1], c = J[1][0] ** 2 + J[1][1] ** 2 + soft, u = J[0][0] * ex + J[0][1] * ey, v = J[1][0] * ex + J[1][1] * ey, d = a * c - b * b; step = [(c * u - b * v) / d, (a * v - b * u) / d]; }
-    ways.forEach(([add, get, lo, hi], j) => { const s = Math.max(-15, Math.min(15, step[j])), v = Math.max(lo, Math.min(hi, get(pose) + s)); add(pose, v - get(pose)); });
-  }
-  change(k, p => { p.ang = pose.ang; p.sp = pose.sp; p.cmc = pose.cmc; p.tip = pose.tip; }); live();
-}
-// the whole finger: its knuckle, spread and both other joints share the work, so that a point of it gets where it is wanted
-function fingerWays(f) {
-  const bend = (j, lo, hi) => [(p, v) => p.ang[f * 3 + j] += v, p => p.ang[f * 3 + j], lo, hi];
-  return f ? [bend(0, -20, 95), [(p, v) => p.sp[f - 1] += v, p => p.sp[f - 1], -28, 28], bend(1, 0, 108), bend(2, 0, 75)] : [bend(0, -30, 55), [(p, v) => p.cmc[0] += v, p => p.cmc[0], -70, 70], [(p, v) => p.cmc[1] += v, p => p.cmc[1], -70, 70], bend(1, -15, 65), bend(2, -20, 80)];
-}
-function reach(k, f, miss) { // miss(pose) = how far off, a list of numbers; damped least squares over the finger's joints
-  const pose = clone(poseOf(k)), ways = fingerWays(f), n = ways.length;
-  for (let t = 0; t < 12; t++) {
-    const e = miss(pose), J = ways.map(w => { const q = clone(pose); w[0](q, .5); return miss(q).map((v, i) => (e[i] - v) * 2); }), size = J.reduce((s, j) => s + j.reduce((a, v) => a + v * v, 0), 0) / n, M = J.map((a, i) => [...J.map((b, j) => a.reduce((s, v, c) => s + v * b[c], 0) + (i === j ? .06 * size + 1e-9 : 0)), a.reduce((s, v, c) => s + v * e[c], 0)]);
-    for (let i = 0; i < n; i++) for (let r = 0; r < n; r++) if (r !== i) { const m = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= m * M[i][c]; }
-    ways.forEach(([add, get, lo, hi], i) => { const now = get(pose), to = Math.max(Math.min(lo, now), Math.min(Math.max(hi, now), now + Math.max(-12, Math.min(12, M[i][n] / M[i][i])))); add(pose, to - now); });
-  }
-  change(k, p => { p.ang = pose.ang; p.sp = pose.sp; p.cmc = pose.cmc; }); live();
-}
-function holdOn(k, seg, at) { // a spot on the skin, remembered in the space of its own bone: gives its place for any pose
-  const h = hands[k.slice(-1)], b = h.bone[seg], frame = pose => { const [r, t] = h.bones(pose)[b], R = Core.fromQuat(pose.q); return [Core.mul(R, r), Core.apply(R, t).map((v, c) => v * h.s + pose.p[c])]; }, [M, o] = frame(poseOf(k)), local = Core.apply(Core.flip(M), at.map((v, c) => v - o[c]));
-  return pose => { const [m, t] = frame(pose); return Core.apply(m, local).map((v, c) => v + t[c]); };
-}
-const tipOf = (k, f, pose) => hands[k.slice(-1)].chain(pose, f).pop();
-// one joint of the chosen finger (0 knuckle, 1 middle, 2 tip joint, 3 fingertip): how far up it has gone, and sending it there while the fingertip stays where it is
-const jointAt = (k, f, i, pose) => hands[k.slice(-1)].chain(pose, f)[i];
-const jointUp = i => { const k = keyOf(side); return (jointAt(k, finger, i, poseOf(k))[1] - jointAt(k, finger, i, original(k))[1]) * 1000; };
-function sendJoint(i, mm) {
-  const k = keyOf(side), f = finger; if (!i) { const o = offsets(k); o.mm[1] += mm - jointUp(0); setOffsets(k, o); live(); return; }   // the knuckle is part of the palm: the hand goes with it
-  const goal = jointAt(k, f, i, poseOf(k)), tip = tipOf(k, f, poseOf(k)); goal[1] = jointAt(k, f, i, original(k))[1] + mm / 1000;
-  reach(k, f, p => { const c = hands[k.slice(-1)].chain(p, f); return [...c[i].map((v, a) => (goal[a] - v) * (a === 1 ? 1000 : 150)), ...(i < 3 ? c[c.length - 1].map((v, a) => (tip[a] - v) * 200) : [])]; });
-}
-// the whole finger as one: middle joint, tip joint and fingertip go up or down together (the knuckle stays on the palm)
-const fingerUp = () => (jointUp(1) + jointUp(2) + jointUp(3)) / 3;
-function sendFinger(mm) {
-  for (let n = 0; n < 4 && Math.abs(mm - fingerUp()) > .05; n++) {   // the joints run on arcs, so a few rounds bring the average to the wanted height
-    const k = keyOf(side), f = finger, by = (mm - fingerUp()) / 1000, goal = hands[k.slice(-1)].chain(poseOf(k), f).map(p => [p[0], p[1] + by, p[2]]);
-    reach(k, f, p => { const c = hands[k.slice(-1)].chain(p, f); return [1, 2, 3].flatMap(i => c[i].map((v, a) => (goal[i][a] - v) * (a === 1 ? 1000 : 250))); });
-  }
-}
-const wentTo = c => { const k = keyOf(side); return (tipOf(k, finger, poseOf(k))[c] - tipOf(k, finger, original(k))[c]) * 1000; };   // mm the fingertip has gone, c: 1 = up, 2 = toward the muzzle
-function sendTo(c, mm) { const k = keyOf(side), f = finger, goal = tipOf(k, f, poseOf(k)); goal[c] = tipOf(k, f, original(k))[c] + mm / 1000; reach(k, f, p => tipOf(k, f, p).map((v, i) => (goal[i] - v) * (i === c ? 1000 : 350))); }
+const jointAt = (k, f, i) => hands[k.slice(-1)].chain(poseOf(k), f)[i];
+const depthOf = q => -new THREE.Vector3(-q[0], q[1], q[2]).sub(camera.position).dot(new THREE.Vector3(0, 0, 1).transformDirection(camera.matrixWorld));   // how far in front of the eye
 const mirror = v => [-v.x, v.y, v.z];
 const pointers = new Map(); let drag = null;
 function zoom(f) { eye.dist = Math.max(.06, Math.min(4, eye.dist * f)); draw(); }
@@ -708,11 +682,11 @@ function wire() {
   const c = $('view');
   c.onpointerdown = e => {
     c.focus({ preventScroll: true }); try { c.setPointerCapture(e.pointerId); } catch { } pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pointers.size > 1) { if (drag && ['hand', 'joint', 'finger'].includes(drag.kind)) commit(); drag = { kind: 'two' }; return; }
+    if (pointers.size > 1) { if (drag && ['hand', 'part'].includes(drag.kind)) commit(); drag = { kind: 'two' }; return; }
     const hit = tool === 'move' || tool === 'turn' ? under(e) : null; drag = { kind: ui.lock && pic.on ? 'photo' : e.button || e.shiftKey ? 'pan' : 'orbit', x: e.clientX, y: e.clientY, far: 0 };
-    const grip = tool === 'view' && !e.button && !e.shiftKey && !(ui.lock && pic.on) ? handleAt(e) : -1; if (grip > 0) { drag.kind = 'joint'; drag.i = grip; begin(); }
-    else if (grip === 0) { const q = jointAt(keyOf(side), finger, 0, poseOf(keyOf(side))); drag.kind = 'hand'; drag.slide = true; drag.t = -new THREE.Vector3(-q[0], q[1], q[2]).sub(camera.position).dot(new THREE.Vector3(0, 0, 1).transformDirection(camera.matrixWorld)); begin(); }
-    else if (tool === 'view' && !e.button && !e.shiftKey && !(ui.lock && pic.on)) { const on = under(e); if (on?.s && on.seg >= 0) { if (on.s !== side) { side = on.s; refresh(); } if (finger !== (on.seg / 3 | 0)) chooseFinger(on.seg / 3 | 0); if (tab !== 'fingers') chooseTab('fingers'); drag.kind = 'finger'; drag.spot = holdOn(keyOf(side), on.seg, on.p); begin(); } }
+    const grip = tool === 'view' && !e.button && !e.shiftKey && !(ui.lock && pic.on) ? handleAt(e) : -1; if (grip > 0) { drag.kind = 'part'; drag.i = grip; drag.t = depthOf(jointAt(keyOf(side), finger, grip)); begin(); }
+    else if (grip === 0) { drag.kind = 'hand'; drag.slide = true; drag.t = depthOf(jointAt(keyOf(side), finger, 0)); begin(); }
+    else if (tool === 'view' && !e.button && !e.shiftKey && !(ui.lock && pic.on)) { const on = under(e); if (on?.s && on.seg >= 0) { if (on.s !== side) { side = on.s; refresh(); } if (finger !== (on.seg / 3 | 0)) chooseFinger(on.seg / 3 | 0); if (tab !== 'fingers') chooseTab('fingers'); drag.kind = 'part'; drag.i = 0; drag.t = depthOf(on.p); begin(); } }
     if (hit?.s && !e.button) { if (hit.s !== side) chooseSide(hit.s); drag.kind = 'hand'; drag.t = hit.t * -(new THREE.Vector3(...[-hit.p[0], hit.p[1], hit.p[2]]).sub(camera.position).normalize().dot(new THREE.Vector3(0, 0, 1).transformDirection(camera.matrixWorld))); begin(); }
   };
   c.onpointermove = e => {
@@ -725,8 +699,10 @@ function wire() {
     if (drag.kind === 'orbit') { eye.yaw -= dx * .008; eye.pitch = Math.max(-1.565, Math.min(1.565, eye.pitch + dy * .008)); draw(); }
     else if (drag.kind === 'pan') pan(dx, dy);
     else if (drag.kind === 'photo') movePhoto(dx, dy);
-    else if (drag.kind === 'joint') follow(drag.i, e.clientX, e.clientY);
-    else if (drag.kind === 'finger') { if (drag.far > 4) reach(keyOf(side), finger, p => { const [x, y] = onScreen(drag.spot(p)); return [e.clientX - x, e.clientY - y]; }); }
+    else if (drag.kind === 'part') { // one joint, or the whole finger (0), goes with the pointer; its own setting changes and no other
+      if (drag.far <= 4) return; const m = camera.matrixWorld.elements, right = [-m[0], m[1], m[2]], up = [-m[4], m[5], m[6]], s = 2 * drag.t * Math.tan(camera.fov / 2 * Core.RAD) / $('stage').clientHeight * 1000, o = finger * 12 + drag.i * 3;
+      edit(p => { for (let c = 0; c < 3; c++) p.off[o + c] = Math.max(-40, Math.min(40, p.off[o + c] + (right[c] * dx - up[c] * dy) * s)); });
+    }
     else { // the hand follows the pointer in the plane of the screen
       const k = keyOf(side), o = offsets(k), m = camera.matrixWorld.elements, right = [-m[0], m[1], m[2]], up = [-m[4], m[5], m[6]];
       if (tool === 'move' || drag.slide) { const s = 2 * drag.t * Math.tan(camera.fov / 2 * Core.RAD) / $('stage').clientHeight * 1000; o.mm = o.mm.map((v, i) => v + (right[i] * dx - up[i] * dy) * s); }
@@ -736,7 +712,7 @@ function wire() {
   };
   const up = e => {
     if (!pointers.delete(e.pointerId) || !drag) return; const d = drag; if (pointers.size) { drag = pointers.size > 1 ? d : { kind: 'done', far: 99 }; return; } drag = null;
-    if (d.kind === 'hand' || d.kind === 'joint' || d.kind === 'finger') { commit(); listCopy(); return; } if (d.far > 6 || d.kind === 'two' || d.kind === 'pan' || e.type === 'pointercancel') return;
+    if (d.kind === 'hand' || d.kind === 'part') { commit(); listCopy(); return; } if (d.far > 6 || d.kind === 'two' || d.kind === 'pan' || e.type === 'pointercancel') return;
     const h = under(e); if (tool === 'pin') { if (h) addPin(h); return; }
     if (h?.s) { if (h.s !== side) { side = h.s; refresh(); } if (h.seg >= 0) { chooseFinger(h.seg / 3 | 0); chooseTab('fingers'); } save(); }
   };
@@ -751,7 +727,7 @@ function wire() {
   all('[data-view]').forEach(b => b.onclick = () => goView(b.dataset.view)); all('[data-tool]').forEach(b => b.onclick = () => chooseTool(b.dataset.tool));
   const tabs = all('[role=tab]'); tabs.forEach((b, i) => { b.onclick = () => chooseTab(b.id.slice(2)); b.onkeydown = e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { const n = tabs[(i + s + tabs.length) % tabs.length]; n.focus(); n.click(); } }; });
   $('hand-R').onclick = () => chooseSide('R'); $('hand-L').onclick = () => chooseSide('L');
-  $('reset-finger').onclick = () => act(() => { const k = keyOf(side), a = original(k), f = finger; change(k, p => { for (let j = 0; j < 3; j++) p.ang[f * 3 + j] = a.ang[f * 3 + j]; if (f) p.sp[f - 1] = a.sp[f - 1]; else p.cmc = [...a.cmc]; p.tip[f] = a.tip[f]; p.tip[f + 5] = a.tip[f + 5]; }); });
+  $('reset-finger').onclick = () => act(() => { const k = keyOf(side), a = original(k), f = finger; change(k, p => { for (let j = 0; j < 3; j++) p.set.ang[f * 3 + j] = a.ang[f * 3 + j]; for (let i = 0; i < 12; i++) p.off[f * 12 + i] = 0; if (f) p.set.sp[f - 1] = a.sp[f - 1]; else p.set.cmc = [...a.cmc]; p.tip[f] = a.tip[f]; p.tip[f + 5] = a.tip[f + 5]; }); });
   $('reset-hand').onclick = () => act(() => { const k = keyOf(side), a = original(k); change(k, p => { p.p = [...a.p]; p.q = [...a.q]; }); });
   $('reset-all').onclick = () => act(() => { store.edits = {}; });
   $('map').onchange = e => { ui.map = e.target.checked; tint('L'); tint('R'); save(); }; $('ghost').onchange = e => { ui.ghost = e.target.checked; look(); save(); };

@@ -57,6 +57,7 @@ public class FilmProbe : MonoBehaviour
     void Update() { act?.Invoke(t); }
     void LateUpdate()
     {
+        if (log == null || !Player.I || !Player.I.body) { Busy = false; Time.captureDeltaTime = 0f; Destroy(gameObject); return; }   // left over from a play that was stopped
         var h = Who ? Who : Player.I.body; Vector3 root = h.transform.position;
         if (h.hips) log.WriteLine($"{t:F3} pos {root.x:F3} {root.y:F3} {root.z:F3} yaw {h.transform.eulerAngles.y:F1} v {h.Velocity.magnitude:F2} hip {h.hips.position.y - root.y:F3} ftL {h.ftL.position.x:F3} {h.ftL.position.y - root.y:F3} {h.ftL.position.z:F3} ftR {h.ftR.position.x:F3} {h.ftR.position.y - root.y:F3} {h.ftR.position.z:F3}");
         if (n++ % Every == 0)
