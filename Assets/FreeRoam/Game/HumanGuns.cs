@@ -347,10 +347,11 @@ public partial class Human
     void ReloadPose(float s, out Vector3 pos, out Quaternion rot)
     {
         var w = WayOf(GunId); Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right; float x = ReloadT < 0f ? 9f : Secs; var b = tube ? default : BeatOf(GunId, ReloadEmpty);
+        bool rifle = TwoHanded && !tube && GunId != "p90";
         // the gun works with the hand: it dips as the old magazine is pulled, rises to meet the new one, and comes level while the action is worked
         float dip = tube ? 0f : S(b.grab - 0.05f, b.strip, x) - S(b.strip, b.pouch, x), meet = tube ? 0.3f : S(b.take, b.well, x) - S(b.seat, b.work + 0.15f, x), work = tube || !ReloadEmpty ? 0f : S(b.work, b.work + 0.2f, x), look = Mathf.Sin((Time.time + phaseSeed) * 1.7f) * 0.8f;
-        rot = Quaternion.LookRotation(fw, up) * Quaternion.Euler(-(w.up + 5f * meet - 4f * dip - 6f * work) + look * 0.5f, -(w.left * LeftK * (1f - 0.35f * work)) + look, -(w.roll * (1f + 0.35f * meet) * (1f - 0.7f * work)));
-        if (TwoHanded) { pos = uaR.position - rt * PockR * s + fw * (0.05f + w.fwd) * s - up * (w.down + 0.015f * dip - 0.025f * meet) * s - rot * new Vector3(0f, 0f, GunButtZ); return; }
+        rot = Quaternion.LookRotation(fw, up) * Quaternion.Euler(-(w.up + 5f * meet - 4f * dip - 6f * work) + look * 0.5f, -(w.left * (rifle ? LeftK : 1f) * (1f - 0.35f * work)) + look, -(w.roll * (1f + 0.35f * meet) * (1f - 0.7f * work)));
+        if (TwoHanded) { pos = uaR.position - rt * (rifle ? 0f : 0.045f) * s + fw * (0.05f + w.fwd) * s - up * (w.down + 0.015f * dip - 0.025f * meet) * s - rot * new Vector3(0f, 0f, GunButtZ); return; }
         pos = Vector3.Lerp(uaL.position, uaR.position, 0.62f) - up * (w.down + 0.02f * dip - 0.035f * meet + 0.045f * work) * s + fw * (w.fwd + 0.085f * work) * s - rot * GunGrip;   // the slide is worked at arm's length, not under the nose
     }
 
@@ -483,7 +484,7 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
     }
     bool fromGun = true; Vector3 lastL; Quaternion lastLq; float backT = 9f;   // where the hand was when the last shell was in: it travels back to the pump from there
     Vector3 ForeOff => GunId == "p90" ? new Vector3(-0.050f, -0.015f, 0.005f) : GunId == "glock17" ? new Vector3(-0.055f, -0.012f, 0.015f) : new Vector3(GunId == "m16a4" ? 0.006f : -0.012f, -0.058f, 0f);
-    float evDrop2; public static float PockR = 0.045f, LeftK = 1f; public static float BeltTilt = -1f, ShellRoll = 10f, ShellGrab = 88f, ShellTilt = 82f;   // tests may try another angle; the top of the magazine leans forward, so the hand meets it with a straight wrist
+    float evDrop2; public static float LeftK = 1.8f;   // a rifle's muzzle swings well to the left for a reload: it brings the magazine well within reach public static float BeltTilt = -1f, ShellRoll = 10f, ShellGrab = 88f, ShellTilt = 82f;   // tests may try another angle; the top of the magazine leans forward, so the hand meets it with a straight wrist
 
     // a tube magazine: one shell after another from the belt into the port under the receiver, each pushed in with the thumb
     Transform shell;
