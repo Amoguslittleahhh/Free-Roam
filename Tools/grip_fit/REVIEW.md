@@ -95,3 +95,9 @@ Officer: Glock hold and reload APPROVED. SAR-21 and UMP FAILED: H1 left fingers 
 ### After round 5 (2026-12-24, evening)
 The old check (`pen`) missed real clipping; `_work/grip/true6.py` (the grip page's own measure) is the judge now. All player holds at most 0.7 mm in metal, officer hands rebuilt (thumb round the grip, trigger finger on the blade). G1-G6, H1, H6, H7 worked on: reach in the reload stance (`LeftK`, `Nearer`, `reachYaw`), palm first then fingers, AWM bolt with a real handle, belt moves outward. EXCEPTION: `Remy/sar21/L`, `/R`, `.trg/R` are the USER'S OWN and override all rules: not to be refitted, not to be failed for clipping.
 Round 6 pending.
+
+## Round 6, 2026-12-24
+Holds APPROVED: M16, Glock, P90, AK (R870, AWM from round 5). Reloads APPROVED: M16 empty, UMP empty, Glock both, P90, R870, AK; officer Glock hold and reload. FAILED:
+- J1/F1 SAR-21 lever, AWM bolt (P90, AK too) do not move the SECOND time the same kind of gun is taken up: `Drills()` kept the destroyed object. J2 spare magazine pops onto the belt during a reload (`refillAt`).
+- J3 M16, J4 UMP with rounds left: hand through the spare after the stow (`KeptAt` further back). J5 UMP trigger finger beside the blade (player); H3 same on the officer's UMP and SAR-21.
+- H6 officer's stock and SAR-21 magazine in the vest while carried (`CopOut`); long guns pass through the body when drawn (`Round`, `DrawOut`).
