@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "grip-viewer", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8791", "--bind", "127.0.0.1", "--directory", "Tools/grip_viewer"], "port": 8791 }
+  ]
+}

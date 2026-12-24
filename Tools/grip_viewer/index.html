@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grip editor</title>
+<meta name="claude:search" content="A 3D editor for how a game character's hands hold eight guns: turn the gun, bend each finger, move the hand and see at once where skin touches or cuts into metal. Lay a reference photo over it, pin notes, and copy the changed holds as text for the game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* A gunsmith's bench: plain grey ground, and engineer's blue, the paint that shows where two parts touch. */
+:root {
+  color-scheme: light dark;
+  --stage: light-dark(#d3d5d2, #26282a);
+  --bg: light-dark(#f3f4f2, #18191a);
+  --field: light-dark(#ffffff, #232527);
+  --ink: light-dark(#1a1c1e, #eceeed);
+  --quiet: light-dark(#565b5f, #a5abae);
+  --line: light-dark(#bfc2bf, #3f4346);
+  --track: light-dark(#c9ccc9, #3a3e41);
+  --soft: light-dark(#8d9393, #757c80);
+  --accent: light-dark(#1b4fa0, #8fb5ff);
+  --on-accent: light-dark(#ffffff, #0c1a33);
+  --danger: light-dark(#b0241c, #ff9287);
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  font: 16px/1.4 Barlow, "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px; grid-template-areas: "top top" "stage panel";
+}
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select { min-height: 44px; border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 0 12px; }
+button { cursor: pointer; font-weight: 500; }
+button:disabled { opacity: .45; cursor: default; }
+button:hover:not(:disabled) { border-color: var(--quiet); }
+button[aria-pressed=true], button[aria-selected=true], button[aria-checked=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.main { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+p { margin: 0; }
+.quiet { color: var(--quiet); font-size: 15px; }
+
+header { grid-area: top; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 20px; font-weight: 600; line-height: 1; margin: 0 8px 0 0; white-space: nowrap; }
+header select { flex: 0 1 220px; }
+header .end { margin-left: auto; display: flex; gap: 8px; }
+
+#stage { grid-area: stage; position: relative; overflow: hidden; background: var(--stage); }
+#stage.drop { outline: 3px dashed var(--accent); outline-offset: -8px; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; z-index: 1; }
+#view:focus-visible { outline-offset: -4px; }
+#view.tool { cursor: crosshair; }
+#photo { position: absolute; left: 50%; top: 50%; z-index: 2; pointer-events: none; max-width: none; transform-origin: 0 0; user-select: none; }
+#photo.behind { z-index: 0; }
+#pins { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+#pins button {
+  position: absolute; left: 0; top: 0; width: 26px; height: 26px; min-height: 0; margin: -13px 0 0 -13px; padding: 0; border-radius: 50%;
+  background: var(--ink); color: var(--bg); border: 2px solid var(--bg); font-size: 14px; font-weight: 600; line-height: 1; pointer-events: auto;
+}
+#pins button::after { content: ""; position: absolute; inset: -10px; }
+.views, .tools { position: absolute; z-index: 4; left: 8px; display: flex; gap: 4px; max-width: calc(100% - 16px); overflow-x: auto; padding: 4px; scrollbar-width: none; }
+.views { top: 4px; }
+.tools { bottom: 4px; }
+.views button, .tools button { flex: none; }
+.say { position: absolute; z-index: 4; left: 8px; width: fit-content; max-width: calc(100% - 16px); padding: 0 4px; background: var(--stage); pointer-events: none; font-size: 15px; font-weight: 500; }
+#deep { top: 58px; }
+#deep.bad { color: var(--danger); }
+#hint { bottom: 60px; font-weight: 400; }
+#wait { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; text-align: center; padding: 24px; background: var(--stage); }
+
+aside { grid-area: panel; display: flex; flex-direction: column; border-left: 1px solid var(--line); overflow: hidden; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); flex: none; }
+.tabs button { flex: 1 1 auto; border: 0; border-radius: 0; background: none; padding: 0 4px; color: var(--quiet); }
+.tabs button[aria-selected=true] { background: none; color: var(--ink); box-shadow: inset 0 -3px var(--accent); }
+.tabs button:focus-visible { outline-offset: -3px; }
+#body { overflow-y: auto; flex: 1; padding: 16px; display: grid; gap: 20px; align-content: start; }
+section { display: grid; gap: 14px; }
+.pair { display: flex; gap: 4px; }
+.pair button { flex: 1; padding: 0 6px; }
+#fingers { display: grid; }
+#fingers button { display: flex; justify-content: space-between; align-items: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 0 8px; text-align: left; }
+#fingers button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+#fingers span { font-weight: 400; font-size: 15px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+#fingers .touch { color: var(--accent); }
+#fingers .in { color: var(--danger); font-weight: 600; }
+#fingers [aria-pressed=true] span { color: inherit; }
+#fingers .palm { min-height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 0 8px; font-weight: 500; }
+
+.slide { display: grid; grid-template-columns: 1fr auto; }
+.slide output { font-variant-numeric: tabular-nums; }
+.slide output.past { color: var(--danger); font-weight: 600; }
+.rail { grid-column: 1 / 3; position: relative; height: 44px; margin-top: -6px; }
+.rail::before { content: ""; position: absolute; left: 0; right: 0; top: 20px; height: 4px; border-radius: 2px; background: var(--track); }
+.rail i { position: absolute; top: 18px; height: 8px; border-radius: 2px; background: var(--soft); }
+.rail input { position: absolute; inset: 0; width: 100%; height: 44px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: pan-y; }
+.rail input::-webkit-slider-runnable-track { background: none; height: 44px; }
+.rail input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 28px; margin-top: 8px; border-radius: 4px; background: var(--ink); border: 2px solid var(--bg); }
+.rail input::-moz-range-track { background: none; }
+.rail input::-moz-range-thumb { width: 12px; height: 24px; border-radius: 4px; background: var(--ink); border: 2px solid var(--bg); }
+
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); flex: none; }
+#show { border-top: 1px solid var(--line); padding-top: 8px; gap: 0; }
+.key { display: flex; gap: 16px; font-size: 15px; color: var(--quiet); padding-left: 32px; }
+.key b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; }
+label.file { display: grid; place-items: center; text-align: center; min-height: 88px; padding: 12px; border: 1px dashed var(--quiet); border-radius: 4px; cursor: pointer; }
+label.file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+label.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pin { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
+.pin b { font-weight: 600; }
+.pin input, textarea { width: 100%; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; min-height: 44px; }
+.pin small { grid-column: 2 / 4; color: var(--quiet); font-size: 14px; }
+textarea { height: 180px; resize: vertical; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+@media (max-width: 860px) {
+  body { grid-template-columns: minmax(0, 1fr) 280px; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 640px) {
+  body { grid-template: auto minmax(0, 52fr) minmax(0, 48fr) / minmax(0, 1fr); grid-template-areas: "top" "stage" "panel"; }
+  header { padding: 6px 8px; gap: 6px; }
+  header select { flex: 1 1 0; padding: 0 4px; }
+  header .end { gap: 6px; }
+  header .end button { padding: 0 9px; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  #body { padding: 12px 16px 20px; gap: 14px; }
+  .views button, .tools button { padding: 0 8px; font-size: 15px; }
+  #hint.view { display: none; }
+  .views, .tools { left: 4px; max-width: calc(100% - 8px); }
+  #fingers { grid-template-columns: 1fr 1fr; column-gap: 12px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Grip editor</h1>
+  <select id="gun" aria-label="Gun"></select>
+  <select id="hold" aria-label="Hold"></select>
+  <div class="end"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
+</header>
+
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D view of the gun and hands. Arrow keys turn it, plus and minus zoom."></canvas>
+  <img id="photo" alt="Your reference photo" hidden>
+  <div id="pins"></div>
+  <div class="views" role="group" aria-label="Views">
+    <button data-view="hand">Close on this hand</button><button data-view="left">Left</button><button data-view="right">Right</button><button data-view="front">Front</button><button data-view="top">Top</button><button data-view="below">Below</button>
+  </div>
+  <p id="deep" class="say" role="status"></p>
+  <p id="hint" class="say"></p>
+  <div class="tools" role="group" aria-label="What dragging does">
+    <button data-tool="view" aria-pressed="true">Turn view</button><button data-tool="move" aria-pressed="false">Move hand</button><button data-tool="turn" aria-pressed="false">Turn hand</button><button data-tool="pin" aria-pressed="false">Add pin</button>
+  </div>
+  <div id="wait" role="status">Loading the guns and hands</div>
+</main>
+
+<aside>
+  <div class="tabs" role="tablist" aria-label="Controls">
+    <button role="tab" id="t-fingers" aria-controls="fingers-tab" aria-selected="true">Fingers</button><button role="tab" id="t-hand" aria-controls="hand-tab" aria-selected="false">Hand</button><button role="tab" id="t-photo" aria-controls="photo-tab" aria-selected="false">Photo</button><button role="tab" id="t-pins" aria-controls="pins-tab" aria-selected="false">Pins</button><button role="tab" id="t-copy" aria-controls="copy-tab" aria-selected="false">Copy</button>
+  </div>
+  <div id="body">
+    <section id="which">
+      <div class="pair" role="group" aria-label="Hand to edit"><button id="hand-R" aria-pressed="true">Firing hand</button><button id="hand-L" aria-pressed="false">Support hand</button></div>
+    </section>
+
+    <section id="fingers-tab" role="tabpanel" aria-labelledby="t-fingers">
+      <div id="fingers"></div>
+      <div id="bends"></div>
+      <button id="reset-finger">Reset this finger</button>
+    </section>
+
+    <section id="hand-tab" role="tabpanel" aria-labelledby="t-hand" hidden>
+      <div id="moves"></div>
+      <button id="reset-hand">Put the hand back</button>
+    </section>
+
+    <section id="photo-tab" role="tabpanel" aria-labelledby="t-photo" hidden>
+      <label class="file"><input type="file" id="photo-file" accept="image/*"><span id="photo-name">Choose a photo, or drop or paste one here</span></label>
+      <p class="quiet" id="photo-note">The photo stays in this browser. It is not uploaded, and it is gone when you close or reload the page.</p>
+      <div id="photo-tools" hidden>
+        <label class="check"><input type="checkbox" id="lock"><span>Lock view, so dragging moves the photo</span></label>
+        <label class="check"><input type="checkbox" id="mirror"><span>Mirror the photo</span></label>
+        <div class="pair" role="group" aria-label="Photo position"><button id="over" aria-pressed="true">In front</button><button id="behind" aria-pressed="false">Behind</button></div>
+        <div id="photo-slides" style="margin-top:14px"></div>
+        <div class="pair"><button id="photo-fit">Fit to view</button><button id="photo-off">Remove photo</button></div>
+      </div>
+    </section>
+
+    <section id="pins-tab" role="tabpanel" aria-labelledby="t-pins" hidden>
+      <button id="pin-new">Add a pin</button>
+      <p class="quiet" id="no-pins">No pins on this hold yet. Press “Add a pin”, then click a spot on a hand or the gun.</p>
+      <div id="pin-list" style="display:grid;gap:16px"></div>
+    </section>
+
+    <section id="copy-tab" role="tabpanel" aria-labelledby="t-copy" hidden>
+      <p id="copy-what"></p>
+      <ul id="copy-list"></ul>
+      <button class="main" id="copy">Copy changes</button>
+      <p class="quiet" id="copy-said" role="status">Paste the text to Claude to put the changes into the game.</p>
+      <textarea id="copy-text" readonly aria-label="Changes as text" hidden></textarea>
+      <button id="reset-all">Reset all holds of every gun</button>
+    </section>
+
+    <p class="quiet" id="shared" hidden>Aiming and “Finger off the trigger” share this hand. Only the index finger differs.</p>
+
+    <section id="show">
+      <label class="check"><input type="checkbox" id="map" checked><span>Touch map</span></label>
+      <div class="key"><span><b style="background:#1f62d8"></b>Touching</span><span><b style="background:#d9261c"></b>Inside metal</span></div>
+      <label class="check"><input type="checkbox" id="ghost"><span>See-through gun</span></label>
+    </section>
+  </div>
+</aside>
+
+<script>
+/* <core>  Hand kinematics and hand-to-metal distances. No page or three.js code here: check.js runs this block in node. */
+const Core = (() => {
+  const RAD = Math.PI / 180;
+
+  // ---- small matrix and quaternion helpers (3x3 matrices are 9 numbers, row by row; quaternions are x, y, z, w)
+  const mul = (a, b) => { const o = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return o; };
+  const flip = a => [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]];
+  const apply = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+  const about = (k, t) => { // rotation by t radians about the unit axis k
+    const c = Math.cos(t), s = Math.sin(t), d = 1 - c, [x, y, z] = k;
+    return [c + x * x * d, x * y * d - z * s, x * z * d + y * s, y * x * d + z * s, c + y * y * d, y * z * d - x * s, z * x * d - y * s, z * y * d + x * s, c + z * z * d];
+  };
+  const fromQuat = ([x, y, z, w]) => [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+  const toQuat = m => {
+    const t = m[0] + m[4] + m[8]; let q;
+    if (t > 0) { const s = Math.sqrt(t + 1) * 2; q = [(m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s, s / 4]; }
+    else {
+      const i = m[0] >= m[4] && m[0] >= m[8] ? 0 : m[4] >= m[8] ? 1 : 2, j = (i + 1) % 3, k = (i + 2) % 3, at = (r, c) => m[r * 3 + c], s = Math.sqrt(1 + at(i, i) - at(j, j) - at(k, k)) * 2;
+      q = [0, 0, 0, (at(k, j) - at(j, k)) / s]; q[i] = s / 4; q[j] = (at(j, i) + at(i, j)) / s; q[k] = (at(k, i) + at(i, k)) / s;
+    }
+    const n = Math.hypot(...q); return q.map(v => v / n);
+  };
+  // turns about the gun's own axes: first x, then y, then z (degrees)
+  const fromTurns = ([x, y, z]) => mul(about([0, 0, 1], z * RAD), mul(about([0, 1, 0], y * RAD), about([1, 0, 0], x * RAD)));
+  const toTurns = m => [Math.atan2(m[7], m[8]) / RAD, Math.asin(Math.max(-1, Math.min(1, -m[6]))) / RAD, Math.atan2(m[3], m[0]) / RAD];
+
+  // ---- a hand: rig from grips.json, pose = {p, q, ang[15], sp[4], cmc[2]}
+  class Hand {
+    constructor(rig) {
+      Object.assign(this, rig); this.count = this.skin.length; this.joint = new Array(this.par.length).fill(-1); this.bone.forEach((b, k) => this.joint[b] = k);
+      // every edge gets a point in its middle: four times the triangles, exactly on the game's surface, for a finer touch map
+      const mid = new Map(), ends = [], tris = [], edge = (a, b) => { const k = a < b ? a * 65536 + b : b * 65536 + a; if (!mid.has(k)) { mid.set(k, this.count + ends.length); ends.push([a, b]); } return mid.get(k); };
+      for (let i = 0; i < this.faces.length; i += 3) { const [a, b, c] = this.faces.slice(i, i + 3), d = edge(a, b), e = edge(b, c), f = edge(c, a); tris.push(a, d, f, d, b, e, f, e, c, d, e, f); }
+      this.ends = ends; this.tris = Uint32Array.from(tris); this.total = this.count + ends.length;
+      this.part = Int8Array.from([...this.seg, ...ends.map(([a, b]) => this.seg[a] === -2 || this.seg[b] === -2 ? -2 : Math.max(this.seg[a], this.seg[b]))]);
+      // points that lie on each other (texture seams) share one normal
+      const same = new Map(), flat = this.points({ p: [0, 0, 0], q: [0, 0, 0, 1], ang: Array(15).fill(0), sp: [0, 0, 0, 0], cmc: [0, 0] });
+      this.weld = new Uint32Array(this.total); for (let i = 0; i < this.total; i++) { const k = [0, 1, 2].map(c => Math.round(flat[i * 3 + c] * 1e5)).join(); if (!same.has(k)) same.set(k, i); this.weld[i] = same.get(k); }
+    }
+    // the 15 local joint rotations, as the game stores them
+    joints(pose) {
+      return this.bone.map((b, k) => {
+        const L = this.L[b], rest = [L[0], L[1], L[2], L[4], L[5], L[6], L[8], L[9], L[10]], f = k / 3 | 0; let D = about(this.fl[k], pose.ang[k] * RAD);
+        if (k === 0) D = mul(mul(about(this.sp[0], pose.cmc[0] * RAD), about(this.tw, pose.cmc[1] * RAD)), D);
+        else if (k % 3 === 0) D = mul(about(this.sp[f], pose.sp[f - 1] * RAD), D);
+        return mul(rest, D);
+      });
+    }
+    // bones in the wrist's space, as [rotation, position]
+    bones(pose) {
+      const J = this.joints(pose), at = m => [[m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]], [m[3], m[7], m[11]]], B = [at(this.fore), [[1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0]]];
+      for (let i = 2; i < this.par.length; i++) { const [r, t] = at(this.L[i]), [R, T] = B[this.par[i]], u = apply(R, t); B.push([mul(R, this.joint[i] < 0 ? r : J[this.joint[i]]), [u[0] + T[0], u[1] + T[1], u[2] + T[2]]]); }
+      return B;
+    }
+    // skin points in gun space (metres): the model's own first, then the middles of the edges
+    points(pose, out = new Float32Array(this.total * 3)) {
+      const R = fromQuat(pose.q), s = this.s, B = this.bones(pose).map(([r, t]) => { const m = mul(R, r), u = apply(R, t); return [...m.map(v => v * s), u[0] * s + pose.p[0], u[1] * s + pose.p[1], u[2] * s + pose.p[2]]; });
+      for (let i = 0; i < this.count; i++) {
+        let x = 0, y = 0, z = 0;
+        for (const [b, w, a, c, d] of this.skin[i]) { const m = B[b]; x += w * (m[0] * a + m[1] * c + m[2] * d + m[9]); y += w * (m[3] * a + m[4] * c + m[5] * d + m[10]); z += w * (m[6] * a + m[7] * c + m[8] * d + m[11]); }
+        out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = z;
+      }
+      for (let i = 0, o = this.count * 3; i < this.ends.length; i++) { const a = this.ends[i][0] * 3, b = this.ends[i][1] * 3; for (let c = 0; c < 3; c++) out[o++] = (out[a + c] + out[b + c]) / 2; }
+      return out;
+    }
+    // places of the joints of one finger and its tip, in gun space
+    chain(pose, finger) {
+      const B = this.bones(pose), R = fromQuat(pose.q), b = this.bone[finger * 3 + 2], tip = this.par.indexOf(b), put = t => apply(R, t).map((v, c) => v * this.s + pose.p[c]);
+      return [0, 1, 2].map(k => put(B[this.bone[finger * 3 + k]][1])).concat(tip < 0 ? [] : [put(B[tip][1])]);
+    }
+    palmAt(pose) { return apply(fromQuat(pose.q), this.palm).map((v, c) => v + pose.p[c]); }
+    normals(P, out = new Float32Array(this.total * 3)) {
+      const T = this.tris, W = this.weld; out.fill(0);
+      for (let i = 0; i < T.length; i += 3) {
+        const a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+        for (let k = 0; k < 3; k++) { const o = W[T[i + k]] * 3; out[o] += x; out[o + 1] += y; out[o + 2] += z; }
+      }
+      for (let i = 0; i < this.total; i++) { const o = W[i] * 3, x = out[o], y = out[o + 1], z = out[o + 2], n = Math.hypot(x, y, z) || 1; if (W[i] === i) { out[o] = x / n; out[o + 1] = y / n; out[o + 2] = z / n; } else { out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = z; } }
+      return out;
+    }
+  }
+
+  // ---- metal: triangles as 9 numbers each, wound with the metal behind them
+  function nearest(px, py, pz, T, o) { // squared distance from a point to triangle o (Ericson, Real-Time Collision Detection)
+    const ax = T[o], ay = T[o + 1], az = T[o + 2], abx = T[o + 3] - ax, aby = T[o + 4] - ay, abz = T[o + 5] - az, acx = T[o + 6] - ax, acy = T[o + 7] - ay, acz = T[o + 8] - az, apx = px - ax, apy = py - ay, apz = pz - az;
+    const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz; let v, w;
+    if (d1 <= 0 && d2 <= 0) v = w = 0;
+    else {
+      const bx = apx - abx, by = apy - aby, bz = apz - abz, d3 = abx * bx + aby * by + abz * bz, d4 = acx * bx + acy * by + acz * bz;
+      if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; }
+      else {
+        const vc = d1 * d4 - d3 * d2;
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3); w = 0; }
+        else {
+          const cx = apx - acx, cy = apy - acy, cz = apz - acz, d5 = abx * cx + aby * cy + abz * cz, d6 = acx * cx + acy * cy + acz * cz;
+          if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; }
+          else {
+            const vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+            if (vb <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6); }
+            else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + (d5 - d6)); v = 1 - w; }
+            else { const n = 1 / (va + vb + vc); v = vb * n; w = vc * n; }
+          }
+        }
+      }
+    }
+    const x = apx - abx * v - acx * w, y = apy - aby * v - acy * w, z = apz - abz * v - acz * w; return x * x + y * y + z * z;
+  }
+
+  class Metal {
+    constructor(T) {
+      this.T = T; this.n = T.length / 9; this.lines = []; const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < T.length; i++) { lo[i % 3] = Math.min(lo[i % 3], T[i]); hi[i % 3] = Math.max(hi[i % 3], T[i]); } this.box = { lo, hi };
+      // nine lines through every point (three square frames, turned so that none runs along the gun): 18 rays
+      for (const turn of [[17, 31, 7], [-38, 12, 49], [61, -27, 23]]) { const M = fromTurns(turn); for (let a = 0; a < 3; a++) this.lines.push(this.shadow([M.slice(a * 3, a * 3 + 3), M.slice((a + 1) % 3 * 3, (a + 1) % 3 * 3 + 3), M.slice((a + 2) % 3 * 3, (a + 2) % 3 * 3 + 3)])); }
+      // Only surface that is not buried inside another part counts for distances. Triangles that are partly buried, or long, are cut in four until that is clear.
+      const open = [], tests = [[1 / 3, 1 / 3], [.06, .06], [.88, .06], [.06, .88], [.45, .1], [.1, .45], [.45, .45]];
+      const sort = (a, b, c, depth) => {
+        const u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]), x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...x); if (l < 1e-12) return;
+        const long = Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2])), at = ([s, t]) => [0, 1, 2].map(i => a[i] + u[i] * s + v[i] * t + x[i] / l * 3e-4), free = tests.reduce((n, t) => n + !this.inside(...at(t)), 0);
+        if (depth < 4 && (long > .06 || (free > 0 && free < 7 && long > .01))) { const m = (p, q) => p.map((w, i) => (w + q[i]) / 2), d = m(a, b), e = m(b, c), f = m(c, a); for (const t of [[a, d, f], [d, b, e], [f, e, c], [d, e, f]]) sort(...t, depth + 1); }
+        else if (free) open.push(...a, ...b, ...c);
+      };
+      for (let o = 0; o < T.length; o += 9) sort([T[o], T[o + 1], T[o + 2]], [T[o + 3], T[o + 4], T[o + 5]], [T[o + 6], T[o + 7], T[o + 8]], 0);
+      this.grid(Float32Array.from(open));
+    }
+    // triangles seen along one direction, in square bins
+    shadow([U, V, W]) {
+      const T = this.T, n = this.n, S = 1 / .004, P = new Float32Array(n * 9); const lo = [1e9, 1e9], hi = [-1e9, -1e9];
+      for (let i = 0; i < n * 3; i++) { const x = T[i * 3], y = T[i * 3 + 1], z = T[i * 3 + 2], a = U[0] * x + U[1] * y + U[2] * z, b = V[0] * x + V[1] * y + V[2] * z; P[i * 3] = a; P[i * 3 + 1] = b; P[i * 3 + 2] = W[0] * x + W[1] * y + W[2] * z; for (const c of [0, 1]) { const v = P[i * 3 + c]; if (v < lo[c]) lo[c] = v; if (v > hi[c]) hi[c] = v; } }
+      const nx = Math.floor((hi[0] - lo[0]) * S) + 1, ny = Math.floor((hi[1] - lo[1]) * S) + 1, bins = Array.from({ length: nx * ny }, () => []);
+      for (let i = 0; i < n; i++) {
+        const o = i * 9, x0 = Math.floor((Math.min(P[o], P[o + 3], P[o + 6]) - lo[0]) * S), x1 = Math.floor((Math.max(P[o], P[o + 3], P[o + 6]) - lo[0]) * S), y0 = Math.floor((Math.min(P[o + 1], P[o + 4], P[o + 7]) - lo[1]) * S), y1 = Math.floor((Math.max(P[o + 1], P[o + 4], P[o + 7]) - lo[1]) * S);
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) bins[y * nx + x].push(i);
+      }
+      return { U, V, W, P, lo, nx, ny, S, bins };
+    }
+    // A ray that leaves more surfaces than it enters started inside. Most of the 18 rays must say so, which keeps open shells honest.
+    inside(x, y, z) {
+      const { lo: L, hi: H } = this.box; if (x < L[0] || y < L[1] || z < L[2] || x > H[0] || y > H[1] || z > H[2]) return false;
+      let yes = 0, asked = 0;
+      for (const { U, V, W, P, lo, nx, ny, S, bins } of this.lines) {
+        const a = U[0] * x + U[1] * y + U[2] * z, b = V[0] * x + V[1] * y + V[2] * z, c = W[0] * x + W[1] * y + W[2] * z, i = Math.floor((a - lo[0]) * S), j = Math.floor((b - lo[1]) * S); let up = 0, down = 0;
+        if (i >= 0 && j >= 0 && i < nx && j < ny) for (const t of bins[j * nx + i]) {
+          const o = t * 9, ax = P[o] - a, ay = P[o + 1] - b, bx = P[o + 3] - a, by = P[o + 4] - b, cx = P[o + 6] - a, cy = P[o + 7] - b, wc = ax * by - ay * bx, wa = bx * cy - by * cx, wb = cx * ay - cy * ax;
+          if (!((wa >= 0 && wb >= 0 && wc >= 0) || (wa <= 0 && wb <= 0 && wc <= 0))) continue;
+          const s = wa + wb + wc; if (s === 0) continue;
+          const h = (wa * P[o + 2] + wb * P[o + 5] + wc * P[o + 8]) / s; if (h > c) up += Math.sign(s); else down -= Math.sign(s);
+        }
+        asked += 2; if (up > 0) yes++; if (down > 0) yes++;
+        if (asked === 6 && (yes === 0 || yes === 6)) return yes === 6;
+        if (yes > 9) return true;
+        if (yes + 18 - asked <= 9) return false;
+      }
+      return false;
+    }
+    grid(T) {
+      const C = .008, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < T.length; i++) { lo[i % 3] = Math.min(lo[i % 3], T[i]); hi[i % 3] = Math.max(hi[i % 3], T[i]); }
+      const n = lo.map((v, c) => Math.floor((hi[c] - v) / C) + 1), cells = Array.from({ length: n[0] * n[1] * n[2] }, () => []), h = C / 2 * 1.7321;
+      for (let i = 0; i < T.length / 9; i++) {
+        const o = i * 9, a = [0, 1, 2].map(c => Math.floor((Math.min(T[o + c], T[o + 3 + c], T[o + 6 + c]) - lo[c]) / C)), b = [0, 1, 2].map(c => Math.floor((Math.max(T[o + c], T[o + 3 + c], T[o + 6 + c]) - lo[c]) / C));
+        for (let z = a[2]; z <= b[2]; z++) for (let y = a[1]; y <= b[1]; y++) for (let x = a[0]; x <= b[0]; x++) if (nearest(lo[0] + (x + .5) * C, lo[1] + (y + .5) * C, lo[2] + (z + .5) * C, T, o) <= h * h) cells[(z * n[1] + y) * n[0] + x].push(i);
+      }
+      this.near = { T, lo, n, C, cells }; this.stamp = new Uint32Array(T.length / 9); this.tick = 0;
+    }
+    // distance to the nearest surface, looked for no further than `reach`
+    distance(x, y, z, reach = .025) {
+      const { T, lo, n, C, cells } = this.near, mark = ++this.tick; let best = reach * reach;
+      for (const r of [.003, .009, reach]) {
+        const x0 = Math.max(0, Math.floor((x - r - lo[0]) / C)), x1 = Math.min(n[0] - 1, Math.floor((x + r - lo[0]) / C)), y0 = Math.max(0, Math.floor((y - r - lo[1]) / C)), y1 = Math.min(n[1] - 1, Math.floor((y + r - lo[1]) / C)), z0 = Math.max(0, Math.floor((z - r - lo[2]) / C)), z1 = Math.min(n[2] - 1, Math.floor((z + r - lo[2]) / C));
+        for (let k = z0; k <= z1; k++) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) for (const t of cells[(k * n[1] + j) * n[0] + i]) { if (this.stamp[t] === mark) continue; this.stamp[t] = mark; const d = nearest(x, y, z, T, t * 9); if (d < best) best = d; }
+        if (best <= r * r) break;
+      }
+      return Math.sqrt(best);
+    }
+    // signed millimetres for every skin point: below zero is inside metal. Points of the forearm are skipped (99).
+    // `last` holds the points that `out` was measured for: points that have not moved since keep their value.
+    measure(P, part, out = new Float32Array(part.length), last = null) {
+      for (let i = 0; i < part.length; i++) { if (part[i] === -2) { out[i] = 99; continue; } if (last) { const o = i * 3; if (P[o] === last[o] && P[o + 1] === last[o + 1] && P[o + 2] === last[o + 2]) continue; last[o] = P[o]; last[o + 1] = P[o + 1]; last[o + 2] = P[o + 2]; } const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], d = this.distance(x, y, z) * 1000; out[i] = d < 25 && this.inside(x, y, z) ? -d : d; }
+      return out;
+    }
+    // first triangle hit by a ray
+    hit(o, d) { return strike(o, d, this.T, null); }
+  }
+  function strike(o, d, P, tris) {
+    let best = null; const n = tris ? tris.length / 3 : P.length / 9;
+    for (let i = 0; i < n; i++) {
+      const a = tris ? tris[i * 3] * 3 : i * 9, b = tris ? tris[i * 3 + 1] * 3 : a + 3, c = tris ? tris[i * 3 + 2] * 3 : a + 6, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const hx = d[1] * vz - d[2] * vy, hy = d[2] * vx - d[0] * vz, hz = d[0] * vy - d[1] * vx, det = ux * hx + uy * hy + uz * hz; if (Math.abs(det) < 1e-14) continue;
+      const sx = o[0] - P[a], sy = o[1] - P[a + 1], sz = o[2] - P[a + 2], u = (sx * hx + sy * hy + sz * hz) / det; if (u < 0 || u > 1) continue;
+      const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue;
+      const t = (vx * qx + vy * qy + vz * qz) / det; if (t > 0 && (!best || t < best.t)) best = { t, face: i, b: [1 - u - v, u, v] };
+    }
+    return best;
+  }
+  const soup = mesh => { const T = new Float32Array(mesh.f.length * 3); mesh.f.forEach((v, i) => { for (let c = 0; c < 3; c++) T[i * 3 + c] = mesh.v[v * 3 + c] / 1e4; }); return T; };
+  // closest point and deepest point for thumb, index, middle, ring, little and palm
+  const report = (mm, part) => { const r = Array.from({ length: 6 }, () => ({ near: 99, deep: 0 })); for (let i = 0; i < mm.length; i++) { if (part[i] === -2) continue; const f = r[part[i] < 0 ? 5 : part[i] / 3 | 0], d = mm[i]; f.near = Math.min(f.near, Math.abs(d)); f.deep = Math.max(f.deep, -d); } return r; };
+  return { RAD, mul, flip, apply, about, fromQuat, toQuat, fromTurns, toTurns, Hand, Metal, strike, soup, report };
+})();
+/* </core> */
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), all = q => [...document.querySelectorAll(q)];
+const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'], JOINTS = ['knuckle', 'middle joint', 'tip'];
+const SKIN = [.84, .66, .54], TOUCH = [.12, .385, .85], INSIDE = [.85, .15, .11];
+const PARTS = { body: 'gun', mag: 'magazine', handle: 'cocking handle', slide: 'slide', boltknob: 'bolt', shell: 'shell' };
+const clone = x => JSON.parse(JSON.stringify(x));
+
+let data, hands = {}, guns = new Map(), gun, hold, side = 'R', finger = 1, tab = 'fingers', tool = 'view', ready = false;
+let store = { edits: {}, pins: [] };                 // edits: hold key -> pose; the only things that undo and storage keep
+let past = [], future = [], before = null;
+const ui = { map: true, ghost: false, lock: false };
+const shown = { L: null, R: null };                  // per hand: key, pose, points, millimetres, report, mesh
+
+// ---------------------------------------------------------------- what is on the bench
+const keyOf = s => hold[s];
+const original = k => gunOf(k).poses[k];
+const gunOf = k => data.find(g => g.poses && g.poses[k]);
+const poseOf = k => store.edits[k] || original(k);
+const partner = k => { // the firing hand is one hand in two holds: only its index finger differs
+  const g = gunOf(k), a = g.holds[0].R, b = g.holds[1].R; return k === a ? b : k === b ? a : null;
+};
+const SAME = { p: 2e-6, q: 1e-5, ang: .003, sp: .003, cmc: .003 }, FIELDS = Object.keys(SAME);   // smaller differences are rounding
+const moved = k => { const a = original(k), b = store.edits[k]; return !!b && FIELDS.some(f => a[f].some((v, i) => Math.abs(v - b[f][i]) > SAME[f])); };
+function change(k, edit) {
+  const pose = clone(poseOf(k)); edit(pose); store.edits[k] = pose;
+  const twin = partner(k);
+  if (twin) { const o = clone(poseOf(twin)); o.p = pose.p; o.q = pose.q; o.cmc = pose.cmc; o.ang = o.ang.map((v, i) => i > 2 && i < 6 ? v : pose.ang[i]); o.sp = o.sp.map((v, i) => i ? pose.sp[i] : v); store.edits[twin] = clone(o); }
+  for (const x of [k, twin]) if (x && !moved(x)) delete store.edits[x];
+}
+
+// ---------------------------------------------------------------- undo and storage
+const snap = () => JSON.stringify(store);
+const begin = () => { if (before === null) before = snap(); };
+function commit() {
+  if (before !== null && before !== snap()) { past.push({ was: before, now: snap(), gun: gun.id, hold: hold.id, side }); if (past.length > 200) past.shift(); future = []; }
+  before = null; save(); buttons();
+}
+const act = f => { begin(); f(); commit(); refresh(); };
+function step(from, to, field) {
+  if (before !== null) commit();
+  const s = from.pop(); if (!s) return; to.push(s); store = JSON.parse(s[field]);
+  if (s.gun !== gun.id || s.hold !== hold.id) pick(s.gun, s.hold); if (hold[s.side]) side = s.side;
+  save(); refresh(); buttons();
+}
+function buttons() { $('undo').disabled = !past.length; $('redo').disabled = !future.length; const n = Object.keys(store.edits).length + store.pins.length; $('t-copy').textContent = n ? `Copy (${n})` : 'Copy'; }
+const state = () => ({ store, gun: gun.id, hold: hold.id, side, map: ui.map, ghost: ui.ghost });
+function save() { try { localStorage.setItem('grip-editor-1', JSON.stringify(state())); } catch { } window.claude?.hot?.snapshot?.(state); }
+function restore(s) {
+  if (!s || !s.store) return;
+  for (const [k, p] of Object.entries(s.store.edits || {})) if (gunOf(k) && FIELDS.every(f => Array.isArray(p[f]) && p[f].length === original(k)[f].length && p[f].every(Number.isFinite))) store.edits[k] = p;
+  store.pins = (s.store.pins || []).filter(p => data.some(g => g.id === p.gun && g.holds.some(h => h.id === p.hold)) && (p.on === 'gun' || gunOf(p.on)));
+  if ('map' in s) { ui.map = !!s.map; ui.ghost = !!s.ghost; } side = s.side === 'L' ? 'L' : 'R'; return s;
+}
+
+// ---------------------------------------------------------------- the 3D bench
+let renderer, scene, camera, root, light, gunMesh, gunEdges, bone, joints, queued = false;
+const eye = { yaw: 1.2, pitch: .22, dist: .6, at: [0, 0, 0] };   // `at` is in three.js space, which is gun space with x mirrored
+const css = name => { const d = document.createElement('i'); d.style.color = `var(${name})`; $('stage').append(d); const v = getComputedStyle(d).color; d.remove(); return v; };
+function build() {
+  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setClearColor(0, 0);
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(28, 1, .01, 10); scene.add(camera); root = new THREE.Group(); root.scale.x = -1; scene.add(root);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8c8f92, .62)); light = new THREE.DirectionalLight(0xffffff, .5); light.position.set(-.5, .8, .6); camera.add(light); camera.add(light.target); light.target.position.set(0, 0, -1);
+  gunMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ roughness: .62, metalness: .1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  gunEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial()); root.add(gunMesh, gunEdges);
+  for (const s of 'LR') {
+    const h = hands[s], g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(h.total * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(new THREE.BufferAttribute(h.tris, 1)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide })); m.frustumCulled = false; root.add(m); shown[s] = { mesh: m, points: g.attributes.position.array, mm: new Float32Array(h.total), key: null, last: new Float32Array(h.total * 3).fill(NaN), metal: null };
+  }
+  bone = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ depthTest: false, transparent: true })); joints = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 9, sizeAttenuation: false, depthTest: false, transparent: true })); bone.renderOrder = joints.renderOrder = 5; bone.frustumCulled = joints.frustumCulled = false; root.add(bone, joints);
+  const seen = new ResizeObserver(size); seen.observe($('stage')); const theme = new MutationObserver(paint); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+  paint(); size();
+}
+function paint() {
+  const dark = getComputedStyle(document.documentElement).colorScheme === 'dark' || (getComputedStyle(document.documentElement).colorScheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  gunMesh.material.color.set(dark ? 0x565b60 : 0x3b3f43); gunEdges.material.color.set(dark ? 0xaab0b5 : 0x8b9196); const ink = new THREE.Color(css('--ink')); bone.material.color.copy(ink); joints.material.color.copy(ink); look();
+}
+function look() {
+  const m = gunMesh.material; m.transparent = ui.ghost; m.opacity = ui.ghost ? .22 : 1; m.depthWrite = !ui.ghost; m.needsUpdate = true; gunEdges.material.transparent = ui.ghost; gunEdges.material.opacity = ui.ghost ? .7 : 1; draw();
+}
+function size() { const w = $('stage').clientWidth, h = $('stage').clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); placePhoto(); draw(); }
+const draw = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
+function render() {
+  queued = false; const { yaw, pitch, dist, at } = eye, c = Math.cos(pitch); camera.position.set(at[0] + Math.sin(yaw) * c * dist, at[1] + Math.sin(pitch) * dist, at[2] + Math.cos(yaw) * c * dist); camera.near = Math.max(.005, dist * .05); camera.far = dist + 3; camera.updateProjectionMatrix();
+  camera.up.set(-Math.sin(yaw) * Math.sin(pitch), c, -Math.cos(yaw) * Math.sin(pitch)); camera.lookAt(at[0], at[1], at[2]); camera.updateMatrixWorld(); renderer.render(scene, camera); placePins();
+}
+// normals that stay smooth on round parts and break at edges
+function shade(T) {
+  const n = T.length / 9, N = new Float32Array(T.length), F = [], at = new Map();
+  for (let i = 0; i < n; i++) { const o = i * 9, u = [0, 1, 2].map(c => T[o + 3 + c] - T[o + c]), v = [0, 1, 2].map(c => T[o + 6 + c] - T[o + c]); F.push([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]); for (let k = 0; k < 3; k++) { const q = [0, 1, 2].map(c => Math.round(T[o + k * 3 + c] * 1e4)).join(); if (!at.has(q)) at.set(q, []); at.get(q).push(i, k); } }
+  const len = F.map(f => Math.hypot(...f) || 1e-12), limit = Math.cos(32 * Core.RAD);
+  for (const l of at.values()) for (let a = 0; a < l.length; a += 2) { const f = F[l[a]], s = [0, 0, 0]; for (let b = 0; b < l.length; b += 2) { const g = F[l[b]]; if ((f[0] * g[0] + f[1] * g[1] + f[2] * g[2]) >= limit * len[l[a]] * len[l[b]]) for (let c = 0; c < 3; c++) s[c] += g[c]; } const d = Math.hypot(...s) || 1; for (let c = 0; c < 3; c++) N[l[a] * 9 + l[a + 1] * 3 + c] = s[c] / d; }
+  return N;
+}
+function metalFor(g, h) { // built once for each gun, and for the holds that are on a loose part
+  const id = g.id + (h.mesh ? '.' + h.id : h.only ? '.' + h.only : ''); if (guns.has(id)) return guns.get(id);
+  const mesh = h.mesh || g.mesh; let T = Core.soup(mesh), names = []; for (const [n, c] of mesh.parts) for (let i = 0; i < c; i++) names.push(n);
+  if (h.only && !h.mesh) { const pickt = names.map((n, i) => n === h.only ? i : -1).filter(i => i >= 0); T = Float32Array.from(pickt.flatMap(i => [...T.slice(i * 9, i * 9 + 9)])); names = pickt.map(() => h.only); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(T, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(shade(T), 3));
+  const m = { T, names, geo, edges: new THREE.EdgesGeometry(geo, 28), metal: new Core.Metal(T) }; guns.set(id, m); return m;
+}
+let bench;   // the metal now on the bench
+
+// ---------------------------------------------------------------- showing hands
+function showHand(s) {
+  const v = shown[s], k = keyOf(s); v.mesh.visible = !!k; v.key = k; if (!k) return;
+  const h = hands[s], pose = poseOf(k), geo = v.mesh.geometry; v.pose = pose; h.points(pose, v.points); h.normals(v.points, geo.attributes.normal.array); if (v.metal !== bench.metal) { v.last.fill(NaN); v.metal = bench.metal; } bench.metal.measure(v.points, h.part, v.mm, v.last); v.report = Core.report(v.mm, h.part);
+  geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true; tint(s);
+}
+function tint(s) {
+  const v = shown[s], h = hands[s], C = v.mesh.geometry.attributes.color.array; if (!v.key) return;
+  for (let i = 0; i < h.total; i++) { const d = v.mm[i], c = !ui.map ? SKIN : d < -1.5 ? INSIDE : d <= 2 ? TOUCH : SKIN; C[i * 3] = c[0]; C[i * 3 + 1] = c[1]; C[i * 3 + 2] = c[2]; }
+  v.mesh.geometry.attributes.color.needsUpdate = true; draw();
+}
+function showBone() {
+  const k = keyOf(side), on = !!k && tab === 'fingers'; bone.visible = joints.visible = on; if (!on) return;
+  const c = hands[side].chain(poseOf(k), finger).map(p => new THREE.Vector3(...p)); bone.geometry.setFromPoints(c); joints.geometry.setFromPoints(c.slice(0, 3)); draw();
+}
+function readout() {
+  const v = shown[side], r = v.report, n = [...FINGERS, 'Palm'], tell = f => f.deep > 1.5 ? ['in', `${f.deep.toFixed(1)} mm in`] : f.near <= 2 ? ['touch', 'Touching'] : ['', f.near >= 24.9 ? 'Clear of the gun' : `${f.near.toFixed(1)} mm off`];
+  all('#fingers [data-f]').forEach((b, i) => { const [c, t] = tell(r[i]), o = b.lastChild; o.className = c; o.textContent = t; if (i < 5) b.setAttribute('aria-pressed', i === finger); });
+  const w = r.reduce((a, f, i) => f.deep > r[a].deep ? i : a, 0), d = r[w].deep; $('deep').className = 'say' + (d > 1.5 ? ' bad' : ''); $('deep').textContent = d < .05 ? 'No skin inside metal' : `Deepest: ${d.toFixed(1)} mm, ${n[w].toLowerCase()}${w < 5 && w > 0 ? ' finger' : ''}`;
+}
+let busy = false, again = false;
+function live() { // while a slider moves: at most one update per frame
+  if (busy) { again = true; return; } busy = true;
+  requestAnimationFrame(() => { busy = false; showHand(side); showBone(); readout(); values(); drawPins(); if (again) { again = false; live(); } });
+}
+function refresh() { // everything
+  if (!hold[side]) side = side === 'L' ? 'R' : 'L';
+  for (const s of 'LR') { $('hand-' + s).disabled = !hold[s]; $('hand-' + s).setAttribute('aria-pressed', s === side); showHand(s); }
+  shareNote(); makeBends(); showBone(); readout(); values(); listPins(); listCopy(); drawPins(); draw();
+}
+function pick(gunId, holdId) {
+  gun = data.find(g => g.id === gunId) || data[1]; hold = gun.holds.find(h => h.id === holdId) || gun.holds[0]; $('gun').value = gun.id; $('hold').replaceChildren(...gun.holds.map(h => new Option(h.name, h.id))); $('hold').value = hold.id;
+  bench = metalFor(gun, hold); gunMesh.geometry = bench.geo; gunEdges.geometry = bench.edges;
+}
+
+function go(gunId, holdId) { // another gun or hold; the first look at a gun takes a moment, so say so
+  $('wait').textContent = 'Setting up the gun'; $('wait').hidden = false;
+  requestAnimationFrame(() => setTimeout(() => { pick(gunId, holdId); refresh(); if (!(ui.lock && pic.on)) fitHands(); save(); $('wait').hidden = true; }));
+}
+
+// ---------------------------------------------------------------- views
+const VIEWS = { left: [90, 0], right: [-90, 0], front: [0, 0], top: [90, 89.9], below: [90, -89.9] };
+function box(points, use = () => true) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < points.length / 3; i++) if (use(i)) for (let c = 0; c < 3; c++) { const v = points[i * 3 + c] * (c ? 1 : -1); lo[c] = Math.min(lo[c], v); hi[c] = Math.max(hi[c], v); } return [lo, hi]; }
+function fit([lo, hi], room = 1.12) {
+  eye.at = lo.map((v, c) => (v + hi[c]) / 2); const c = Math.cos(eye.pitch), back = [Math.sin(eye.yaw) * c, Math.sin(eye.pitch), Math.cos(eye.yaw) * c], right = [Math.cos(eye.yaw), 0, -Math.sin(eye.yaw)], up = [back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]];
+  const t = Math.tan(camera.fov / 2 * Core.RAD), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; let d = .1;
+  for (let i = 0; i < 8; i++) { const p = [0, 1, 2].map(k => (i >> k & 1 ? hi[k] : lo[k]) - eye.at[k]); d = Math.max(d, dot(p, back) + room * Math.max(Math.abs(dot(p, up)) / t, Math.abs(dot(p, right)) / t / camera.aspect)); }
+  eye.dist = d; draw();
+}
+const handBox = s => box(shown[s].points, i => hands[s].part[i] !== -2);
+function fitHands() { const b = ['L', 'R'].filter(s => hold[s]).map(handBox); fit([0, 1].map(e => [0, 1, 2].map(c => Math[e ? 'max' : 'min'](...b.map(x => x[e][c])))), 1.3); }
+function goView(name) {
+  if (name === 'hand') return fit(handBox(side), 1.15);
+  [eye.yaw, eye.pitch] = VIEWS[name].map(a => a * Core.RAD); fit(box(bench.T));
+}
+
+// ---------------------------------------------------------------- moving the hand (all in gun space)
+const HANDMOVES = [ // name, what plus means, kind, axis, sign shown to the person
+  ['Left and right', 'right', 'mm', 0, 1], ['Up and down', 'up', 'mm', 1, 1], ['Back and forward', 'forward', 'mm', 2, 1],
+  ['Tilt', 'muzzle end up', '°', 0, -1], ['Swing', 'to the right', '°', 1, 1], ['Roll', 'clockwise from behind', '°', 2, -1]];
+function offsets(k) { // how far the palm has gone from where the fit put it, and how the hand has turned
+  const h = hands[k.slice(-1)], a = original(k), b = poseOf(k), pa = h.palmAt(a), pb = h.palmAt(b); return { mm: pb.map((v, c) => (v - pa[c]) * 1000), turn: Core.toTurns(Core.mul(Core.fromQuat(b.q), Core.flip(Core.fromQuat(a.q)))) };
+}
+function setOffsets(k, { mm, turn }) {
+  const h = hands[k.slice(-1)], a = original(k), R = Core.mul(Core.fromTurns(turn), Core.fromQuat(a.q)), pa = h.palmAt(a), arm = Core.apply(R, h.palm); change(k, o => { o.q = Core.toQuat(R); o.p = pa.map((v, c) => v + mm[c] / 1000 - arm[c]); });
+}
+
+// ---------------------------------------------------------------- sliders
+function slider({ id, name, min, max, soft, unit, get, set, start = begin, end = commit, digits = 0 }) {
+  const d = document.createElement('div'); d.className = 'slide'; d.innerHTML = '<label></label><output></output><div class="rail"><input type="range" step="any"></div>'; const [l, o, r] = d.children, i = r.firstChild; l.textContent = name; i.id = id; l.htmlFor = id; o.htmlFor = id; i.min = min; i.max = max;
+  if (soft) { const m = document.createElement('i'), at = v => (v - min) / (max - min); m.style.left = `calc(8px + (100% - 16px) * ${at(soft[0])})`; m.style.width = `calc((100% - 16px) * ${at(soft[1]) - at(soft[0])})`; r.prepend(m); i.setAttribute('aria-description', `Natural range ${soft[0]} to ${soft[1]}`); }
+  const show = () => { const v = get(), past = soft && (v < soft[0] - .5 || v > soft[1] + .5), t = Math.abs(v) < .5 / 10 ** digits ? 0 : v; i.value = v; o.textContent = `${t.toFixed(digits).replace('-', '−')}${unit === 'mm' ? ' mm' : unit}${past ? ', too far' : ''}`; o.className = past ? 'past' : ''; i.setAttribute('aria-valuetext', o.textContent); };
+  i.oninput = () => { start(); set(+i.value); }; i.onchange = () => end();
+  i.onkeydown = e => { const s = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (!s) return; e.preventDefault(); start(); set(Math.max(min, Math.min(max, get() + s * (e.shiftKey ? .1 : 1)))); }; i.onkeyup = e => { if (e.key.startsWith('Arrow')) end(); };
+  d.show = show; return d;
+}
+const shareNote = () => { $('which').hidden = tab !== 'fingers' && tab !== 'hand'; $('shared').hidden = $('which').hidden || !partner(keyOf(side)); };
+const values = () => all(tab === 'photo' ? '#photo-slides .slide' : '#bends .slide, #moves .slide').forEach(d => d.show());
+const edit = f => { change(keyOf(side), f); live(); };
+let madeFor = '';
+function makeBends() {
+  if (madeFor === finger + side) return; madeFor = finger + side; const list = [], f = finger, sign = side === 'R' ? -1 : 1;   // so that plus means the same on both hands
+  const bend = [['Base bend', 'Middle bend', 'Tip bend'], ['Knuckle bend', 'Middle bend', 'Tip bend']][f ? 1 : 0], soft = f ? [[-10, 92], [0, 108], [0, 72]] : [[-25, 45], [-15, 60], [-20, 75]];
+  for (let j = 0; j < 3; j++) list.push({ id: 'bend-' + j, name: bend[j], min: -40, max: 120, soft: soft[j], unit: '°', get: () => poseOf(keyOf(side)).ang[f * 3 + j], set: v => edit(p => p.ang[f * 3 + j] = v) });
+  if (f) list.push({ id: 'spread', name: 'Spread to little finger', min: -40, max: 40, soft: [-20, 20], unit: '°', get: () => sign * poseOf(keyOf(side)).sp[f - 1], set: v => edit(p => p.sp[f - 1] = sign * v) });
+  else list.push({ id: 'thumb-out', name: 'Swing across the palm', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * poseOf(keyOf(side)).cmc[0], set: v => edit(p => p.cmc[0] = sign * v) }, { id: 'thumb-twist', name: 'Twist', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * poseOf(keyOf(side)).cmc[1], set: v => edit(p => p.cmc[1] = sign * v) });
+  $('bends').replaceChildren(...list.map(slider));
+}
+function makePanel() {
+  $('fingers').innerHTML = FINGERS.map((n, i) => `<button data-f="${i}">${n}<span></span></button>`).join('') + '<div class="palm" data-f="5">Palm<span></span></div>';
+  all('#fingers button').forEach(b => b.onclick = () => chooseFinger(+b.dataset.f));
+  $('moves').replaceChildren(...HANDMOVES.map(([n, plus, unit, axis, sg]) => slider({ id: 'move-' + (unit === 'mm' ? 'xyz' : 'abc')[axis], name: `${n} (+ ${plus})`, min: -60, max: 60, unit, digits: 1, get: () => { const o = offsets(keyOf(side)); return sg * (unit === 'mm' ? o.mm : o.turn)[axis]; }, set: v => { const k = keyOf(side), o = offsets(k); (unit === 'mm' ? o.mm : o.turn)[axis] = sg * v; setOffsets(k, o); live(); } })));
+  $('photo-slides').replaceChildren(...[['opacity', 'Opacity', 0, 100, '%'], ['size', 'Size', 10, 400, '%'], ['x', 'Left and right', -100, 100, '%'], ['y', 'Up and down', -100, 100, '%'], ['turn', 'Rotate', -180, 180, '°']].map(([k, name, min, max, unit]) => slider({ id: 'photo-' + k, name, min, max, unit, start() { }, end() { }, get: () => pic[k], set: v => { pic[k] = v; placePhoto(); values(); } })));
+}
+function chooseFinger(f) { finger = f; makeBends(); showBone(); readout(); values(); }
+function chooseSide(s) { if (hold[s]) { side = s; refresh(); save(); } }
+function chooseTab(t) { tab = t; for (const n of ['fingers', 'hand', 'photo', 'pins', 'copy']) { $('t-' + n).setAttribute('aria-selected', n === t); $('t-' + n).tabIndex = n === t ? 0 : -1; $(n + '-tab').hidden = n !== t; } shareNote(); showBone(); listCopy(); values(); draw(); }
+const HINTS = { view: 'Drag to turn, scroll or pinch to zoom, right-drag or two fingers to slide. Click a finger to edit it.', move: 'Drag the hand to slide it. Drag beside it to turn the view.', turn: 'Drag the hand to turn it. Drag beside it to turn the view.', pin: 'Click a spot on a hand or the gun.' };
+function chooseTool(t) { tool = t; all('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); $('view').classList.toggle('tool', t !== 'view'); hint(); }
+function hint() { const l = ui.lock && pic.on; $('hint').className = 'say' + (tool === 'view' && !l ? ' view' : ''); $('hint').textContent = l && tool === 'view' ? 'View locked. Drag, scroll or pinch to place the photo.' : HINTS[tool]; all('[data-view]').forEach(b => b.disabled = l); }
+
+// ---------------------------------------------------------------- pointing at things
+function ray(e) { // from the eye through the pointer, in gun space
+  const r = $('view').getBoundingClientRect(), v = new THREE.Vector3((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2, .5).unproject(camera), o = camera.position, d = v.sub(o).normalize(); return { o: [-o.x, o.y, o.z], d: [-d.x, d.y, d.z] };
+}
+function under(e) {
+  const { o, d } = ray(e); let best = null;
+  for (const s of 'LR') if (hold[s]) { const h = Core.strike(o, d, shown[s].points, hands[s].tris); if (h && (!best || h.t < best.t)) best = { ...h, s }; }
+  const g = bench.metal.hit(o, d); if (g && (!best || (g.t < best.t && !ui.ghost))) best = { ...g, s: null }; if (!best) return null;
+  best.p = o.map((v, c) => v + d[c] * best.t); if (best.s) { best.v = [...hands[best.s].tris.slice(best.face * 3, best.face * 3 + 3)]; best.seg = hands[best.s].part[best.v[best.b.indexOf(Math.max(...best.b))]]; } return best;
+}
+const mirror = v => [-v.x, v.y, v.z];
+const pointers = new Map(); let drag = null;
+function zoom(f) { eye.dist = Math.max(.06, Math.min(4, eye.dist * f)); draw(); }
+function pan(dx, dy) { const k = 2 * eye.dist * Math.tan(camera.fov / 2 * Core.RAD) / $('stage').clientHeight, m = camera.matrixWorld.elements; for (let c = 0; c < 3; c++) eye.at[c] += -dx * k * m[c] + dy * k * m[4 + c]; draw(); }
+function wire() {
+  const c = $('view');
+  c.onpointerdown = e => {
+    c.focus({ preventScroll: true }); try { c.setPointerCapture(e.pointerId); } catch { } pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size > 1) { if (drag?.kind === 'hand') commit(); drag = { kind: 'two' }; return; }
+    const hit = tool === 'move' || tool === 'turn' ? under(e) : null; drag = { kind: ui.lock && pic.on ? 'photo' : e.button || e.shiftKey ? 'pan' : 'orbit', x: e.clientX, y: e.clientY, far: 0 };
+    if (hit?.s && !e.button) { if (hit.s !== side) chooseSide(hit.s); drag.kind = 'hand'; drag.t = hit.t * -(new THREE.Vector3(...[-hit.p[0], hit.p[1], hit.p[2]]).sub(camera.position).normalize().dot(new THREE.Vector3(0, 0, 1).transformDirection(camera.matrixWorld))); begin(); }
+  };
+  c.onpointermove = e => {
+    const was = pointers.get(e.pointerId); if (!was || !drag) return; const dx = e.clientX - was[0], dy = e.clientY - was[1];
+    if (drag.kind === 'two') {
+      const a = [...pointers.values()].slice(0, 2), l0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), t0 = Math.atan2(a[1][1] - a[0][1], a[1][0] - a[0][0]); pointers.set(e.pointerId, [e.clientX, e.clientY]); const b = [...pointers.values()].slice(0, 2), l1 = Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]), t1 = Math.atan2(b[1][1] - b[0][1], b[1][0] - b[0][0]);
+      if (ui.lock && pic.on) { movePhoto(dx / 2, dy / 2); pic.size = Math.max(10, Math.min(400, pic.size * l1 / (l0 || 1))); pic.turn = wrap(pic.turn + wrap((t1 - t0) / Core.RAD)); placePhoto(); values(); } else { pan(dx / 2, dy / 2); zoom((l0 || 1) / (l1 || 1)); } return;
+    }
+    pointers.set(e.pointerId, [e.clientX, e.clientY]); drag.far += Math.abs(dx) + Math.abs(dy);
+    if (drag.kind === 'orbit') { eye.yaw -= dx * .008; eye.pitch = Math.max(-1.565, Math.min(1.565, eye.pitch + dy * .008)); draw(); }
+    else if (drag.kind === 'pan') pan(dx, dy);
+    else if (drag.kind === 'photo') movePhoto(dx, dy);
+    else { // the hand follows the pointer in the plane of the screen
+      const k = keyOf(side), o = offsets(k), m = camera.matrixWorld.elements, right = [-m[0], m[1], m[2]], up = [-m[4], m[5], m[6]];
+      if (tool === 'move') { const s = 2 * drag.t * Math.tan(camera.fov / 2 * Core.RAD) / $('stage').clientHeight * 1000; o.mm = o.mm.map((v, i) => v + (right[i] * dx - up[i] * dy) * s); }
+      else { const R = Core.mul(Core.about(up, -dx * .006), Core.mul(Core.about(right, -dy * .006), Core.fromTurns(o.turn))); o.turn = Core.toTurns(R); }
+      setOffsets(k, o); live();
+    }
+  };
+  const up = e => {
+    if (!pointers.delete(e.pointerId) || !drag) return; const d = drag; if (pointers.size) { drag = pointers.size > 1 ? d : { kind: 'done', far: 99 }; return; } drag = null;
+    if (d.kind === 'hand') { commit(); listCopy(); return; } if (d.far > 6 || d.kind === 'two' || d.kind === 'pan' || e.type === 'pointercancel') return;
+    const h = under(e); if (tool === 'pin') { if (h) addPin(h); return; }
+    if (h?.s) { if (h.s !== side) { side = h.s; refresh(); } if (h.seg >= 0) { chooseFinger(h.seg / 3 | 0); chooseTab('fingers'); } save(); }
+  };
+  c.onpointerup = up; c.onpointercancel = up; c.oncontextmenu = e => e.preventDefault();
+  c.addEventListener('wheel', e => { e.preventDefault(); const f = Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * .002); if (ui.lock && pic.on) { pic.size = Math.max(10, Math.min(400, pic.size / f)); placePhoto(); values(); } else zoom(f); }, { passive: false });
+  c.onkeydown = e => { const s = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, .1], ArrowDown: [0, -.1] }[e.key]; if (ui.lock && pic.on) return; if (s) { e.preventDefault(); eye.yaw += s[0]; eye.pitch = Math.max(-1.565, Math.min(1.565, eye.pitch + s[1])); draw(); } else if (e.key === '+' || e.key === '=') zoom(.9); else if (e.key === '-') zoom(1.1); };
+
+  $('gun').replaceChildren(...data.slice(1).map(g => new Option(g.name, g.id)));
+  $('gun').onchange = () => go($('gun').value, hold.id); $('hold').onchange = () => go(gun.id, $('hold').value);
+  $('undo').onclick = () => step(past, future, 'was'); $('redo').onclick = () => step(future, past, 'now');
+  addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /^(text|textarea)$/.test(e.target.type)) return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); k === 'y' || e.shiftKey ? step(future, past, 'now') : step(past, future, 'was'); } });
+  all('[data-view]').forEach(b => b.onclick = () => goView(b.dataset.view)); all('[data-tool]').forEach(b => b.onclick = () => chooseTool(b.dataset.tool));
+  const tabs = all('[role=tab]'); tabs.forEach((b, i) => { b.onclick = () => chooseTab(b.id.slice(2)); b.onkeydown = e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { const n = tabs[(i + s + tabs.length) % tabs.length]; n.focus(); n.click(); } }; });
+  $('hand-R').onclick = () => chooseSide('R'); $('hand-L').onclick = () => chooseSide('L');
+  $('reset-finger').onclick = () => act(() => { const k = keyOf(side), a = original(k), f = finger; change(k, p => { for (let j = 0; j < 3; j++) p.ang[f * 3 + j] = a.ang[f * 3 + j]; if (f) p.sp[f - 1] = a.sp[f - 1]; else p.cmc = [...a.cmc]; }); });
+  $('reset-hand').onclick = () => act(() => { const k = keyOf(side), a = original(k); change(k, p => { p.p = [...a.p]; p.q = [...a.q]; }); });
+  $('reset-all').onclick = () => act(() => { store.edits = {}; });
+  $('map').onchange = e => { ui.map = e.target.checked; tint('L'); tint('R'); save(); }; $('ghost').onchange = e => { ui.ghost = e.target.checked; look(); save(); };
+  $('copy').onclick = copy; $('pin-new').onclick = () => chooseTool('pin'); wirePhoto();
+}
+
+// ---------------------------------------------------------------- reference photo
+const pic = { on: false, opacity: 50, size: 100, x: 0, y: 0, turn: 0, mirror: false, fit: 1 };
+const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
+function placePhoto() {
+  if (!pic.on) return; const p = $('photo'), w = $('stage').clientWidth, h = $('stage').clientHeight; pic.fit = Math.min(w / p.naturalWidth, h / p.naturalHeight); const s = pic.fit * pic.size / 100;
+  p.style.opacity = pic.opacity / 100; p.style.transform = `translate(${pic.x / 100 * w}px, ${-pic.y / 100 * h}px) rotate(${pic.turn}deg) scale(${pic.mirror ? -s : s}, ${s}) translate(-50%, -50%)`;
+}
+function movePhoto(dx, dy) { const lim = v => Math.max(-100, Math.min(100, v)); pic.x = lim(pic.x + dx / $('stage').clientWidth * 100); pic.y = lim(pic.y - dy / $('stage').clientHeight * 100); placePhoto(); values(); }
+function usePhoto(file) {
+  if (!file) return; if (!file.type.startsWith('image/')) { $('photo-name').textContent = 'That file is not a picture. Choose a JPEG, PNG or WebP.'; return; }
+  const r = new FileReader(); r.onerror = () => $('photo-name').textContent = 'The file could not be read. Try another one.'; r.onload = () => { const p = $('photo'); p.onload = () => { Object.assign(pic, { on: true, size: 100, x: 0, y: 0, turn: 0 }); p.hidden = false; $('photo-tools').hidden = false; $('photo-name').textContent = 'Choose another photo'; ui.lock = $('lock').checked = true; placePhoto(); chooseTab('photo'); chooseTool('view'); }; p.onerror = () => { $('photo-name').textContent = 'This browser cannot show that picture. Try a JPEG or PNG.'; }; p.src = r.result; }; r.readAsDataURL(file);
+}
+function wirePhoto() {
+  $('photo-file').onchange = e => { usePhoto(e.target.files[0]); e.target.value = ''; };
+  addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) { e.preventDefault(); usePhoto(f); } });
+  addEventListener('dragover', e => { e.preventDefault(); $('stage').classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('stage').classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); $('stage').classList.remove('drop'); usePhoto(e.dataTransfer.files[0]); });
+  const place = b => { $('photo').classList.toggle('behind', b); $('behind').setAttribute('aria-pressed', b); $('over').setAttribute('aria-pressed', !b); }; $('over').onclick = () => place(false); $('behind').onclick = () => place(true);
+  $('lock').onchange = e => { ui.lock = e.target.checked; hint(); }; $('mirror').onchange = e => { pic.mirror = e.target.checked; placePhoto(); };
+  $('photo-fit').onclick = () => { Object.assign(pic, { size: 100, x: 0, y: 0, turn: 0 }); placePhoto(); values(); }; $('photo-off').onclick = () => { pic.on = false; $('photo').hidden = true; $('photo').removeAttribute('src'); $('photo-tools').hidden = true; $('photo-name').textContent = 'Choose a photo, or drop or paste one here'; ui.lock = $('lock').checked = false; hint(); };
+}
+
+// ---------------------------------------------------------------- pins
+const pinsHere = () => store.pins.filter(p => p.gun === gun.id && p.hold === hold.id);
+function spot(p) { // where a pin is now, in gun space: pins on skin go with the hand
+  if (p.on === 'gun') return p.p; const s = p.on.slice(-1), P = p.on === shown[s].key ? shown[s].points : hands[s].points(poseOf(p.on)); return [0, 1, 2].map(c => p.v.reduce((a, v, i) => a + P[v * 3 + c] * p.b[i], 0));
+}
+const segName = seg => seg === -2 ? 'forearm' : seg < 0 ? 'palm' : `${FINGERS[seg / 3 | 0].toLowerCase()}${seg > 2 ? ' finger' : ''}, ${JOINTS[seg % 3]}`;
+function addPin(h) {
+  act(() => { const at = pinsHere(), p = { n: 1 + Math.max(0, ...at.map(p => p.n)), gun: gun.id, hold: hold.id, on: h.s ? keyOf(h.s) : 'gun', part: h.s ? segName(h.seg) : PARTS[bench.names[h.face]] || bench.names[h.face], text: '' }; if (h.s) { p.v = h.v.map(Number); p.b = h.b.map(x => +x.toFixed(4)); } else p.p = h.p.map(x => +x.toFixed(5)); store.pins.push(p); });
+  chooseTool('view'); chooseTab('pins'); const f = all('#pin-list input'); f[f.length - 1]?.focus();
+}
+function listPins() {
+  const l = pinsHere(); $('no-pins').hidden = l.length > 0;
+  $('pin-list').replaceChildren(...l.map(p => {
+    const d = document.createElement('div'); d.className = 'pin'; d.innerHTML = '<b></b><input type="text" maxlength="300" placeholder="What is wrong here?"><button>Delete</button><small></small>'; const [b, i, x, s] = d.children; b.textContent = p.n; i.id = 'pin-text-' + p.n; i.value = p.text; i.setAttribute('aria-label', `Note for pin ${p.n}`); x.setAttribute('aria-label', `Delete pin ${p.n}`);
+    s.textContent = p.on === 'gun' ? `On the ${p.part}` : `${p.on.endsWith('R') ? 'Firing hand' : 'Support hand'}, ${p.part}`; i.oninput = () => { begin(); store.pins.find(q => q.gun === p.gun && q.hold === p.hold && q.n === p.n).text = i.value; }; i.onchange = () => { commit(); listCopy(); };
+    x.onclick = () => act(() => { store.pins = store.pins.filter(q => !(q.gun === p.gun && q.hold === p.hold && q.n === p.n)); }); return d;
+  }));
+}
+function drawPins() {
+  $('pins').replaceChildren(...pinsHere().map(p => { const b = document.createElement('button'); b.textContent = p.n; b.title = p.text; b.setAttribute('aria-label', `Pin ${p.n}: ${p.text || 'no note yet'}`); b.at = spot(p); b.onclick = () => { chooseTab('pins'); $('pin-text-' + p.n)?.focus(); }; return b; })); placePins();
+}
+function placePins() { const w = $('stage').clientWidth, h = $('stage').clientHeight; for (const b of $('pins').children) { const v = new THREE.Vector3(-b.at[0], b.at[1], b.at[2]).project(camera); b.style.transform = `translate(${(v.x + 1) / 2 * w}px, ${(1 - v.y) / 2 * h}px)`; } }
+
+// ---------------------------------------------------------------- the result
+const round = (a, n) => a.map(v => +v.toFixed(n));
+function result() {
+  const holds = Object.keys(store.edits).map(k => { const h = hands[k.slice(-1)], p = poseOf(k), o = offsets(k); return { k, s: +h.s.toFixed(6), p: round(p.p, 6), q: round(p.q, 7), f: h.joints(p).flatMap(m => round(Core.toQuat(m), 7)), ang: round(p.ang, 4), sp: round(p.sp, 4), cmc: round(p.cmc, 4), moved_mm: round(o.mm, 1), turned_deg: round(o.turn, 1) }; });
+  const pins = store.pins.map(p => ({ gun: p.gun, hold: p.hold, n: p.n, on: p.on, part: p.part, cm: round(spot(p).map(v => v * 100), 2), text: p.text }));
+  return { from: 'Grip editor', to_apply: 'python Tools/grip_viewer/apply.py <this file>', holds, pins };
+}
+const nameOf = k => { const g = gunOf(k), h = g.holds.find(h => h.R === k || h.L === k); return `${g.name}, ${h.name.toLowerCase()}, ${k.endsWith('R') ? 'firing' : 'support'} hand`; };
+function listCopy() {
+  const e = Object.keys(store.edits), n = store.pins.length; $('copy-what').textContent = e.length || n ? `${e.length} changed ${e.length === 1 ? 'hold' : 'holds'} and ${n} ${n === 1 ? 'pin' : 'pins'} in all guns.` : 'Nothing has been changed yet.';
+  $('copy-list').replaceChildren(...e.map(k => { const l = document.createElement('li'); l.textContent = nameOf(k); return l; })); $('copy').disabled = !e.length && !n; $('reset-all').disabled = !e.length;
+  if (!$('copy-text').hidden) $('copy-text').value = text(); buttons();
+}
+const text = () => { const r = result(); return `{"from":${JSON.stringify(r.from)},"to_apply":${JSON.stringify(r.to_apply)},\n"holds":[${r.holds.map(h => '\n' + JSON.stringify(h)).join(',')}],\n"pins":[${r.pins.map(p => '\n' + JSON.stringify(p)).join(',')}]}`; };
+async function copy() {
+  const t = $('copy-text'); t.hidden = false; t.value = text(); let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; } catch { t.focus(); t.select(); try { ok = document.execCommand('copy'); } catch { } }
+  $('copy-said').textContent = ok ? 'Copied. Paste it to Claude to put the changes into the game.' : 'Copying is blocked here. The text below is selected: press Ctrl+C or Cmd+C, then paste it to Claude.';
+}
+
+// ---------------------------------------------------------------- start
+async function load() {
+  if (typeof THREE === 'undefined') throw new Error('The 3D library did not load. Check the connection and reload the page.');
+  const r = await fetch('grips.json'); if (!r.ok) throw new Error('The hold data (grips.json) did not load. Reload the page.');
+  const parts = [], reader = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; $('wait').textContent = `Loading the guns and hands: ${Math.round(n / 1024)} KB`; }
+  data = JSON.parse(await new Blob(parts).text()); for (const s of 'LR') hands[s] = new Core.Hand(data[0].hands[s]);
+}
+function start(hot) {
+  let s = null; try { s = JSON.parse(localStorage.getItem('grip-editor-1')); } catch { } s = restore(hot && hot.store ? hot : s);
+  try { build(); } catch { throw new Error('This browser cannot show 3D here. Turn on hardware acceleration or try another browser.'); }
+  $('wait').textContent = 'Setting up the gun'; makePanel(); wire(); pick(s?.gun || 'sar21', s?.hold || 'aim'); $('map').checked = ui.map; $('ghost').checked = ui.ghost; refresh(); chooseTab('fingers'); chooseTool('view'); look(); size(); fitHands(); $('wait').hidden = true; ready = true;
+}
+const fail = e => { $('wait').hidden = false; $('wait').textContent = e.message; console.error(e); };
+load().then(() => { const h = window.claude?.hot; h?.ready ? h.ready(d => { try { start(d); } catch (e) { fail(e); } }) : start(); }).catch(fail);
+}
+</script>
+</body>
+</html>
