@@ -90,31 +90,33 @@ public partial class Human : MonoBehaviour
     // Three sets of clips: 0 empty hands (or a pistol at the side), 1 a long gun, 2 a raised pistol.
     class Gait
     {
-        public class Set { public readonly List<Vector2> walk = new List<Vector2>(), run = new List<Vector2>(), top = new List<Vector2>(); }
+        public struct Ring { public float v, T, real, hl, hr; public Quaternion ql, qr; }   // at one direction: ground speed, seconds of a cycle (two steps), and for the player's body: the speed of its planted feet, how deep the left and the right sole sink and the turn that sets each foot down flat (MixamoSetup.Stance)
+        public class Clip { public Vector2 v; public float T = 1f, real, hl, hr; public Quaternion ql = Quaternion.identity, qr = Quaternion.identity; }
+        public class Set { public readonly List<Clip> walk = new List<Clip>(), run = new List<Clip>(), mid = new List<Clip>(), top = new List<Clip>(); public Clip idle = new Clip(); public readonly List<Clip>[] All; public Set() { All = new[] { walk, run, mid, top }; } }
         public readonly Set[] sets = { new Set(), new Set(), new Set() };
         public static Gait Load(string res)
         {
-            var ta = Resources.Load<TextAsset>(res); if (ta == null) return null; var g = new Gait();
+            var ta = Resources.Load<TextAsset>(res); if (ta == null) return null; var g = new Gait(); var ci = System.Globalization.CultureInfo.InvariantCulture;
             foreach (var line in ta.text.Split('\n'))
-            {   // "set ring x z"
-                var f = line.Trim().Split(' '); if (f.Length < 4 || !int.TryParse(f[0], out int k)) continue;
-                var v = new Vector2(float.Parse(f[2], System.Globalization.CultureInfo.InvariantCulture), float.Parse(f[3], System.Globalization.CultureInfo.InvariantCulture)); var t = g.sets[k]; if (f[1] != "mid") (f[1] == "walk" ? t.walk : f[1] == "run" ? t.run : t.top).Add(v);
+            {   // "set ring x z seconds, left foot: height and turn (4), right foot: the same, real speed"
+                var f = line.Trim().Split(' '); if (f.Length < 4 || !int.TryParse(f[0], out int k)) continue; float F(int i, float d) => i < f.Length ? float.Parse(f[i], ci) : d;
+                var t = g.sets[k]; var c = new Clip { v = new Vector2(F(2, 0f), F(3, 0f)), T = F(4, 1f), hl = F(5, 0f), hr = F(10, 0f), real = F(15, 0f) }; if (f.Length > 14) { c.ql = new Quaternion(F(6, 0f), F(7, 0f), F(8, 0f), F(9, 1f)); c.qr = new Quaternion(F(11, 0f), F(12, 0f), F(13, 0f), F(14, 1f)); } if (c.real < 0.3f) c.real = c.v.magnitude; if (f[1] == "idle") { t.idle = c; continue; } (f[1] == "walk" ? t.walk : f[1] == "run" ? t.run : f[1] == "mid" ? t.mid : t.top).Add(c);
             }
             return g;
         }
-        // the ring's speed in direction d (unit): interpolate by angle between the two ring clips either side of it
-        public static float Speed(List<Vector2> ring, Vector2 d)
+        // the ring in direction d (unit): between the two clips either side of it. A ring that does not go that way has speed 0.
+        public static Ring At(List<Clip> ring, Vector2 d)
         {
-            float a = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg, best1 = 999f, best2 = 999f, s1 = 0f, s2 = 0f;
-            foreach (var v in ring)
+            float a = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg, best1 = 999f, best2 = 999f; Clip p = null, q = null;
+            foreach (var c in ring)
             {
-                if (v.sqrMagnitude < 1e-4f) continue;
-                float da = Mathf.DeltaAngle(a, Mathf.Atan2(v.x, v.y) * Mathf.Rad2Deg);
-                if (da >= 0 && da < best1) { best1 = da; s1 = v.magnitude; }
-                if (da < 0 && -da < best2) { best2 = -da; s2 = v.magnitude; }
+                if (c.v.sqrMagnitude < 1e-4f) continue;
+                float da = Mathf.DeltaAngle(a, Mathf.Atan2(c.v.x, c.v.y) * Mathf.Rad2Deg);
+                if (da >= 0 && da < best1) { best1 = da; p = c; }
+                if (da < 0 && -da < best2) { best2 = -da; q = c; }
             }
-            if (s1 == 0f) return s2; if (s2 == 0f) return s1;
-            return Mathf.Lerp(s2, s1, best2 / Mathf.Max(best1 + best2, 1e-3f));
+            if (ring.Count == 1 && Mathf.Min(best1, best2) > 25f) return default; if (p == null) { p = q; best1 = best2; } if (q == null) { q = p; best2 = best1; } if (p == null) return default;
+            float u = best2 / Mathf.Max(best1 + best2, 1e-3f); return new Ring { v = Mathf.Lerp(q.v.magnitude, p.v.magnitude, u), T = Mathf.Lerp(q.T, p.T, u), real = Mathf.Lerp(q.real, p.real, u), hl = Mathf.Lerp(q.hl, p.hl, u), hr = Mathf.Lerp(q.hr, p.hr, u), ql = Quaternion.Slerp(q.ql, p.ql, u), qr = Quaternion.Slerp(q.qr, p.qr, u) };
         }
     }
     static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
@@ -159,6 +161,7 @@ public partial class Human : MonoBehaviour
         thL = B(HumanBodyBones.LeftUpperLeg); thR = B(HumanBodyBones.RightUpperLeg); shnL = B(HumanBodyBones.LeftLowerLeg); shnR = B(HumanBodyBones.RightLowerLeg);
         ftL = B(HumanBodyBones.LeftFoot); ftR = B(HumanBodyBones.RightFoot);
         for (int i = 0; i < 15; i++) { flatL[i] = finL[i] ? finL[i].localRotation : Quaternion.identity; flatR[i] = finR[i] ? finR[i].localRotation : Quaternion.identity; }
+        if (IsPlayer) Soles();
         MapTrunk(m);
         ua = Vector3.Distance(uaR.position, faR.position); fa = Vector3.Distance(faR.position, hdR.position);
         foreach (var r in m.GetComponentsInChildren<SkinnedMeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -436,18 +439,7 @@ public partial class Human : MonoBehaviour
         {
             Vector3 hv = Velocity; hv.y = 0f;
             float dtA = Time.deltaTime; if (dtA <= 0f) return;
-            int set = Seated || HandsUp ? 0 : oldGun && oldLong && putT < 0.6f ? 1 : Gun != null && TwoHanded ? 1 : Gun != null && (Aiming || aimW > 0.2f || ReloadT >= 0f) ? 2 : 0;
-            Stride(hv, set, dtA, out Vector2 p, out float rate);
-            // airborne: a jump has its own clips; a fall poses after a moment in the air (a step down a kerb is not a fall); landing when it ends
-            airT = Grounded || Seated ? (airT > (jumped ? 0.12f : 0.45f) && !Seated ? -1f : 0f) : Mathf.Max(airT, 0f) + dtA;
-            if (airT < 0f) { anim.SetTrigger(aLand); airT = 0f; if (jumped || fallV < -3.5f) { landT = 0f; landK = Mathf.Clamp01(-fallV / 7f); } jumped = false; }
-            if (!Grounded) fallV = Velocity.y; anim.SetBool(aFalling, airT > 0.35f && !jumped || airT > 0.9f);
-            if (airT > 0f && (jumped || airT > 0.3f)) rate = 1f;
-            anim.speed = rate; anim.SetInteger(aSet, set);
-            float damp = p.sqrMagnitude < 0.01f ? 0.11f : 0.09f; anim.SetFloat(aVelX, p.x, damp, dtA); anim.SetFloat(aVelZ, p.y, damp, dtA);
-            anim.SetBool(aCower, !IsPlayer && Panic > 0.5f && hv.magnitude < 0.3f && !Seated);
-            anim.SetBool(aSeated, Seated);
-            anim.SetInteger(aAim, Gun != null && Aiming && ReloadT < 0f ? (TwoHanded ? 1 : 2) : 0);
+            if (geared != Time.frameCount) Gear(dtA);
             var model = anim.transform; Sway(model, hv, dtA);
             if (Seated)
             {   // sit the pelvis on the seat cushion (the clip's own hip height differs from the car's seat)
@@ -471,7 +463,7 @@ public partial class Human : MonoBehaviour
                 Ik(uaR, faR, hdR, head.position + up * 0.22f * s3 + rt * 0.24f * s3 + fw2 * 0.04f, uaR.position + rt * 0.4f - up * 0.2f);
                 return;
             }
-            if (Posed) { Ground(dtA); TurnHead(dtA); }
+            if (Posed) { Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); TurnHead(dtA); }
             if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; }
             Steps(hv);
             return;
