@@ -243,10 +243,12 @@ const Core = (() => {
   const fromTurns = ([x, y, z]) => mul(about([0, 0, 1], z * RAD), mul(about([0, 1, 0], y * RAD), about([1, 0, 0], x * RAD)));
   const toTurns = m => [Math.atan2(m[7], m[8]) / RAD, Math.asin(Math.max(-1, Math.min(1, -m[6]))) / RAD, Math.atan2(m[3], m[0]) / RAD];
 
-  // ---- a hand: rig from grips.json, pose = {p, q, ang[15], sp[4], cmc[2]}
+  // ---- a hand: rig from grips.json, pose = {p, q, ang[15], sp[4], cmc[2], tip[10]} (tip: five turns of the nail, five leans to the side)
   class Hand {
     constructor(rig) {
       Object.assign(this, rig); this.count = this.skin.length; this.joint = new Array(this.par.length).fill(-1); this.bone.forEach((b, k) => this.joint[b] = k);
+      // the fingertip can also turn about its own length (where the nail looks) and lean to the side
+      this.nail = [0, 1, 2, 3, 4].map(f => { const k = f * 3 + 2, a = this.fl[k], c = this.par.indexOf(this.bone[k]), d = [3, 7, 11].map(i => this.L[c][i]), t = d.reduce((s, v, i) => s + v * a[i], 0), u = d.map((v, i) => v - a[i] * t), n = Math.hypot(...u), e = u.map(v => v / n); return [e, [e[1] * a[2] - e[2] * a[1], e[2] * a[0] - e[0] * a[2], e[0] * a[1] - e[1] * a[0]]]; });
       // every edge gets a point in its middle: four times the triangles, exactly on the game's surface, for a finer touch map
       const mid = new Map(), ends = [], tris = [], edge = (a, b) => { const k = a < b ? a * 65536 + b : b * 65536 + a; if (!mid.has(k)) { mid.set(k, this.count + ends.length); ends.push([a, b]); } return mid.get(k); };
       for (let i = 0; i < this.faces.length; i += 3) { const [a, b, c] = this.faces.slice(i, i + 3), d = edge(a, b), e = edge(b, c), f = edge(c, a); tris.push(a, d, f, d, b, e, f, e, c, d, e, f); }
@@ -262,6 +264,7 @@ const Core = (() => {
         const L = this.L[b], rest = [L[0], L[1], L[2], L[4], L[5], L[6], L[8], L[9], L[10]], f = k / 3 | 0; let D = about(this.fl[k], pose.ang[k] * RAD);
         if (k === 0) D = mul(mul(about(this.sp[0], pose.cmc[0] * RAD), about(this.tw, pose.cmc[1] * RAD)), D);
         else if (k % 3 === 0) D = mul(about(this.sp[f], pose.sp[f - 1] * RAD), D);
+        else if (k % 3 === 2 && pose.tip) D = mul(mul(about(this.nail[f][0], pose.tip[f] * RAD), about(this.nail[f][1], pose.tip[f + 5] * RAD)), D);
         return mul(rest, D);
       });
     }
@@ -440,12 +443,12 @@ const poseOf = k => store.edits[k] || original(k);
 const partner = k => { // the firing hand is one hand in two holds: only its index finger differs
   const g = gunOf(k), a = g.holds[0].R, b = g.holds[1].R; return k === a ? b : k === b ? a : null;
 };
-const SAME = { p: 2e-6, q: 1e-5, ang: .003, sp: .003, cmc: .003 }, FIELDS = Object.keys(SAME);   // smaller differences are rounding
+const SAME = { p: 2e-6, q: 1e-5, ang: .003, sp: .003, cmc: .003, tip: .003 }, FIELDS = Object.keys(SAME);   // smaller differences are rounding
 const moved = k => { const a = original(k), b = store.edits[k]; return !!b && FIELDS.some(f => a[f].some((v, i) => Math.abs(v - b[f][i]) > SAME[f])); };
 function change(k, edit) {
   const pose = clone(poseOf(k)); edit(pose); store.edits[k] = pose;
   const twin = partner(k);
-  if (twin) { const o = clone(poseOf(twin)); o.p = pose.p; o.q = pose.q; o.cmc = pose.cmc; o.ang = o.ang.map((v, i) => i > 2 && i < 6 ? v : pose.ang[i]); o.sp = o.sp.map((v, i) => i ? pose.sp[i] : v); store.edits[twin] = clone(o); }
+  if (twin) { const o = clone(poseOf(twin)); o.p = pose.p; o.q = pose.q; o.cmc = pose.cmc; o.ang = o.ang.map((v, i) => i > 2 && i < 6 ? v : pose.ang[i]); o.sp = o.sp.map((v, i) => i ? pose.sp[i] : v); o.tip = o.tip.map((v, i) => i % 5 === 1 ? v : pose.tip[i]); store.edits[twin] = clone(o); }
   for (const x of [k, twin]) if (x && !moved(x)) delete store.edits[x];
 }
 
@@ -468,6 +471,7 @@ const state = () => ({ store, gun: gun.id, hold: hold.id, side, map: ui.map, gho
 function save() { try { localStorage.setItem('grip-editor-1', JSON.stringify(state())); } catch { } window.claude?.hot?.snapshot?.(state); }
 function restore(s) {
   if (!s || !s.store) return;
+  for (const p of Object.values(s.store.edits || {})) p.tip = p.tip || Array(10).fill(0);   // saved before the fingertip could turn
   for (const [k, p] of Object.entries(s.store.edits || {})) if (gunOf(k) && FIELDS.every(f => Array.isArray(p[f]) && p[f].length === original(k)[f].length && p[f].every(Number.isFinite))) store.edits[k] = p;
   store.pins = (s.store.pins || []).filter(p => data.some(g => g.id === p.gun && g.holds.some(h => h.id === p.hold)) && (p.on === 'gun' || gunOf(p.on)));
   if ('map' in s) { ui.map = !!s.map; ui.ghost = !!s.ghost; } side = s.side === 'L' ? 'L' : 'R'; return s;
@@ -487,7 +491,7 @@ function build() {
     const h = hands[s], g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(h.total * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(h.tris, 1)); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide })); m.frustumCulled = false; root.add(m); shown[s] = { mesh: m, points: g.attributes.position.array, mm: new Float32Array(h.total), key: null, last: new Float32Array(h.total * 3).fill(NaN), metal: null };
   }
-  bone = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ depthTest: false, transparent: true })); joints = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 9, sizeAttenuation: false, depthTest: false, transparent: true })); bone.renderOrder = joints.renderOrder = 5; bone.frustumCulled = joints.frustumCulled = false; root.add(bone, joints);
+  bone = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ depthTest: false, transparent: true })); joints = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 13, sizeAttenuation: false, depthTest: false, transparent: true })); bone.renderOrder = joints.renderOrder = 5; bone.frustumCulled = joints.frustumCulled = false; root.add(bone, joints);
   const seen = new ResizeObserver(size); seen.observe($('stage')); const theme = new MutationObserver(paint); theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
   paint(); size();
 }
@@ -534,7 +538,7 @@ function tint(s) {
 }
 function showBone() {
   const k = keyOf(side), on = !!k && tab === 'fingers'; bone.visible = joints.visible = on; if (!on) return;
-  const c = hands[side].chain(poseOf(k), finger).map(p => new THREE.Vector3(...p)); bone.geometry.setFromPoints(c); joints.geometry.setFromPoints(c.slice(0, 3)); draw();
+  const c = hands[side].chain(poseOf(k), finger).map(p => new THREE.Vector3(...p)); bone.geometry.setFromPoints(c); joints.geometry.setFromPoints(c); draw();
 }
 function readout() {
   const v = shown[side], r = v.report, n = [...FINGERS, 'Palm'], tell = f => f.deep > 1.5 ? ['in', `${f.deep.toFixed(1)} mm in`] : f.near <= 2 ? ['touch', 'Touching'] : ['', f.near >= 24.9 ? 'Clear of the gun' : `${f.near.toFixed(1)} mm off`];
@@ -604,9 +608,13 @@ let madeFor = '';
 function makeBends() {
   if (madeFor === finger + side) return; madeFor = finger + side; const list = [], f = finger, sign = side === 'R' ? -1 : 1;   // so that plus means the same on both hands
   const bend = [['Base bend', 'Middle bend', 'Tip bend'], ['Knuckle bend', 'Middle bend', 'Tip bend']][f ? 1 : 0], soft = f ? [[-10, 92], [0, 108], [0, 72]] : [[-25, 45], [-15, 60], [-20, 75]];
+  list.push({ id: 'finger-up', name: 'Whole finger up and down', min: -30, max: 30, unit: 'mm', digits: 1, get: fingerUp, set: sendFinger });
+  for (const [i, n] of [[3, 'Fingertip up and down'], [2, 'Tip joint up and down'], [1, 'Middle joint up and down'], [0, 'Knuckle, moves the hand']]) list.push({ id: 'up-' + i, name: n, min: -40, max: 40, unit: 'mm', digits: 1, get: () => jointUp(i), set: v => sendJoint(i, v) });
+  list.push( { id: 'finger-along', name: 'Whole finger back and forward', min: -40, max: 40, unit: 'mm', get: () => wentTo(2), set: v => sendTo(2, v) });
   for (let j = 0; j < 3; j++) list.push({ id: 'bend-' + j, name: bend[j], min: -40, max: 120, soft: soft[j], unit: '°', get: () => poseOf(keyOf(side)).ang[f * 3 + j], set: v => edit(p => p.ang[f * 3 + j] = v) });
   if (f) list.push({ id: 'spread', name: 'Spread to little finger', min: -40, max: 40, soft: [-20, 20], unit: '°', get: () => sign * poseOf(keyOf(side)).sp[f - 1], set: v => edit(p => p.sp[f - 1] = sign * v) });
   else list.push({ id: 'thumb-out', name: 'Swing across the palm', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * poseOf(keyOf(side)).cmc[0], set: v => edit(p => p.cmc[0] = sign * v) }, { id: 'thumb-twist', name: 'Twist', min: -100, max: 100, soft: [-60, 60], unit: '°', get: () => sign * poseOf(keyOf(side)).cmc[1], set: v => edit(p => p.cmc[1] = sign * v) });
+  list.push({ id: 'tip-turn', name: 'Turn the nail', min: -90, max: 90, soft: [-15, 15], unit: '°', get: () => sign * poseOf(keyOf(side)).tip[f], set: v => edit(p => p.tip[f] = sign * v) }, { id: 'tip-side', name: 'Tip to the side', min: -40, max: 40, soft: [-8, 8], unit: '°', get: () => sign * poseOf(keyOf(side)).tip[f + 5], set: v => edit(p => p.tip[f + 5] = sign * v) });
   $('bends').replaceChildren(...list.map(slider));
 }
 function makePanel() {
@@ -618,7 +626,7 @@ function makePanel() {
 function chooseFinger(f) { finger = f; makeBends(); showBone(); readout(); values(); }
 function chooseSide(s) { if (hold[s]) { side = s; refresh(); save(); } }
 function chooseTab(t) { tab = t; for (const n of ['fingers', 'hand', 'photo', 'pins', 'copy']) { $('t-' + n).setAttribute('aria-selected', n === t); $('t-' + n).tabIndex = n === t ? 0 : -1; $(n + '-tab').hidden = n !== t; } shareNote(); showBone(); listCopy(); values(); draw(); }
-const HINTS = { view: 'Drag to turn, scroll or pinch to zoom, right-drag or two fingers to slide. Click a finger to edit it.', move: 'Drag the hand to slide it. Drag beside it to turn the view.', turn: 'Drag the hand to turn it. Drag beside it to turn the view.', pin: 'Click a spot on a hand or the gun.' };
+const HINTS = { view: 'Drag a finger, or any of its squares, up, down or sideways. Drag anywhere else to turn the view, scroll or pinch to zoom.', move: 'Drag the hand to slide it. Drag beside it to turn the view.', turn: 'Drag the hand to turn it. Drag beside it to turn the view.', pin: 'Click a spot on a hand or the gun.' };
 function chooseTool(t) { tool = t; all('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t)); $('view').classList.toggle('tool', t !== 'view'); hint(); }
 function hint() { const l = ui.lock && pic.on; $('hint').className = 'say' + (tool === 'view' && !l ? ' view' : ''); $('hint').textContent = l && tool === 'view' ? 'View locked. Drag, scroll or pinch to place the photo.' : HINTS[tool]; all('[data-view]').forEach(b => b.disabled = l); }
 
@@ -632,6 +640,66 @@ function under(e) {
   const g = bench.metal.hit(o, d); if (g && (!best || (g.t < best.t && !ui.ghost))) best = { ...g, s: null }; if (!best) return null;
   best.p = o.map((v, c) => v + d[c] * best.t); if (best.s) { best.v = [...hands[best.s].tris.slice(best.face * 3, best.face * 3 + 3)]; best.seg = hands[best.s].part[best.v[best.b.indexOf(Math.max(...best.b))]]; } return best;
 }
+// the squares on the chosen finger: which one is under the pointer, and bending the finger so that it follows
+const onScreen = p => { const r = $('view').getBoundingClientRect(), v = new THREE.Vector3(-p[0], p[1], p[2]).project(camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+function handleAt(e) {
+  if (!bone.visible) return -1; const reach = e.pointerType === 'touch' ? 26 : 15; let best = -1, near = reach;
+  hands[side].chain(poseOf(keyOf(side)), finger).forEach((p, i) => { const [x, y] = onScreen(p), d = Math.hypot(x - e.clientX, y - e.clientY); if (d < near) { near = d; best = i; } }); return best;   // 0 is the knuckle
+}
+function pull(i, x, y) { // a joint goes where the pointer is, up, down or sideways; the fingertip stays as near as it can
+  const k = keyOf(side), f = finger, c0 = hands[side].chain(poseOf(k), f), tip = onScreen(drag.tip = drag.tip || c0[c0.length - 1]);
+  reach(k, f, p => { const c = hands[side].chain(p, f), a = onScreen(c[i]), b = onScreen(c[c.length - 1]); return [x - a[0], y - a[1], (tip[0] - b[0]) * .3, (tip[1] - b[1]) * .3]; });
+}
+function follow(i, x, y) { // the fingertip square: only the last joint bends and leans
+  if (i < 3) return pull(i, x, y);
+  const k = keyOf(side), f = finger, ways = [[(p, v) => p.ang[f * 3 + i - 1] += v, p => p.ang[f * 3 + i - 1], -40, 120]];
+  if (i === 1) ways.push(f ? [(p, v) => p.sp[f - 1] += v, p => p.sp[f - 1], -40, 40] : [(p, v) => p.cmc[0] += v, p => p.cmc[0], -100, 100]); if (i === 3) ways.push([(p, v) => p.tip[f + 5] += v, p => p.tip[f + 5], -40, 40]);
+  const pose = clone(poseOf(k)), at = p => onScreen(hands[side].chain(p, f)[i]);
+  for (let n = 0; n < 6; n++) {
+    const [px, py] = at(pose), ex = x - px, ey = y - py, J = ways.map(w => { const q = clone(pose); w[0](q, .5); const [a, b] = at(q); return [(a - px) * 2, (b - py) * 2]; }), soft = .02 * (J[0][0] ** 2 + J[0][1] ** 2) + 1e-3; let step;
+    if (J.length === 1) step = [(J[0][0] * ex + J[0][1] * ey) / (J[0][0] ** 2 + J[0][1] ** 2 + soft)];
+    else { const a = J[0][0] ** 2 + J[0][1] ** 2 + soft, b = J[0][0] * J[1][0] + J[0][1] * J[1][1], c = J[1][0] ** 2 + J[1][1] ** 2 + soft, u = J[0][0] * ex + J[0][1] * ey, v = J[1][0] * ex + J[1][1] * ey, d = a * c - b * b; step = [(c * u - b * v) / d, (a * v - b * u) / d]; }
+    ways.forEach(([add, get, lo, hi], j) => { const s = Math.max(-15, Math.min(15, step[j])), v = Math.max(lo, Math.min(hi, get(pose) + s)); add(pose, v - get(pose)); });
+  }
+  change(k, p => { p.ang = pose.ang; p.sp = pose.sp; p.cmc = pose.cmc; p.tip = pose.tip; }); live();
+}
+// the whole finger: its knuckle, spread and both other joints share the work, so that a point of it gets where it is wanted
+function fingerWays(f) {
+  const bend = (j, lo, hi) => [(p, v) => p.ang[f * 3 + j] += v, p => p.ang[f * 3 + j], lo, hi];
+  return f ? [bend(0, -20, 95), [(p, v) => p.sp[f - 1] += v, p => p.sp[f - 1], -28, 28], bend(1, 0, 108), bend(2, 0, 75)] : [bend(0, -30, 55), [(p, v) => p.cmc[0] += v, p => p.cmc[0], -70, 70], [(p, v) => p.cmc[1] += v, p => p.cmc[1], -70, 70], bend(1, -15, 65), bend(2, -20, 80)];
+}
+function reach(k, f, miss) { // miss(pose) = how far off, a list of numbers; damped least squares over the finger's joints
+  const pose = clone(poseOf(k)), ways = fingerWays(f), n = ways.length;
+  for (let t = 0; t < 12; t++) {
+    const e = miss(pose), J = ways.map(w => { const q = clone(pose); w[0](q, .5); return miss(q).map((v, i) => (e[i] - v) * 2); }), size = J.reduce((s, j) => s + j.reduce((a, v) => a + v * v, 0), 0) / n, M = J.map((a, i) => [...J.map((b, j) => a.reduce((s, v, c) => s + v * b[c], 0) + (i === j ? .06 * size + 1e-9 : 0)), a.reduce((s, v, c) => s + v * e[c], 0)]);
+    for (let i = 0; i < n; i++) for (let r = 0; r < n; r++) if (r !== i) { const m = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= m * M[i][c]; }
+    ways.forEach(([add, get, lo, hi], i) => { const now = get(pose), to = Math.max(Math.min(lo, now), Math.min(Math.max(hi, now), now + Math.max(-12, Math.min(12, M[i][n] / M[i][i])))); add(pose, to - now); });
+  }
+  change(k, p => { p.ang = pose.ang; p.sp = pose.sp; p.cmc = pose.cmc; }); live();
+}
+function holdOn(k, seg, at) { // a spot on the skin, remembered in the space of its own bone: gives its place for any pose
+  const h = hands[k.slice(-1)], b = h.bone[seg], frame = pose => { const [r, t] = h.bones(pose)[b], R = Core.fromQuat(pose.q); return [Core.mul(R, r), Core.apply(R, t).map((v, c) => v * h.s + pose.p[c])]; }, [M, o] = frame(poseOf(k)), local = Core.apply(Core.flip(M), at.map((v, c) => v - o[c]));
+  return pose => { const [m, t] = frame(pose); return Core.apply(m, local).map((v, c) => v + t[c]); };
+}
+const tipOf = (k, f, pose) => hands[k.slice(-1)].chain(pose, f).pop();
+// one joint of the chosen finger (0 knuckle, 1 middle, 2 tip joint, 3 fingertip): how far up it has gone, and sending it there while the fingertip stays where it is
+const jointAt = (k, f, i, pose) => hands[k.slice(-1)].chain(pose, f)[i];
+const jointUp = i => { const k = keyOf(side); return (jointAt(k, finger, i, poseOf(k))[1] - jointAt(k, finger, i, original(k))[1]) * 1000; };
+function sendJoint(i, mm) {
+  const k = keyOf(side), f = finger; if (!i) { const o = offsets(k); o.mm[1] += mm - jointUp(0); setOffsets(k, o); live(); return; }   // the knuckle is part of the palm: the hand goes with it
+  const goal = jointAt(k, f, i, poseOf(k)), tip = tipOf(k, f, poseOf(k)); goal[1] = jointAt(k, f, i, original(k))[1] + mm / 1000;
+  reach(k, f, p => { const c = hands[k.slice(-1)].chain(p, f); return [...c[i].map((v, a) => (goal[a] - v) * (a === 1 ? 1000 : 150)), ...(i < 3 ? c[c.length - 1].map((v, a) => (tip[a] - v) * 200) : [])]; });
+}
+// the whole finger as one: middle joint, tip joint and fingertip go up or down together (the knuckle stays on the palm)
+const fingerUp = () => (jointUp(1) + jointUp(2) + jointUp(3)) / 3;
+function sendFinger(mm) {
+  for (let n = 0; n < 4 && Math.abs(mm - fingerUp()) > .05; n++) {   // the joints run on arcs, so a few rounds bring the average to the wanted height
+    const k = keyOf(side), f = finger, by = (mm - fingerUp()) / 1000, goal = hands[k.slice(-1)].chain(poseOf(k), f).map(p => [p[0], p[1] + by, p[2]]);
+    reach(k, f, p => { const c = hands[k.slice(-1)].chain(p, f); return [1, 2, 3].flatMap(i => c[i].map((v, a) => (goal[i][a] - v) * (a === 1 ? 1000 : 250))); });
+  }
+}
+const wentTo = c => { const k = keyOf(side); return (tipOf(k, finger, poseOf(k))[c] - tipOf(k, finger, original(k))[c]) * 1000; };   // mm the fingertip has gone, c: 1 = up, 2 = toward the muzzle
+function sendTo(c, mm) { const k = keyOf(side), f = finger, goal = tipOf(k, f, poseOf(k)); goal[c] = tipOf(k, f, original(k))[c] + mm / 1000; reach(k, f, p => tipOf(k, f, p).map((v, i) => (goal[i] - v) * (i === c ? 1000 : 350))); }
 const mirror = v => [-v.x, v.y, v.z];
 const pointers = new Map(); let drag = null;
 function zoom(f) { eye.dist = Math.max(.06, Math.min(4, eye.dist * f)); draw(); }
@@ -640,12 +708,15 @@ function wire() {
   const c = $('view');
   c.onpointerdown = e => {
     c.focus({ preventScroll: true }); try { c.setPointerCapture(e.pointerId); } catch { } pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pointers.size > 1) { if (drag?.kind === 'hand') commit(); drag = { kind: 'two' }; return; }
+    if (pointers.size > 1) { if (drag && ['hand', 'joint', 'finger'].includes(drag.kind)) commit(); drag = { kind: 'two' }; return; }
     const hit = tool === 'move' || tool === 'turn' ? under(e) : null; drag = { kind: ui.lock && pic.on ? 'photo' : e.button || e.shiftKey ? 'pan' : 'orbit', x: e.clientX, y: e.clientY, far: 0 };
+    const grip = tool === 'view' && !e.button && !e.shiftKey && !(ui.lock && pic.on) ? handleAt(e) : -1; if (grip > 0) { drag.kind = 'joint'; drag.i = grip; begin(); }
+    else if (grip === 0) { const q = jointAt(keyOf(side), finger, 0, poseOf(keyOf(side))); drag.kind = 'hand'; drag.slide = true; drag.t = -new THREE.Vector3(-q[0], q[1], q[2]).sub(camera.position).dot(new THREE.Vector3(0, 0, 1).transformDirection(camera.matrixWorld)); begin(); }
+    else if (tool === 'view' && !e.button && !e.shiftKey && !(ui.lock && pic.on)) { const on = under(e); if (on?.s && on.seg >= 0) { if (on.s !== side) { side = on.s; refresh(); } if (finger !== (on.seg / 3 | 0)) chooseFinger(on.seg / 3 | 0); if (tab !== 'fingers') chooseTab('fingers'); drag.kind = 'finger'; drag.spot = holdOn(keyOf(side), on.seg, on.p); begin(); } }
     if (hit?.s && !e.button) { if (hit.s !== side) chooseSide(hit.s); drag.kind = 'hand'; drag.t = hit.t * -(new THREE.Vector3(...[-hit.p[0], hit.p[1], hit.p[2]]).sub(camera.position).normalize().dot(new THREE.Vector3(0, 0, 1).transformDirection(camera.matrixWorld))); begin(); }
   };
   c.onpointermove = e => {
-    const was = pointers.get(e.pointerId); if (!was || !drag) return; const dx = e.clientX - was[0], dy = e.clientY - was[1];
+    const was = pointers.get(e.pointerId); if (!was && tool === 'view') c.style.cursor = handleAt(e) >= 0 ? 'move' : ''; if (!was || !drag) return; const dx = e.clientX - was[0], dy = e.clientY - was[1];
     if (drag.kind === 'two') {
       const a = [...pointers.values()].slice(0, 2), l0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), t0 = Math.atan2(a[1][1] - a[0][1], a[1][0] - a[0][0]); pointers.set(e.pointerId, [e.clientX, e.clientY]); const b = [...pointers.values()].slice(0, 2), l1 = Math.hypot(b[0][0] - b[1][0], b[0][1] - b[1][1]), t1 = Math.atan2(b[1][1] - b[0][1], b[1][0] - b[0][0]);
       if (ui.lock && pic.on) { movePhoto(dx / 2, dy / 2); pic.size = Math.max(10, Math.min(400, pic.size * l1 / (l0 || 1))); pic.turn = wrap(pic.turn + wrap((t1 - t0) / Core.RAD)); placePhoto(); values(); } else { pan(dx / 2, dy / 2); zoom((l0 || 1) / (l1 || 1)); } return;
@@ -654,16 +725,18 @@ function wire() {
     if (drag.kind === 'orbit') { eye.yaw -= dx * .008; eye.pitch = Math.max(-1.565, Math.min(1.565, eye.pitch + dy * .008)); draw(); }
     else if (drag.kind === 'pan') pan(dx, dy);
     else if (drag.kind === 'photo') movePhoto(dx, dy);
+    else if (drag.kind === 'joint') follow(drag.i, e.clientX, e.clientY);
+    else if (drag.kind === 'finger') { if (drag.far > 4) reach(keyOf(side), finger, p => { const [x, y] = onScreen(drag.spot(p)); return [e.clientX - x, e.clientY - y]; }); }
     else { // the hand follows the pointer in the plane of the screen
       const k = keyOf(side), o = offsets(k), m = camera.matrixWorld.elements, right = [-m[0], m[1], m[2]], up = [-m[4], m[5], m[6]];
-      if (tool === 'move') { const s = 2 * drag.t * Math.tan(camera.fov / 2 * Core.RAD) / $('stage').clientHeight * 1000; o.mm = o.mm.map((v, i) => v + (right[i] * dx - up[i] * dy) * s); }
+      if (tool === 'move' || drag.slide) { const s = 2 * drag.t * Math.tan(camera.fov / 2 * Core.RAD) / $('stage').clientHeight * 1000; o.mm = o.mm.map((v, i) => v + (right[i] * dx - up[i] * dy) * s); }
       else { const R = Core.mul(Core.about(up, -dx * .006), Core.mul(Core.about(right, -dy * .006), Core.fromTurns(o.turn))); o.turn = Core.toTurns(R); }
       setOffsets(k, o); live();
     }
   };
   const up = e => {
     if (!pointers.delete(e.pointerId) || !drag) return; const d = drag; if (pointers.size) { drag = pointers.size > 1 ? d : { kind: 'done', far: 99 }; return; } drag = null;
-    if (d.kind === 'hand') { commit(); listCopy(); return; } if (d.far > 6 || d.kind === 'two' || d.kind === 'pan' || e.type === 'pointercancel') return;
+    if (d.kind === 'hand' || d.kind === 'joint' || d.kind === 'finger') { commit(); listCopy(); return; } if (d.far > 6 || d.kind === 'two' || d.kind === 'pan' || e.type === 'pointercancel') return;
     const h = under(e); if (tool === 'pin') { if (h) addPin(h); return; }
     if (h?.s) { if (h.s !== side) { side = h.s; refresh(); } if (h.seg >= 0) { chooseFinger(h.seg / 3 | 0); chooseTab('fingers'); } save(); }
   };
@@ -678,7 +751,7 @@ function wire() {
   all('[data-view]').forEach(b => b.onclick = () => goView(b.dataset.view)); all('[data-tool]').forEach(b => b.onclick = () => chooseTool(b.dataset.tool));
   const tabs = all('[role=tab]'); tabs.forEach((b, i) => { b.onclick = () => chooseTab(b.id.slice(2)); b.onkeydown = e => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { const n = tabs[(i + s + tabs.length) % tabs.length]; n.focus(); n.click(); } }; });
   $('hand-R').onclick = () => chooseSide('R'); $('hand-L').onclick = () => chooseSide('L');
-  $('reset-finger').onclick = () => act(() => { const k = keyOf(side), a = original(k), f = finger; change(k, p => { for (let j = 0; j < 3; j++) p.ang[f * 3 + j] = a.ang[f * 3 + j]; if (f) p.sp[f - 1] = a.sp[f - 1]; else p.cmc = [...a.cmc]; }); });
+  $('reset-finger').onclick = () => act(() => { const k = keyOf(side), a = original(k), f = finger; change(k, p => { for (let j = 0; j < 3; j++) p.ang[f * 3 + j] = a.ang[f * 3 + j]; if (f) p.sp[f - 1] = a.sp[f - 1]; else p.cmc = [...a.cmc]; p.tip[f] = a.tip[f]; p.tip[f + 5] = a.tip[f + 5]; }); });
   $('reset-hand').onclick = () => act(() => { const k = keyOf(side), a = original(k); change(k, p => { p.p = [...a.p]; p.q = [...a.q]; }); });
   $('reset-all').onclick = () => act(() => { store.edits = {}; });
   $('map').onchange = e => { ui.map = e.target.checked; tint('L'); tint('R'); save(); }; $('ghost').onchange = e => { ui.ghost = e.target.checked; look(); save(); };
@@ -732,7 +805,7 @@ function placePins() { const w = $('stage').clientWidth, h = $('stage').clientHe
 // ---------------------------------------------------------------- the result
 const round = (a, n) => a.map(v => +v.toFixed(n));
 function result() {
-  const holds = Object.keys(store.edits).map(k => { const h = hands[k.slice(-1)], p = poseOf(k), o = offsets(k); return { k, s: +h.s.toFixed(6), p: round(p.p, 6), q: round(p.q, 7), f: h.joints(p).flatMap(m => round(Core.toQuat(m), 7)), ang: round(p.ang, 4), sp: round(p.sp, 4), cmc: round(p.cmc, 4), moved_mm: round(o.mm, 1), turned_deg: round(o.turn, 1) }; });
+  const holds = Object.keys(store.edits).map(k => { const h = hands[k.slice(-1)], p = poseOf(k), o = offsets(k); return { k, s: +h.s.toFixed(6), p: round(p.p, 6), q: round(p.q, 7), f: h.joints(p).flatMap(m => round(Core.toQuat(m), 7)), ang: round(p.ang, 4), sp: round(p.sp, 4), cmc: round(p.cmc, 4), tip: round(p.tip, 4), moved_mm: round(o.mm, 1), turned_deg: round(o.turn, 1) }; });
   const pins = store.pins.map(p => ({ gun: p.gun, hold: p.hold, n: p.n, on: p.on, part: p.part, cm: round(spot(p).map(v => v * 100), 2), text: p.text }));
   return { from: 'Grip editor', to_apply: 'python Tools/grip_viewer/apply.py <this file>', holds, pins };
 }
@@ -754,7 +827,7 @@ async function load() {
   if (typeof THREE === 'undefined') throw new Error('The 3D library did not load. Check the connection and reload the page.');
   const r = await fetch('grips.json'); if (!r.ok) throw new Error('The hold data (grips.json) did not load. Reload the page.');
   const parts = [], reader = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; $('wait').textContent = `Loading the guns and hands: ${Math.round(n / 1024)} KB`; }
-  data = JSON.parse(await new Blob(parts).text()); for (const s of 'LR') hands[s] = new Core.Hand(data[0].hands[s]);
+  data = JSON.parse(await new Blob(parts).text()); for (const g of data) for (const p of Object.values(g.poses || {})) p.tip = p.tip || Array(10).fill(0); for (const s of 'LR') hands[s] = new Core.Hand(data[0].hands[s]);
 }
 function start(hot) {
   let s = null; try { s = JSON.parse(localStorage.getItem('grip-editor-1')); } catch { } s = restore(hot && hot.store ? hot : s);

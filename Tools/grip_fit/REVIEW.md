@@ -85,3 +85,9 @@ SAR-21, M16, UMP and Glock holds APPROVED; their reloads FAILED:
 - E2 SAR-21: index through the scope mount's front leg (066-067) and through the scope tube when leaving (070-072). E3 its cocking lever does not move.
 - E4 Glock: left fingertips out of the right of the slide (0R 065). E5 M16, UMP: wrist folded 90 on the way to the belt (0R 012-016).
 - Minor: wrists 60-75 at the belt (tilt the spare magazine), M16 thumb and little finger, UMP trigger finger 0.5 cm back, Glock support thumb 1 cm off.
+
+## Round 5, 2026-12-24
+ALL EIGHT player holds APPROVED (R870, AWM, AK in this round). Reloads APPROVED: UMP, Glock, AK (empty). FAILED:
+- G1 M16 empty: fingers through the handguard on the return, 0R 071-072 (12R clean). G2 SAR-21: index through the scope mount's front leg, 066-067. G3 M16 with rounds left: hand through the spare magazine after the stow, 12R 032-036 (same path on SAR-21, UMP: film them).
+- G4 AWM: handle stays behind, only a rod moves; hand holds the rod; wrist 70-80. G5 R870: ring and little fingertips through the shells. G6 P90: spare magazine through the left forearm while carried.
+Officer: Glock hold and reload APPROVED. SAR-21 and UMP FAILED: H1 left fingers through receiver / magazine well on the return; H2 firing thumb not round the grip; H3 trigger finger straight beside the blade; H4 SAR-21 fingers sunk in the grip; H6 UMP stock in the vest while carried; H7 wrist folded to the belt.

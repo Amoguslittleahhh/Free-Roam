@@ -24,16 +24,21 @@ def euler3(D, e1, e2, e3):
 
 def angles(h, fing):
     """the 15 bends, 4 spreads and 2 thumb angles behind the 15 rotations the game uses; and the largest part that does not fit them (degrees)"""
-    ang, sp, cmc, rest = np.zeros(15), np.zeros(4), np.zeros(2), 0.
+    ang, sp, cmc, rest = np.zeros(15), np.zeros(4), np.zeros(2), 0.; angles.tip = np.zeros(10)   # tip: turn of the nail (5) and lean to the side (5)
     un = lambda v: v / np.linalg.norm(v)
     for k in range(15):
         D = h.L[h.hb[k]][:3, :3].T @ np.asarray(fing[k], float); f = un(h.fl[k])
         if k == 0: cmc[0], cmc[1], ang[0] = euler3(D, un(h.sp[0]), un(h.thd), f)
         elif k % 3 == 0:
             s = un(h.sp[k // 3]); sp[k // 3 - 1], r, ang[k] = euler3(D, s, np.cross(f, s), f); rest = max(rest, abs(r))
+        elif k % 3 == 2: e, s = nail(h, k // 3); angles.tip[k // 3], angles.tip[k // 3 + 5], ang[k] = euler3(D, e, s, f)
         else:
             s = np.cross(f, un(np.eye(3)[np.argmin(abs(f))] - f * f[np.argmin(abs(f))])); s = un(s); a, b, ang[k] = euler3(D, s, np.cross(f, s), f); rest = max(rest, abs(a), abs(b))
     return ang, sp, cmc, rest
+
+def nail(h, f):
+    """axes of a fingertip in its own space: along it, and across (lean to the side)"""
+    a = h.fl[f * 3 + 2] / np.linalg.norm(h.fl[f * 3 + 2]); d = h.L[h.par.index(h.hb[f * 3 + 2])][:3, 3]; e = d - a * (d @ a); e = e / np.linalg.norm(e); return e, np.cross(e, a)
 
 def rig(h):
     w = h.twt.numpy(); idx = h.tidx.numpy(); loc = h.tloc.numpy()
@@ -69,7 +74,7 @@ if __name__ == '__main__':
         def pose(what, side, p):
             global worst
             k = f'{BODY}/{what}/{side}'; a, sp, cmc, rest = angles(H[side], p['fing']); worst = max(worst, rest); R = p['R'].astype(float); U, _, V = np.linalg.svd(R)
-            e['poses'][k] = dict(p=fl(p['pos'], 7), q=fl(quat(U @ V), 8), ang=fl(a, 5), sp=fl(sp, 5), cmc=fl(cmc, 5)); ref[k] = fl(p['v'], 7); return k
+            e['poses'][k] = dict(p=fl(p['pos'], 7), q=fl(quat(U @ V), 8), ang=fl(a, 5), sp=fl(sp, 5), cmc=fl(cmc, 5), tip=fl(angles.tip, 5)); ref[k] = fl(p['v'], 7); return k
         r, t = load(g + '_R'); rest, trig, left = pose(g, 'R', r), pose(g + '.trg', 'R', t), pose(g, 'L', load(g + '_L'))
         e['holds'] += [dict(id='aim', name='Aiming', R=trig, L=left), dict(id='rest', name='Finger off the trigger', R=rest, L=left)]
         for w, n in STATIONS:

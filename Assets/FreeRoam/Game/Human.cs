@@ -634,9 +634,9 @@ public partial class Human : MonoBehaviour
         Vector3 ax = (at - l.position).normalized; Quaternion dq = rot * Quaternion.Inverse(l.rotation * (left ? restL : restR));
         float tw = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(dq.x * ax.x + dq.y * ax.y + dq.z * ax.z, dq.w) * Mathf.Rad2Deg);
         l.rotation = Quaternion.AngleAxis(tw * 0.6f, ax) * l.rotation;
-        hd.rotation = rot; LastWrist = Vector3.Angle(ax, point); LastMiss = Vector3.Distance(hd.position, wrist);
+        hd.rotation = rot; LastWrist = Vector3.Angle(ax, point); LastMiss = Vector3.Distance(hd.position, wrist); if (left) MissL = LastMiss; else MissR = LastMiss;
     }
-    [System.NonSerialized] public float LastWrist, LastMiss;   // debug: wrist bend of the last posed arm (deg) and how far it fell short of its hold (m)
+    [System.NonSerialized] public float LastWrist, LastMiss, MissL, MissR;   // debug: wrist bend of the last posed arm (deg) and how far it fell short of its hold (m)
 
     // close the fingers into a hold (or part-way from one hold to another), and give the hand the size it was fitted at
     void Fingers(bool left, HandHold a, HandHold b, float k, float w = 1f)

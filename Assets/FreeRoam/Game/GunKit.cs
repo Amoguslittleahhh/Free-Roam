@@ -41,6 +41,7 @@ public static class GunKit
                 bool knob = id == "awm" && cen.x > 0.006f && cen.y < 0.075f && cen.z > -0.262f && cen.z < -0.205f && p.c[1] < 0.06f && cen.x + cen.y > 0.030f, lever = id == "sar21" && Mathf.Abs(cen.x) < 0.0075f && cen.y > 0.0778f && cen.y < 0.0945f && cen.z > 0.003f && cen.z < 0.0625f
                     || id == "p90" && Mathf.Abs(cen.x) > 0.0132f && In(p, i, off.y, 0.005f, 0.0225f, off.z, 0.144f, 0.1712f);   // the cocking levers: the SAR-21's under the scope, the P90's knobs on both sides
                 knob |= id == "awm" && cen.z < -0.2580f && cen.z > -0.2640f && Mathf.Abs(cen.x + 0.013f) < 0.0125f && cen.y > 0.018f && cen.y < 0.044f && p.c[1] < 0.06f;   // the end of the bolt behind the receiver
+                bool gone = id == "awm" && n == "" && In(p, i, off.y, 0.004f, 0.0500f, off.z, -0.2375f, -0.2245f); if (gone) continue;   // the model's bolt handle is a wire: a real one is built in Extra
                 if (knob || lever) { pivots["bolt"] = Vector3.zero; var bk = ("bolt", key.Item2); if (!groups.TryGetValue(bk, out tri)) groups[bk] = tri = new List<Vector3>(); }   // the bolt handle, the cocking lever: parts that move
                 if (id == "ak47" && n != "mag" && p.c[0] < 0.03f)
                 {   // only the lower half of this model's magazine was marked as one
@@ -116,7 +117,12 @@ public static class GunKit
         }
         var bolt = Most("bolt"); if (bolt == null) return; const int N = 14; Vector3 c = new Vector3(-0.013f, 0.0325f, 0f);
         void Tube(float r, float z0, float z1) { for (int i = 0; i < N; i++) { float a = i * 2f * Mathf.PI / N, b = (i + 1) * 2f * Mathf.PI / N; Vector3 A = c + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * r, B = c + new Vector3(Mathf.Cos(b), Mathf.Sin(b), 0f) * r, z = Vector3.forward; foreach (var q in new[] { A + z * z0, B + z * z1, A + z * z1, A + z * z0, B + z * z0, B + z * z1, c + z * z0, B + z * z0, A + z * z0, c + z * z1, A + z * z1, B + z * z1 }) bolt.Add(q); } }
-        Tube(0.0080f, -0.258f, -0.115f);
+        Tube(0.0080f, -0.258f, -0.115f); Tube(0.0104f, -0.2375f, -0.2245f);
+        // the handle: a tapered arm out to the right and down, with a ball the size of a thumb joint
+        Vector3 a0 = c + new Vector3(0.004f, -0.001f, -0.231f), a1 = new Vector3(0.0345f, 0.0115f, -0.231f), dir = (a1 - a0).normalized, u1 = Vector3.forward, u2 = Vector3.Cross(dir, u1); const float R0 = 0.0050f, R1 = 0.0040f, B = 0.0092f;
+        void Tri(Vector3 p, Vector3 q, Vector3 r, Vector3 mid) { if (Vector3.Dot(Vector3.Cross(q - p, r - p), (p + q + r) / 3f - mid) < 0f) (q, r) = (r, q); bolt.Add(p); bolt.Add(q); bolt.Add(r); }
+        for (int i = 0; i < N; i++) { float s = i * 2f * Mathf.PI / N, t = (i + 1) * 2f * Mathf.PI / N; Vector3 S(float k) => u1 * Mathf.Cos(k) + u2 * Mathf.Sin(k); Vector3 mid = (a0 + a1) * 0.5f; Tri(a0 + S(s) * R0, a1 + S(s) * R1, a1 + S(t) * R1, mid); Tri(a0 + S(s) * R0, a1 + S(t) * R1, a0 + S(t) * R0, mid);
+            for (int j = 0; j < 8; j++) { float e0 = j * Mathf.PI / 8f, e1 = (j + 1) * Mathf.PI / 8f; Vector3 Q(float k, float e) => a1 + (S(k) * Mathf.Sin(e) + dir * Mathf.Cos(e)) * B; if (j > 0) Tri(Q(s, e0), Q(t, e0), Q(s, e1), a1); if (j < 7) Tri(Q(t, e0), Q(t, e1), Q(s, e1), a1); } }
     }
     // the lip round the bottom of the UMP's magazine well
     static bool UmpWell(GunPart p, int i, Vector3 o) { bool wide = false; float y = (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f + o.y; for (int k = 0; k < 3; k++) wide |= Mathf.Abs(p.v[i + 3 * k] + o.x) > 0.0145f; return y > -0.03f && (wide || p.c[0] > 0.045f); }

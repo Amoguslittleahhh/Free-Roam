@@ -12,7 +12,7 @@ try: data = json.loads(text[text.index('{'):text.rindex('}') + 1])      # words 
 except ValueError as e: sys.exit(f'This is not the text from "Copy changes": {e}')
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from export import Hand, SDF, D2R, F, torch, angles, cyl, gun, out
+from export import nail, rod, Hand, SDF, D2R, F, torch, angles, cyl, gun, out
 
 def place(key):
     """GripHolds key -> pickle file, and where the hold sits in it"""
@@ -32,10 +32,11 @@ def matrix(q):
 def update(old, e, h, T):
     """the hold with the edited angles and place, everything that follows from them worked out again"""
     t = lambda x: torch.tensor(np.asarray(x, float), dtype=F)[None]; R = matrix(e['q'])
+    tip = np.array(e.get('tip', [0.] * 10), float) * D2R; ax = [nail(h, f) for f in range(5)]; h.tipR = [(rod(t(ax[f][0] * tip[f])) @ rod(t(ax[f][1] * tip[f + 5])))[0] for f in range(5)]
     with torch.no_grad():
         v = h.pose(t(e['p']), t(R), t(e['ang']) * D2R, t(e['sp']) * D2R, t(e['cmc']) * D2R)[0]; seg = torch.tensor(h.seg); sd = SDF(T, v.numpy().min(0) - .01, v.numpy().max(0) + .01)(v) * 1000; sd[seg <= -2] = 99
     f32 = lambda x: np.array(x, np.float32); r = dict(old); sd = sd.numpy()
-    r.update(pos=f32(e['p']), R=f32(R), ang=f32(e['ang']), sp=f32(e['sp']), cmc=f32(e['cmc']), fing=[h.lr[k][0].numpy().copy() for k in range(15)], v=v.numpy(), J=h.J[0].numpy(), sd=sd, pen=float(-sd.min()), npen=int((sd < -1.5).sum()))
+    r.update(pos=f32(e['p']), R=f32(R), ang=f32(e['ang']), sp=f32(e['sp']), cmc=f32(e['cmc']), tip=f32(e.get('tip', [0.] * 10)), fing=[h.lr[k][0].numpy().copy() for k in range(15)], v=v.numpy(), J=h.J[0].numpy(), sd=sd, pen=float(-sd.min()), npen=int((sd < -1.5).sum()))
     gaps = {k: float(np.percentile(sd[m], 12)) for k in range(15) if (m := (h.seg == k) & h.pad).sum()}; gaps.update({'p%d' % k: float(np.percentile(sd[h.patch == k], 12)) for k in range(3)}); r['gaps'] = gaps
     return r
 
@@ -59,6 +60,7 @@ for e in data.get('holds', []):
         d = new['ang'][k] - before[k]
         if abs(d) > .05: say.append(f'{names[k // 3]} {joint[k % 3]} {before[k]:.0f} to {new["ang"][k]:.0f}°')
     say += [f'{names[k + 1]} spread {sg * osp[k]:.0f} to {sg * new["sp"][k]:.0f}°' for k in range(4) if abs(new['sp'][k] - osp[k]) > .05] + [f'thumb {("swing", "twist")[k]} {sg * ocmc[k]:.0f} to {sg * new["cmc"][k]:.0f}°' for k in range(2) if abs(new['cmc'][k] - ocmc[k]) > .05]
+    otip = angles.tip; say += [f'{names[k % 5]} {("nail turned", "tip to the side")[k // 5]} {sg * otip[k]:.0f} to {sg * new["tip"][k]:.0f}°' for k in range(10) if abs(new['tip'][k] - otip[k]) > .05]
     palm = lambda r: r['pos'].astype(float) + r['R'].astype(float) @ h.palmc; mv = (palm(new) - palm(old)) * 1000; turn = math.degrees(math.acos(np.clip((np.trace(new['R'].astype(float) @ old['R'].astype(float).T) - 1) / 2, -1, 1)))
     if np.abs(mv).max() > .05: say.append('palm moved %+.1f right, %+.1f up, %+.1f forward mm' % tuple(np.round(mv, 1) + 0.))
     if turn > .05: say.append(f'hand turned {turn:.1f}°')

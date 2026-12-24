@@ -81,6 +81,7 @@ class Hand:
                 if h%3==0:
                     if h==0: D=rod(s.tsp[0].expand(B,3)*cmc[:,0:1])@rod(s.tthd.expand(B,3)*cmc[:,1:2])@D
                     else: D=rod(s.tsp[h//3].expand(B,3)*splay[:,h//3-1:h//3])@D
+                if h%3==2 and getattr(s,'tipR',None) is not None: D=s.tipR[h//3][None]@D   # the nail turned or the tip leaned by hand in the grip editor
                 Q=torch.zeros(B,4,4); Q[:,:3,:3]=D; Q[:,3,3]=1; Lm=Lm@Q; s.lr[h]=Lm[:,:3,:3]
             M[i]=M[s.par[i]]@Lm
         A=torch.stack(M,1)   # B n 4 4
