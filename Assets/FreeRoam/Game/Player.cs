@@ -116,6 +116,7 @@ public class Player : MonoBehaviour
         bool walk = kb.leftCtrlKey.isPressed || dm == 1 || aiming;
         // speeds: walk 1.6 m/s, jog 3.8 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
         float target = walk ? 1.6f : sprint ? 6.5f : 3.8f; if (inp.y < -0.3f && !walk && (aiming || FirstPerson)) target = 2.8f;   // nobody runs backwards at full speed
+        target *= body.Climb > 0f ? Mathf.Lerp(1f, 0.68f, Mathf.InverseLerp(0.12f, 0.55f, body.Climb)) : Mathf.Lerp(1f, 0.82f, Mathf.InverseLerp(0.12f, 0.55f, -body.Climb));   // stairs and steep slopes cost speed
         Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 12f : inp.sqrMagnitude > 0.1f ? 1f / 25f : 1f / 8f));
         Quaternion camYaw = Quaternion.Euler(0, yaw, 0);
         Vector3 want = camYaw * new Vector3(inp.x, 0, inp.y) * target;
@@ -320,6 +321,9 @@ public class Player : MonoBehaviour
     }
 
     // ---------- camera ----------
+    // something carried by a light spring, solved exactly for a body that moved evenly through the frame
+    static float Trail(float cam, float from, float to, float k, float dt) { float e = Mathf.Exp(-k * dt), v = (to - from) / dt; return to - ((from - cam) * e + v * (1f - e) / k); }
+    float eyeY, eyeFrom; Vector3 headMid; int eyeFrame;
     void LateUpdate()
     {
         if (cam == null) return;
@@ -330,7 +334,10 @@ public class Player : MonoBehaviour
         if (climb > 0.001f) { float c = climb * (1f - Mathf.Exp(-22f * dt)); climb -= c; pitch = Mathf.Clamp(pitch - c, -70f, 80f); }
         if (FirstPerson && car == null && !body.Ragdolled)
         {
-            cam.transform.position = body.head.position + Vector3.up * 0.08f + transform.forward * 0.1f;
+            // the eyes: 0.935 of the height above the feet, kerbs and stairs smoothed out. Of the head's own swing a third is left: the eye takes the rest out by itself, a camera cannot
+            Vector3 at = transform.position, hd = Quaternion.Inverse(transform.rotation) * (body.head.position - at); if (eyeFrame != Time.frameCount - 1 || Mathf.Abs(at.y - eyeFrom) > 1.2f) { eyeY = eyeFrom = at.y; headMid = hd; } eyeFrame = Time.frameCount;
+            eyeY = Trail(eyeY, eyeFrom, at.y, cc.isGrounded ? 11f : 60f, dt); eyeFrom = at.y; headMid = Vector3.Lerp(headMid, hd, 1f - Mathf.Exp(-3f * dt)); Vector3 swing = Vector3.ClampMagnitude(hd - headMid, 0.07f) * 0.3f; dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); followed = false;
+            cam.transform.position = new Vector3(at.x, eyeY + body.H * 0.935f - dipCam * 0.16f, at.z) + Quaternion.Euler(0f, yaw, 0f) * new Vector3(swing.x, swing.y, 0.09f);
             cam.transform.rotation = Quaternion.Euler(pitch - view.x, yaw + view.y, 0);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             return;
@@ -358,8 +365,7 @@ public class Player : MonoBehaviour
             // the camera is carried by a light spring: steps, kerbs and sudden starts do not reach the picture; aiming slides it over the shoulder
             // solved exactly for a body that moved evenly through the frame, so that long and short frames give the same picture (a plain lerp shakes when the frame time changes)
             Vector3 at = transform.position; if (!followed || (at - follow).sqrMagnitude > 9f) { follow = followAt = at; } followed = true;
-            float Trail(float cam, float from, float to, float k) { float e = Mathf.Exp(-k * dt), v = (to - from) / dt; return to - ((from - cam) * e + v * (1f - e) / k); }
-            float kx = Mathf.Lerp(13f, 26f, aimCam); follow = new Vector3(Trail(follow.x, followAt.x, at.x, kx), Trail(follow.y, followAt.y, at.y, 8f), Trail(follow.z, followAt.z, at.z, kx)); followAt = at;
+            float kx = Mathf.Lerp(13f, 26f, aimCam); follow = new Vector3(Trail(follow.x, followAt.x, at.x, kx, dt), Trail(follow.y, followAt.y, at.y, 8f, dt), Trail(follow.z, followAt.z, at.z, kx, dt)); followAt = at;
             dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); runCam = Mathf.MoveTowards(runCam, Mathf.InverseLerp(4.5f, 6.5f, body.Velocity.magnitude), dt / 0.6f); float run = Mathf.SmoothStep(0f, 1f, runCam), a = Mathf.SmoothStep(0f, 1f, aimCam);
             pivot = follow + Vector3.up * (body.H * 0.92f - dipCam * 0.16f);
             side = Quaternion.Euler(0, yaw, 0) * Vector3.right * Mathf.Lerp(0.38f, 0.52f, a);

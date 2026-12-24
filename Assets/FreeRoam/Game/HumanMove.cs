@@ -8,27 +8,27 @@ public partial class Human
     static readonly int[] aLoco = { Animator.StringToHash("Locomotion"), Animator.StringToHash("LocoRifle"), Animator.StringToHash("LocoPistol") }, aStand = { Animator.StringToHash("Stand"), Animator.StringToHash("StandRifle"), Animator.StringToHash("StandPistol") };
     [System.NonSerialized] public bool Square;   // it walks facing one way whatever way it goes (aiming)
     [System.NonSerialized] public float Intent;   // the speed its owner asks for (0 = stop): the body starts in the right gait instead of working its way up through all of them
-    float slowT; Vector2 lastWay = Vector2.up; int pace, paceSet = -1, carry, geared = -1, leadFoot; bool moving; Vector2 velP; float stride = 1f, gaitW; float sinkL, sinkR; Quaternion setL = Quaternion.identity, setR = Quaternion.identity;   // pace: 0 walk, 1 run, 2 sprint
+    float slowT; Vector2 lastWay = Vector2.up; int pace, paceSet = -1, carry, geared = -1, leadFoot; bool moving; Vector2 velP; float stride = 1f, gaitW, beat = 1f; float sinkL, sinkR; Quaternion setL = Quaternion.identity, setR = Quaternion.identity;   // pace: 0 walk, 1 run, 2 sprint
     // Steps per minute of an adult at each speed (walking: Grieve & Gear; running: Cavanagh & Kram, Weyand): people go faster mostly by longer steps, hardly by quicker ones.
     static readonly Vector2[] CADENCE = { new Vector2(0.2f, 88f), new Vector2(0.8f, 98f), new Vector2(1.2f, 109f), new Vector2(1.6f, 118f), new Vector2(2.1f, 134f), new Vector2(2.6f, 156f), new Vector2(3.8f, 167f), new Vector2(5f, 180f), new Vector2(6.5f, 200f) };
     static float Cadence(float v) { for (int i = 1; i < CADENCE.Length; i++) if (v < CADENCE[i].x) return Mathf.Lerp(CADENCE[i - 1].y, CADENCE[i].y, Mathf.InverseLerp(CADENCE[i - 1].x, CADENCE[i].x, v)); return CADENCE[CADENCE.Length - 1].y; }
 
-    // Each clip is right at exactly one ground speed. The body picks walk, run or sprint and plays that clip. The player's feet are placed by Feet(): there the clip runs at a human cadence and the steps are made
+    // Each clip is right at exactly one ground speed. The body picks walk, run or sprint and plays that clip. The feet of the player and of the people near the camera are placed by Feet(): there the clip runs at a human cadence and the steps are made
     // longer or shorter to suit the speed. Everybody else's clip simply plays a little slower or faster.
     void Stride(Vector3 hv, int set, float dt, out float rate)
     {
         Vector3 lv = transform.InverseTransformDirection(hv); Vector2 p = new Vector2(lv.x, lv.z) * (1.75f / H); rate = 1f; float m = p.magnitude; bool was = moving; slowT = m < 0.16f ? slowT + dt : 0f;
-        moving = !(Seated || Busy || m < (was ? 0.10f : 0.16f)) || was && IsPlayer && Intent > 0.1f && slowT < 0.2f && !Seated && !Busy;   // turning back on the heel the body stops for an instant: that is not standing
-        if (gait == null || !moving) { pace = 0; gaitW = Mathf.MoveTowards(gaitW, 0f, dt / 0.18f); if (!moving && !IsPlayer) velP = Vector2.Lerp(velP, Vector2.zero, 1f - Mathf.Exp(-dt / 0.09f)); return; }
-        var g = gait.sets[set]; Vector2 d = m > 0.05f ? p / m : lastWay; lastWay = d; if (IsPlayer && !Square) { float a = Mathf.Atan2(d.x, d.y); a = Mathf.Clamp(a, -0.6f, 0.6f); d = new Vector2(Mathf.Sin(a), Mathf.Cos(a)); }   // whoever faces where it goes never uses the backward and sideways clips, not even half-way through a turn on the heel
+        moving = !(Seated || Busy || m < (was ? 0.10f : 0.16f)) || was && Placed && Intent > 0.1f && slowT < 0.2f && !Seated && !Busy;   // turning back on the heel the body stops for an instant: that is not standing
+        if (gait == null || !moving) { pace = 0; gaitW = Mathf.MoveTowards(gaitW, 0f, dt / 0.18f); if (!moving && !Placed) velP = Vector2.Lerp(velP, Vector2.zero, 1f - Mathf.Exp(-dt / 0.09f)); return; }
+        var g = gait.sets[set]; Vector2 d = m > 0.05f ? p / m : lastWay; lastWay = d; if (Placed && !(IsPlayer ? Square : Aiming)) { float a = Mathf.Atan2(d.x, d.y); a = Mathf.Clamp(a, -0.6f, 0.6f); d = new Vector2(Mathf.Sin(a), Mathf.Cos(a)); }   // whoever faces where it goes never uses the backward and sideways clips, not even half-way through a turn on the heel
         if (!was) leadFoot = d.x > 0.35f ? 1 : d.x < -0.35f ? -1 : leadFoot >= 0 ? -1 : 1;   // to the right with the right foot, straight on with either
         Gait.Ring w = Gait.At(g.walk, d), r = Gait.At(g.run, d), t = Gait.At(g.top, d); if (w.v < 0.1f) return; if (r.v < w.v) r = w; if (t.v < r.v) t = r;
         float wr = Mathf.Lerp(w.v, r.v, 0.30f), rt = Mathf.Lerp(r.v, t.v, 0.55f); if (paceSet != set) { paceSet = set; pace = m > rt ? 2 : m > wr ? 1 : 0; }
-        if (IsPlayer) { wr = Mathf.Min(wr, 2.3f); rt = Mathf.Min(rt, 5f); }
+        if (Placed) { wr = Mathf.Min(wr, 2.3f); rt = Mathf.Min(rt, 5f); }
         if (pace == 0 && m > wr * 1.06f) pace = 1; else if (pace == 1 && m < wr * 0.92f) pace = 0; else if (pace == 1 && t.v > r.v * 1.05f && m > rt * 1.03f) pace = 2; else if (pace == 2 && m < rt * 0.95f) pace = 1;
-        int pc = pace; if (IsPlayer) { float want = Intent * 1.75f / H; if (pc == 0 && want > wr * 1.06f || pc == 1 && want < 0.1f && was && velP.magnitude > wr) pc = 1; if (m > 2.6f && want > rt && t.v > r.v * 1.05f) pc = 2; }
+        int pc = pace; if (Placed) { float want = (IsPlayer ? Intent : m) * 1.75f / H; if (pc == 0 && want > wr * 1.06f || pc == 1 && want < 0.1f && was && velP.magnitude > wr) pc = 1; if (m > 2.6f && want > rt && t.v > r.v * 1.05f) pc = 2; }
         float c = (pc == 0 ? w : pc == 1 ? r : t).v;
-        if (!IsPlayer)
+        if (!Placed)
         {   // slower than the clip can go: the same stride, shorter (blended toward standing)
             rate = Mathf.Clamp(m / c, pc == 0 ? 0.62f : 0.70f, 1.45f); velP = Vector2.Lerp(velP, d * Mathf.Min(c, m / rate), 1f - Mathf.Exp(-dt / 0.09f)); return;
         }
@@ -38,13 +38,13 @@ public partial class Human
         float u = B.v > A.v + 1e-3f ? Mathf.InverseLerp(A.v, B.v, q) : 0f, T = Mathf.Lerp(A.T, B.T, u), speed = Mathf.Lerp(A.real * A.T, B.real * B.T, u) / Mathf.Max(T, 0.1f); float x = 1f - Mathf.Exp(-dt / 0.05f); if (!was) x = 1f; sinkL = Mathf.Lerp(sinkL, Mathf.Lerp(A.hl, B.hl, u), x); sinkR = Mathf.Lerp(sinkR, Mathf.Lerp(A.hr, B.hr, u), x); setL = Quaternion.Slerp(setL, Quaternion.Slerp(A.ql, B.ql, u), x); setR = Quaternion.Slerp(setR, Quaternion.Slerp(A.qr, B.qr, u), x);
         float cad = Cadence(m) * (1f + 0.32f * (1f - Mathf.Abs(e.y)) + (e.y < -0.1f ? 0.10f : 0f));   // sideways and backwards people take shorter, quicker steps
         if (pc > 0 && m < 2.6f) cad = Mathf.Max(cad, 150f);
-        rate = Mathf.Clamp(cad * T / 120f, 0.55f, 1.5f); float need = m / Mathf.Max(speed * rate, 0.1f); if (need > 1.32f) { rate *= need / 1.32f; need = 1.32f; } stride = was ? Mathf.Lerp(stride, need, 1f - Mathf.Exp(-dt / 0.05f)) : need;
+        rate = Mathf.Clamp(cad * T / 120f, 0.55f, 1.5f); float need = m / Mathf.Max(speed * rate, 0.1f); if (need > 1.32f) { rate *= need / 1.32f; need = 1.32f; } beat = T / rate; stride = was ? Mathf.Lerp(stride, need, 1f - Mathf.Exp(-dt / 0.05f)) : need;
     }
 
     // Sets the animator to this frame's movement. The player calls it as soon as it has moved, so that the pose of the same frame already answers the key; everybody else's is set at the end of the frame.
     public void Gear(float dt)
     {
-        if (!mocap || !anim || Ragdolled || dt <= 0f) return; geared = Time.frameCount; Vector3 hv = Velocity; hv.y = 0f;
+        if (!mocap || !anim || Ragdolled || dt <= 0f) return; geared = Time.frameCount; Choose(); Vector3 hv = Velocity; hv.y = 0f;
         int set = Seated || HandsUp ? 0 : oldGun && oldLong && putT < 0.6f ? 1 : Gun != null && TwoHanded ? 1 : Gun != null && (Aiming || aimW > 0.2f || ReloadT >= 0f) ? 2 : 0;
         carry = set; Stride(hv, set, dt, out float rate);
         // airborne: a jump has its own clips; a fall poses after a moment in the air (a step down a kerb is not a fall); landing when it ends
@@ -69,7 +69,7 @@ public partial class Human
     Transform[] joints; Quaternion[] jWas, jOff, jRaw; Vector3 hWas, hOff; float jT = 9f; int jFrame; bool snap;
     void Settle(float dt)
     {
-        if (!IsPlayer) return; if (joints == null) { joints = new[] { hips, spine, chest, neck, head, shL, shR, uaL, uaR, faL, faR, hdL, hdR, thL, thR, shnL, shnR, ftL, ftR }; jWas = new Quaternion[joints.Length]; jOff = new Quaternion[joints.Length]; jRaw = new Quaternion[joints.Length]; }
+        if (!Placed) return; if (joints == null) { joints = new[] { hips, spine, chest, neck, head, shL, shR, uaL, uaR, faL, faR, hdL, hdR, thL, thR, shnL, shnR, ftL, ftR }; jWas = new Quaternion[joints.Length]; jOff = new Quaternion[joints.Length]; jRaw = new Quaternion[joints.Length]; }
         bool fresh = jFrame != Time.frameCount - 1; jFrame = Time.frameCount; float lim = 14f + 1500f * dt; bool jump = snap; snap = false; Vector3 h = hips.localPosition;
         if (!fresh && !jump) for (int i = 0; i < joints.Length && !jump; i++) jump = Quaternion.Angle(joints[i].localRotation, jRaw[i]) > lim;
         for (int i = 0; i < joints.Length; i++) { Quaternion q = joints[i].localRotation; if (jump && !fresh) jOff[i] = jWas[i] * Quaternion.Inverse(q); jRaw[i] = q; } if (jump && !fresh) { hOff = hWas - h; jT = 0f; } if (fresh) jT = 9f;
@@ -90,13 +90,24 @@ public partial class Human
     public float LandDip => landT < 0.5f ? landK * Mathf.Sin(Mathf.Sqrt(landT / 0.5f) * Mathf.PI) : 0f;   // the knees give after a drop: down fast, up slowly (the camera follows)
 
     // ---------- feet ----------
+    // Whose feet are placed one by one: the player's, and those of the few people nearest the camera who are on screen. Further away nobody can see a foot slide.
+    public static int Crowd = 8; static readonly List<Human> near = new List<Human>(); bool Placed;
+    static readonly Unity.Profiling.ProfilerMarker feetCost = new Unity.Profiling.ProfilerMarker("People feet");
+    void Choose()
+    {
+        if (IsPlayer) { Placed = true; return; } if (feet == null || !Player.I || !Player.I.cam) { Placed = false; return; }
+        bool want = !Seated && !Dead && !Ragdolled && Posed && (transform.position - Player.I.cam.transform.position).sqrMagnitude < (Placed ? 26f * 26f : 22f * 22f);
+        if (want == Placed) return; if (!want) { near.Remove(this); Placed = false; feetW = 0f; pelvis = pelvisV = drop = 0f; return; }
+        if (near.Count >= Crowd) for (int i = near.Count - 1; i >= 0; i--) if (!near[i] || !near[i].isActiveAndEnabled || near[i].Dead || near[i].Ragdolled) { if (near[i]) near[i].Placed = false; near.RemoveAt(i); }
+        if (near.Count < Crowd) { near.Add(this); Placed = true; }
+    }
     // A foot on the ground stays where it was put, whatever the clip, the turn or the blend does with it; between steps it swings back to the clip. Each foot stands on what is really under it, a kerb or a stair is
     // cleared before it is reached, and the pelvis follows the feet. Standing still the feet are put back under the body one step at a time.
     class Foot
     {
-        public Transform th, sh, ft, toe; public float toeLen, toeUp; public Quaternion toeRest, rest, bent; public Vector3 heel, ball, hinge; public Quaternion now = Quaternion.identity; public Vector3 knee; public float len; public bool down, byBall; public Vector3 pin, off, off0, was, at; public float pinYaw, offYaw, yaw0, g, tilt, press, step = -1f, lift, clear; public Quaternion rot; public bool known;
+        public Transform th, sh, ft, toe; public float toeLen, toeUp; public Quaternion toeRest, rest, bent; public Vector3 heel, ball, hinge; public Quaternion now = Quaternion.identity; public Vector3 knee; public float len, airT, swingT, reach = 0.16f, g0, shift, hold, holdTilt, over; public bool down, byBall; public Vector3 pin, off, off0, was, at; public float pinYaw, offYaw, yaw0, g, tilt, press, step = -1f, lift, clear; public Quaternion rot; public bool known;
     }
-    Foot[] feet; float feetW, pelvis, pelvisV, drop, lastRootY, lastYaw, spin, stillT;
+    Foot[] feet; [System.NonSerialized] public float Climb; float lineY, lineV; float feetW, pelvis, pelvisV, drop, lastRootY, lastYaw, spin, stillT;
     // Read from the rest pose, in which the soles stand flat on the floor and the knees point ahead: where the shoe touches the ground (under the heel and under the ball, seen from the ankle), and the axis the knee bends about.
     void Soles()
     {
@@ -109,6 +120,20 @@ public partial class Human
     }
     // the height of the ground at a place, looked for from a step above to a step below the body
     float Under(Vector3 p, float root) => Physics.Raycast(new Vector3(p.x, root + 0.55f, p.z), Vector3.down, out var h, 1.05f, ~((1 << LAYER) | (1 << RAGDOLL) | (1 << 2)), QueryTriggerInteraction.Ignore) && !(h.collider is CharacterController) && h.rigidbody == null ? h.point.y : float.NaN;
+    // the player feels for the ground with rays; for everybody else the city knows its own pavements
+    float Floor(Vector3 p, float root, float none) { if (!IsPlayer) { float c = City.BlockAt(p.x, p.z) != null ? City.KERB : 0f; return Mathf.Abs(c - root) < 0.3f ? c : root; } float y = Under(p, root); return float.IsNaN(y) ? none : y; }
+    // A foothold near 'ball': the whole foot has to fit. With a stair's edge under the toes or a riser in front of them it is moved a little on or back until the ball of the foot stands on the highest thing under the shoe.
+    static readonly float[] TRY = { 0f, -0.05f, 0.05f, -0.10f, 0.10f, -0.15f, 0.15f, -0.20f, 0.20f };
+    float Foothold(Foot f, Vector3 ball, Vector3 fw, float root, out float shift)
+    {
+        float s = H / 1.75f, back = f.ball.z - f.heel.z, first = 0f; shift = 0f;
+        for (int i = 0; i < TRY.Length; i++)
+        {
+            Vector3 b = ball + fw * TRY[i] * s; float gb = Floor(b, root, root), gh = Floor(b - fw * back, root, gb), gt = Floor(b + fw * 0.085f * s, root, gb), rest = Mathf.Abs(gb - gh) < 0.085f ? Mathf.Lerp(gh, gb, 0.27f) : Mathf.Max(gb, gh); if (i == 0) first = Mathf.Max(rest, gt);
+            if (gh < gb + 0.06f && gt < gb + 0.045f) { shift = TRY[i] * s; return rest; }
+        }
+        return first;
+    }
     static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
     // In the air: out of the run the legs hang in mid-stride, from standing they are drawn up a little and reach for the ground again; the arms come up for balance. (The jump clips lean back as if sitting down.)
@@ -128,18 +153,18 @@ public partial class Human
 
     void Feet(Vector3 hv, float dt)
     {
-        if (!IsPlayer || feet == null) return; Vector3 up = Vector3.up, root = transform.position; float s = H / 1.75f, v = hv.magnitude, yaw = transform.eulerAngles.y;
+        if (!Placed || feet == null) return; Vector3 up = Vector3.up, root = transform.position; float s = H / 1.75f, v = hv.magnitude, yaw = transform.eulerAngles.y;
         spin = Mathf.Lerp(spin, Mathf.DeltaAngle(lastYaw, yaw) / dt, 1f - Mathf.Exp(-16f * dt)); lastYaw = yaw; float rose = root.y - lastRootY; lastRootY = root.y; if (Mathf.Abs(rose) > 0.45f) { rose = 0f; foreach (var f in feet) { f.g = root.y; f.down = f.known = false; f.off = Vector3.zero; f.offYaw = 0f; } }
         bool on = Grounded && !Busy && !jumped && !HandsUp && !Seated; feetW = Mathf.MoveTowards(feetW, on ? 1f : 0f, dt / 0.12f); stillT = on && !moving && v < 0.25f ? stillT + dt : 0f;
         if (feetW <= 0f) { foreach (var f in feet) { f.g = root.y; f.down = f.known = false; f.off = Vector3.zero; f.offYaw = 0f; f.step = -1f; } pelvis = pelvisV = drop = 0f; hips.position -= up * LandDip * 0.25f * s; return; }
-        float centre = Under(root, root.y); if (float.IsNaN(centre)) centre = root.y; Vector3 way = v > 0.05f ? hv / v : transform.forward;
+        float centre = Floor(root, root.y, root.y); Vector3 way = v > 0.05f ? hv / v : transform.forward;
         var model = anim.transform; Quaternion back = transform.rotation * Quaternion.Inverse(model.rotation); Vector3 hip = Flat(root + back * (hips.position - model.position)); float k = Mathf.Lerp(1f, stride, gaitW); var still = gait != null ? gait.sets[carry].idle : null; float sunk = 0f;
         // 1. where each foot goes
         for (int i = 0; i < 2; i++)
         {
-            var f = feet[i]; var o = feet[1 - i]; Quaternion level = still == null ? Quaternion.identity : Quaternion.Slerp(i == 0 ? still.ql : still.qr, i == 0 ? setL : setR, gaitW); float floor = still == null ? 0f : Mathf.Lerp(i == 0 ? still.hl : still.hr, i == 0 ? sinkL : sinkR, gaitW) * s; sunk += floor * 0.5f;
+            var f = feet[i]; var o = feet[1 - i]; bool wasDown = f.down; Quaternion level = still == null ? Quaternion.identity : Quaternion.Slerp(i == 0 ? still.ql : still.qr, i == 0 ? setL : setR, gaitW); float floor = still == null ? 0f : Mathf.Lerp(i == 0 ? still.hl : still.hr, i == 0 ? sinkL : sinkR, gaitW) * s; sunk += floor * 0.5f;
             // the clip's foot, taken out of the lean, its step made longer or shorter, and levelled: on this skeleton the clips set the feet down pointing up, down or aside
-            Vector3 ank = root + back * (f.ft.position - model.position); Quaternion rot = back * f.ft.rotation * Quaternion.Inverse(f.rest) * level; ank += way * (Vector3.Dot(Flat(ank) - hip, way) * (k - 1f)); Vector3 toHeel = rot * f.heel, toBall = rot * f.ball; rot *= f.rest;
+            Vector3 ank = root + back * (f.ft.position - model.position); Quaternion rot = back * f.ft.rotation * Quaternion.Inverse(f.rest) * level; ank += way * (Vector3.Dot(Flat(ank) - hip, way) * (k - 1f)); Vector3 toHeel = rot * f.heel, toBall = rot * f.ball, toTip = rot * (f.ball + new Vector3(0f, 0f, 0.06f * s)); rot *= f.rest;
             float high = Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(k / 0.8f)); float hh = ank.y + toHeel.y - root.y - floor, bh = ank.y + toBall.y - root.y - floor, low = Mathf.Min(hh, bh);
             // is it standing? low, and moving over the ground much slower than the body (turning on it does not count)
             Vector3 loc = Quaternion.Inverse(transform.rotation) * (ank + toBall - root); Vector3 rel = f.known ? transform.rotation * ((loc - f.was) / dt) : Vector3.zero; f.was = loc; f.known = true; float over = Flat(rel + hv).magnitude;
@@ -153,7 +178,7 @@ public partial class Human
             else if (!stand) f.down = false;
             if (f.down)
             {
-                f.off = Flat(f.pin - P); f.offYaw = Mathf.DeltaAngle(yaw, f.pinYaw); float lim = moving ? 0.13f + 0.012f * v : 0.30f, limY = moving ? 38f : 62f;
+                f.off = Flat(f.pin - P); f.offYaw = Mathf.DeltaAngle(yaw, f.pinYaw); float lim = moving ? 0.13f + 0.012f * v + Mathf.Abs(f.shift) : 0.30f, limY = moving ? 38f : 62f;
                 if (f.byBall != ballNow) { Vector3 d = Q - P; f.off += Flat(Quaternion.AngleAxis(f.offYaw, up) * d - d); f.byBall = ballNow; P = Q; f.pin = P + f.off; }   // the heel comes up: now it stands on the ball
                 if (f.off.magnitude > lim) { f.off = f.off.normalized * lim; f.pin = P + f.off; } if (Mathf.Abs(f.offYaw) > limY) { f.offYaw = Mathf.Sign(f.offYaw) * limY; f.pinYaw = yaw + f.offYaw; }
                 // standing: when a foot is left behind or twisted it is lifted and put where the body now wants it, one after the other
@@ -165,18 +190,31 @@ public partial class Human
                 f.step += dt / Mathf.Lerp(0.27f, 0.19f, Mathf.Abs(spin) / 250f); float u = Mathf.Clamp01(f.step), e = u * u * (3f - 2f * u), lead = Mathf.Clamp(spin * 0.14f, -32f, 32f); Vector3 r = Flat(P - root); Vector3 to = Quaternion.AngleAxis(lead, up) * r - r;   // the body is still turning: the foot is put where it will be
                 f.off = Vector3.Lerp(f.off0, to, e); f.offYaw = Mathf.LerpAngle(f.yaw0, lead, e); lift = Mathf.Sin(u * Mathf.PI) * (0.022f + 0.10f * Mathf.Min(0.35f, f.off0.magnitude + Mathf.Abs(f.yaw0) * 0.002f)) * s; if (u >= 1f) { f.step = -1f; f.down = true; f.pin = P + f.off; f.pinYaw = yaw + f.offYaw; }
             }
-            else if (!f.down) { float x = Mathf.Exp(-13f * dt); f.off *= x; f.offYaw *= x; }
+            else if (!f.down) { float x = Mathf.Exp(-13f * dt); f.off = Vector3.Lerp(way * f.shift, f.off, x); f.offYaw *= x; }
             // the ground under it
-            Quaternion tw = Quaternion.AngleAxis(f.offYaw, up); Vector3 A = P + Flat(f.off) + tw * (ank - P), hp = A + tw * toHeel, bp = A + tw * toBall; float gh = Under(hp, root.y), gb = Under(bp, root.y); if (float.IsNaN(gh)) gh = float.IsNaN(gb) ? centre : gb; if (float.IsNaN(gb)) gb = gh; float want, tilt = 0f, span = Flat(bp - hp).magnitude;
-            if (Mathf.Abs(gb - gh) < 0.085f && span > 0.05f) { tilt = Mathf.Atan2(gh - gb, span) * Mathf.Rad2Deg; want = Mathf.Lerp(gh, gb, Mathf.Clamp01(Vector3.Dot(Flat(A - hp), Flat(bp - hp)) / (span * span))); } else want = Mathf.Max(gh, gb);
-            if (!f.down) { tilt *= 0.5f; if (v > 0.3f) { float reach = 1f - Mathf.Clamp01((Vector3.Dot(Flat(bp) - hip, way) - 0.05f) / 0.25f); /* a foot already out in front comes down where it is: looking further would lift it to the next stair but one */ float ah = Under(bp + way * Mathf.Clamp(v * 0.13f, 0.10f, 0.42f) * reach, root.y); if (!float.IsNaN(ah)) want = Mathf.Max(want, ah + (ah > want + 0.05f ? 0.03f : 0f)); } }
-            f.g = Mathf.Lerp(f.g, want, 1f - Mathf.Exp(-(want > f.g ? 24f : f.down ? 22f : 11f) * dt)); f.tilt = Mathf.Lerp(f.tilt, tilt, 1f - Mathf.Exp(-16f * dt));
-            f.press = Mathf.MoveTowards(f.press, f.down ? 1f : 0f, dt / 0.07f); f.lift = lift; float h = ank.y - root.y - floor; h -= f.press * low; h += Mathf.Max(0f, -(low - f.press * low)); if (!f.down) h -= Mathf.Max(0f, low) * (1f - high * Mathf.Lerp(1f, 0.30f, (f.g - o.g) / (0.16f * s)));   // stepping up, the foot only just clears the edge
+            Quaternion tw = Quaternion.AngleAxis(f.offYaw, up); Vector3 A = P + Flat(f.off) + tw * (ank - P), hp = A + tw * toHeel, bp = A + tw * toBall, fw = Flat(bp - hp).normalized; float quick = 24f; bool swing = !f.down && f.step < 0f && moving && v > 0.3f;
+            if (swing)
+            {   // on its way: where will it come down, and what is there? The step is led over whatever lies between, up early and down late
+                if (wasDown || f.airT < 0f) { f.airT = 0f; f.g0 = f.g; f.over = 0f; } f.airT += dt; float whole = beat * (v < 2.2f ? 0.40f : 0.64f), T = Mathf.Clamp(f.swingT, whole * 0.6f, whole * 1.4f), u = Mathf.Clamp01(f.airT / T); Vector3 aside = Flat(bp - f.off) - hip; aside -= way * Vector3.Dot(aside, way);
+                float land = Foothold(f, hip + way * (f.reach * v * beat + v * Mathf.Max(0f, T - f.airT)) + aside, way, root.y, out f.shift); float e = Mathf.Clamp01(land > f.g0 ? u / 0.6f : (u - 0.35f) / 0.6f); e = e * e * (3f - 2f * e); f.hold = Mathf.Lerp(f.g0, land, e); f.holdTilt = 0f; quick = 40f;
+            }
+            else if (!f.down || !wasDown || f.step >= 0f || (f.at - A).sqrMagnitude > 0.09f)
+            {   // set down, or feeling about while standing: what is under the heel and the ball
+                if (!wasDown && f.airT > 0.05f && f.down) { f.swingT = Mathf.Lerp(f.swingT > 0f ? f.swingT : f.airT, f.airT, 0.5f); if (v > 0.8f) f.reach = Mathf.Lerp(f.reach, Mathf.Clamp(Vector3.Dot(Flat(bp - f.off) - hip, way) / (v * beat), 0f, 0.35f), 0.5f); } f.airT = -1f;
+                float gh = Floor(hp, root.y, centre), gb = Floor(bp, root.y, gh), span = Flat(bp - hp).magnitude; if (Mathf.Abs(gb - gh) < 0.085f && span > 0.05f) { f.holdTilt = Mathf.Atan2(gh - gb, span) * Mathf.Rad2Deg; f.hold = Mathf.Lerp(gh, gb, Mathf.Clamp01(Vector3.Dot(Flat(A - hp), Flat(bp - hp)) / (span * span))); } else { f.holdTilt = 0f; f.hold = Mathf.Max(gh, gb); }
+            }
+            f.g = Mathf.Lerp(f.g, f.hold, 1f - Mathf.Exp(-quick * dt)); f.tilt = Mathf.Lerp(f.tilt, f.holdTilt, 1f - Mathf.Exp(-16f * dt));
+            f.press = Mathf.MoveTowards(f.press, f.down ? 1f : 0f, dt / 0.07f); f.lift = lift; float h = ank.y - root.y - floor; h -= f.press * low; h += Mathf.Max(0f, -(low - f.press * low)); if (!f.down) h -= Mathf.Max(0f, low) * (1f - high * Mathf.Lerp(1f, 0.45f, (f.g - o.g) / (0.16f * s)));   // stepping up, the foot only just clears the edge
             Vector3 side = tw * Quaternion.AngleAxis(yaw, up) * Vector3.right; Quaternion ti = Quaternion.AngleAxis(f.tilt, side); f.rot = ti * tw * rot; f.at = new Vector3(A.x, f.g, A.z) + ti * (up * (h + lift));
+            // no part of the shoe goes through an edge on the way
+            f.over *= Mathf.Exp(-(f.down ? 26f : 12f) * dt); if (swing && (Mathf.Abs(f.hold - f.g0) > 0.02f || Mathf.Abs(centre - f.g) > 0.05f)) { Vector3 tp = A + tw * toTip; float y = f.at.y; f.over = Mathf.Max(f.over, Mathf.Max(Floor(hp, root.y, -99f) - y - (tw * toHeel).y, Mathf.Max(Floor(bp, root.y, -99f) - y - (tw * toBall).y, Floor(tp, root.y, -99f) - y - (tw * toTip).y)) + 0.015f); } f.at.y += Mathf.Max(0f, f.over);
         }
         // 2. the pelvis: over the ground under the body, but never more than a small step above the foot that carries it: up a stair it rises once the upper foot takes the weight, going down it sinks to meet the lower one
         Foot lo = feet[0], hi = feet[1]; if (lo.g > hi.g) { lo = feet[1]; hi = feet[0]; }
-        float lowG = Mathf.Lerp(Mathf.Lerp(lo.g, hi.g, 0.8f * (1f - lo.press)), Mathf.Lerp(Mathf.Lerp(hi.g, lo.g, 0.55f), lo.g, lo.press), hi.press); float aim = Mathf.Min(centre, lowG + 0.09f * s) - root.y - sunk; pelvis -= rose; pelvis = Mathf.SmoothDamp(pelvis, aim, ref pelvisV, 0.085f, 6f, dt); hips.position += up * (pelvis * feetW - LandDip * 0.25f * s);
+        float lowG = Mathf.Lerp(Mathf.Lerp(lo.g, hi.g, 0.8f * (1f - lo.press)), Mathf.Lerp(Mathf.Lerp(hi.g, lo.g, 0.55f), lo.g, lo.press), hi.press); float aim = Mathf.Min(centre, lowG + 0.09f * s);
+        // running up or down stairs the body does not climb each one: it follows the line of the flight, without lagging behind it
+        { float w = 9f, e = centre - lineY; if (Mathf.Abs(e) > 0.6f) { lineY = centre; lineV = 0f; e = 0f; } int n = Mathf.Max(1, Mathf.CeilToInt(dt / 0.012f)); for (int i = 0; i < n; i++) { float t = dt / n; e = centre - lineY; lineV += e * w * w * t; lineY += (lineV + 2f * w * e) * t; } }
+        Climb = v > 0.5f ? Mathf.Clamp(lineV / v, -0.8f, 0.8f) : 0f; float fast = Mathf.InverseLerp(1.9f, 2.9f, v) * Mathf.InverseLerp(0.03f, 0.10f, Mathf.Abs(lineV) * 0.1f + Mathf.Abs(lineY - centre)); aim = Mathf.Lerp(aim, Mathf.Min(lineY, hi.g + 0.03f * s), fast) - root.y - sunk; pelvis -= rose; pelvis = Mathf.SmoothDamp(pelvis, aim, ref pelvisV, 0.085f, 6f, dt); hips.position += up * (pelvis * feetW - LandDip * 0.25f * s);
         // 3. a standing leg that is too short pulls the hip down
         float need = 0f; foreach (var f in feet) { f.len = Vector3.Distance(f.th.position, f.sh.position) + Vector3.Distance(f.sh.position, f.ft.position); if (!f.down && f.step < 0f) continue; Vector3 d = f.at - f.th.position; float L = f.len * 0.997f, xz = Flat(d).magnitude; if (d.magnitude > L) need = Mathf.Max(need, -d.y - Mathf.Sqrt(Mathf.Max(0f, L * L - xz * xz))); }
         need = Mathf.Min(need, 0.15f * s); drop = Mathf.Lerp(drop, need, 1f - Mathf.Exp(-(need > drop ? 38f : 9f) * dt)); hips.position -= up * drop * feetW;
@@ -185,7 +223,7 @@ public partial class Human
         {
             if (!f.down)
             {   // stepping up high the leg folds only so far: the foot passes lower, just over the edge
-                Vector3 d = f.at - f.th.position; float min = f.len * 0.50f, xz = Flat(d).magnitude; if (xz < min) { float y = f.th.position.y - Mathf.Sqrt(min * min - xz * xz); f.at.y = Mathf.Max(Mathf.Min(f.at.y, y), Mathf.Min(f.at.y, f.g - f.heel.y + 0.02f * s)); }
+                Vector3 d = f.at - f.th.position; float min = f.len * 0.46f, xz = Flat(d).magnitude; if (xz < min) { float y = f.th.position.y - Mathf.Sqrt(min * min - xz * xz); f.at.y = Mathf.Max(Mathf.Min(f.at.y, y), Mathf.Min(f.at.y, f.g - f.heel.y + 0.02f * s)); }
             }
             // the knee bends about its own axis, but over the toes
             Vector3 hj = f.th.position, line = (f.ft.position - hj).normalized, toe = Flat(f.rot * Quaternion.Inverse(f.rest) * Vector3.forward), knee = Vector3.Cross(line, Quaternion.AngleAxis(f.offYaw * 0.5f, up) * (f.th.rotation * f.hinge)).normalized + toe * 0.8f + transform.forward * 0.3f; Quaternion was = f.ft.rotation;
@@ -205,7 +243,7 @@ public partial class Human
     float straighten;
     void Upright(Vector3 hv, float dt)
     {
-        if (!IsPlayer) return; float most = 4f + 1.1f * Mathf.Min(hv.magnitude, 7f) + Mathf.Max(0f, leanP), x = 0f;
+        if (!Placed) return; float most = 4f + 1.1f * Mathf.Min(hv.magnitude, 7f) + Mathf.Max(0f, leanP), x = 0f;
         if (moving && !Aiming && !jumped && Grounded && !Busy && ReloadT < 0f) { Vector3 t = Quaternion.Inverse(transform.rotation) * (neck.position - hips.position); x = Mathf.Clamp(Mathf.Atan2(t.z, t.y) * Mathf.Rad2Deg - most, 0f, 24f); }
         straighten = Mathf.Lerp(straighten, x, 1f - Mathf.Exp(-7f * dt)); if (straighten < 0.2f) return; Vector3 rt = transform.right; Quaternion face = head.rotation;
         spine.rotation = Quaternion.AngleAxis(-straighten * 0.65f, rt) * spine.rotation; chest.rotation = Quaternion.AngleAxis(-straighten * 0.55f, rt) * chest.rotation; neck.rotation = Quaternion.AngleAxis(straighten * 0.5f, rt) * neck.rotation; head.rotation = Quaternion.AngleAxis(-straighten * 0.25f, rt) * face;
@@ -221,7 +259,7 @@ public partial class Human
             clipYaw = Mathf.Lerp(clipYaw, a, 1f - Mathf.Exp(-6f * dt)); neck.rotation = Quaternion.AngleAxis(-clipYaw * 0.45f, Vector3.up) * neck.rotation; head.rotation = Quaternion.AngleAxis(-clipYaw * 0.55f, Vector3.up) * head.rotation;
         }
         else clipYaw = 0f;
-        if (IsPlayer && !Aiming && Mathf.Abs(leanR) + Mathf.Abs(leanP) > 0.2f) { Quaternion level = Quaternion.AngleAxis(-leanR * 0.35f, transform.forward) * Quaternion.AngleAxis(-leanP * 0.35f, transform.right); neck.rotation = level * neck.rotation; head.rotation = level * head.rotation; }   // the eyes stay level while the body leans
+        if (Placed && !Aiming && Mathf.Abs(leanR) + Mathf.Abs(leanP) > 0.2f) { Quaternion level = Quaternion.AngleAxis(-leanR * 0.35f, transform.forward) * Quaternion.AngleAxis(-leanP * 0.35f, transform.right); neck.rotation = level * neck.rotation; head.rotation = level * head.rotation; }   // the eyes stay level while the body leans
         Vector3? to = LookAt; Vector3 fw = transform.forward; float wy = 0f, wp = 0f;
         if (ReloadT >= 0f && Gun && ReloadT < 0.72f) to = Gun.TransformPoint(GunMag ? GunMagMid : Vector3.zero);   // the eyes go to the magazine well
         if (to.HasValue && (!Aiming || ReloadT >= 0f) && !Busy)

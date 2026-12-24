@@ -16,8 +16,8 @@ public static class Warmup
     public static IEnumerator Run(float msPerFrame = 12f)
     {
         if (Done) yield break;
-        // after a long frame the physics catches up at 100 steps a second: at most 10 at once (the default of 33 turned one long frame into two)
-        Time.maximumDeltaTime = 0.1f;
+        // after a long frame the physics catches up at 100 steps a second: at most 5 at once (the default of 33 turned one long frame into two), the rest of the lost time is let go
+        Time.maximumDeltaTime = 0.05f;
         try
         {
             // models, read in the background
@@ -48,6 +48,7 @@ public static class Warmup
 
             // one of each thing drawn once, far below the city
             for (var s = Show(cars); s.MoveNext();) yield return s.Current;
+            for (var s = Officer(); s.MoveNext();) yield return s.Current;
             Progress = 0.80f;
 
             // the streets: one car or person a frame, for at most a few seconds
@@ -60,6 +61,23 @@ public static class Warmup
             System.GC.Collect();   // the rubbish of loading, now rather than in the first chase
         }
         finally { Traffic.Rush = false; Progress = 1f; Done = true; }
+    }
+
+    // An officer takes each gun in hand once, out of sight: his body and the outline of every stock are measured the first time they are needed (12 ms each, in the middle of the first chase).
+    static IEnumerator Officer()
+    {
+        Human h = null; Arsenal a = null; var at = new Vector3(0f, -300f, 40f);
+        try
+        {
+            Try(() => { var look = Human.RandomLook(); look.cop = true; look.female = false; h = Human.Create(null, at, look, "Warm-up officer"); h.Aiming = true; h.AimPoint = at + Vector3.forward * 20f + Vector3.up * 1.4f; a = new Arsenal(h); });
+            yield return null; if (!h) yield break;
+            foreach (var d in Guns.All)
+            {
+                if (d.melee || string.IsNullOrEmpty(d.model)) continue;
+                Try(() => { a.Give(d, d.mag); a.Select(a.slots.Count - 1); }); yield return null; yield return null;
+            }
+        }
+        finally { if (h) Object.Destroy(h.gameObject); }
     }
 
     static void Try(System.Action a) { try { a(); } catch (System.Exception e) { Debug.LogException(e); } }

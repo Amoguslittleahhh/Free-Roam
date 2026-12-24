@@ -39,7 +39,7 @@ public class StreetReflection : MonoBehaviour
         if (side == 0) at = eye.position + Vector3.up * 1.5f;
         using (Hitch.Span("reflection"))
         {
-            cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(fwd[side], up[side])); cam.Render();
+            cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(fwd[side], up[side])); Draw();
             Graphics.Blit(face, flip, new Vector2(1f, -1f), new Vector2(0f, 1f));   // a cube side is stored top row first
             Graphics.CopyTexture(flip, 0, 0, work, side, 0);
             if (++side < 6) return;
@@ -48,6 +48,17 @@ public class StreetReflection : MonoBehaviour
             nextRound = Time.unscaledTime + (GraphicsTier.Integrated ? 0.8f : 0.2f);
         }
     }
+
+    public static int Dbg = 15; public static double DbgMs; public static int DbgN;
+    void Draw()
+    {
+        bool ao = (Dbg & 1) != 0, lod = (Dbg & 2) != 0, pr = (Dbg & 4) != 0; ssao = null;
+        if (ao && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) foreach (var d in urp.rendererDataList) if (d) foreach (var f in d.rendererFeatures) if (f is ScreenSpaceAmbientOcclusion && f.isActive) ssao = f;
+        float was = QualitySettings.meshLodThreshold; if (ssao) ssao.SetActive(false); if (lod) QualitySettings.meshLodThreshold = was * 6f;
+        if (pr) { cam.cullingMask &= ~(1 << PropInstancer.LAYER); PropInstancer.For(cam, 130f); } else cam.cullingMask |= 1 << PropInstancer.LAYER;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); try { cam.Render(); } finally { DbgMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; DbgN++; if (ssao) ssao.SetActive(true); if (lod) QualitySettings.meshLodThreshold = was; }
+    }
+    ScriptableRendererFeature ssao;
 
     void OnDestroy() { if (RenderSettings.customReflectionTexture == shown) RenderSettings.customReflectionTexture = null; foreach (var t in new[] { face, flip, work, shown }) if (t) { t.Release(); Destroy(t); } }
 }

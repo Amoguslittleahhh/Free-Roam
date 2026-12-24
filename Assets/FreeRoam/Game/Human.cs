@@ -73,14 +73,14 @@ public partial class Human : MonoBehaviour
         All.Add(h); return h;
     }
 
-    void OnDestroy() { All.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); }
+    void OnDestroy() { All.Remove(this); near.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); }
 
     Material Mat(Color c, float sm = 0.25f) => GameKit.Mat(c, sm);
 
     // ---------- motion-captured body (Mixamo humanoid) ----------
     public Animator anim; bool mocap;
     static RuntimeAnimatorController ctrl, ctrlF; static bool triedLoad;
-    static Gait gaitM, gaitF; Gait gait;
+    static readonly Dictionary<string, Gait> gaits = new Dictionary<string, Gait>(); Gait gait;   // one for each set of clips on each body: the same clip sets every body's feet down differently
     public bool Busy => Time.time < busyUntil;   // getting up: nobody moves this body until the clip ends
     float busyUntil, airT;
 
@@ -120,7 +120,7 @@ public partial class Human : MonoBehaviour
         }
     }
     static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; gaitM = gaitF = null; triedLoad = false; models.Clear(); All.Clear(); owners.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; gaits.Clear(); near.Clear(); triedLoad = false; models.Clear(); All.Clear(); owners.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     // hands: finger joints (thumb, index, middle, ring, little x 3), the rest pose of the wrists, and how the elbows are swung
     readonly Transform[] finL = new Transform[15], finR = new Transform[15]; Quaternion restL = Quaternion.identity, restR = Quaternion.identity;
     float modelScale = 1f, swingL, swingR; string bodyName; Renderer skin;
@@ -136,7 +136,6 @@ public partial class Human : MonoBehaviour
         if (!triedLoad)
         {
             triedLoad = true; ctrl = Resources.Load<RuntimeAnimatorController>("People/People"); ctrlF = Resources.Load<RuntimeAnimatorController>("People/PeopleF");
-            gaitM = Gait.Load("People/People_gait"); gaitF = Gait.Load("People/PeopleF_gait");
         }
         string name = L.cop ? "Swat" : L.player ? "Remy" : L.female ? "Jody" : "Lewis";
         var prefab = ctrl ? Model(name) : null;
@@ -146,7 +145,7 @@ public partial class Human : MonoBehaviour
         var m = Instantiate(prefab, transform, false); m.name = "body";
         anim = m.GetComponent<Animator>(); if (anim == null) anim = m.AddComponent<Animator>();
         bool fem = L.female && ctrlF != null;
-        anim.runtimeAnimatorController = fem ? ctrlF : ctrl; gait = fem ? gaitF : gaitM; anim.applyRootMotion = false; anim.cullingMode = L.player ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;   // off-screen people keep walking but are not posed
+        anim.runtimeAnimatorController = fem ? ctrlF : ctrl; { string gn = (fem ? "PeopleF" : "People") + "_gait" + (name == (fem ? "Jody" : "Remy") ? "" : "_" + name); if (!gaits.TryGetValue(gn, out gait)) gaits[gn] = gait = Gait.Load("People/" + gn); } anim.applyRootMotion = false; anim.cullingMode = L.player ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;   // off-screen people keep walking but are not posed
         Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
         // scale the model to this stature (the head joint sits at about 0.87 of standing height)
         var headB = B(HumanBodyBones.Head);
@@ -161,7 +160,7 @@ public partial class Human : MonoBehaviour
         thL = B(HumanBodyBones.LeftUpperLeg); thR = B(HumanBodyBones.RightUpperLeg); shnL = B(HumanBodyBones.LeftLowerLeg); shnR = B(HumanBodyBones.RightLowerLeg);
         ftL = B(HumanBodyBones.LeftFoot); ftR = B(HumanBodyBones.RightFoot);
         for (int i = 0; i < 15; i++) { flatL[i] = finL[i] ? finL[i].localRotation : Quaternion.identity; flatR[i] = finR[i] ? finR[i].localRotation : Quaternion.identity; }
-        if (IsPlayer) Soles();
+        Soles();
         MapTrunk(m);
         ua = Vector3.Distance(uaR.position, faR.position); fa = Vector3.Distance(faR.position, hdR.position);
         foreach (var r in m.GetComponentsInChildren<SkinnedMeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -463,7 +462,7 @@ public partial class Human : MonoBehaviour
                 Ik(uaR, faR, hdR, head.position + up * 0.22f * s3 + rt * 0.24f * s3 + fw2 * 0.04f, uaR.position + rt * 0.4f - up * 0.2f);
                 return;
             }
-            if (Posed) { Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); TurnHead(dtA); }
+            if (Posed) { feetCost.Begin(); Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); feetCost.End(); TurnHead(dtA); }
             if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; }
             Steps(hv);
             return;
@@ -619,7 +618,7 @@ public partial class Human : MonoBehaviour
             for (int k = -1; k <= 3; k++) { Vector3 q = (k < 0 ? Vector3.Lerp(root, e, 0.65f) : Vector3.Lerp(e, at, k * 0.25f)) - belly; q -= trunk * Mathf.Clamp(Vector3.Dot(q, trunk), 0f, tall); float x = Vector3.Dot(q, rtB) / 0.21f, z = Vector3.Dot(q, fwB) / 0.17f, y = Vector3.Dot(q, upB) / 0.17f; cut = Mathf.Max(cut, 1f - Mathf.Sqrt(x * x + y * y + z * z) / (H / 1.75f)); }
             float turn = Mathf.DeltaAngle(left ? swingL : swingR, ang), cost = w * w * 0.018f + ang * ang * 0.0022f + turn * turn * 0.0016f /* an elbow does not hop from one side to the other */ + hi * hi * 1800f + ribs * ribs * 4000f + cut * cut * 6000f; if (cost < best) { best = cost; bestA = ang; }
         }
-        float now = left ? swingL : swingR; now = Mathf.LerpAngle(now, bestA, 1f - Mathf.Exp(-12f * Time.deltaTime)); if (left) swingL = now; else swingR = now;
+        float now = left ? swingL : swingR; now = Mathf.LerpAngle(now, bestA, 1f - Mathf.Exp(-12f * Time.deltaTime)); if (!left && poleW > 0f) now = Mathf.LerpAngle(now, Vector3.SignedAngle(down, Vector3.ProjectOnPlane(pole, dir), dir) * axis, poleW); if (left) swingL = now; else swingR = now;
         Vector3 elbow = root + (dir * c + Quaternion.AngleAxis(now * axis, dir) * down * sn) * a;
         u.rotation = Quaternion.FromToRotation(l.position - root, elbow - root) * u.rotation;
         l.rotation = Quaternion.FromToRotation(hd.position - l.position, at - l.position) * l.rotation;
@@ -628,6 +627,7 @@ public partial class Human : MonoBehaviour
         l.rotation = Quaternion.AngleAxis(tw * 0.6f, ax) * l.rotation;
         hd.rotation = rot; LastWrist = Vector3.Angle(ax, point); LastMiss = Vector3.Distance(hd.position, wrist); if (left) MissL = LastMiss; else MissR = LastMiss;
     }
+    Vector3 pole; float poleW;   // while a long gun is drawn the elbow is led round the body
     [System.NonSerialized] public float LastWrist, LastMiss, MissL, MissR;   // debug: wrist bend of the last posed arm (deg) and how far it fell short of its hold (m)
 
     // close the fingers into a hold (or part-way from one hold to another), and give the hand the size it was fitted at

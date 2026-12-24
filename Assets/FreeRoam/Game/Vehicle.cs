@@ -86,7 +86,7 @@ public class Vehicle : MonoBehaviour
     public static Vehicle Of(Collider c) => c.attachedRigidbody is Rigidbody r && r && r.TryGetComponent<Vehicle>(out var v) ? v : null;
     static readonly Dictionary<string, CarModel> bodies = new Dictionary<string, CarModel>();
     static CarModel Body(string n) { if (!bodies.TryGetValue(n, out var m) || !m) { var g = Resources.Load<GameObject>("Cars/" + n + "/" + n); bodies[n] = m = g ? g.GetComponent<CarModel>() : null; } return m; }
-    public static void Preload(string n, GameObject g) { if (g) bodies[n] = g.GetComponent<CarModel>(); }   // the warm-up loads the models in the background and hands them over
+    public static void Preload(string n, GameObject g) { if (!g) return; var cm = bodies[n] = g.GetComponent<CarModel>(); foreach (var f in g.GetComponentsInChildren<MeshFilter>()) { ShadowOf(f.sharedMesh); if (cm && f.TryGetComponent<MeshRenderer>(out var r)) CarLod.Get(f.sharedMesh, r.sharedMaterials, q => Kind(cm, q) != 0); } }   // the warm-up loads the models in the background and hands them over
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { All.Clear(); LastCrash = null; CrashLog.Clear(); carGlass = null; bodyMat = null; bodies.Clear(); lampKinds.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static Vehicle Create(Transform parent, Type t, Vector3 pos, float yawDeg, Color? paintOverride = null)
@@ -170,6 +170,7 @@ public class Vehicle : MonoBehaviour
         if (!d.TryGetValue(m, out int k)) { string n = m.name; d[m] = k = (n == cm.paintMaterial ? 1 : 0) | (Has(n, HEAD) ? 2 : 0) | (Has(n, TAIL) ? 4 : 0); }
         return k;
     }
+    static Mesh ShadowOf(Mesh m) => GameKit.ShadowMesh(m, 20000);
     static bool Has(string n, string[] keys) { n = n.ToLowerInvariant(); foreach (var k in keys) if (n.Contains(k)) return true; return false; }
     void BuildModel()
     {
@@ -180,9 +181,10 @@ public class Vehicle : MonoBehaviour
         inst.transform.localPosition = new Vector3(0, sag, 0);
         // per-car copies of the paint and lamp materials (paint colour varies; lamps light up)
         var copies = new Dictionary<Material, Material>();
+        var pairs = new List<(MeshRenderer, MeshRenderer)>(); var rest = new List<Renderer>();
         foreach (var r in inst.GetComponentsInChildren<MeshRenderer>())
         {
-            var ms = r.sharedMaterials;
+            var ms = r.sharedMaterials; var plain = r.TryGetComponent<MeshFilter>(out var mf) ? CarLod.Get(mf.sharedMesh, ms, q => Kind(model, q) != 0) : null;
             for (int i = 0; i < ms.Length; i++)
             {
                 var m = ms[i]; if (m == null) continue;
@@ -198,8 +200,14 @@ public class Vehicle : MonoBehaviour
                 ms[i] = c;
             }
             r.sharedMaterials = ms;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            // the shadow comes from one plain copy of the part: its up to 75 pieces of different materials used to be drawn into every shadow cascade one by one
+            var sm = mf && mf.sharedMesh && mf.sharedMesh.subMeshCount > 1 ? ShadowOf(mf.sharedMesh) : null; r.shadowCastingMode = sm ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+            if (sm) GameKit.Render(r.transform, "shadow", sm, GameKit.Mat(Color.white, key: "carshadow")).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            if (plain == null) { rest.Add(r); continue; }
+            var fr = GameKit.Render(r.transform, "far", plain.mesh, null, sm == null).GetComponent<MeshRenderer>(); var fm = (Material[])plain.mats.Clone(); for (int i = 0; i < fm.Length; i++) if (fm[i] && copies.TryGetValue(fm[i], out var c)) fm[i] = c;
+            fr.sharedMaterials = fm; pairs.Add((r, fr));
         }
+        CarLod.Fit(inst, pairs, rest);
         // wheels: each one hangs from a pivot that steers and rises with the suspension; the tyre and rim spin inside it
         for (int i = 0; i < 4; i++)
         {

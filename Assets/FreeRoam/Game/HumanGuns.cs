@@ -72,7 +72,7 @@ public partial class Human
         else { cq = hdR.rotation * Quaternion.Inverse(hr.q); cp = hdR.position - cq * hr.p; }
         if (posed && IsCop && TwoHanded && trunk != null)
         {   // an officer in a vest carries it at the low ready: the butt at the shoulder, the muzzle down in front of him; the steps still rock it a little
-            Quaternion ready = Quaternion.LookRotation(fw, up) * Quaternion.Euler(ReadyDown, -16f, 0f); ready = Quaternion.Slerp(ready, cq, 0.10f); Vector3 at = uaR.position + (fw * 0.085f - rt * 0.030f - up * 0.060f) * s - ready * new Vector3(0f, 0f, GunButtZ); cp = at + fw * Mathf.Min(InTrunk(at, ready, true), 0.16f); cq = ready;
+            Quaternion ready = Quaternion.LookRotation(fw, up) * Quaternion.Euler(ReadyDown, -16f, 0f); ready = Quaternion.Slerp(ready, cq, 0.10f); Vector3 at = uaR.position + (fw * ReadyAt.z + rt * ReadyAt.x + up * ReadyAt.y) * s - ready * new Vector3(0f, 0f, GunButtZ); cp = at + fw * Mathf.Min(InTrunk(at, ready, true), 0.16f); cq = ready;
         }
         Vector3 pos = cp; Quaternion rot = cq;
 
@@ -116,8 +116,9 @@ public partial class Human
         if (r > 0f) { ReloadPose(s, out var rp, out var rq); pos = Vector3.Lerp(pos, rp, r); rot = Quaternion.Slerp(rot, rq, r); }
         if (drawT < 1f)
         {   // out of its place on the back or the hip, round the side of the body
-            float d = Ease(Mathf.InverseLerp(0.30f, 1f, drawT)); Stow(TwoHanded, s, out var sp, out var sq);   /* first the hand reaches it */ pos = Vector3.Lerp(sp, pos, d) + (rt * (TwoHanded ? DrawOut : 0.20f) + fw * 0.06f) * Mathf.Sin(d * Mathf.PI) * s * (TwoHanded ? 1f : 0.35f); float dq = S(0.32f, 0.97f, drawT); rot = TwoHanded ? Round(sq, rot, dq) : Quaternion.Slerp(sq, rot, dq);
+            float d = Ease(Mathf.InverseLerp(0.30f, 1f, drawT)); Stow(TwoHanded, s, out var sp, out var sq);   /* first the hand reaches it */ pos = Vector3.Lerp(sp, pos, d) + (rt * (TwoHanded ? DrawOut : 0.20f) + fw * (TwoHanded ? DrawFwd : 0.06f)) * Mathf.Sin(d * Mathf.PI) * s * (TwoHanded ? 1f : 0.35f); float dq = S(0.32f, 0.97f, drawT); rot = TwoHanded ? Round(sq, rot, dq) : Quaternion.Slerp(sq, rot, dq);
         }
+        poleW = TwoHanded && drawT < 1f ? 1f - S(0.72f, 1f, drawT) : 0f; if (poleW > 0f) pole = Vector3.Lerp(rt * PoleA.x + up * PoleA.y + fw * PoleA.z, rt * PoleB.x + up * PoleB.y + fw * PoleB.z, S(0.28f, 0.60f, drawT));
         // recoil: a long gun turns about the shoulder, a pistol about the grip
         Vector3 pivot = pos + rot * (TwoHanded ? new Vector3(0f, 0f, GunButtZ) : GunGrip); Quaternion kq = Quaternion.AngleAxis(-twist.x, rot * Vector3.right) * Quaternion.AngleAxis(twist.y, rot * up) * Quaternion.AngleAxis(twist.z, rot * Vector3.forward);
         pos = pivot + kq * (pos - pivot) - rot * Vector3.forward * kick.z; rot = kq * rot;
@@ -249,7 +250,7 @@ public partial class Human
         else { q = Quaternion.LookRotation((-up + fw * 0.12f).normalized, fw); p = hips.position + rt * 0.19f * s - up * 0.02f * s + fw * 0.01f; }
     }
     // a long gun goes round the side with its muzzle down, never across the body
-    Quaternion Round(Quaternion back, Quaternion hands, float k) { Quaternion side = Quaternion.LookRotation((-transform.up * 0.90f + transform.forward * 0.35f + transform.right * 0.15f).normalized, transform.forward + transform.right * 0.3f); return k < 0.5f ? Quaternion.Slerp(back, side, k * 2f) : Quaternion.Slerp(side, hands, k * 2f - 1f); }
+    Quaternion Round(Quaternion back, Quaternion hands, float k) { Quaternion side = Quaternion.LookRotation((-transform.up * 0.85f + transform.forward * 0.30f - transform.right * DrawTilt).normalized, transform.forward + transform.right * 0.3f); return k < 0.5f ? Quaternion.Slerp(back, side, k * 2f) : Quaternion.Slerp(side, hands, k * 2f - 1f); }
     void PutAway(float dt, float s)
     {
         if (!oldGun) return; putT = Mathf.Min(1f, putT + dt / (oldLong ? 0.34f : 0.24f)); float d = Ease(putT); Stow(oldLong, s, out var sp, out var sq);
@@ -284,6 +285,8 @@ public partial class Human
     {
         if (opened.TryGetValue(h, out var o)) return o; o = new HandHold { p = h.p, q = h.q, s = h.s };
         for (int i = 0; i < 15; i++) o.f[i] = Quaternion.Slerp(h.f[i], (left ? flatL : flatR)[i], i < 3 ? 0.35f : i % 3 == 0 ? 0.45f : 0.62f); if (h == hShell) for (int i = 9; i < 15; i++) o.f[i] = h.f[i];   // the spare fingers stay folded at the row of shells
+        if (GunId == "glock17" && h == heldL) for (int i = 0; i < 3; i++) o.f[i] = h.f[i];   // the support thumb stays along the left of the frame: opened, it would sweep through the trigger guard
+        if (GunId == "p90" && h == hRack) for (int i = 0; i < 15; i++) o.f[i] = i >= 3 && i < 6 ? Quaternion.Slerp(h.f[i], flatL[i], 0.12f) : h.f[i];   // the hand comes to the knob already hooked: straight fingers would go through the receiver
         return opened[h] = o;
     }
     readonly Quaternion[] flatL = new Quaternion[15], flatR = new Quaternion[15];   // the fingers of the model at rest: straight
@@ -351,7 +354,7 @@ public partial class Human
         bool button = id == "m16a4" || id == "mp5" || id == "glock17"; float a = id == "awm" && empty ? 0.62f : 0f, slow = id == "glock17" ? 0.88f : id == "awm" || id == "p90" ? 1.12f : 1f; var b = new Beat { falls = empty && button };
         if (b.falls) { b.grab = b.strip = id == "glock17" ? 0.22f : 0.09f; b.pouch = 0.42f; b.take = 0.56f; } else { bool drop = empty && !Keeps(id); b.grab = a + 0.30f; b.strip = a + (id == "p90" ? 0.56f : 0.46f); b.pouch = a + (drop ? 0.80f : id == "p90" ? 1.06f : 0.96f); b.take = a + (drop ? 0.94f : id == "p90" ? 1.38f : 1.28f); }
         b.pouch *= slow; b.take *= slow; b.well = b.take + 0.50f * slow; bool palm = id == "glock17" || id == "awm"; if (palm && !b.falls) { b.strip += 0.12f; b.pouch += 0.12f; b.take += 0.12f; b.well += 0.12f; } b.seat = b.well + (id == "ak47" ? 0.20f : id == "p90" ? 0.32f : palm ? 0.36f : 0.13f); b.work = b.seat + 0.10f;
-        b.end = b.work + (!empty ? 0.52f : id == "ak47" ? 1.10f : id == "awm" ? 0.94f : id == "glock17" ? 0.80f : 0.96f); return b;
+        b.end = b.work + (!empty ? 0.52f : id == "ak47" ? 1.10f : id == "awm" ? 0.94f : id == "glock17" ? 0.80f : id == "sar21" || id == "p90" ? 1.08f : 0.96f); return b;
     }
     public static float ReloadTime(GunDef d, bool empty, bool first) => d.tube ? d.reload + (first ? 0.45f : 0f) : BeatOf(d.model, empty).end;
 
@@ -455,7 +458,7 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
         }
         else if (empty && hRack != null && GunId != "ak47")
         {   // over to the cocking lever: back, let go
-            float t0 = b.work + 0.28f; Vector3 f = gq * Vector3.forward; Off(t0 - 0.09f, gp, gq, hRack, true, offR); On(t0, gp, gq, hRack); On(t0 + 0.16f, gp - f * 0.065f, gq, hRack, 0f, true); On(t0 + 0.21f, gp - f * 0.070f, gq, hRack); Off(t0 + 0.26f, gp - f * 0.070f, gq, hRack, true, offR);
+            float t0 = b.work + 0.28f; Vector3 f = gq * Vector3.forward; if (top) Via(b.work + 0.135f, gp + gq * (Vector3.Lerp(hm.p + offM, hRack.p + offR, 0.55f) + new Vector3(-0.045f, 0.010f, 0f)), gq * Quaternion.Slerp(hm.q, hRack.q, 0.5f), Opened(hRack, true)); Off(t0 - 0.09f, gp, gq, hRack, true, offR); On(t0, gp, gq, hRack); On(t0 + 0.16f, gp - f * 0.065f, gq, hRack, 0f, true); On(t0 + 0.21f, gp - f * 0.070f, gq, hRack); Off(t0 + 0.26f, gp - f * 0.070f, gq, hRack, true, offR);
         }
         float home = HomeOf(b);
         if (TwoHanded) Via(home - 0.31f, gp + gq * (hl.p + (top ? new Vector3(-0.060f, -0.050f, -0.040f) : new Vector3(-0.100f, -0.085f, 0.025f))), gq * hl.q, Opened(hl, true));   /* down the left side, then under the fore-end */
@@ -496,7 +499,8 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
     bool fromGun = true; Vector3 lastL; Quaternion lastLq; float backT = 9f;   // where the hand was when the last shell was in: it travels back to the pump from there
     Vector3 ForeOff => GunId == "p90" ? new Vector3(-0.050f, -0.015f, 0.005f) : GunId == "glock17" ? new Vector3(-0.060f, -0.030f, 0.012f) : new Vector3(GunId == "m16a4" ? 0.006f : -0.012f, -0.058f, 0f);
     static float LeverBack(float t) { float u = Mathf.Clamp01(t / 0.16f), v = Mathf.Clamp01((t - 0.16f) / 0.05f); return (0.065f * u * u * (1.6f - 0.6f * u) + 0.005f * v * v * (3f - 2f * v)) * (1f - Mathf.InverseLerp(0.262f, 0.300f, t)); }   // with the finger all the way, forward again when the hand is off it
-    public static float CopOut = 0.010f, ReadyDown = 24f, DrawOut = 0.30f;   // a vest, its pouches and the magazine need room
+    public static Vector3 ReadyAt = new Vector3(0.050f, -0.050f, 0.180f), PoleA = new Vector3(0.9f, -0.5f, -0.35f), PoleB = new Vector3(0.30f, -0.20f, -0.95f);   // the officer's butt plate, from the shoulder joint
+    public static float CopOut = 0.010f, ReadyDown = 24f, DrawFwd = 0.28f, DrawTilt = 0.40f, DrawOut = 0.38f;   // a vest, its pouches and the magazine need room
     float evDrop2; public static float LeftK = 1.8f;   // a rifle's muzzle swings well to the left for a reload: it brings the magazine well within reach
     public static float BeltTilt = -1f, ShellRoll = 10f, ShellGrab = 88f, ShellTilt = 82f;   // tests may try another angle; the top of the magazine leans forward, so the hand meets it with a straight wrist
 

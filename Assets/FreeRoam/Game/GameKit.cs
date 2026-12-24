@@ -382,6 +382,26 @@ public static class GameKit
         return b;
     }
 
+    // All parts of a mesh as one part, in the first of its detail levels with at most maxTris triangles: enough for a shadow, and one draw instead of one for every material. Null when the mesh cannot be read.
+    static readonly Dictionary<Mesh, Mesh> shadowMeshes = new Dictionary<Mesh, Mesh>();
+    public static Mesh ShadowMesh(Mesh m, int maxTris)
+    {
+        if (shadowMeshes.TryGetValue(m, out var c) && c) return c; if (!m.isReadable) return null;
+        int level = 0; for (; level < m.lodCount - 1; level++) { long n = 0; for (int s = 0; s < m.subMeshCount; s++) n += m.GetLod(s, level).indexCount / 3; if (n <= maxTris) break; }
+        var map = new Dictionary<int, int>(); var v = m.vertices; var v2 = new List<Vector3>(); var t = new List<int>();
+        using (var data = Mesh.AcquireReadOnlyMeshData(m))
+        {
+            bool wide = m.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32; var i4 = wide ? data[0].GetIndexData<int>() : default; var i2 = wide ? default : data[0].GetIndexData<ushort>();
+            for (int s = 0; s < m.subMeshCount; s++)
+            {
+                var r = m.GetLod(s, level); var sd = m.GetSubMesh(s); if (sd.topology != MeshTopology.Triangles) continue;
+                for (int i = 0; i < (int)r.indexCount; i++) { int k = sd.indexStart + (int)r.indexStart + i, o = (wide ? i4[k] : i2[k]) + sd.baseVertex; if (!map.TryGetValue(o, out int n)) { map[o] = n = v2.Count; v2.Add(v[o]); } t.Add(n); }
+            }
+        }
+        c = new Mesh { name = m.name + " shadow", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; c.SetVertices(v2); c.SetTriangles(t, 0); c.RecalculateNormals(); c.UploadMeshData(true);   // (the normals push the shadow back a little)
+        return shadowMeshes[m] = c;
+    }
+
     // one shared unit mesh per primitive, used by the procedural bodies
     static readonly Dictionary<PrimitiveType, Mesh> prims = new Dictionary<PrimitiveType, Mesh>();
     public static Mesh Prim(PrimitiveType p)
