@@ -38,7 +38,8 @@ public static class GunKit
                     pivots["pump"] = Vector3.zero; var pk = ("pump", key.Item2); if (!groups.TryGetValue(pk, out tri)) groups[pk] = tri = new List<Vector3>();
                 }
                 Vector3 cen = new Vector3((p.v[i] + p.v[i + 3] + p.v[i + 6]) / 3f * (mirror ? -1f : 1f), (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f, (p.v[i + 2] + p.v[i + 5] + p.v[i + 8]) / 3f) + (n == "" ? off : Vector3.one * 99f);
-                bool knob = id == "awm" && cen.x > 0.006f && cen.y < 0.075f && cen.z > -0.262f && cen.z < -0.205f && p.c[1] < 0.06f && cen.x + cen.y > 0.030f, lever = id == "sar21" && Mathf.Abs(cen.x) < 0.02f && cen.y > 0.0885f && cen.y < 0.112f && cen.z > -0.005f && cen.z < 0.062f;
+                bool knob = id == "awm" && cen.x > 0.006f && cen.y < 0.075f && cen.z > -0.262f && cen.z < -0.205f && p.c[1] < 0.06f && cen.x + cen.y > 0.030f, lever = id == "sar21" && Mathf.Abs(cen.x) < 0.0075f && cen.y > 0.0778f && cen.y < 0.0945f && cen.z > 0.003f && cen.z < 0.0625f
+                    || id == "p90" && Mathf.Abs(cen.x) > 0.0132f && In(p, i, off.y, 0.005f, 0.0225f, off.z, 0.144f, 0.1712f);   // the cocking levers: the SAR-21's under the scope, the P90's knobs on both sides
                 knob |= id == "awm" && cen.z < -0.2580f && cen.z > -0.2640f && Mathf.Abs(cen.x + 0.013f) < 0.0125f && cen.y > 0.018f && cen.y < 0.044f && p.c[1] < 0.06f;   // the end of the bolt behind the receiver
                 if (knob || lever) { pivots["bolt"] = Vector3.zero; var bk = ("bolt", key.Item2); if (!groups.TryGetValue(bk, out tri)) groups[bk] = tri = new List<Vector3>(); }   // the bolt handle, the cocking lever: parts that move
                 if (id == "ak47" && n != "mag" && p.c[0] < 0.03f)
@@ -96,6 +97,7 @@ public static class GunKit
     }
     // the model's grip is two fingers short of a hand: it goes on for another two centimetres
     static float AwmGrip(Vector3 v) => v.z > -0.264f || v.z < -0.40f ? 0f : 0.022f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.055f, -0.095f, v.y)) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.385f, -0.310f, v.z));
+    static bool In(GunPart p, int i, float oy, float y0, float y1, float oz, float z0, float z1) { for (int k = 0; k < 3; k++) { float y = p.v[i + 3 * k + 1] + oy, z = p.v[i + 3 * k + 2] + oz; if (y < y0 || y > y1 || z < z0 || z > z1) return false; } return true; }
     // the lip round the mouth of the M16's magazine well: all of a face lies above the slanting edge
     static bool Rim(GunPart p, int i, Vector3 o) { for (int k = 0; k < 3; k++) if (p.v[i + 3 * k + 1] + o.y < -0.0145f + 0.2256f * (p.v[i + 3 * k + 2] + o.z + 0.087f) - 0.001f) return false; return true; }
     // what these models lack: the part of the magazine that stands in the well and the well's inside, the crack behind the P90's trigger, the body of the AWM's bolt
@@ -103,7 +105,7 @@ public static class GunKit
     {
         List<Vector3> Most(string n) { List<Vector3> m = null; foreach (var kv in groups) if (kv.Key.Item1 == n && (m == null || kv.Value.Count > m.Count)) m = kv.Value; return m; }
         var body = Most("");
-        if (id == "p90") { Block(body, Vector3.zero, -0.0060f, 0.0060f, new Vector2(-0.0415f, 0.0745f), new Vector2(-0.0135f, 0.0745f), new Vector2(-0.0135f, 0.0645f), new Vector2(-0.0415f, 0.0645f)); return; }
+        if (id == "p90") { for (int k = -1; k <= 1; k += 2) Block(body, Vector3.zero, k * 0.0126f - 0.0006f, k * 0.0126f + 0.0006f, new Vector2(0.003f, 0.174f), new Vector2(0.024f, 0.174f), new Vector2(0.024f, 0.142f), new Vector2(0.003f, 0.142f)); /* behind the knobs */ Block(body, Vector3.zero, -0.0060f, 0.0060f, new Vector2(-0.0415f, 0.0745f), new Vector2(-0.0135f, 0.0745f), new Vector2(-0.0135f, 0.0645f), new Vector2(-0.0415f, 0.0645f)); return; }
         if (id == "m16a4")
         {
             Block(Most("mag"), -pivots["mag"], -0.0112f, 0.0112f, new Vector2(0.002f, 0.0010f), new Vector2(0.042f, -0.0005f), new Vector2(0.046f, -0.0700f), new Vector2(-0.003f, -0.0722f));

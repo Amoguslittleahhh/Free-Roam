@@ -72,3 +72,16 @@ In the code and data, compiled, only checked in the fitter's own pictures:
 - Reload paths: hands pass waypoints without stopping (`Via`, `Speed`); C3, C4 go out to the left first; P90 magazine is drawn out backwards; AWM and P90 magazines go back on the belt (C14).
 Still to do: C1 (R870 arm at the belt; try other `ShellGrab` angles), C13 (AK magazine wrist), check C9's hand on the knob; Swat Glock support hand (2.7 mm deep), Swat resting index on UMP and AWM (16-27 mm off).
 Next: `grips` for every gun, look, `refilm`, `cop`/`copre` (weather is now cleared by `stagef`), then round 4. Not started: first person, police in play, frame rate.
+
+## Round 4, 2026-12-24 (player; split over reviewers)
+P90 hold APPROVED; R870 and AWM holds and all three reloads FAILED. C1, C6, C9, C10, C12, C14-C17 fixed. Blocking:
+- D1 AWM bolt: right wrist folded 80-90 (0B 009-022, 105-117); elbow 15-20 cm out, 5-10 back.
+- D2 R870: used shells pop back on the belt during the reload. D3 the hand goes through the neighbouring shells.
+- D4 P90: left wrist 75-80 while drawing/inserting the magazine, 65-75 at the belt; elbow up and out.
+- D5 P90 cocking handle does not move with the hand; index straight instead of hooking.
+- D6 R870 trigger finger beside the trigger. D7 shell never goes into the tube. D8 AWM support index tip over the stock's top edge, fingers fanned.
+SAR-21, M16, UMP and Glock holds APPROVED; their reloads FAILED:
+- E1 M16: fingers through the handguard on the return (0R 070-072): close only when the palm touches.
+- E2 SAR-21: index through the scope mount's front leg (066-067) and through the scope tube when leaving (070-072). E3 its cocking lever does not move.
+- E4 Glock: left fingertips out of the right of the slide (0R 065). E5 M16, UMP: wrist folded 90 on the way to the belt (0R 012-016).
+- Minor: wrists 60-75 at the belt (tilt the spare magazine), M16 thumb and little finger, UMP trigger finger 0.5 cm back, Glock support thumb 1 cm off.

@@ -625,7 +625,7 @@ public partial class Human : MonoBehaviour
             float w = Vector3.Angle(at - e, point), hi = Mathf.Max(0f, Vector3.Dot(e - root, upB) + 0.08f), ribs = Mathf.Max(0f, 0.20f * H / 1.75f - Vector3.Dot(e - waist, side)) * Mathf.InverseLerp(0.18f, 0.04f, Vector3.Dot(e - waist, fwB)); /* an elbow well in front of the body has no ribs to clear */
             float cut = 0f;   // the arm must pass in front of or beside the belly and chest, never through them
             for (int k = -1; k <= 3; k++) { Vector3 q = (k < 0 ? Vector3.Lerp(root, e, 0.65f) : Vector3.Lerp(e, at, k * 0.25f)) - belly; q -= trunk * Mathf.Clamp(Vector3.Dot(q, trunk), 0f, tall); float x = Vector3.Dot(q, rtB) / 0.21f, z = Vector3.Dot(q, fwB) / 0.17f, y = Vector3.Dot(q, upB) / 0.17f; cut = Mathf.Max(cut, 1f - Mathf.Sqrt(x * x + y * y + z * z) / (H / 1.75f)); }
-            float turn = Mathf.DeltaAngle(left ? swingL : swingR, ang), cost = w * w * 0.01f + ang * ang * 0.0022f + turn * turn * 0.0016f /* an elbow does not hop from one side to the other */ + hi * hi * 2600f + ribs * ribs * 4000f + cut * cut * 6000f; if (cost < best) { best = cost; bestA = ang; }
+            float turn = Mathf.DeltaAngle(left ? swingL : swingR, ang), cost = w * w * 0.018f + ang * ang * 0.0022f + turn * turn * 0.0016f /* an elbow does not hop from one side to the other */ + hi * hi * 1800f + ribs * ribs * 4000f + cut * cut * 6000f; if (cost < best) { best = cost; bestA = ang; }
         }
         float now = left ? swingL : swingR; now = Mathf.LerpAngle(now, bestA, 1f - Mathf.Exp(-12f * Time.deltaTime)); if (left) swingL = now; else swingR = now;
         Vector3 elbow = root + (dir * c + Quaternion.AngleAxis(now * axis, dir) * down * sn) * a;

@@ -8,7 +8,7 @@ def wrist6(h,P,R,arm):
     S=torch.tensor(arm[0],dtype=F); sd=arm[1]; to=P-S; raw=to.norm(dim=1); d=torch.clamp(raw,.05,UA+FA-.004)[:,None]; dr=to/raw[:,None]; c=torch.clamp((UA*UA+d*d-FA*FA)/(2*UA*d),-.999,.999); sn=(1-c*c).sqrt()
     dn=torch.tensor([.45*sd,-1.,-.15]); b=dn-dr*(dr*dn).sum(1,keepdim=True); b=b/b.norm(dim=1,keepdim=True); x=torch.cross(dr,b,dim=1)*sd; f=R@torch.tensor(h.f,dtype=F); l=R@torch.tensor(h.l,dtype=F); A=[];D=[];C=[];EE=[]
     for a in SW:
-        bb=b*torch.cos(a)+x*torch.sin(a); E=S+(dr*c+bb*sn)*UA; EE.append(E); fo=P-E; fo=fo/fo.norm(dim=1,keepdim=True); w=torch.acos(torch.clamp((fo*f).sum(1),-.9999,.9999))/D2R; A.append(w); D.append(-torch.asin(torch.clamp((fo*l).sum(1),-.999,.999))/D2R); hi=torch.relu(E[:,1]-S[1]+.08); C.append(.01*w*w+arm[2]*(a/D2R)**2+2600*hi*hi)
+        bb=b*torch.cos(a)+x*torch.sin(a); E=S+(dr*c+bb*sn)*UA; EE.append(E); fo=P-E; fo=fo/fo.norm(dim=1,keepdim=True); w=torch.acos(torch.clamp((fo*f).sum(1),-.9999,.9999))/D2R; A.append(w); D.append(-torch.asin(torch.clamp((fo*l).sum(1),-.999,.999))/D2R); hi=torch.relu(E[:,1]-S[1]+.08); C.append(.018*w*w+arm[2]*(a/D2R)**2+1800*hi*hi)
     A,D,C=torch.stack(A),torch.stack(D),torch.stack(C); k=C.argmin(0,keepdim=True); wrist6.E=torch.stack(EE).gather(0,k[...,None].expand(-1,-1,3))[0]; return A.gather(0,k)[0],D.gather(0,k)[0],raw,k[0]
 b6=fit3.body.replace('def fit2(','def fit6(').replace('arm=None,','arm=None,cap=None,curl=5.,rolls=None,thw=1.,dev=(12.,25.),fw=1.,init=None,trigd=None,kn=None,xm=None,gb=None,fore=0.,tx=None,floor=None,zlo=None,',1)
 def rep(a,b,n=1):
@@ -18,7 +18,7 @@ rep('        k=min(1.,it/(iters*.45)); pen=torch.relu(-sd-.6)**2','''        k=m
         if len(FQ): cq=v[:,FQ].mean(2); pen=torch.cat([pen,torch.relu(-sdf(cq)*1000-.6)**2],1)''')
 rep('    order=lambda a:a','    FQ=torch.tensor(h.faces[(h.seg[h.faces]>-2).all(1)] if not h.dots else np.zeros((0,3),int))\n    order=lambda a:a')
 rep('.6*((a[:,3+3*s0:]-fl0[3+3*s0:])**2)','(curl*(a[:,3+3*s0:]-fl0[3+3*s0:])**2)')
-rep('L=L+Lc*2','L=L+Lc*2.6+500*(torch.relu(sp.abs()-14*D2R)**2).sum(1)')
+rep('L=L+Lc*2','L=L+Lc*2.6+500*(torch.relu(sp.abs()-SPL*D2R)**2).sum(1)')
 rep("            wa,reach=wrist(h,p0+dp,R,arm); L=L+ww*torch.relu(wa-wmax)**2+4e4*torch.relu(reach-(UA+FA)*.985)**2\n","            wa,dv,reach,_=wrist6(h,p0+dp,R,arm); L=L+ww*torch.relu(wa-wmax)**2+.12*torch.relu(dv-dev[1])**2+.12*torch.relu(-dv-dev[0])**2+4e4*torch.relu(reach-(UA+FA)*.985)**2\n")
 rep("r['wrist']=float(wrist(h,P,R,arm)[0][b]) if arm is not None else -1","r['wrist'],r['dev'],r['swing']=(lambda q:(float(q[0][b]),float(q[1][b]),float(SW[q[3][b]]/D2R)))(wrist6(h,P,R,arm)) if arm is not None else (-1,0,0)")
 rep('        if zmax is not None:',"        if gb is not None: q=v[:,seg>=(gb[2] if len(gb)>2 else 6)]; L=L+(gb[3] if len(gb)>3 else GBW)*(torch.relu((q[...,1]-gb[1])*1000)*(q[...,2]>gb[0])).pow(2).sum(1)\n        if tx is not None: q=v[:,(seg<=2)&(seg>=0)]; L=L+.5*torch.relu((q[...,0]-tx)*1000).pow(2).sum(1)\n        if fore>0 and arm is not None:\n            W=p0+dp; to=wrist6.E-W; to=to/to.norm(dim=1,keepdim=True); q=torch.stack([W+to*t for t in(.025,.05,.075,.10,.13)],1); L=L+fore*torch.relu(28.-sdf(q)*1000).pow(2).sum(1)\n        if zlo is not None: q=v[:,seg>=3]; L=L+.3*(torch.relu((zlo-q[...,2])*1000)).pow(2).mean(1)*60\n        if floor is not None: q=v[:,seg>=floor[0]]; L=L+.5*(torch.relu((floor[1]-q[...,1])*1000)*(q[...,2]>floor[2])).pow(2).sum(1)\n        if cap is not None:\n            for q in (1,2,3,4): L=L+CW*torch.relu((v[:,tipv[q],1].max(1)[0]-cap)*1000)**2\n        if zmax is not None:")
@@ -32,7 +32,7 @@ rep("    opt=torch.optim.Adam([{'params':[rv]","""    if init is not None:   # g
         rv=torch.zeros(B,3,requires_grad=True); dp=torch.zeros(B,3,requires_grad=True); ang=a0.clone().requires_grad_(True); sp=s0_.clone().requires_grad_(True); cmc=c0.clone().requires_grad_(True)
     opt=torch.optim.Adam([{'params':[rv]""")
 rep('        if zmax is not None:',"        if kn is not None: q=(h.J[:,h.hb[3]]-torch.tensor(kn[:3],dtype=F)).norm(dim=1)*1000; L=L+kn[3]*torch.where(q<10,q*q/20,q-5)\n        if xm is not None: q=v[:,(seg>=xm[0]*3)&(seg<15)]; L=L+(torch.relu((q[...,0]-xm[1])*1000*xm[2])**2).mean(1)*.6\n        if trigd is not None: L=L+.06*torch.relu((h.J[:,h.hb[3]]-torch.tensor(trigd[:3],dtype=F)).norm(dim=1)*1000-trigd[3])**2\n        if trigd is not None and len(trigd)>4:\n            q=(h.J[:,h.hb[3]]-torch.tensor(trigd[4],dtype=F)).norm(dim=1)*1000; L=L+trigd[5]*torch.where(q<12,q*q/24,q-6)\n        if zmax is not None:")
-PRE=None; GBW=.25; CW=.03
+PRE=None; GBW=.25; CW=.03; SPL=14.
 def mapped(bd,name,part=None):
     """a finished hold of the player's hand, turned into this body's bones"""
     d=pickle.load(open(f'_work/grip/out6/Remy_{name}.pkl','rb')); r=dict(d if isinstance(d,dict) else d[part]); side='R' if name.endswith('_R') or name in('ak47.rack','awm.bolt') else 'L'; a,b=Hand('Remy',side),Hand(bd,side); A=np.stack([a.f,a.pn,a.l],1); Bm=np.stack([b.f,b.pn,b.l],1); Ro=r['R']; r['R']=Ro@A@np.linalg.inv(Bm); U,_,V=np.linalg.svd(r['R']); r['R']=U@V; r['pos']=r['pos']+Ro@a.palmc-r['R']@b.palmc; return r
@@ -46,11 +46,11 @@ UN={ # palm place x, y; z; f, n; flex; cap; thumb end
  'm16a4':dict(x=-.006,y=.058,z=.110,cap=.099,fl=[44,48,28]*4,th=(-.036,.082,.185),zm=.205,thw=5.,ww=.15),
  'mp5':dict(x=-.014,y=.055,z=.185,cap=.102,curl=14.,fl=[36,66,32]*4,th=(-.029,.085,.262),zm=.284),
  'sar21':dict(x=-.008,y=-.012,z=.145,cap=.046,fl=[46,54,30]*4,th=(-.036,.012,.220),zm=.235),
- 'awm':dict(x=-.018,y=-.034,z=-.030,cap=.027,fl=[42,70,36]*4,th=(-.035,.004,.050),zm=.20,ww=.25),
+ 'awm':dict(cw=.12,spl=6.,x=-.022,y=-.034,z=-.030,cap=.015,fl=[42,70,36]*4,th=(-.035,.004,.050),zm=.20,ww=.25),
  'r870':dict(cw=.10,curl=14.,x=-.015,y=-.010,z=.106,cap=.021,fl=[50,66,40]*4,th=(-.028,.012,.165),zm=.186,thw=4.,zlo=.047,ww=.12)}
 F0=u(.74,.12,.66); N0=u(-.10,.97,-.10)
 def under(h,g,it,rolls=(12,0,-18,-36)):
-    global CW; CW=UN[g].get('cw',.03)
+    global CW,SPL; CW=UN[g].get('cw',.03); SPL=UN[g].get('spl',14.)
     T=gun_tris(g); c=UN[g]; xc=LC[g].get('xc',0.); y,z=c['y'],c['z']; s=SDF(T,(xc-.10,y-.06,z-.15),(xc+.10,y+.12,z+.15)); fl=c['fl']; PP=samples(T,.003); th=c['th']; th=(leftx(PP,th[1],th[2])-.0085,th[1],th[2])
     return fit6(h,s,(xc+(c['x']-xc if g=='awm' else c['x']),y,z),F0,N0,fl,(25,0,5,8,8),arm=armL(g),cap=c['cap'],wmax=18.,ww=c.get('ww',.05),zlo=c.get('zlo'),iters=it,starts=[(0,0,0),(12,.004,0)],rolls=((xc,y+.028,z),rolls),palmw=3.,thw=1.6,cmcs=[(0,0),(25,0),(-25,0)],tips=[(0,th,c.get('thw',2.2))],ori=10.,zmax=c['zm'],curl=c.get('curl',4.)),T
 GB={'p90':(.062,-.0485,6,.8),'m16a4':(-.150,-.007),'mp5':(-.006,-.012),'awm':(-.264,-.059),'ak47':(-.131,.012),'r870':(-.190,-.038),'glock17':(-.036,-.004)}
@@ -96,9 +96,9 @@ def rightx(P,y,z): return -leftx(P*np.array([-1.,1,1]),y,z)
 def side_tips(T,yz,w,right=True,first=1):
     P=samples(T,.003); return [(k+first,((rightx(P,a,b)+.007) if right else (leftx(P,a,b)-.007),a,b),w) for k,(a,b) in enumerate(yz)]
 GM['awm']=((-.014,-.030,-.155),(.018,.110,.082),0)
-SHM={'ak47.mag':(-.225,.27,-.32),'sar21.mag':(-.23,.215,-.325),'p90.mag':(-.15,.155,-.22),'p90.rack':(-.262,.17,-.28)}   # the left shoulder as the gun sees it, measured in the game half-way through the magazine's travel
+SHM={'ak47.mag':(-.225,.27,-.32),'sar21.mag':(-.23,.215,-.325),'p90.mag':(-.246,.120,-.215),'p90.rack':(-.232,.225,-.262)}   # the left shoulder as the gun sees it, measured in the game half-way through the magazine's travel
 def station6(h,key,it):
-    g,w=key.split('.'); side='R' if key in('ak47.rack','awm.bolt') else 'L'; arm=armR(g) if key=='awm.bolt' else rarm(g,side); arm=(np.array(SHM[key]),-1.,.0022) if key in SHM else arm; G=gun_tris(g); k0=dict(fore=.3 if w=='mag' else 0.,arm=arm,wmax=28.,ww=.05,iters=it,starts=ST,cmcs=[(0,0),(25,0),(-25,0)],curl=2.5)
+    g,w=key.split('.'); side='R' if key in('ak47.rack','awm.bolt') else 'L'; arm=(np.array([.027,.079,-.770]),1.,.0022) if key=='awm.bolt' else rarm(g,side); arm=(np.array(SHM[key]),-1.,.0022) if key in SHM else arm; G=gun_tris(g); k0=dict(fore=.3 if w=='mag' else 0.,arm=arm,wmax=28.,ww=.05,iters=it,starts=ST,cmcs=[(0,0),(25,0),(-25,0)],curl=2.5)
     if w=='mag':
         T=mags(g); lo,hi=T.reshape(-1,3).min(0),T.reshape(-1,3).max(0)
         if g=='glock17':
@@ -121,13 +121,13 @@ def station6(h,key,it):
     if w=='shell':
         T=cyl(.0102,.065); s=SDF(T,(-.13,-.13,-.13),(.13,.13,.13)); return fit6(h,s,(-.030,-.044,-.034),u(.45,.45,.77),u(.50,.62,-.60),[44,46,26,48,50,28]+[74,88,48,80,92,50],(30,10,8,14,16),tips=[(0,(-.0125,-.002,-.002),4.),(1,(.012,.003,.012),4.),(2,(.012,-.003,-.010),4.)],palmw=.0,ori=4.,free=(3,4),**{**k0,'curl':3.}),T,side
     if key=='glock17.rack': s=SDF(G,(-.12,-.02,-.22),(.12,.16,.10)); return fit6(h,s,(-.030,.046,-.066),u(.55,.70,.45),u(.80,-.58,-.08),[36,62,36]*4,(25,0,8,10,12),palmw=1.6,tips=[(0,(-.022,.044,-.108),.6)]+side_tips(G,[(.044,-.034),(.044,-.051),(.044,-.068),(.044,-.084)],1.8),ori=8.,**k0),G,side
-    if key=='sar21.rack': s=SDF(G,(-.20,.0,-.08),(.10,.18,.20)); return fit6(h,s,(-.088,.056,.080),u(.90,.20,.38),u(.30,-.08,-.95),[14,34,18]+[80,96,54]*3,(10,0,14,18,20),palmw=.0,tips=[(1,(.004,.0985,.064),6.),(0,(-.050,.060,.095),.8)],ori=14.,free=(2,3,4),**k0),G,side
-    if key=='p90.rack': s=SDF(G,(-.14,-.08,.02),(.08,.12,.28)); return fit6(h,s,(-.070,.012,.110),u(.45,.10,.88),u(.86,.0,-.50),[38,66,36]+[82,96,54]*3,(20,0,8,10,12),palmw=.0,zmax=.198,xm=(2,-.024,1.),tips=[(1,(-.016,.019,.180),5.),(0,(-.034,.040,.150),.8)],ori=6.,free=(2,3,4),**k0),G,side
+    if key=='sar21.rack': s=SDF(G,(-.20,.0,-.08),(.10,.18,.20)); return fit6(h,s,(-.092,.070,.066),u(.96,.10,.22),u(.20,-.10,-.97),[14,34,18]+[80,96,54]*3,(10,0,14,18,20),palmw=.0,tips=[(1,(.003,.0865,.0705),7.),(0,(-.030,.092,.030),1.2)],ori=14.,free=(2,3,4),**k0),G,side
+    if key=='p90.rack': s=SDF(G,(-.14,-.08,.02),(.08,.12,.28)); return fit6(h,s,(-.098,.010,.138),u(.86,.08,.50),u(.46,-.02,-.88),[24,44,24]+[82,96,54]*3,(20,0,8,10,12),palmw=.0,zmax=.192,xm=(2,-.026,1.),tips=[(1,(-.021,.014,.1785),6.),(0,(-.034,.036,.150),.8)],ori=6.,free=(2,3,4),**k0),G,side
     if w=='catch':
         at,p=((-.034,-.060,-.066),(-.021,.040,-.098)) if g=='m16a4' else ((-.032,-.012,.112),(-.020,.040,.060)); s=SDF(G,(-.13,-.18,at[2]-.11),(.11,.14,at[2]+.14)); return fit6(h,s,at,u(.34,.10,.93),u(.94,.0,-.34),[50,62,34]*4,(10,0,0,0,0),palmw=1.4,tips=[(0,p,5.)],ori=5.,**{**k0,'ww':.05,'curl':6.}),G,side
     if key=='ak47.rack':
         G=np.concatenate([G,box((.025,.086,.020),(.024,.009,.011)),box((.036,.090,.022),(.006,.020,.013))]); s=SDF(G,(-.04,-.02,-.16),(.20,.20,.14)); return fit6(h,s,(.070,.078,-.036),u(-.28,.12,.95),u(-.84,.05,-.54),[40,80,44,42,82,46]+[74,90,48]*2,(15,0,10,14,16),palmw=.0,tips=[(1,(.030,.092,.036),5.),(2,(.030,.076,.036),4.)],ori=8.,free=(3,4),zmax=.058,**k0),G,side
-    if key=='awm.bolt': s=SDF(G,(-.05,-.12,-.40),(.17,.14,-.10)); return fit6(h,s,(.066,-.016,-.288),u(-.45,.24,.86),u(-.75,.30,-.55),[40,56,30,48,60,32]+[74,82,46]*2,(25,0,8,12,14),palmw=.0,tips=[(0,(.034,-.004,-.238),4.),(1,(.042,.018,-.226),4.),(2,(.046,.006,-.222),2.)],ori=6.,free=(3,4),**k0),G,side
+    if key=='awm.bolt': s=SDF(G,(-.05,-.12,-.40),(.17,.14,-.10)); return fit6(h,s,(.062,-.004,-.300),u(-.22,.06,.97),u(-.80,-.50,-.22),[40,56,30,48,60,32]+[74,82,46]*2,(25,0,8,12,14),palmw=.0,tips=[(0,(.026,.004,-.240),4.),(1,(.040,.021,-.224),4.),(2,(.045,.008,-.220),2.5)],ori=6.,free=(3,4),**k0),G,side
 def show(r): return 'loss %.0f pen %.1f n%d wrist %.0f dev %.0f swing %.0f'%(r['loss'],r['pen'],r['npen'],r['wrist'],r.get('dev',0),r.get('swing',0))+' flex '+str(r['ang'][3:].round().astype(int).tolist())+' gaps '+str([(k,round(v,1)) for k,v in r['gaps'].items() if v>4])
 def pic(items,r,h,name,half=.105,views=('right','left','front','rear','below','top')): Image.fromarray(sheet(items,r['v'][h.seg>=0].mean(0),half=half,size=300,views=views)).save(f'_work/grip/out6/{name}.png')
 def gm(T): return (T.reshape(-1,3),np.arange(len(T)*3).reshape(-1,3),(90,95,100))
