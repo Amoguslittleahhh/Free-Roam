@@ -484,7 +484,8 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
     }
     bool fromGun = true; Vector3 lastL; Quaternion lastLq; float backT = 9f;   // where the hand was when the last shell was in: it travels back to the pump from there
     Vector3 ForeOff => GunId == "p90" ? new Vector3(-0.050f, -0.015f, 0.005f) : GunId == "glock17" ? new Vector3(-0.055f, -0.012f, 0.015f) : new Vector3(GunId == "m16a4" ? 0.006f : -0.012f, -0.058f, 0f);
-    float evDrop2; public static float LeftK = 1.8f;   // a rifle's muzzle swings well to the left for a reload: it brings the magazine well within reach public static float BeltTilt = -1f, ShellRoll = 10f, ShellGrab = 88f, ShellTilt = 82f;   // tests may try another angle; the top of the magazine leans forward, so the hand meets it with a straight wrist
+    float evDrop2; public static float LeftK = 1.8f;   // a rifle's muzzle swings well to the left for a reload: it brings the magazine well within reach
+    public static float BeltTilt = -1f, ShellRoll = 10f, ShellGrab = 88f, ShellTilt = 82f;   // tests may try another angle; the top of the magazine leans forward, so the hand meets it with a straight wrist
 
     // a tube magazine: one shell after another from the belt into the port under the receiver, each pushed in with the thumb
     Transform shell;
