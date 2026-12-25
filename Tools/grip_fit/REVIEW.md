@@ -104,3 +104,6 @@ Holds APPROVED: M16, Glock, P90, AK (R870, AWM from round 5). Reloads APPROVED: 
 
 ## Round 7, 2026-12-24
 APPROVED now: UMP hold (player), officer SAR-21 and UMP hold and reload, reloads SAR-21, M16, UMP, AWM, AK, R870. J1-J5, F1, H3 fixed. FAILED: K1 Glock with rounds left, support thumb through the guard on the return (8R 082-083); K2 P90, fingertip through the receiver at the knob (0R 088); B1 officer's butt sunk 4-6 cm in the vest at the low ready; B2 stock through the right upper arm in the draw.
+
+## Round 8, 2026-12-25
+APPROVED: K1 Glock with rounds left, K2 P90, B1 officer's low ready. FAILED: B2, the stock went through the raised upper arm in the draw. After the round the draw was rebuilt (`DrawWay` in HumanGuns.cs: the gun comes down behind the right hip, passes under the armpit, up to the shoulder; the hand waits at the hip, `Forward` lets the shoulder reach, putting away is the same way back). Pictures of the officer (SAR-21, UMP) and of the player's draw look clean, but NOT yet reviewed. Also fixed, not filmed: the new gun flashed at the feet for one frame when changing guns; the see-through crack in the P90. Next: `_work/draw6.sh`, then round 9 (B2, the player's draw, putting away).

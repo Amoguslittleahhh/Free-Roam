@@ -57,14 +57,16 @@ def report(f):
     # how the body moves in the picture: pelvis seen from the camera, its lateral jitter from frame to frame in mm
     cy, rel = np.radians(d['cyw']), P('h') - P('c'); right = np.stack([np.cos(cy), 0 * cy, -np.sin(cy)], 1); fwd = np.stack([np.sin(cy), 0 * cy, np.cos(cy)], 1); x = (rel * right).sum(1); z = (rel * fwd).sum(1); o['pic_mm'] = np.percentile(np.abs(np.diff(x, 2)), 95) * 1000; o['picz_mm'] = np.percentile(np.abs(np.diff(z, 2)), 95) * 1000
     if 'us' in d: o['shin_cm'] = np.maximum(d['shinl'], d['shinr']).max() * 100; u = d['us'][5:]; o['us_mean'], o['us_p99'] = u.mean(), np.percentile(u, 99)
-    tip = np.maximum(d['ubl'] - d['tly'], d['ubr'] - d['try']); o['toe_in_frames'] = int((tip > 0.03).sum())
+    tip = np.maximum(d['utl'] - d['tly'], d['utr'] - d['try']) if 'utl' in d else np.maximum(d['ubl'] - d['tly'], d['ubr'] - d['try']); o['toe_in_cm'] = max(0, np.nanmax(tip)) * 100; o['toe_in_frames'] = int((tip > 0.02).sum())
+    if 'utl' in d:   # how suddenly the pelvis goes up and down: its fastest, and the change of its speed from one frame to the next (m/s)
+        o['pel_vmax'] = np.abs(np.diff(d['hy']) / dt[1:]).max(); o['pel_amax'] = np.percentile(np.abs(np.diff(np.diff(d['hy']) / dt[1:])), 99)
     vr = np.stack([np.diff(x), np.diff(z), np.diff(rel[:, 1])], 1) / dt[1:, None]; o['pic_dv95'] = np.percentile(np.linalg.norm(np.diff(vr, axis=0), axis=1), 95)   # the body in the picture: change of its speed from frame to frame, m/s
     q = (t[1:] > 1.9) & (t[1:] < 3.9); w = deg(np.diff(d['cyw'])) / dt[1:]
     if 'mouse' in n and q.any(): o['turn_rate'] = w[q].mean(); o['turn_dev'] = np.abs(w[q] - np.median(w[q])).max()
     return n, o
 if __name__ == '__main__':
     runs = sys.argv[1:]; R = [dict(report(f) for f in sorted(glob.glob(f'_work/move/{r}/*.csv'))) for r in runs]; names = [n for n in R[0]]
-    keys = ['v','slip_mean','slip_p95','slip_all','slip_still','twist95','sink_max_cm','float_%','duty_%','pitchL','pitchR','bob_cm','headbob_cm','sway_cm','cadence','step_m','pelvis_yaw','should_yaw','pel_sh_corr','foot_out','roll_max','pitch','hand_swing_cm','first_move_ms','body_2cm_ms','to90%_s','stop_s','stop_m','pop_deg','pop_deg_s','pop_t','pop_bone','cam_dv95','cam_dvmax','hip_dvmax','pic_mm','picz_mm','pic_dv95','shin_cm','toe_in_frames','us_mean','us_p99','turn_rate','turn_dev']
+    keys = ['v','slip_mean','slip_p95','slip_all','slip_still','twist95','sink_max_cm','float_%','duty_%','pitchL','pitchR','bob_cm','headbob_cm','sway_cm','cadence','step_m','pelvis_yaw','should_yaw','pel_sh_corr','foot_out','roll_max','pitch','hand_swing_cm','first_move_ms','body_2cm_ms','to90%_s','stop_s','stop_m','pop_deg','pop_deg_s','pop_t','pop_bone','cam_dv95','cam_dvmax','hip_dvmax','pic_mm','picz_mm','pic_dv95','shin_cm','toe_in_cm','toe_in_frames','pel_vmax','pel_amax','us_mean','us_p99','turn_rate','turn_dev']
     fm = lambda x: '-' if x is None else f'{x:.2f}' if abs(x) < 10 else f'{x:.0f}'
     for i in range(0, len(names), 8):
         c = names[i:i + 8]; print(f"{'':14s}" + ''.join(f'{n:>14s}' for n in c))

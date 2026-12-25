@@ -13,6 +13,9 @@ public class PerfBench : MonoBehaviour
     public static PerfBench I; public static bool Busy => I != null; public static float Settle = 3f; public static System.Action<bool> Before;   // a scene named "walk!" is run with Before(true): to compare two ways of doing something in one session
     public static string Case => I && I.at >= 0 && I.at < I.cases.Length ? I.cases[I.at] : "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Before = null; }
+    public static int Old; //TEMP
+    // Flip > 0: two ways of doing something by turns, that many seconds each, within every scene (Before(true) = the old way; column 'old' of the table; the first frames after a change do not count: old = -1)
+    public static float Flip; int mode; float flipAt; int flipFrame;
     string[] cases; float secs, t, fixedAt; int at = -1, gc, lap, frames; string file; Vehicle car; bool shooting;
     readonly List<float[]> rows = new List<float[]>(20000); readonly List<int> rowCase = new List<int>(20000); readonly List<(int row, string n, float ms)> spans = new List<(int, string, float)>(200000); int stepsNow, stepsLast, gcNow;   // kept as numbers and written out at the end: the measuring makes next to no garbage
     static readonly System.Reflection.FieldInfo yawF = typeof(Player).GetField("yaw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -21,12 +24,22 @@ public class PerfBench : MonoBehaviour
         (ProfilerCategory.Internal, "Physics.Simulate", 1e-6f), (ProfilerCategory.Internal, "GC.Collect", 1e-6f), (ProfilerCategory.Render, "CPU Main Thread Present Wait Time", 1e-6f), (ProfilerCategory.Internal, "Shader.CreateGPUProgram", 1e-6f),
         (ProfilerCategory.Render, "Draw Calls Count", 1f), (ProfilerCategory.Render, "Triangles Count", 1e-6f),
         (ProfilerCategory.Render, "DrawOpaqueObjects", 1e-6f), (ProfilerCategory.Render, "DrawDepthNormalPrepass", 1e-6f), (ProfilerCategory.Render, "MainLightShadow", 1e-6f), (ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCameraInternal: eye", 1e-6f), (ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera", 1e-6f) };   // the last five: time on the graphics card (a few frames late)
+    // what the main thread really worked in a frame: without the time Windows gave the processor to somebody else, and without waiting. A long frame with a small 'busy' is not the game's doing.
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern System.IntPtr GetCurrentThread();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(System.IntPtr thread, out ulong cycles);
+    static ulong Cycles() { QueryThreadCycleTime(GetCurrentThread(), out ulong c); return c; }
+#else
+    static ulong Cycles() => 0;
+#endif
+    static double perMs; ulong cycles;
+    static void Calibrate() { double best = 0; for (int i = 0; i < 5; i++) { ulong a = Cycles(); long t = System.Diagnostics.Stopwatch.GetTimestamp(); while (System.Diagnostics.Stopwatch.GetTimestamp() - t < System.Diagnostics.Stopwatch.Frequency / 500) { } best = System.Math.Max(best, (Cycles() - a) / 2.0); } perMs = System.Math.Max(1, best); }
     readonly ProfilerRecorder[] rec = new ProfilerRecorder[what.Length];
 
     public static string Run(string cases, float secs, string name)
     {
         if (I) return "busy"; if (!Player.I) return "no player";
-        I = new GameObject("PerfBench").AddComponent<PerfBench>(); I.cases = cases.Split(','); I.secs = secs; I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../_work/perf/" + name + ".csv"));
+        Calibrate(); I = new GameObject("PerfBench").AddComponent<PerfBench>(); I.cases = cases.Split(','); I.secs = secs; I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../_work/perf/" + name + ".csv"));
         return "running " + I.cases.Length * (secs + Settle) + " s";
     }
     void OnEnable() { for (int i = 0; i < rec.Length; i++) rec[i] = ProfilerRecorder.StartNew(what[i].c, what[i].n, 1, i > 9 ? ProfilerRecorderOptions.Default | ProfilerRecorderOptions.GpuRecorder | ProfilerRecorderOptions.SumAllSamplesInFrame : i == 0 || i > 3 && i < 8 ? ProfilerRecorderOptions.Default | ProfilerRecorderOptions.SumAllSamplesInFrame : ProfilerRecorderOptions.Default); }
@@ -35,7 +48,7 @@ public class PerfBench : MonoBehaviour
 
     void Begin()
     {
-        var p = Player.I; string c = cases[at].TrimEnd('!'); t = -Settle; Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
+        var p = Player.I; string c = cases[at].TrimEnd('!'); t = -Settle; if (Flip <= 0f) Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
         if (p.car && c != "drive") { var old = p.car; old.rb.detectCollisions = true; old.rb.linearVelocity = Vector3.zero; p.ExitCar(); Destroy(old.gameObject); }
         if (c != "drive") { p.cc.enabled = false; p.transform.position = new Vector3(City.Road(8) + 9f, City.KERB + 0.05f, City.Road(8) + 30f); p.cc.enabled = true; Yaw(c == "stand" ? 215f : 0f); if (c != "fight") p.Equip(2); }
         else { lap = 0; car = Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(City.Road(5), 0.05f, City.Road(8) + 10f), 0f); car.rb.detectCollisions = false; p.EnterCar(car); }   // it passes through the others: the same trip every time
@@ -43,7 +56,7 @@ public class PerfBench : MonoBehaviour
     static readonly Vector2Int[] loop = { new Vector2Int(5, 11), new Vector2Int(11, 11), new Vector2Int(11, 5), new Vector2Int(5, 5) };
     void Act()
     {
-        var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = cases[at].TrimEnd('!'); if (frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = 0f;
+        var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = cases[at].TrimEnd('!'); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = 0f;
         if (c == "walk" || c == "sprint") { Player.DbgMove = new Vector3(0f, 1f, c == "walk" ? 1f : 2f); }
         else if (c == "turn") Yaw(Mathf.Sin(Mathf.Max(0f, t) * 2.2f) * 200f);   // up to 440 degrees a second
         else if (c == "drive")
@@ -68,10 +81,11 @@ public class PerfBench : MonoBehaviour
         int g = System.GC.CollectionCount(0); gcNow = g - gc; stepsLast = stepsNow; stepsNow = Mathf.RoundToInt((Time.fixedTime - fixedAt) / Time.fixedDeltaTime);
         if (at >= 0 && t >= 0f)
         {   // everything here is about the frame that has just ended
-            var r = new float[rec.Length + 4]; r[0] = t; r[1] = Time.unscaledDeltaTime * 1000f; for (int i = 0; i < rec.Length; i++) r[2 + i] = rec[i].Valid ? rec[i].LastValue * what[i].k : -1f;
-            r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; rows.Add(r); rowCase.Add(at); full = true;
+            var r = new float[rec.Length + 6]; r[0] = t; r[1] = Time.unscaledDeltaTime * 1000f; for (int i = 0; i < rec.Length; i++) r[2 + i] = rec[i].Valid ? rec[i].LastValue * what[i].k : -1f;
+            r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; r[rec.Length + 4] = (float)((Cycles() - cycles) / perMs); r[rec.Length + 5] = Flip > 0f && flipFrame < 6 ? -1 : mode; rows.Add(r); rowCase.Add(at); full = true;
         }
-        gc = g; fixedAt = Time.fixedTime; frames++;
+        if (Flip > 0f && Time.unscaledTime >= flipAt) { flipAt = Time.unscaledTime + Flip; mode = 1 - mode; flipFrame = 0; Before?.Invoke(mode == 1); }
+        flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;
         if (at < 0 || t >= secs) { if (++at >= cases.Length) { End(); return; } Begin(); }
         t += Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
     }
@@ -81,7 +95,7 @@ public class PerfBench : MonoBehaviour
     {
         Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; Player.DbgFire = false; Crime.Clear();
         Directory.CreateDirectory(Path.GetDirectoryName(file)); 
-        var log = new StringBuilder("case,t,ms,loop,gpu,rt,kb,phys,gcms,present,shader,batches,tris,gopq,gpre,gshd,geye,gmain,steps,gc,spans\n"); int sp = 0;
+        var log = new StringBuilder("case,t,ms,loop,gpu,rt,kb,phys,gcms,present,shader,batches,tris,gopq,gpre,gshd,geye,gmain,steps,gc,busy,old,spans\n"); int sp = 0;
         for (int i = 0; i < rows.Count; i++) { log.Append(cases[rowCase[i]]); foreach (float x in rows[i]) log.Append(',').Append(x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)); log.Append(','); for (; sp < spans.Count && spans[sp].row == i; sp++) log.Append(spans[sp].n).Append('=').Append(spans[sp].ms.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(' '); log.Append('\n'); }
         File.WriteAllText(file, log.ToString()); I = null; Destroy(gameObject);
     }

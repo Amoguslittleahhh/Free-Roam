@@ -218,7 +218,7 @@ public class Cop : MonoBehaviour
     void Update()
     {
         if (h.Dead || h.Ragdolled) return;
-        if (h.Busy) { h.Velocity = Vector3.zero; return; }   // still getting up
+        if (h.Busy) { h.Velocity = going = Vector3.zero; return; }   // still getting up
         if (standDown && Crime.Stars > 0) { standDown = false; readyAt = Time.time + Random.Range(0.6f, 1.2f); }   // wanted again: they turn round (once stood down they never noticed the player again)
         var p = Player.I; if (p == null) return;
         float dt = Time.deltaTime;
@@ -266,14 +266,16 @@ public class Cop : MonoBehaviour
         }
     }
 
+    Vector3 going;
     void Move(Vector3 dir, float speed, float dt, Vector3? face = null)
     {
-        Vector3 np = transform.position + dir * speed * dt;
+        going = Vector3.MoveTowards(going, dir * speed, 8f * dt); Vector3 np = transform.position + going * dt;   // a body needs a moment to start and to stop
         if (City.InsideBuilding(np, 0.35f))
         {
             Vector3 alt = Quaternion.Euler(0, 90f * Mathf.Sign(strafe + 0.01f), 0) * dir;
             np = transform.position + alt * speed * dt;
             if (City.InsideBuilding(np, 0.35f)) np = transform.position;
+            going = (np - transform.position) / Mathf.Max(dt, 1e-4f);
         }
         np.y = City.BlockAt(np.x, np.z) != null ? City.KERB : 0f;
         h.Velocity = (np - transform.position) / Mathf.Max(dt, 1e-4f);

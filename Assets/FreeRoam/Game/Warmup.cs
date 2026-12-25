@@ -48,7 +48,7 @@ public static class Warmup
 
             // one of each thing drawn once, far below the city
             for (var s = Show(cars); s.MoveNext();) yield return s.Current;
-            for (var s = Officer(); s.MoveNext();) yield return s.Current;
+            if (!System.IO.File.Exists("_work/perf/noofficer")) for (var s = Officer(); s.MoveNext();) yield return s.Current;
             Progress = 0.80f;
 
             // the streets: one car or person a frame, for at most a few seconds

@@ -382,24 +382,54 @@ public static class GameKit
         return b;
     }
 
-    // All parts of a mesh as one part, in the first of its detail levels with at most maxTris triangles: enough for a shadow, and one draw instead of one for every material. Null when the mesh cannot be read.
-    static readonly Dictionary<Mesh, Mesh> shadowMeshes = new Dictionary<Mesh, Mesh>();
-    public static Mesh ShadowMesh(Mesh m, int maxTris)
+    // The shadow of a mesh of many materials in one draw: every solid part of it in one mesh (one more for the two-sided parts), with the same corners, normals and detail levels, so the shadow stays the same to the pixel.
+    // Parts with holes in their picture (leaves, grilles) keep their own material. Null when there is nothing to win or the mesh cannot be read.
+    public class Caster { public Mesh mesh; public Material[] mats; }
+    static readonly Dictionary<Mesh, Caster> casters = new Dictionary<Mesh, Caster>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetCasters() { foreach (var c in casters.Values) if (c != null) Object.Destroy(c.mesh); casters.Clear(); }
+    public static Caster ShadowOf(Mesh m, Material[] mats)
     {
-        if (shadowMeshes.TryGetValue(m, out var c) && c) return c; if (!m.isReadable) return null;
-        int level = 0; for (; level < m.lodCount - 1; level++) { long n = 0; for (int s = 0; s < m.subMeshCount; s++) n += m.GetLod(s, level).indexCount / 3; if (n <= maxTris) break; }
-        var map = new Dictionary<int, int>(); var v = m.vertices; var v2 = new List<Vector3>(); var t = new List<int>();
-        using (var data = Mesh.AcquireReadOnlyMeshData(m))
+        if (!m) return null; if (casters.TryGetValue(m, out var done) && (done == null || done.mesh)) return done;
+        casters[m] = null; int parts = Mathf.Min(m.subMeshCount, mats.Length); if (parts < 2 || !m.isReadable) return null;
+        var to = new int[parts]; var outMats = new List<Material>(); int drawn = 0;
+        for (int s = 0; s < parts; s++)
         {
-            bool wide = m.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32; var i4 = wide ? data[0].GetIndexData<int>() : default; var i2 = wide ? default : data[0].GetIndexData<ushort>();
-            for (int s = 0; s < m.subMeshCount; s++)
+            var q = mats[s]; to[s] = -1; if (!q || q.FindPass("ShadowCaster") < 0 || !q.GetShaderPassEnabled("ShadowCaster") || m.GetSubMesh(s).topology != MeshTopology.Triangles) continue; drawn++;
+            if (q.renderQueue < 2450 && !q.IsKeywordEnabled("_ALPHATEST_ON")) { float cull = q.HasFloat("_Cull") ? q.GetFloat("_Cull") : 2f; q = Mat(Color.white, key: "shadow" + cull); q.SetFloat("_Cull", cull); }
+            to[s] = outMats.IndexOf(q); if (to[s] < 0) { to[s] = outMats.Count; outMats.Add(q); }
+        }
+        if (outMats.Count == 0 || outMats.Count >= drawn) return null;
+        int levels = Mathf.Max(1, m.lodCount); var tris = new List<int>[outMats.Count, levels]; for (int i = 0; i < outMats.Count; i++) for (int l = 0; l < levels; l++) tris[i, l] = new List<int>();
+        var v = new List<Vector3>(); var nr = new List<Vector3>(); var uv = new List<Vector2>(); var map = new Dictionary<int, int>();
+        using (var all = Mesh.AcquireReadOnlyMeshData(m))
+        {
+            var d = all[0]; bool wide = d.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32; var i4 = wide ? d.GetIndexData<int>() : default; var i2 = wide ? default : d.GetIndexData<ushort>(); int c = d.vertexCount;
+            using var V = new Unity.Collections.NativeArray<Vector3>(c, Unity.Collections.Allocator.Temp); d.GetVertices(V); using var N = new Unity.Collections.NativeArray<Vector3>(c, Unity.Collections.Allocator.Temp); if (d.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Normal)) d.GetNormals(N);
+            using var U = new Unity.Collections.NativeArray<Vector2>(c, Unity.Collections.Allocator.Temp); if (d.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0)) d.GetUVs(0, U);
+            for (int s = 0; s < parts; s++)
             {
-                var r = m.GetLod(s, level); var sd = m.GetSubMesh(s); if (sd.topology != MeshTopology.Triangles) continue;
-                for (int i = 0; i < (int)r.indexCount; i++) { int k = sd.indexStart + (int)r.indexStart + i, o = (wide ? i4[k] : i2[k]) + sd.baseVertex; if (!map.TryGetValue(o, out int n)) { map[o] = n = v2.Count; v2.Add(v[o]); } t.Add(n); }
+                if (to[s] < 0) continue; var sd = m.GetSubMesh(s); map.Clear();
+                for (int l = 0; l < levels; l++)
+                {
+                    var r = m.GetLod(s, l); var list = tris[to[s], l];
+                    for (int i = 0; i < (int)r.indexCount; i++)
+                    {
+                        int k = sd.indexStart + (int)r.indexStart + i, o = (wide ? i4[k] : i2[k]) + sd.baseVertex;
+                        if (!map.TryGetValue(o, out int n)) { map[o] = n = v.Count; v.Add(V[o]); nr.Add(N[o]); uv.Add(U[o]); }
+                        list.Add(n);
+                    }
+                }
             }
         }
-        c = new Mesh { name = m.name + " shadow", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; c.SetVertices(v2); c.SetTriangles(t, 0); c.RecalculateNormals(); c.UploadMeshData(true);   // (the normals push the shadow back a little)
-        return shadowMeshes[m] = c;
+        var mesh = new Mesh { name = m.name + " shadow", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; mesh.SetVertices(v); mesh.SetNormals(nr); mesh.SetUVs(0, uv); mesh.subMeshCount = outMats.Count;
+        for (int i = 0; i < outMats.Count; i++) { var all = new List<int>(); for (int l = 0; l < levels; l++) all.AddRange(tris[i, l]); mesh.SetTriangles(all, i, false); }
+        if (levels > 1)
+        {
+            mesh.lodCount = levels; for (int i = 0; i < outMats.Count; i++) { uint at = 0; for (int l = 0; l < levels; l++) { uint n = (uint)tris[i, l].Count; mesh.SetLod(i, l, new MeshLodRange(at, n)); at += n; } }
+            mesh.lodSelectionCurve = m.lodSelectionCurve;
+        }
+        mesh.bounds = m.bounds; mesh.UploadMeshData(true);   // (the same bounds and curve: the same detail level as the mesh itself)
+        return casters[m] = new Caster { mesh = mesh, mats = outMats.ToArray() };
     }
 
     // one shared unit mesh per primitive, used by the procedural bodies

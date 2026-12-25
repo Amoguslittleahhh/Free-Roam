@@ -106,7 +106,7 @@ public static class GunKit
     {
         List<Vector3> Most(string n) { List<Vector3> m = null; foreach (var kv in groups) if (kv.Key.Item1 == n && (m == null || kv.Value.Count > m.Count)) m = kv.Value; return m; }
         var body = Most("");
-        if (id == "p90") { for (int k = -1; k <= 1; k += 2) Block(body, Vector3.zero, k * 0.0126f - 0.0006f, k * 0.0126f + 0.0006f, new Vector2(0.003f, 0.174f), new Vector2(0.024f, 0.174f), new Vector2(0.024f, 0.142f), new Vector2(0.003f, 0.142f)); /* behind the knobs */ Block(body, Vector3.zero, -0.0060f, 0.0060f, new Vector2(-0.0415f, 0.0745f), new Vector2(-0.0135f, 0.0745f), new Vector2(-0.0135f, 0.0645f), new Vector2(-0.0415f, 0.0645f)); return; }
+        if (id == "p90") { for (int k = -1; k <= 1; k += 2) Block(body, Vector3.zero, k * 0.0126f - 0.0006f, k * 0.0126f + 0.0006f, new Vector2(0.003f, 0.174f), new Vector2(0.024f, 0.174f), new Vector2(0.024f, 0.142f), new Vector2(0.003f, 0.142f)); /* behind the knobs */ Block(body, Vector3.zero, -0.0060f, 0.0060f, new Vector2(-0.0415f, 0.0745f), new Vector2(-0.0135f, 0.0745f), new Vector2(-0.0135f, 0.0645f), new Vector2(-0.0415f, 0.0645f)); foreach (var z in new[] { new Vector2(-0.063f, -0.052f), new Vector2(0.020f, 0.052f), new Vector2(0.065f, 0.170f) }) Block(body, Vector3.zero, -0.0030f, 0.0030f, new Vector2(0.0180f, z.x), new Vector2(0.0278f, z.x), new Vector2(0.0278f, z.y), new Vector2(0.0180f, z.y)); /* the daylight between the magazine and the receiver */ return; }
         if (id == "m16a4")
         {
             Block(Most("mag"), -pivots["mag"], -0.0112f, 0.0112f, new Vector2(0.002f, 0.0010f), new Vector2(0.042f, -0.0005f), new Vector2(0.046f, -0.0700f), new Vector2(-0.003f, -0.0722f));

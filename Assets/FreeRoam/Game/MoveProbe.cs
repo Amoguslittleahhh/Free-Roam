@@ -55,6 +55,7 @@ public class MoveProbe : MonoBehaviour
             case "kjog": return T(4f, t => Keys(t > 0.8f && t < 3.2f ? new[] { Key.W } : null));
             case "ksprint": return T(5.4f, t => Keys(t > 0.8f && t < 3.9f ? new[] { Key.W, Key.LeftShift } : null));
             case "kturn": return T(6f, t => Keys(t < 2f ? new[] { Key.W } : t < 3.4f ? new[] { Key.D } : t < 5.2f ? new[] { Key.A } : null));
+            case "kback": return T(6f, t => Keys(t < 2.4f ? new[] { Key.W, Key.LeftShift } : t < 4.6f ? new[] { Key.S, Key.LeftShift } : null));   // a sprint, straight back
             case "kjump": return T(4f, t => Keys(t > 3.3f ? null : t >= 1.8f && t < 1.9f ? new[] { Key.W, Key.Space } : new[] { Key.W }));
             case "kmouse": return T(5f, t => { Keys(t > 0.5f && t < 4.4f ? new[] { Key.W } : null); Look(t > 1.5f && t < 4f ? 60f : 0f); });
             case "camera": return T(5f, t => { Player.DbgMove = Go(0, t > 0.5f && t < 4f ? 1 : 0, 0); Yaw(t < 2f ? 0f : Mathf.Min((t - 2f) * 60f, 60f)); });
@@ -64,7 +65,7 @@ public class MoveProbe : MonoBehaviour
     // through the player's own eyes: "fp-kjog2"
     static Test Eyes(string n, int dash) { var c = Make(n.Substring(dash + 1)); if (c != null) { c.eyes = true; var b = c.begin; c.begin = () => { b?.Invoke(); Player.I.SetFirstPerson(true); }; } return c; }
     static Vector3 shown; static float nextDt;
-    static void Keys(Key[] k) { Player.DbgMove = null; var kb = Keyboard.current; if (kb == null) return; var s = new KeyboardState(); shown = Vector3.zero; if (k != null) foreach (var x in k) { s.Press(x); if (x == Key.W) shown.y = 1f; if (x == Key.D) shown.x = 1f; if (x == Key.A) shown.x = -1f; } InputSystem.QueueStateEvent(kb, s); }
+    static void Keys(Key[] k) { Player.DbgMove = null; var kb = Keyboard.current; if (kb == null) return; var s = new KeyboardState(); shown = Vector3.zero; if (k != null) foreach (var x in k) { s.Press(x); if (x == Key.W) shown.y = 1f; if (x == Key.S) shown.y = -1f; if (x == Key.D) shown.x = 1f; if (x == Key.A) shown.x = -1f; } InputSystem.QueueStateEvent(kb, s); }
     static void Look(float degPerSec) { var m = Mouse.current; if (m == null) return; Cursor.lockState = CursorLockMode.Locked; InputSystem.QueueStateEvent(m, new MouseState { delta = new Vector2(degPerSec * nextDt / (0.08f * GameSettings.Sens), 0f) }); }
 
     // somebody else, moved the way Peds and Cop move people: "pedM-walk0", "pedF-run0", "copM-shoot2"
@@ -72,7 +73,7 @@ public class MoveProbe : MonoBehaviour
     {
         int gun = n[n.Length - 1] - '0'; string k = n.TrimEnd('0', '1', '2'); bool cop = kind.StartsWith("cop"); var look = Human.RandomLook(); look.cop = cop; look.female = kind.EndsWith("F"); look.height = look.female ? 1.60f : 1.72f;
         var P = Player.I; Vector3 at = new Vector3(City.Road(8) + 3f, 0f, -150f); var h = Human.Create(null, at, look, "Probe " + kind); h.IsCop = cop; Arsenal arms = null; if (cop) { arms = new Arsenal(h); arms.Give(gun == 2 ? Guns.SAR21 : Guns.Glock, 90); arms.Select(0); }
-        void Go(Vector3 dir, float speed, Vector3? face) { float dt = Time.deltaTime; Vector3 np = h.transform.position + dir * speed * dt; np.y = City.BlockAt(np.x, np.z) != null ? City.KERB : 0f; h.Velocity = (np - h.transform.position) / Mathf.Max(dt, 1e-4f); h.transform.position = np; Vector3 f = face ?? dir; if (f.sqrMagnitude > 0.01f) h.transform.rotation = Quaternion.Slerp(h.transform.rotation, Quaternion.LookRotation(f), dt * 8f); }
+        Vector3 going = Vector3.zero; void Go(Vector3 dir, float speed, Vector3? face) { float dt = Time.deltaTime; going = Vector3.MoveTowards(going, dir * speed, 8f * dt); Vector3 np = h.transform.position + going * dt; np.y = City.BlockAt(np.x, np.z) != null ? City.KERB : 0f; h.Velocity = (np - h.transform.position) / Mathf.Max(dt, 1e-4f); h.transform.position = np; Vector3 f = face ?? dir; if (f.sqrMagnitude > 0.01f) h.transform.rotation = Quaternion.Slerp(h.transform.rotation, Quaternion.LookRotation(f), dt * 8f); }
         Vector3 F = Vector3.forward, R = Vector3.right; float run = cop ? 4.2f : 5f, walk = cop ? 1.4f : 1.34f;
         Action<float> act = k switch
         {
@@ -106,7 +107,7 @@ public class MoveProbe : MonoBehaviour
     Vector3 heelL, ballL, tipL, heelR, ballR, tipR; Transform toeL, toeR; Vector3 camP; readonly StringBuilder sb = new StringBuilder();
     public static string Run(string run, string tests, float fps = 60f, int pictures = 0, float view = 90f)
     {
-        if (Busy) return "busy " + Now; Busy = true; var m = new GameObject("MoveProbe").AddComponent<MoveProbe>(); m.run = run; m.names = tests.Split(','); m.every = pictures; m.view = view; m.fps = fps;
+        if (!Application.isPlaying) return "not playing"; if (Busy) return "busy " + Now; Busy = true; var m = new GameObject("MoveProbe").AddComponent<MoveProbe>(); m.run = run; m.names = tests.Split(','); m.every = pictures; m.view = view; m.fps = fps;
         Directory.CreateDirectory("_work/move/" + run); m.cost = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Scripts, "People feet"); m.camWas = Player.I.cam.enabled; Player.I.cam.enabled = false;
         if (pictures > 0 || tests.Contains("ped") || tests.Contains("cop")) { m.cam = new GameObject("move cam").AddComponent<Camera>(); m.cam.CopyFrom(Camera.main ? Camera.main : Player.I.cam); m.cam.enabled = false; m.cam.fieldOfView = 34f; m.rt = new RenderTexture(300, 360, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); m.cam.targetTexture = m.rt; m.tex = new Texture2D(300, 360, TextureFormat.RGB24, false); }
         return "running " + m.names.Length;
@@ -156,7 +157,7 @@ public class MoveProbe : MonoBehaviour
         if (tr == null || !tr[0]) { bones = new[] { HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck, HumanBodyBones.Head, HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot }; tr = Array.ConvertAll(bones, b => a.GetBoneTransform(b)); toeL = a.GetBoneTransform(HumanBodyBones.LeftToes); toeR = a.GetBoneTransform(HumanBodyBones.RightToes); last = null; }
         if (t < 0f) { Keep(); return; }
         sb.Clear(); void N(float f) => sb.Append(f.ToString("0.####", CultureInfo.InvariantCulture)).Append(','); void V(Vector3 v) { N(v.x); N(v.y); N(v.z); }
-        if (frame == 0) log.WriteLine("t,dt,inx,iny,inz,rx,ry,rz,ryaw,vx,vy,vz,gr,hx,hy,hz,hyaw,cyaw,croll,cpitch,hdx,hdy,hdz,hlx,hly,hlz,blx,bly,blz,tlx,tly,tlz,hrx,hry,hrz,brx,bry,brz,trx,try,trz,klx,kly,klz,krx,kry,krz,wlx,wly,wlz,wrx,wry,wrz,cx,cy,cz,cyw,cpt,fov,jmax,jbone,state,nt,rate,uhl,ubl,uhr,ubr,facl,facr,pelr,facy,shinl,shinr,us");
+        if (frame == 0) log.WriteLine("t,dt,inx,iny,inz,rx,ry,rz,ryaw,vx,vy,vz,gr,hx,hy,hz,hyaw,cyaw,croll,cpitch,hdx,hdy,hdz,hlx,hly,hlz,blx,bly,blz,tlx,tly,tlz,hrx,hry,hrz,brx,bry,brz,trx,try,trz,klx,kly,klz,krx,kry,krz,wlx,wly,wlz,wrx,wry,wrz,cx,cy,cz,cyw,cpt,fov,jmax,jbone,state,nt,rate,uhl,ubl,uhr,ubr,facl,facr,pelr,facy,shinl,shinr,us,utl,utr");
         N(t); N(dt); V(cur.who ? new Vector3(0f, h.Velocity.magnitude > 0.1f ? 1f : 0f, 0f) : Player.DbgMove ?? shown); V(h.transform.position); N(h.transform.eulerAngles.y); V(h.Velocity); N(h.Grounded ? 1 : 0); V(h.hips.position);
         Vector3 hipR = tr[10].position - tr[9].position, shR = tr[6].position - tr[5].position; float Az(Vector3 r) => Mathf.Atan2(-r.z, r.x) * Mathf.Rad2Deg; N(Az(hipR)); N(Az(shR)); Vector3 trunk = h.transform.InverseTransformDirection(tr[3].position - h.hips.position); N(Mathf.Atan2(trunk.x, trunk.y) * Mathf.Rad2Deg); N(Mathf.Atan2(trunk.z, trunk.y) * Mathf.Rad2Deg); V(h.head.position);
         Vector3 hl = h.ftL.TransformPoint(heelL), bl = h.ftL.TransformPoint(ballL), hr = h.ftR.TransformPoint(heelR), br = h.ftR.TransformPoint(ballR); V(hl); V(bl); V(toeL.TransformPoint(tipL)); V(hr); V(br); V(toeR.TransformPoint(tipR)); V(h.shnL.position); V(h.shnR.position); V(h.hdL.position); V(h.hdR.position);
@@ -165,7 +166,7 @@ public class MoveProbe : MonoBehaviour
         var st = a.GetCurrentAnimatorStateInfo(0); N(a.IsInTransition(0) ? -1 : st.IsName("Locomotion") ? 0 : st.IsName("LocoRifle") ? 1 : st.IsName("LocoPistol") ? 2 : st.IsName("Stand") || st.IsName("StandRifle") || st.IsName("StandPistol") ? 3 : 9); N(st.normalizedTime); N(a.speed); N(Under(hl)); N(Under(bl)); N(Under(hr)); N(Under(br));
         float Foot(Vector3 b, Vector3 e) { Vector3 d = b - e; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; } N(Foot(bl, hl)); N(Foot(br, hr)); N(Mathf.Asin(Mathf.Clamp(hipR.normalized.y, -1f, 1f)) * Mathf.Rad2Deg); Vector3 fc = h.head.forward; N(Mathf.Atan2(fc.x, fc.z) * Mathf.Rad2Deg);
         float Shin(Transform kn, Transform an) { float m = 0f; for (int i = 1; i < 5; i++) { Vector3 q = Vector3.Lerp(kn.position, an.position, i * 0.22f); foreach (float e in new[] { -0.045f, 0.045f }) { Vector3 w = q + h.transform.forward * e; m = Mathf.Max(m, Under(new Vector3(w.x, h.transform.position.y, w.z)) - w.y); } } return m; }
-        N(Shin(h.shnL, h.ftL)); N(Shin(h.shnR, h.ftR)); N(cost.Valid ? cost.LastValue / 1000f : 0f);
+        N(Shin(h.shnL, h.ftL)); N(Shin(h.shnR, h.ftR)); N(cost.Valid ? cost.LastValue / 1000f : 0f); N(Under(toeL.TransformPoint(tipL))); N(Under(toeR.TransformPoint(tipR)));
         sb.Length--; log.WriteLine(sb.ToString());
         if (every > 0 && frame % every == 0)
         {
