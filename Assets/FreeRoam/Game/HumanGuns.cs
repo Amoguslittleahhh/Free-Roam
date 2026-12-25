@@ -119,6 +119,10 @@ public partial class Human
             float d = Ease(Mathf.InverseLerp(0.30f, 1f, drawT)); Stow(TwoHanded, s, out var sp, out var sq);   /* first the hand reaches it */ pos = Vector3.Lerp(sp, pos, d) + (rt * (TwoHanded ? DrawOut : 0.20f) + fw * (TwoHanded ? DrawFwd : 0.06f)) * Mathf.Sin(d * Mathf.PI) * s * (TwoHanded ? 1f : 0.35f); float dq = S(0.32f, 0.97f, drawT); rot = TwoHanded ? Round(sq, rot, dq) : Quaternion.Slerp(sq, rot, dq);
         }
         poleW = TwoHanded && drawT < 1f ? 1f - S(0.72f, 1f, drawT) : 0f; if (poleW > 0f) pole = Vector3.Lerp(rt * PoleA.x + up * PoleA.y + fw * PoleA.z, rt * PoleB.x + up * PoleB.y + fw * PoleB.z, S(0.28f, 0.60f, drawT));
+        if (posed && TwoHanded && e < 1f && r < 1f && (IsCop || drawT < 1f))
+        {   // the firing hand stays on the grip: the shoulder comes forward with it, and what is still missing the gun comes nearer
+            float w = (1f - e) * (1f - r) * S(0.24f, 0.38f, drawT); Forward(false, pos + rot * hr.p, w); Vector3 at = pos + rot * hr.p - uaR.position; pos -= at.normalized * Mathf.Max(0f, at.magnitude - ArmLength(false) * 0.985f) * w; Forward(true, pos + rot * hl.p, (1f - e) * (1f - r) * S(0.45f, 1f, drawT));
+        }
         // recoil: a long gun turns about the shoulder, a pistol about the grip
         Vector3 pivot = pos + rot * (TwoHanded ? new Vector3(0f, 0f, GunButtZ) : GunGrip); Quaternion kq = Quaternion.AngleAxis(-twist.x, rot * Vector3.right) * Quaternion.AngleAxis(twist.y, rot * up) * Quaternion.AngleAxis(twist.z, rot * Vector3.forward);
         pos = pivot + kq * (pos - pivot) - rot * Vector3.forward * kick.z; rot = kq * rot;
@@ -149,6 +153,14 @@ public partial class Human
             backT += dt; float k = S(0f, 0.15f, backT), c = S(0.14f, 0.24f, backT); Vector3 near = tp + rot * ForeOff; Arm(true, Vector3.Lerp(Vector3.Lerp(transform.TransformPoint(lastL), near, k), tp, c), Quaternion.Slerp(transform.rotation * lastLq, tq, k)); Fingers(true, Opened(hl, true), hl, c); return;
         }
         Arm(true, tp, tq); Fingers(true, hl, null, 0f, left);
+    }
+    float ArmLength(bool left) => left ? Vector3.Distance(uaL.position, faL.position) + Vector3.Distance(faL.position, hdL.position) : Vector3.Distance(uaR.position, faR.position) + Vector3.Distance(faR.position, hdR.position);
+    // a shoulder reaches forward, by as much as the hand needs to get to 'at'
+    void Forward(bool left, Vector3 at, float w)
+    {
+        Transform sh = left ? shL : shR, ua = left ? uaL : uaR; float arm = ArmLength(left) * 0.985f, lo = 0f, hi = Protract; if (w <= 0f || Vector3.Distance(ua.position, at) <= arm) return; Quaternion q0 = sh.rotation; Vector3 up = transform.up;
+        for (int k = 0; k < 7; k++) { float m = (lo + hi) * 0.5f; sh.rotation = Quaternion.AngleAxis(left ? m : -m, up) * q0; if (Vector3.Distance(ua.position, at) > arm) lo = m; else hi = m; }
+        sh.rotation = Quaternion.AngleAxis((left ? hi : -hi) * w, up) * q0;
     }
     // the neck takes its share of the turn between the chest and the face
     void Twist(Vector3 to, Vector3 up, float w)
@@ -500,7 +512,7 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
     Vector3 ForeOff => GunId == "p90" ? new Vector3(-0.050f, -0.015f, 0.005f) : GunId == "glock17" ? new Vector3(-0.060f, -0.030f, 0.012f) : new Vector3(GunId == "m16a4" ? 0.006f : -0.012f, -0.058f, 0f);
     static float LeverBack(float t) { float u = Mathf.Clamp01(t / 0.16f), v = Mathf.Clamp01((t - 0.16f) / 0.05f); return (0.065f * u * u * (1.6f - 0.6f * u) + 0.005f * v * v * (3f - 2f * v)) * (1f - Mathf.InverseLerp(0.262f, 0.300f, t)); }   // with the finger all the way, forward again when the hand is off it
     public static Vector3 ReadyAt = new Vector3(0.050f, -0.050f, 0.180f), PoleA = new Vector3(0.9f, -0.5f, -0.35f), PoleB = new Vector3(0.30f, -0.20f, -0.95f);   // the officer's butt plate, from the shoulder joint
-    public static float CopOut = 0.010f, ReadyDown = 24f, DrawFwd = 0.28f, DrawTilt = 0.40f, DrawOut = 0.38f;   // a vest, its pouches and the magazine need room
+    public static float Protract = 24f, CopOut = 0.010f, ReadyDown = 24f, DrawFwd = 0.28f, DrawTilt = 0.40f, DrawOut = 0.38f;   // a vest, its pouches and the magazine need room
     float evDrop2; public static float LeftK = 1.8f;   // a rifle's muzzle swings well to the left for a reload: it brings the magazine well within reach
     public static float BeltTilt = -1f, ShellRoll = 10f, ShellGrab = 88f, ShellTilt = 82f;   // tests may try another angle; the top of the magazine leans forward, so the hand meets it with a straight wrist
 
