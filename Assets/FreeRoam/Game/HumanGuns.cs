@@ -17,8 +17,12 @@ public partial class Human
     // a new gun in the hands: the old one goes away first (to the back or the hip), then this one comes up
     public void TakeUp(Transform old, bool oldTwoHanded, float seconds)
     {
-        if (oldGun) Destroy(oldGun.gameObject); oldGun = old; oldLong = oldTwoHanded; oldHold = heldR; handP = transform.InverseTransformPoint(hdR.position); handQ = Quaternion.Inverse(transform.rotation) * hdR.rotation; if (handP.x > 0.5f && hips) { handP = transform.InverseTransformPoint(hips.position) + new Vector3(0.30f, -0.02f, 0.05f); handQ = Quaternion.AngleAxis(-90f, Vector3.forward) * handQ; }   /* a person made this very moment still stands with the arms out: they hang down first */ if (old) { oldP = transform.InverseTransformPoint(old.position); oldQ = Quaternion.Inverse(transform.rotation) * old.rotation; }
-        putT = old ? 0f : 1f; drawT = 0f; drawLen = Mathf.Max(0.05f, seconds); aimW = 0f; reloadW = 0f; kick = kickV = twist = twistV = Vector3.zero; pumping = bolting = slideOpen = false; slideT = cycleT = 9f;
+        if (oldGun && !Seated) { if (old) Destroy(old.gameObject); old = oldGun; }   // changed again while the first gun is still on its way to the back: that one goes on, the one in between was never seen
+        else
+        {
+            if (oldGun) Destroy(oldGun.gameObject); oldGun = old; oldLong = oldTwoHanded; oldHold = heldR; handP = transform.InverseTransformPoint(hdR.position); handQ = Quaternion.Inverse(transform.rotation) * hdR.rotation; if (handP.x > 0.5f && hips) { handP = transform.InverseTransformPoint(hips.position) + new Vector3(0.30f, -0.02f, 0.05f); handQ = Quaternion.AngleAxis(-90f, Vector3.forward) * handQ; }   /* a person made this very moment still stands with the arms out: they hang down first */ if (old) { oldP = transform.InverseTransformPoint(old.position); oldQ = Quaternion.Inverse(transform.rotation) * old.rotation; } putT = old ? 0f : 1f;
+        }
+        drawT = 0f; drawLen = Mathf.Max(0.05f, seconds); aimW = 0f; reloadW = 0f; kick = kickV = twist = twistV = Vector3.zero; pumping = bolting = slideOpen = false; slideT = cycleT = 9f;
         slide = Gun ? Gun.Find("slide") : null; pump = Gun ? Gun.Find("pump") : null; if (slide) slideRest = slide.localPosition; if (pump) pumpRest = pump.localPosition;
         if (Gun) foreach (var r in Gun.GetComponentsInChildren<Renderer>()) r.enabled = !old;
     }
@@ -276,9 +280,9 @@ public partial class Human
     void PutAway(float dt, float s)
     {
         if (!oldGun) return; putT = Mathf.Min(1f, putT + dt / (oldLong ? 0.34f : 0.24f)); float d = Ease(putT); Stow(oldLong, s, out var sp, out var sq);
-        Vector3 at = transform.TransformPoint(oldP); Quaternion aq = transform.rotation * oldQ; if (oldLong) DrawWay(1f - putT, oldHold != null ? oldHold.p : Vector3.zero, s, sp, sq, ref at, ref aq); else { at = Vector3.Lerp(at, sp, d) + transform.right * 0.18f * Mathf.Sin(d * Mathf.PI) * s * 0.3f; aq = Quaternion.Slerp(aq, sq, d); }
-        poleW = oldLong ? S(0f, 0.25f, putT) : 0f; pole = transform.TransformDirection(PoleA); if (Posed && oldLong && oldHold != null) { Vector3 far = at + aq * oldHold.p - uaR.position; at -= far.normalized * Mathf.Max(0f, far.magnitude - ArmLength(false) * 0.985f) * (1f - S(0.62f, 0.76f, putT)); } oldGun.SetPositionAndRotation(at, aq);
-        if (Posed && oldHold != null) { Arm(false, oldGun.position + oldGun.rotation * oldHold.p, oldGun.rotation * oldHold.q); Fingers(false, oldHold, null, 0f); handP = transform.InverseTransformPoint(hdR.position); handQ = Quaternion.Inverse(transform.rotation) * hdR.rotation; } poleW = 0f;   // the hand takes it there
+        Vector3 at = transform.TransformPoint(oldP); Quaternion aq = transform.rotation * oldQ; Vector3 hp = oldHold != null ? oldHold.p : Vector3.zero, ha = at; Quaternion hq = aq; if (oldLong) { DrawWay(Mathf.Max(1f - putT, 0.40f), hp, s, sp, sq, ref ha, ref hq); DrawWay(1f - putT, hp, s, sp, sq, ref at, ref aq); } else { at = Vector3.Lerp(at, sp, d) + transform.right * 0.18f * Mathf.Sin(d * Mathf.PI) * s * 0.3f; aq = Quaternion.Slerp(aq, sq, d); }
+        poleW = oldLong ? S(0f, 0.25f, putT) : 0f; pole = transform.TransformDirection(PoleA); if (Posed && oldLong && oldHold != null) { Vector3 far = at + aq * hp - uaR.position; far = far.normalized * Mathf.Max(0f, far.magnitude - ArmLength(false) * 0.985f) * (1f - S(0.62f, 0.76f, putT)); at -= far; ha -= far; } oldGun.SetPositionAndRotation(at, aq); if (!oldLong) { ha = at; hq = aq; }
+        if (Posed && oldHold != null) { Arm(false, ha + hq * hp, hq * oldHold.q); Fingers(false, oldHold, null, 0f); handP = transform.InverseTransformPoint(hdR.position); handQ = Quaternion.Inverse(transform.rotation) * hdR.rotation; } poleW = 0f;   // the hand takes it to the hip and lets go there: a long gun swings to the back on its sling
         if (putT < 1f) return; Destroy(oldGun.gameObject); oldGun = null; if (Gun) foreach (var r in Gun.GetComponentsInChildren<Renderer>()) r.enabled = true;
     }
 
