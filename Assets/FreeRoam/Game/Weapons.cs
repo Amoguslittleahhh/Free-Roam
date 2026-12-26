@@ -42,7 +42,7 @@ public class Arsenal
     public float nextShot, reloadEnd, burstLeft;
     public bool Reloading => Time.time < reloadEnd;
     public Slot Cur => slots.Count > 0 ? slots[Mathf.Clamp(cur, 0, slots.Count - 1)] : null;
-    int shotCount;
+    int shotCount; GunDef held, lastLong, lastShort;
     GunKit.Info info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center;
 
     public Arsenal(Human h) { owner = h; }
@@ -68,8 +68,15 @@ public class Arsenal
             if (info != null) { owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
             owner.GunMag = model.Find("mag"); if (owner.GunMag) { owner.GunMagRest = owner.GunMag.localPosition; var mf = owner.GunMag.GetComponentInChildren<MeshFilter>(); owner.GunMagMid = owner.GunMagRest + (mf ? mf.sharedMesh.bounds.center : Vector3.zero); }
         }
+        if (owner.IsPlayer)
+        {
+            bool Has(GunDef g) { foreach (var x in slots) if (x.d == g) return true; return false; }
+            GunDef First(bool hand) { foreach (var x in slots) if (!x.d.melee && x.d.handgun == hand) return x.d; return null; }
+            if (held != null && !held.melee && held != d) { if (held.handgun) lastShort = held; else lastLong = held; } held = d; if (!Has(lastLong)) lastLong = First(false); if (!Has(lastShort)) lastShort = First(true);
+            owner.Carries(d, lastLong, lastShort);
+        }
         float up = inHands || Time.time > 1f ? (d.melee ? 0f : d.handgun ? 0.34f : 0.52f) : 0f; owner.TakeUp(inHands ? old : null, oldLong, up);
-        nextShot = Mathf.Max(nextShot, Time.time + up + (inHands ? oldLong ? 0.34f : 0.24f : 0f));
+        nextShot = Mathf.Max(nextShot, Time.time + up + (inHands ? oldLong ? 0.42f : 0.24f : 0f));
     }
     public void Reload()
     {

@@ -255,7 +255,7 @@ public partial class Hud : MonoBehaviour
             }
         }
         gap = Mathf.Lerp(gap, g, 1f - Mathf.Exp(-dt * 16f)); gapAlpha = Mathf.MoveTowards(gapAlpha, a, dt * 8f);
-        hurts.RemoveAll(h => now - h.t > 1.6f);
+        for (int i = hurts.Count - 1; i >= 0; i--) if (now - hurts[i].t > 1.6f) hurts.RemoveAt(i);
         float sum = gap + gapAlpha * 100f + (now - hitT < 0.35f ? now : 0f) + (hurts.Count > 0 ? now : 0f); if (Mathf.Abs(sum - aimSum) > 0.05f) { aimSum = sum; aim.MarkDirtyRepaint(); }
     }
     void DrawAim(Painter2D p, Rect r)

@@ -5,6 +5,7 @@ using UnityEngine.Rendering;
 // Draws every copy of each street prop / tree / building model with GPU instancing: one draw per material per detail level,
 // however many copies are in view. Each prop has three meshes (full, ~1/4, ~1/16 of the triangles) chosen by distance, as a
 // person sees less detail farther away; beyond its draw distance a prop is not drawn. Colliders are separate, plain shapes.
+// Shadows: only copies whose shadow can fall on something in view are drawn into the shadow maps, and a building of 43 materials goes there in one piece, copy by copy, so each shadow cascade takes only its own.
 public class PropInstancer : MonoBehaviour
 {
     class Kind
@@ -12,7 +13,8 @@ public class PropInstancer : MonoBehaviour
         public Mesh[] lods; public int[] force; public Material[] mats; public float[] lodDist; public float maxDist, radius;
         public readonly List<Matrix4x4> all = new List<Matrix4x4>(); public readonly List<Vector3> pos = new List<Vector3>();
         public readonly List<Cell> cells = new List<Cell>(); public int filed;   // the copies by 108 m squares, so whole squares out of range or out of view are skipped at once
-        public List<Matrix4x4>[] bucket; public readonly List<Matrix4x4> shadowOnly = new List<Matrix4x4>();
+        public List<Matrix4x4>[] bucket, still; public readonly List<Matrix4x4> shadowOnly = new List<Matrix4x4>();   // bucket: in view; still: in view, but their shadows are not; shadowOnly: the other way round
+        public readonly List<Bounds> box = new List<Bounds>(); public GameKit.Caster[] caster;   // box: what each copy fills; caster: for the first two detail levels, all solid parts in one mesh for the shadows (null: each part throws its own)
     }
     class Cell { public Bounds b; public readonly List<int> at = new List<int>(); }
     static void File(Kind k)
@@ -47,7 +49,8 @@ public class PropInstancer : MonoBehaviour
                 if (m.HasFloat("_Metallic")) m.SetFloat("_Metallic", 0f); if (m.HasFloat("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Min(m.GetFloat("_Smoothness"), 0.25f));
             }
         }
-        k.bucket = new List<Matrix4x4>[k.lods.Length]; for (int i = 0; i < k.lods.Length; i++) k.bucket[i] = new List<Matrix4x4>();
+        k.bucket = new List<Matrix4x4>[k.lods.Length]; k.still = new List<Matrix4x4>[k.lods.Length]; for (int i = 0; i < k.lods.Length; i++) { k.bucket[i] = new List<Matrix4x4>(); k.still[i] = new List<Matrix4x4>(); }
+        if (k.mats.Length > 3) { k.caster = new GameKit.Caster[Mathf.Min(2, k.lods.Length)]; for (int i = 0; i < k.caster.Length; i++) k.caster[i] = GameKit.ShadowOf(k.lods[i], k.mats); if (System.Array.IndexOf(k.caster, null) >= 0) k.caster = null; }
         kinds[key] = k;
         return k;
     }
@@ -56,9 +59,25 @@ public class PropInstancer : MonoBehaviour
     {
         var k = Get(key); if (k == null) return false;
         if (inst == null) inst = new GameObject("PropInstancer").AddComponent<PropInstancer>();
-        k.all.Add(Matrix4x4.TRS(p, r, Vector3.one * scale)); k.pos.Add(p + Vector3.up * k.radius * 0.5f * scale);
+        var at = Matrix4x4.TRS(p, r, Vector3.one * scale); k.all.Add(at); k.box.Add(GeometryUtility.CalculateBounds(Corners(k.lods[0].bounds), at)); k.pos.Add(p + Vector3.up * k.radius * 0.5f * scale);
         return true;
     }
+
+    static readonly Vector3[] eight = new Vector3[8];
+    static Vector3[] Corners(Bounds b) { for (int i = 0; i < 8; i++) eight[i] = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)); return eight; }
+
+    // Can the shadow of what stands in this box fall on something in view? The box is swept along the sunlight down to well below the ground; when that lies wholly behind one side of the view, or beyond the shadow distance, it cannot.
+    Vector3 sun, eye; float reach; bool all;
+    bool Falls(Bounds b)
+    {
+        if (all) return true; Vector3 c = b.center, e = b.extents + Vector3.one, way = sun * ((b.max.y + 12f) / -sun.y);
+        for (int i = 0; i < 6; i++) { Vector3 n = planes[i].normal; float d = Vector3.Dot(n, c) + planes[i].distance + Mathf.Abs(n.x) * e.x + Mathf.Abs(n.y) * e.y + Mathf.Abs(n.z) * e.z; if (d < 0f && d + Vector3.Dot(n, way) < 0f) return false; }
+        var path = new Bounds(c, e * 2f); path.Encapsulate(new Bounds(c + way, e * 2f)); return path.SqrDistance(eye) < reach * reach;
+    }
+
+    // a police helicopter at night: its searchlight throws shadows from another side (it arrives from 400 m away, so looking for it twice a second is enough)
+    Heli heli; float lookAt;
+    bool Searchlight() { if (DayNight.Night01 < 0.25f) return false; if (!heli && Time.unscaledTime > lookAt) { lookAt = Time.unscaledTime + 0.5f; heli = FindAnyObjectByType<Heli>(); } return heli; }
 
     readonly Plane[] planes = new Plane[6];
     readonly List<Matrix4x4> chunk = new List<Matrix4x4>(1023);
@@ -69,10 +88,12 @@ public class PropInstancer : MonoBehaviour
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         Vector3 cp = cam.transform.position;
         float sd = (GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.shadowDistance ?? 70f, shadow2 = sd * sd;
+        var light = RenderSettings.sun; eye = cp; reach = sd + 2f; sun = light ? light.transform.forward : Vector3.down;
+        all = !light || sun.y > -0.03f || Searchlight();   // (the searchlight of the helicopter throws shadows, too)
         foreach (var k in kinds.Values)
         {
-            if (k == null) continue;
-            foreach (var b in k.bucket) b.Clear(); k.shadowOnly.Clear();
+            if (k == null) continue; bool apart = k.caster != null;
+            foreach (var b in k.bucket) b.Clear(); foreach (var b in k.still) b.Clear(); k.shadowOnly.Clear(); Bounds reachOf = default, seenOf = default; bool any = false, anySeen = false; int off = Mathf.Min(1, k.lods.Length - 1);
             float md = k.maxDist * (GraphicsTier.Integrated ? 0.75f : 1f), max2 = md * md;
             if (k.filed != k.pos.Count) File(k);
             foreach (var cell in k.cells)
@@ -85,29 +106,37 @@ public class PropInstancer : MonoBehaviour
                     if (d2 > max2) continue;
                     if (!seen || !GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * k.radius * 2.4f)))
                     {   // out of view, but its shadow may fall into view: draw it into the shadow maps only
-                        if (d2 < shadow2) k.shadowOnly.Add(k.all[i]);
+                        if (d2 >= shadow2 || !Falls(k.box[i])) continue;
+                        if (apart) Cast(k, off, i); else { k.shadowOnly.Add(k.all[i]); if (any) reachOf.Encapsulate(k.box[i]); else { reachOf = k.box[i]; any = true; } }
                         continue;
                     }
                     int L = 0; while (L < k.lodDist.Length && d2 > k.lodDist[L] * k.lodDist[L]) L++;
-                    k.bucket[Mathf.Min(L, k.lods.Length - 1)].Add(k.all[i]);
+                    L = Mathf.Min(L, k.lods.Length - 1); bool falls = L < 2 && Falls(k.box[i]); if (apart && falls) { Cast(k, L, i); falls = false; }
+                    if (!falls) { k.still[L].Add(k.all[i]); continue; }
+                    k.bucket[L].Add(k.all[i]); if (anySeen) seenOf.Encapsulate(k.box[i]); else { seenOf = k.box[i]; anySeen = true; }
                 }
             }
-            for (int L = 0; L <= k.lods.Length; L++)
+            var wide = new Bounds(cp, Vector3.one * k.maxDist * 2f); if (all) reachOf = seenOf = wide;
+            for (int L = 0; L < k.lods.Length; L++) { Draw(k, L, k.bucket[L], ShadowCastingMode.On, seenOf); Draw(k, L, k.still[L], ShadowCastingMode.Off, wide); }
+            Draw(k, off, k.shadowOnly, ShadowCastingMode.ShadowsOnly, reachOf);
+        }
+    }
+    static int Level(Kind k, int L) => k.force != null && L < k.force.Length ? k.force[L] : -1;
+    static void Cast(Kind k, int L, int i)
+    {
+        var c = k.caster[L]; for (int s = 0; s < c.mats.Length; s++) Graphics.RenderMesh(new RenderParams(c.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = ShadowCastingMode.ShadowsOnly, worldBounds = k.box[i] }, c.mesh, s, k.all[i]);
+    }
+    void Draw(Kind k, int L, List<Matrix4x4> list, ShadowCastingMode shadows, Bounds bounds)
+    {
+        if (list.Count == 0) return; var mesh = k.lods[L];
+        for (int s = 0; s < mesh.subMeshCount && s < k.mats.Length; s++)
+        {
+            var rp = new RenderParams(k.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = shadows, receiveShadows = true, worldBounds = bounds };
+            for (int c0 = 0; c0 < list.Count; c0 += 1023)
             {
-                bool shadowPass = L == k.lods.Length;
-                var list = shadowPass ? k.shadowOnly : k.bucket[L]; if (list.Count == 0) continue;
-                int ml = shadowPass ? Mathf.Min(1, k.lods.Length - 1) : L;
-                var mesh = k.lods[ml];
-                for (int s = 0; s < mesh.subMeshCount && s < k.mats.Length; s++)
-                {
-                    var rp = new RenderParams(k.mats[s]) { forceMeshLod = k.force != null && ml < k.force.Length ? k.force[ml] : -1, shadowCastingMode = shadowPass ? ShadowCastingMode.ShadowsOnly : L < 2 ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(cp, Vector3.one * k.maxDist * 2f) };
-                    for (int c0 = 0; c0 < list.Count; c0 += 1023)
-                    {
-                        int n = Mathf.Min(1023, list.Count - c0);
-                        if (c0 == 0 && n == list.Count) Graphics.RenderMeshInstanced(rp, mesh, s, list);
-                        else { chunk.Clear(); for (int j = 0; j < n; j++) chunk.Add(list[c0 + j]); Graphics.RenderMeshInstanced(rp, mesh, s, chunk); }
-                    }
-                }
+                int n = Mathf.Min(1023, list.Count - c0);
+                if (c0 == 0 && n == list.Count) Graphics.RenderMeshInstanced(rp, mesh, s, list);
+                else { chunk.Clear(); for (int j = 0; j < n; j++) chunk.Add(list[c0 + j]); Graphics.RenderMeshInstanced(rp, mesh, s, chunk); }
             }
         }
     }

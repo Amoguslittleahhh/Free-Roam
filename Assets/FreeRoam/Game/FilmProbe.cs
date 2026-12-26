@@ -63,7 +63,7 @@ public class FilmProbe : MonoBehaviour
         if (n++ % Every == 0)
         {
             var c = Eyes ? Camera.main : cam;
-            if (!Eyes) { Vector3 at = Close && h.Gun ? Vector3.Lerp(h.Gun.position, h.hdL.position, 0.35f) : root + Vector3.up * Up; c.transform.position = at + Quaternion.Euler(6f, h.transform.eulerAngles.y + Yaw, 0f) * Vector3.back * Dist; c.transform.LookAt(at); }
+            if (!Eyes) { Vector3 at = Close && h.Gun ? Vector3.Lerp(Vector3.Distance(h.Gun.position, h.hdR.position) < 0.5f ? h.Gun.position : h.hdR.position, h.hdL.position, 0.35f) : root + Vector3.up * Up; c.transform.position = at + Quaternion.Euler(6f, h.transform.eulerAngles.y + Yaw, 0f) * Vector3.back * Dist; c.transform.LookAt(at); }
             var old = c.targetTexture; c.targetTexture = rt; c.Render(); c.targetTexture = old; RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); RenderTexture.active = null; File.WriteAllBytes($"{dir}/{shot++:000}.jpg", tex.EncodeToJPG(85));
         }
         t += Time.deltaTime; if (t >= secs) Destroy(gameObject);

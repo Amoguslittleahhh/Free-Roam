@@ -78,20 +78,20 @@ public static class MixamoSetup
         finally { Object.DestroyImmediate(go); }
     }
 
-    // How the player's own feet stand in a clip. The clips were made on other skeletons: on this one a planted foot points up or down by as much as 40 degrees, some of them sideways or even backwards, the left and the
+    // How a body's feet stand in a clip. The clips were made on other skeletons: on this one a planted foot points up or down by as much as 40 degrees, some of them sideways or even backwards, the left and the
     // right differently, and sinks into the floor or hangs above it. Sampled the way the game plays them (with the animator's foot IK, which SampleAnimation leaves out). For each foot: how deep the sole sinks once it is
     // levelled (m at 1.75 m), and the turn (x y z w, in the foot's own frame) that sets it down flat with the toes pointing where a person's toes point. Last: how fast the planted feet really move back under this body.
     // "vel" is the clip's ground speed; zero for standing.
-    static float[] Stance(AnimationClip clip, Vector2 vel)
+    static float[] Stance(AnimationClip clip, Vector2 vel, string body)
     {
-        var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/People/Remy.fbx")); go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); const int N = 120; var res = new float[11]; var speed = new System.Collections.Generic.List<float>(); var graph = UnityEngine.Playables.PlayableGraph.Create("stance");
+        var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/People/" + body + ".fbx")); go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity); const int N = 120; var res = new float[11]; var speed = new System.Collections.Generic.List<float>(); var graph = UnityEngine.Playables.PlayableGraph.Create("stance");
         try
         {
             var an = go.GetComponent<Animator>(); an.applyRootMotion = false; an.cullingMode = AnimatorCullingMode.AlwaysAnimate; float k = 1.75f / (an.GetBoneTransform(HumanBodyBones.Head).position.y / 0.87f);
             graph.SetTimeUpdateMode(UnityEngine.Playables.DirectorUpdateMode.Manual); var play = UnityEngine.Animations.AnimationClipPlayable.Create(graph, clip); play.SetApplyFootIK(true); var link = UnityEngine.Animations.AnimationPlayableOutput.Create(graph, "pose", an); UnityEngine.Playables.PlayableOutputExtensions.SetSourcePlayable(link, play); Vector3 want = new Vector3(vel.x, 0f, vel.y);
             for (int i = 0; i < 2; i++)
             {
-                var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/People/Remy.fbx").transform;
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/People/" + body + ".fbx").transform;
                 var ft = an.GetBoneTransform(i == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot); var to = an.GetBoneTransform(i == 0 ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes); Transform F(string n) => pf.GetComponentsInChildren<Transform>(true).First(t => t.name == n); var rf = F(ft.name); var rt = F(to.name);
                 Quaternion rest = Quaternion.Inverse(pf.rotation) * rf.rotation; Vector3 ra = pf.InverseTransformPoint(rf.position), rb = pf.InverseTransformPoint(rt.position), heel = new Vector3(0f, -ra.y, -0.045f / k), ball = new Vector3(rb.x - ra.x, -ra.y, rb.z - ra.z + 0.02f / k);
                 var pos = new Vector3[N + 1]; var rot = new Quaternion[N + 1]; for (int n = 0; n <= N; n++) { UnityEngine.Playables.PlayableExtensions.SetTime(play, clip.length * n / N * 0.9999f); graph.Evaluate(0f); Quaternion inv = Quaternion.Inverse(go.transform.rotation); pos[n] = inv * (ft.position - go.transform.position); rot[n] = inv * ft.rotation * Quaternion.Inverse(rest); }
@@ -112,15 +112,15 @@ public static class MixamoSetup
         }
         finally { graph.Destroy(); Object.DestroyImmediate(go); }
     }
-    static string GaitLine(int set, string ring, AnimationClip c, Vector2 v) => string.Join(" ", new[] { v.x, v.y, c.length }.Concat(Stance(c, v)).Select(x => x.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)).Prepend(ring).Prepend(set.ToString()));
+    static string GaitLine(int set, string ring, AnimationClip c, Vector2 v, string body) => string.Join(" ", new[] { v.x, v.y, c.length }.Concat(Stance(c, v, body)).Select(x => x.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)).Prepend(ring).Prepend(set.ToString()));
 
     // One controller per body type (the female walk and run differ). Base layer: a 2D blend over the body-frame velocity (VelX, VelZ) whose
     // points are each clip's measured speed, so a body moving at a given velocity plays the clip whose feet move at that velocity;
     // Human also scales the playback rate to the exact speed. Falling, landing, getting up and cowering are states around it;
     // an upper-body layer aims guns and an action layer throws punches.
     // only the two animator controllers and their measured speeds
-    public static string Controllers() { var r = BuildCtrl(Ctrl, "WalkM", "RunM") + BuildCtrl(CtrlF, "WalkF", "RunF"); AssetDatabase.SaveAssets(); return r; }
-    static string BuildCtrl(string path, string walk, string run)
+    public static string Controllers() { var r = BuildCtrl(Ctrl, "WalkM", "RunM", "Remy", "Lewis", "Swat") + BuildCtrl(CtrlF, "WalkF", "RunF", "Jody", "Swat"); AssetDatabase.SaveAssets(); return r; }
+    static string BuildCtrl(string path, string walk, string run, params string[] bodies)
     {
         AssetDatabase.DeleteAsset(path);
         var ac = AnimatorController.CreateAnimatorControllerAtPath(path);
@@ -129,18 +129,18 @@ public static class MixamoSetup
         ac.AddParameter("Set", AnimatorControllerParameterType.Int);     // which clips the legs use: 0 empty hands, 1 long gun, 2 raised pistol
         foreach (var p in new[] { "Seated", "Falling", "Cower" }) ac.AddParameter(p, AnimatorControllerParameterType.Bool);
         foreach (var p in new[] { "Land", "Punch", "Jump", "TurnL", "TurnR" }) ac.AddParameter(p, AnimatorControllerParameterType.Trigger);
-        var sm = ac.layers[0].stateMachine; var gait = new System.Text.StringBuilder();
+        var sm = ac.layers[0].stateMachine; var gait = bodies.Select(_ => new System.Text.StringBuilder()).ToArray(); void Note(int set, string ring, AnimationClip c, Vector2 v) { for (int i = 0; i < bodies.Length; i++) gait[i].AppendLine(GaitLine(set, ring, c, v, bodies[i])); }
         var stands = new System.Collections.Generic.List<AnimatorState>();   // standing is a state of its own: Human.Gear goes from one to the other, and between the three ways of carrying, at the right step
         AnimatorState Loco(string name, int set, string idle, params (string ring, string clip)[] clips)
         {
             var st = ac.CreateBlendTreeInController(name, out var tree, 0); st.iKOnFeet = true; var ic = Clip(idle);
-            var still = sm.AddState(set == 0 ? "Stand" : set == 1 ? "StandRifle" : "StandPistol"); still.motion = ic; still.iKOnFeet = true; stands.Add(still); gait.AppendLine(GaitLine(set, "idle", ic, Vector2.zero));
+            var still = sm.AddState(set == 0 ? "Stand" : set == 1 ? "StandRifle" : "StandPistol"); still.motion = ic; still.iKOnFeet = true; stands.Add(still); Note(set, "idle", ic, Vector2.zero);
             tree.blendType = BlendTreeType.FreeformDirectional2D; tree.blendParameter = "VelX"; tree.blendParameterY = "VelZ"; tree.AddChild(ic, Vector2.zero);
             foreach (var (ring, cn) in clips)
             {
                 var c = Clip(cn); var v = Measure(c); var root = new Vector2(c.averageSpeed.x, c.averageSpeed.z) * 1.06f;   // a sprinter's feet hardly rest: there the clip's own travel is the better measure
                 if (root.magnitude > 0.3f && (v - root).magnitude > 0.12f * root.magnitude) v = root;
-                tree.AddChild(c, v); gait.AppendLine(GaitLine(set, ring, c, v));
+                tree.AddChild(c, v); Note(set, ring, c, v);
             }
             // a blend plays all its clips in step: nine seconds of standing about in it would slow the legs to a crawl, so there it takes as long as a stride
             var ch = tree.children; ch[0].timeScale = ic.length / Clip(clips[0].clip).length; tree.children = ch;
@@ -198,9 +198,8 @@ public static class MixamoSetup
         t = punch.AddTransition(idle); t.hasExitTime = true; t.exitTime = 0.8f; t.duration = 0.2f;
         var layers = ac.layers; layers[0].iKPass = true; ac.layers = layers;
         EditorUtility.SetDirty(ac);
-        string gp = System.IO.Path.ChangeExtension(path, null) + "_gait.txt";
-        System.IO.File.WriteAllText(gp, gait.ToString()); AssetDatabase.ImportAsset(gp);
-        return gait.ToString().Replace(System.Environment.NewLine, "; ");
+        for (int i = 0; i < bodies.Length; i++) { string gp = System.IO.Path.ChangeExtension(path, null) + "_gait" + (i == 0 ? "" : "_" + bodies[i]) + ".txt"; System.IO.File.WriteAllText(gp, gait[i].ToString()); AssetDatabase.ImportAsset(gp); }   // the first body has the plain name
+        return gait[0].ToString().Replace(System.Environment.NewLine, "; ");
     }
 
     public static string MeasureAll(string dir)

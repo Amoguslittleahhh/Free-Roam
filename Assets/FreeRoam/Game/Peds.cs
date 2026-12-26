@@ -11,14 +11,14 @@ public class Ped : MonoBehaviour
     Mode mode, after; Vector3 goal; bool down;   // Go: straight to a spot, then on with "after"
     Vector3 crossFrom, crossTo; City.Block crossBlock; float crossS, crossT, crossLen; int crossAxis;
     float panicUntil, freeUntil; Vector3 threat; bool decided;
-    float lastCorner = -1f;
+    float lastCorner = -1f, pace;   // pace: the speed now; nobody starts or stops within one frame
 
     public void Init(City.Block blk, float startS, float offset)
     {
         h = GetComponent<Human>(); h.Walker = this; b = blk; s = startS; off = offset;
         speed = Mathf.Clamp(1.34f + Random.Range(-0.25f, 0.2f) - (h.H < 1.55f ? 0.1f : 0f), 0.9f, 1.7f);
         runSpeed = Random.Range(4.2f, 5.6f) * h.H / 1.75f;
-        dirSign = Random.value < 0.5f ? 1 : -1; mode = Mode.Walk;
+        dirSign = Random.value < 0.5f ? 1 : -1; mode = Mode.Walk; pace = speed;
         Place(Pos(), Vector3.zero);
     }
 
@@ -53,6 +53,8 @@ public class Ped : MonoBehaviour
         bool panic = Time.time < panicUntil;
         h.Panic = panic ? 1f : Mathf.MoveTowards(h.Panic, 0f, dt);
         float v = panic ? runSpeed : speed;   // each person runs at their own steady pace
+        if (mode == Mode.Wait) pace = 0f; else if (mode == Mode.Go && after == Mode.Wait) v = Mathf.Min(v, 0.2f + Mathf.Sqrt(3f * Vector3.Distance(new Vector3(goal.x, transform.position.y, goal.z), transform.position)));   // slowing down to the kerb
+        v = pace = Mathf.MoveTowards(pace, v, (panic ? 8f : 3.5f) * dt);
         Vector3 prev = transform.position;
         switch (mode)
         {

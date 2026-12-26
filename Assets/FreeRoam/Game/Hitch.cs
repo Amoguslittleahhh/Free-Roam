@@ -9,6 +9,7 @@ public static class Hitch
     static Dictionary<string, float> now = new Dictionary<string, float>(), last = new Dictionary<string, float>(); static int gc; static float fixedAt;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { now.Clear(); last.Clear(); gc = System.GC.CollectionCount(0); fixedAt = 0f; }
     public static Scope Span(string n) => new Scope { n = n, t = System.Diagnostics.Stopwatch.GetTimestamp() };
+    public static Dictionary<string, float> Last => last;   // the frame that has just ended (after the counter turned the page), for PerfBench
     // called once per frame by the counter: what the frame that just ended spent
     public static string Frame(bool slow)
     {

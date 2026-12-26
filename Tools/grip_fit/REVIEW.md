@@ -103,4 +103,15 @@ Holds APPROVED: M16, Glock, P90, AK (R870, AWM from round 5). Reloads APPROVED: 
 - H6 officer's stock and SAR-21 magazine in the vest while carried (`CopOut`); long guns pass through the body when drawn (`Round`, `DrawOut`).
 
 ## Round 7, 2026-12-24
-APPROVED now: UMP hold (player), officer SAR-21 and UMP hold and reload, reloads SAR-21, M16, UMP, AWM, AK, R870. FAILED: K1 Glock with rounds left, support thumb through the guard (8R 082-083); K2 P90, fingertip through the receiver at the knob (0R 088); B1 officer's butt 4-6 cm in the vest at the low ready; B2 stock through the right upper arm in the draw. Untested fixes for all four are on branch `wip-2026-12-24`. Halted here; round 8 is only these four.
+APPROVED now: UMP hold (player), officer SAR-21 and UMP hold and reload, reloads SAR-21, M16, UMP, AWM, AK, R870. J1-J5, F1, H3 fixed. FAILED: K1 Glock with rounds left, support thumb through the guard on the return (8R 082-083); K2 P90, fingertip through the receiver at the knob (0R 088); B1 officer's butt sunk 4-6 cm in the vest at the low ready; B2 stock through the right upper arm in the draw.
+
+## Round 8, 2026-12-25
+APPROVED: K1 Glock with rounds left, K2 P90, B1 officer's low ready. FAILED: B2, the stock went through the raised upper arm in the draw. After the round the draw was rebuilt (`DrawWay` in HumanGuns.cs: the gun comes down behind the right hip, passes under the armpit, up to the shoulder; the hand waits at the hip, `Forward` lets the shoulder reach, putting away is the same way back). Pictures of the officer (SAR-21, UMP) and of the player's draw look clean, but NOT yet reviewed. Also fixed, not filmed: the new gun flashed at the feet for one frame when changing guns; the see-through crack in the P90. Next: `_work/draw6.sh`, then round 9 (B2, the player's draw, putting away).
+
+## Rounds 9-11, 2026-12-26
+Round 9: Q quick gun change, S P90 crack APPROVED; the draw still cut the upper arm, the left hand rose through the gun when it was put away, the firing hand closed before the gun was there. Round 10: officer's draw APPROVED; the player's stock cut the front of the armpit, the elbow folded into the body at the pistol draw. Round 11: B2 and D (draw, officer and player) APPROVED; P: the index finger left the UMP one frame too late; N: a second long gun popped onto the back. Both changed since (hand clear before the gun turns; only one long gun is ever shown and none while one is in the hands).
+How the way of the gun was found: `HumanDrawSim.cs` plays the whole draw inside one call for nine gun/body pairs and measures the gun against arms, trunk, armpit, thigh and the waiting hand; `Human.SimFit` searches the way points (`_work/sim2.sh`, about 6 minutes; the Game window stands still meanwhile). `Way0..2`, `Dir1..2`, `DrawBeat`, `PoleA`, `StowAt/Out` in HumanGuns.cs are its result: do not turn them by hand, run it again.
+The rifle stays on the back and the pistol at the hip (`Human.Carried`).
+
+## Round 12, 2026-12-26
+P (putting away) and N (rifle on the back, pistol at the hip) APPROVED: nothing is open. Minor, changed afterwards but not filmed: the firing hand closed before it touched the pistol (pu 014-015); the rifle's spare magazine turned into the pistol's while the rifle was still in the hands.

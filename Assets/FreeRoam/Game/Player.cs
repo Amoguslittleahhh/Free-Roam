@@ -18,7 +18,7 @@ public class Player : MonoBehaviour
     public float Stamina = 1f;
     public static float DbgThrottle = -1f, DbgSteer, DbgBrake; public static bool DbgFire; public static Vector3? DbgAim;
     // test hook: x = right, y = forward input; z: 0 jog, 1 walk, 2 sprint, 3 aim (walk facing the camera)
-    public static Vector3? DbgMove;
+    public static Vector3? DbgMove; bool onStep;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; DbgThrottle = -1f; DbgSteer = DbgBrake = 0f; DbgFire = false; DbgAim = null; DbgMove = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     float yaw, pitch = 10f, vy, camDist = 3.2f, lastMouse, airPeak, enterT, climb, aimCam, dipCam; Vector2 view, viewV; Vector3 follow, followAt; bool followed; float runCam, clearCam = 9f;
     Vector3 moveVel;
@@ -116,6 +116,7 @@ public class Player : MonoBehaviour
         bool walk = kb.leftCtrlKey.isPressed || dm == 1 || aiming;
         // speeds: walk 1.6 m/s, jog 3.8 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
         float target = walk ? 1.6f : sprint ? 6.5f : 3.8f; if (inp.y < -0.3f && !walk && (aiming || FirstPerson)) target = 2.8f;   // nobody runs backwards at full speed
+        target *= Mathf.Lerp(1f, body.Climb > 0f || walk ? 0.64f : 0.78f, Mathf.InverseLerp(0.15f, 0.55f, Mathf.Abs(body.Climb)));   // stairs and steep slopes cost speed
         Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 12f : inp.sqrMagnitude > 0.1f ? 1f / 25f : 1f / 8f));
         Quaternion camYaw = Quaternion.Euler(0, yaw, 0);
         Vector3 want = camYaw * new Vector3(inp.x, 0, inp.y) * target;
@@ -130,10 +131,12 @@ public class Player : MonoBehaviour
         }
         else if (kb.spaceKey.wasPressedThisFrame) jumpAsked = Time.time;
         float wasVy = vy; vy -= 9.81f * dt;
-        if (!cc.enabled) return;
+        if (!cc.enabled) return; bool stood = cc.isGrounded || onStep; RaycastHit below = default;
         cc.Move(((wasVel + moveVel) * 0.5f + Vector3.up * ((wasVy + vy) * 0.5f)) * dt);   // the mean of the old and new speed: the same path at 20 and at 120 frames a second
+        Vector3 went = cc.velocity; onStep = stood && vy <= 0f && !cc.isGrounded && Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, out below, 0.5f, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2)), QueryTriggerInteraction.Ignore);
+        if (onStep) { cc.Move(Vector3.down * Mathf.Min(below.distance - 0.1f + cc.skinWidth, 3f * dt)); vy = -1f; }   // down a stair or a kerb one walks: only a real drop is a fall
         Turn(camYaw, sprint, dt);
-        body.Velocity = cc.velocity; body.Grounded = cc.isGrounded || Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, 0.32f, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2)), QueryTriggerInteraction.Ignore) && vy < 0.5f;   // walking off a kerb is not a fall
+        body.Velocity = went; body.Grounded = cc.isGrounded || Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, 0.32f, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2)), QueryTriggerInteraction.Ignore) && vy < 0.5f;   // walking off a kerb is not a fall
         if (moveVel.sqrMagnitude > 0.5f && body.Velocity.sqrMagnitude < 0.04f) moveVel = Vector3.MoveTowards(moveVel, Vector3.zero, 20f * dt);   // against a wall: nothing is saved up to shoot off with
         body.LookAt = body.Aiming ? null : cam.transform.position + cam.transform.forward * 30f;
 
@@ -320,6 +323,9 @@ public class Player : MonoBehaviour
     }
 
     // ---------- camera ----------
+    // something carried by a light spring, solved exactly for a body that moved evenly through the frame
+    static float Trail(float cam, float from, float to, float k, float dt) { float e = Mathf.Exp(-k * dt), v = (to - from) / dt; return to - ((from - cam) * e + v * (1f - e) / k); }
+    float eyeY, eyeFrom; Vector3 headMid; int eyeFrame;
     void LateUpdate()
     {
         if (cam == null) return;
@@ -330,7 +336,10 @@ public class Player : MonoBehaviour
         if (climb > 0.001f) { float c = climb * (1f - Mathf.Exp(-22f * dt)); climb -= c; pitch = Mathf.Clamp(pitch - c, -70f, 80f); }
         if (FirstPerson && car == null && !body.Ragdolled)
         {
-            cam.transform.position = body.head.position + Vector3.up * 0.08f + transform.forward * 0.1f;
+            // the eyes: 0.935 of the height above the feet, kerbs and stairs smoothed out. Of the head's own swing a third is left: the eye takes the rest out by itself, a camera cannot
+            Vector3 at = transform.position, hd = Quaternion.Inverse(transform.rotation) * (body.head.position - at); if (eyeFrame != Time.frameCount - 1 || Mathf.Abs(at.y - eyeFrom) > 1.2f) { eyeY = eyeFrom = at.y; headMid = hd; } eyeFrame = Time.frameCount;
+            eyeY = Trail(eyeY, eyeFrom, at.y, cc.isGrounded ? 11f : 60f, dt); eyeFrom = at.y; headMid = Vector3.Lerp(headMid, hd, 1f - Mathf.Exp(-3f * dt)); Vector3 swing = Vector3.ClampMagnitude(hd - headMid, 0.07f) * 0.3f; dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); followed = false;
+            cam.transform.position = new Vector3(at.x, eyeY + body.H * 0.935f - dipCam * 0.16f, at.z) + Quaternion.Euler(0f, yaw, 0f) * new Vector3(swing.x, swing.y, 0.09f);
             cam.transform.rotation = Quaternion.Euler(pitch - view.x, yaw + view.y, 0);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             return;
@@ -358,8 +367,7 @@ public class Player : MonoBehaviour
             // the camera is carried by a light spring: steps, kerbs and sudden starts do not reach the picture; aiming slides it over the shoulder
             // solved exactly for a body that moved evenly through the frame, so that long and short frames give the same picture (a plain lerp shakes when the frame time changes)
             Vector3 at = transform.position; if (!followed || (at - follow).sqrMagnitude > 9f) { follow = followAt = at; } followed = true;
-            float Trail(float cam, float from, float to, float k) { float e = Mathf.Exp(-k * dt), v = (to - from) / dt; return to - ((from - cam) * e + v * (1f - e) / k); }
-            float kx = Mathf.Lerp(13f, 26f, aimCam); follow = new Vector3(Trail(follow.x, followAt.x, at.x, kx), Trail(follow.y, followAt.y, at.y, 8f), Trail(follow.z, followAt.z, at.z, kx)); followAt = at;
+            float kx = Mathf.Lerp(13f, 26f, aimCam); follow = new Vector3(Trail(follow.x, followAt.x, at.x, kx, dt), Trail(follow.y, followAt.y, at.y, 8f, dt), Trail(follow.z, followAt.z, at.z, kx, dt)); followAt = at;
             dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); runCam = Mathf.MoveTowards(runCam, Mathf.InverseLerp(4.5f, 6.5f, body.Velocity.magnitude), dt / 0.6f); float run = Mathf.SmoothStep(0f, 1f, runCam), a = Mathf.SmoothStep(0f, 1f, aimCam);
             pivot = follow + Vector3.up * (body.H * 0.92f - dipCam * 0.16f);
             side = Quaternion.Euler(0, yaw, 0) * Vector3.right * Mathf.Lerp(0.38f, 0.52f, a);

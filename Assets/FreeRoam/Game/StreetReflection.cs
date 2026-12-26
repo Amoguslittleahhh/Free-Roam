@@ -32,14 +32,18 @@ public class StreetReflection : MonoBehaviour
         var a = cam.GetUniversalAdditionalCameraData(); a.renderShadows = false; a.renderPostProcessing = false; a.requiresColorOption = CameraOverrideOption.Off; a.requiresDepthOption = CameraOverrideOption.Off; a.antialiasing = AntialiasingMode.None;
     }
 
+    int late; float usual;
     void LateUpdate()
     {
+        usual = Mathf.Lerp(usual, Mathf.Min(Time.unscaledDeltaTime, 0.1f), 0.05f);
         if (cam == null || eye == null || Time.unscaledTime < nextRound || wait-- > 0) return;
-        wait = GraphicsTier.Integrated ? 2 : 0;
+        // not in a frame that has more to do than most anyway: a new car or person, or the physics catching up after a long frame (at most 4 frames later)
+        if (late < 4 && (!Budget.Free || Time.unscaledDeltaTime > usual * 1.2f)) { late++; return; }
+        late = 0; wait = GraphicsTier.Integrated ? 2 : 0;
         if (side == 0) at = eye.position + Vector3.up * 1.5f;
         using (Hitch.Span("reflection"))
         {
-            cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(fwd[side], up[side])); cam.Render();
+            cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(fwd[side], up[side])); Draw();
             Graphics.Blit(face, flip, new Vector2(1f, -1f), new Vector2(0f, 1f));   // a cube side is stored top row first
             Graphics.CopyTexture(flip, 0, 0, work, side, 0);
             if (++side < 6) return;
@@ -47,6 +51,20 @@ public class StreetReflection : MonoBehaviour
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = shown; Rounds++;
             nextRound = Time.unscaledTime + (GraphicsTier.Integrated ? 0.8f : 0.2f);
         }
+    }
+
+    // Drawn without the ambient occlusion, which would have every solid thing drawn once more beforehand.
+    void Draw()
+    {
+        var ao = Occlusion();
+        var ur = (GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset)?.scriptableRenderer as UniversalRenderer; var was = ur != null ? ur.depthPrimingMode : DepthPrimingMode.Disabled;   // (this small picture comes out coarser with the depth kept from the first pass)
+        if (ao) ao.SetActive(false); if (ur != null) ur.depthPrimingMode = DepthPrimingMode.Disabled;
+        try { cam.Render(); } finally { if (ao) ao.SetActive(true); if (ur != null) ur.depthPrimingMode = was; }
+    }
+    static ScreenSpaceAmbientOcclusion Occlusion()
+    {
+        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) foreach (var d in urp.rendererDataList) if (d) foreach (var f in d.rendererFeatures) if (f is ScreenSpaceAmbientOcclusion o && o.isActive) return o;
+        return null;
     }
 
     void OnDestroy() { if (RenderSettings.customReflectionTexture == shown) RenderSettings.customReflectionTexture = null; foreach (var t in new[] { face, flip, work, shown }) if (t) { t.Release(); Destroy(t); } }
