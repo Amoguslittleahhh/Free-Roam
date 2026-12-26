@@ -34,6 +34,13 @@ public class PerfBench : MonoBehaviour
 #endif
     static double perMs; ulong cycles;
     static void Calibrate() { double best = 0; for (int i = 0; i < 5; i++) { ulong a = Cycles(); long t = System.Diagnostics.Stopwatch.GetTimestamp(); while (System.Diagnostics.Stopwatch.GetTimestamp() - t < System.Diagnostics.Stopwatch.Frequency / 500) { } best = System.Math.Max(best, (Cycles() - a) / 2.0); } perMs = System.Math.Max(1, best); }
+    // in the built game:  FreeRoam.exe -perfbench stand,walk,drive 12 name   -> name.csv beside the exe, then it closes
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static async void FromCommandLine()
+    {
+        var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-perfbench"); if (i < 0 || i + 3 >= a.Length || Application.isEditor) return;
+        while (!Warmup.Done) await Awaitable.NextFrameAsync(); await Awaitable.WaitForSecondsAsync(3f); Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); Application.Quit();
+    }
     readonly ProfilerRecorder[] rec = new ProfilerRecorder[what.Length];
 
     public static string Run(string cases, float secs, string name)

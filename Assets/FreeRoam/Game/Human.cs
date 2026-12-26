@@ -453,7 +453,7 @@ public partial class Human : MonoBehaviour
                 Ik(thL, shnL, ftL, hips.position + fw * 0.74f * s2 - up * 0.32f * s2 - rt * 0.14f * s2, hips.position + fw * 0.6f + up * 0.6f);
                 HoldWheel();
             }
-            if (Seated) { if (Wheel == null && Gun) HoldGun(); return; }
+            if (Seated) { if (Wheel == null && Gun) HoldGun(); Carried(); return; }
             if (Gun && Gun.gameObject.activeSelf == HandsUp) Gun.gameObject.SetActive(!HandsUp);   // the police have it
             if (HandsUp)
             {   // hands raised: palms beside the head, elbows out and down
@@ -463,7 +463,7 @@ public partial class Human : MonoBehaviour
                 return;
             }
             if (Posed) { feetCost.Begin(); Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); feetCost.End(); TurnHead(dtA); }
-            if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; }
+            if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; } Carried();
             Steps(hv);
             return;
         }

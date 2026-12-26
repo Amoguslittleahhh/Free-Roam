@@ -124,7 +124,7 @@ public partial class Human
         {   // out of its place on the back or the hip, round the side of the body
             Stow(TwoHanded, s, out var sp, out var sq); if (TwoHanded) { reach = pos; reachQ = rot; DrawWay(Mathf.Max(drawT, Grab), hr.p, s, sp, sq, ref reach, ref reachQ); reach += reachQ * (hr.p + Aside * (1f - S(Grab - 0.12f, Grab + 0.02f, drawT))); reachQ *= hr.q; DrawWay(drawT, hr.p, s, sp, sq, ref pos, ref rot); } else { float d = Ease(Mathf.InverseLerp(0.30f, 1f, drawT)); /* first the hand reaches it */ pos = Vector3.Lerp(sp, pos, d) + (rt * 0.20f + fw * 0.06f) * Mathf.Sin(d * Mathf.PI) * s * 0.35f; rot = Quaternion.Slerp(sq, rot, S(0.32f, 0.97f, drawT)); }
         }
-        poleW = TwoHanded && drawT < 1f ? S(0f, 0.12f, drawT) * (1f - S(0.70f, 1f, drawT)) : 0f; pole = rt * PoleA.x + up * PoleA.y + fw * PoleA.z;
+        if (drawT >= 1f) led = false; poleW = drawT < 1f ? (led ? 1f : S(0f, 0.12f, drawT)) * (1f - S(TwoHanded ? 0.70f : 0.45f, 1f, drawT)) : 0f; pole = rt * PoleA.x + up * PoleA.y + fw * PoleA.z;
         if (posed && TwoHanded && e < 1f && r < 1f && (IsCop || drawT < 1f))
         {   // the firing hand stays on the grip: the shoulder comes forward with it, and what is still missing the gun comes nearer
             float w = (1f - e) * (1f - r) * S(Grab - 0.08f, Grab, drawT); Forward(false, pos + rot * hr.p, w); Vector3 at = pos + rot * hr.p - uaR.position; pos -= at.normalized * Mathf.Max(0f, at.magnitude - ArmLength(false) * 0.985f) * w; Forward(true, pos + rot * hl.p, (1f - e) * (1f - r) * S(0.45f, 1f, drawT));
@@ -263,23 +263,37 @@ public partial class Human
     float phaseSeed;
 
     // where a gun hangs when it is not in the hands: a long one across the back, a pistol at the right hip
-    public static Vector3 StowAt = new Vector3(-0.078f, 0.020f, 0.250f);   // on the back: aside and up from the chest, and how much it hangs across
+    public static Vector3 StowAt = new Vector3(0.050f, -0.058f, -0.750f);   // on the back: aside and up from the chest, and how much it hangs across
     public static float StowOut = 0.170f;
     void Stow(bool two, float s, out Vector3 p, out Quaternion q)
-    {
-        Vector3 up = transform.up, fw = transform.forward, rt = transform.right;
-        if (two) { q = Quaternion.LookRotation((-up * 0.9f + rt * StowAt.z).normalized, rt * 0.9f + up * StowAt.z - fw * 0.15f);   /* flat on its side, the magazine to the left */ p = chest.position - fw * StowOut * s + rt * StowAt.x * s + up * StowAt.y * s; }
+    {   // it hangs on the chest or the hip and goes with it when the body leans
+        Quaternion b = trunk == null ? transform.rotation : two ? chest.rotation * Quaternion.Inverse(trunk.rest) : hips.rotation * Quaternion.Inverse(trunk.hipRest); Vector3 up = b * Vector3.up, fw = b * Vector3.forward, rt = b * Vector3.right;
+        if (two) { q = Quaternion.LookRotation((-up * 0.9f + rt * StowAt.z).normalized, rt * 0.9f + up * StowAt.z - fw * 0.15f); /* flat on its side, the magazine to the left */ p = chest.position + (rt * StowAt.x + up * StowAt.y - fw * (IsCop ? StowOut : StowOut - 0.035f)) * s; }   // (an officer's vest is thicker)
         else { q = Quaternion.LookRotation((-up + fw * 0.12f).normalized, fw); p = hips.position + rt * 0.19f * s - up * 0.02f * s + fw * 0.01f; }
+    }
+    // What the player carries but does not hold: the long gun on the back, the pistol at the hip. The very gun that is taken up or put away, in the same place, so nothing comes out of thin air.
+    GunDef longNow, longLast, shortNow, shortLast; Transform onBack, onHip; string onBackId, onHipId;
+    public void Carries(GunDef now, GunDef lastLong, GunDef lastShort) { longNow = now.handgun || now.melee ? null : now; shortNow = now.handgun && !now.melee ? now : null; longLast = lastLong; shortLast = lastShort; }
+    void Carried()
+    {
+        if (!IsPlayer || !chest) return; bool free = !oldGun, inUse = drawT > 0.45f; float s = H / 1.75f;
+        GunDef back = longNow == null ? oldGun && oldLong ? null : longLast : free ? inUse ? longLast : null : oldLong ? null : longNow, hip = shortNow == null ? oldGun && !oldLong ? null : shortLast : free ? inUse ? shortLast : null : oldLong ? shortNow : null; if (free && back == longNow) back = null; if (free && hip == shortNow) hip = null;
+        bool seen = !Seated && !(Player.I && Player.I.body == this && Player.I.FirstPerson); Put(ref onBack, ref onBackId, seen ? back : null, true, s); Put(ref onHip, ref onHipId, seen ? hip : null, false, s);
+    }
+    void Put(ref Transform g, ref string id, GunDef d, bool two, float s)
+    {
+        if (d != null && (!g || id != d.model)) { if (g) Destroy(g.gameObject); var at = two ? chest : hips; g = Guns.Model(d, at, out _); g.localScale *= transform.lossyScale.x / at.lossyScale.x; id = d.model; }
+        if (!g) return; if (g.gameObject.activeSelf != (d != null)) g.gameObject.SetActive(d != null); if (d != null && !Ragdolled && !Dead) { Stow(two, s, out var p, out var q); g.SetPositionAndRotation(p, q); }
     }
     // A long gun on its way from the back into the hands (t 0-1): it sinks behind the right hip and tips level, the butt lower than the armpit; there the hand has it and draws it forward between the arm and the ribs;
     // only when the butt is in front of the arm it comes up to the shoulder. wrist: where the wrist of the firing hand is on the gun; pos, rot: how it is held in the end.
     void DrawWay(float t, Vector3 wrist, float s, Vector3 sp, Quaternion sq, ref Vector3 pos, ref Quaternion rot)
     {
-        Transform tr = transform; Vector3 At(Vector3 v) => hips.position + tr.TransformDirection(v) * s; float a = S(DrawBeat.x, Grab, t), b = S(Grab - 0.10f, DrawBeat.y, t), c = S(DrawBeat.z, 1f, t);
+        Transform tr = transform; Vector3 At(Vector3 v) => hips.position + tr.TransformDirection(v) * s; float mid = (DrawBeat.x + Grab) * 0.5f, a0 = S(DrawBeat.x, mid + 0.03f, t), a = S(mid - 0.05f, Grab, t), b = S(Grab - 0.10f, DrawBeat.y, t), c = S(DrawBeat.z, 1f, t);
         Quaternion q1 = Quaternion.LookRotation(tr.TransformDirection(Dir1).normalized, tr.up + tr.forward * 0.2f), q2 = Quaternion.LookRotation(tr.TransformDirection(Dir2).normalized, tr.up);
-        Vector3 w = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(sp + sq * wrist, At(Way1), a), At(Way2), b), pos + rot * wrist, c); rot = Quaternion.Slerp(Quaternion.Slerp(Quaternion.Slerp(sq, q1, a), q2, b), rot, c); pos = w - rot * wrist;
+        Vector3 w = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(sp + sq * wrist, At(Way0), a0), At(Way1), a), At(Way2), b), pos + rot * wrist, c); rot = Quaternion.Slerp(Quaternion.Slerp(Quaternion.Slerp(sq, q1, S(DrawBeat.x, Grab, t)), q2, b), rot, c); pos = w - rot * wrist;
     }
-    public static Vector3 Way1 = new Vector3(0.345f, 0.036f, -0.153f), Way2 = new Vector3(0.322f, 0.239f, 0.137f), Dir1 = new Vector3(0.350f, -0.927f, 0.141f), Dir2 = new Vector3(0.286f, -0.837f, 0.466f), DrawBeat = new Vector3(0.097f, 0.682f, 0.700f), Aside = new Vector3(0.060f, 0f, -0.025f);   // the wrist, from the hips; where the muzzle points; when; where the open hand waits, beside the grip
+    public static Vector3 Way0 = new Vector3(0.100f, -0.014f, -0.360f), Way1 = new Vector3(0.185f, -0.109f, -0.269f), Way2 = new Vector3(0.306f, 0.189f, 0.079f), Dir1 = new Vector3(0.319f, -0.970f, 0.141f), Dir2 = new Vector3(0.112f, -0.940f, 0.322f), DrawBeat = new Vector3(0.050f, 0.502f, 0.615f), Aside = new Vector3(0.060f, 0f, -0.025f);   // the wrist, from the hips; where the muzzle points; when; where the open hand waits, beside the grip
     // and back again: the same way, the other way round
     void PutAway(float dt, float s)
     {
@@ -291,7 +305,7 @@ public partial class Human
         {
             float w = S(Grab - 0.08f, Grab, t); Forward(false, at + aq * hp, w); Vector3 far = at + aq * hp - uaR.position; far = far.normalized * Mathf.Max(0f, far.magnitude - ArmLength(false) * 0.985f) * w; at -= far; ha -= far; Forward(true, at + aq * oldHoldL.p, S(0.45f, 1f, t));
         }
-        poleW = oldLong ? S(0f, 0.12f, t) * (1f - S(0.70f, 1f, t)) : 0f; pole = transform.TransformDirection(PoleA); oldGun.SetPositionAndRotation(at, aq);
+        poleW = oldLong ? 1f - S(0.70f, 1f, t) : S(0f, 0.3f, putT); led = true; pole = transform.TransformDirection(PoleA); oldGun.SetPositionAndRotation(at, aq);
         if (Posed && oldHold != null)
         {   // the hand takes it to the hip and lets go there: a long gun swings to the back on its sling
             Arm(false, ha + hq * (hp + (oldLong ? Aside * (1f - S(Grab - 0.12f, Grab + 0.02f, t)) : Vector3.zero)), hq * oldHold.q); if (oldLong && t < Grab + 0.02f) Fingers(false, Opened(oldHold, false), oldHold, S(Grab - 0.10f, Grab + 0.02f, t)); else Fingers(false, oldHold, null, 0f);
@@ -546,9 +560,9 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
         if (inHand && shown) GunMag.SetPositionAndRotation(mp + mq * GunMagRest, mq); else if (!inHand) RestMagOnly();
     }
     bool fromGun = true; Vector3 lastL; Quaternion lastLq; float backT = 9f;   // where the hand was when the last shell was in: it travels back to the pump from there
-    Vector3 oldFore; Vector3 ForeOff => ForeOffOf(GunId); static Vector3 ForeOffOf(string id) => id == "p90" ? new Vector3(-0.050f, -0.015f, 0.005f) : id == "glock17" ? new Vector3(-0.060f, -0.030f, 0.012f) : new Vector3(id == "m16a4" ? 0.006f : -0.012f, -0.058f, 0f);
+    Vector3 oldFore; bool led; Vector3 ForeOff => ForeOffOf(GunId); static Vector3 ForeOffOf(string id) => id == "p90" ? new Vector3(-0.050f, -0.015f, 0.005f) : id == "glock17" ? new Vector3(-0.060f, -0.030f, 0.012f) : new Vector3(id == "m16a4" ? 0.006f : -0.012f, -0.058f, 0f);
     static float LeverBack(float t) { float u = Mathf.Clamp01(t / 0.16f), v = Mathf.Clamp01((t - 0.16f) / 0.05f); return (0.065f * u * u * (1.6f - 0.6f * u) + 0.005f * v * v * (3f - 2f * v)) * (1f - Mathf.InverseLerp(0.262f, 0.300f, t)); }   // with the finger all the way, forward again when the hand is off it
-    public static Vector3 ReadyAt = new Vector3(0.050f, -0.050f, 0.180f), PoleA = new Vector3(0.900f, -0.685f, -0.844f);   // the officer's butt plate, from the shoulder joint
+    public static Vector3 ReadyAt = new Vector3(0.050f, -0.050f, 0.180f), PoleA = new Vector3(0.900f, 0.000f, -0.024f);   // the officer's butt plate, from the shoulder joint
     public static float Protract = 24f, CopOut = 0.010f, ReadyDown = 24f;   // a vest, its pouches and the magazine need room
     float evDrop2; public static float LeftK = 1.8f;   // a rifle's muzzle swings well to the left for a reload: it brings the magazine well within reach
     public static float BeltTilt = -1f, ShellRoll = 10f, ShellGrab = 88f, ShellTilt = 82f;   // tests may try another angle; the top of the magazine leans forward, so the hand meets it with a straight wrist

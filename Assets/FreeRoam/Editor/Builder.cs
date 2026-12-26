@@ -1,0 +1,29 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+// Makes the game that runs without the Editor (Builds/FreeRoam/FreeRoam.exe). Two steps, because most materials are made by code and a build throws away every shader variant no asset asks for:
+//   1. in Play, once everything has been seen (night and rain, too):  Builder.KeepShaders()   -> one small material per shader and keyword set in Resources/Keep
+//   2. with Play stopped:  Builder.Build()
+public static class Builder
+{
+    const string KEEP = "Assets/Resources/Keep";
+    public static string KeepShaders()
+    {
+        Directory.CreateDirectory(KEEP); int made = 0, all = 0;
+        foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
+        {
+            if (!m || !m.shader || m.shader.name.StartsWith("Hidden/") || m.shader.name.StartsWith("GUI/") || m.name.StartsWith("keep ")) continue; string sp = AssetDatabase.GetAssetPath(m.shader); if (sp.Contains("/Editor/")) continue;
+            var k = new List<string>(m.shaderKeywords); k.Sort(); string id = m.shader.name + "|" + string.Join(" ", k), file = KEEP + "/keep " + Hash128.Compute(id).ToString().Substring(0, 12) + ".mat"; all++;
+            if (File.Exists(file)) continue; AssetDatabase.CreateAsset(new Material(m.shader) { shaderKeywords = k.ToArray(), enableInstancing = true, renderQueue = m.renderQueue }, file); made++;
+        }
+        AssetDatabase.SaveAssets(); return made + " new of " + all;
+    }
+    public static string Build(bool dev = false)
+    {
+        var o = new BuildPlayerOptions { scenes = new[] { "Assets/Scenes/SampleScene.unity" }, locationPathName = "Builds/FreeRoam/FreeRoam.exe", target = BuildTarget.StandaloneWindows64, options = dev ? BuildOptions.Development : BuildOptions.None };
+        var r = BuildPipeline.BuildPlayer(o).summary; return r.result + " " + r.totalErrors + " errors, " + (r.totalSize >> 20) + " MB, " + r.totalTime.TotalMinutes.ToString("F1") + " min";
+    }
+}
