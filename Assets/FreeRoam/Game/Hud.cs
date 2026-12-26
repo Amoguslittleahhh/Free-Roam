@@ -30,7 +30,7 @@ public partial class Hud : MonoBehaviour
     {
         var go = new GameObject("Hud"); go.transform.SetParent(parent, false); I = go.AddComponent<Hud>();
         CityMap.Paint(); Ui.Create(go); I.Build(); FpsCounter.Create(parent, I.corner); GameSettings.Apply();
-        if (!Application.isBatchMode) I.Show(Page.Title);   // (automated tests start straight in the city)
+        if (!Hands) I.Show(Page.Title);   // (automated tests start straight in the city)
         return I;
     }
 
@@ -88,7 +88,8 @@ public partial class Hud : MonoBehaviour
         float want = Open == Page.Pause || Open == Page.Guns || Open == Page.Hospital ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
         if (Mathf.Abs(want - clock) > 0.001f) { clock = want; Time.timeScale = want; }   // written only on a change, so tests may set their own speed
     }
-    void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Application.isBatchMode) Show(Page.Pause); }   // switching to another program pauses the game
+    void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Hands) Show(Page.Pause); }
+    static readonly bool Hands = Application.isBatchMode || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-perfbench") >= 0;   // nobody sits at it: a test   // switching to another program pauses the game
     void OnDestroy() { AudioListener.pause = false; Time.timeScale = 1f; }
 
     // black for a moment, then the new place: used when the player wakes up somewhere else
