@@ -61,12 +61,20 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - Hands: `Tools/grip_fit/fit6.py`, 88 holds.
 - `GunKit` now separates magazines, bolts and the pump cleanly (AK, UMP, P90 and SAR-21 magazines had parts of the gun in them, or the other way round).
 - Test films without a window: `Tools/film.sh` (`grips <Gun>`, `refilm <Gun> <rounds> <secs>`).
-- Halted by the user on 2026-12-23. The strict grip review FAILED twice (`Tools/grip_fit/REVIEW.md`); the round 2 faults are worked on, but round 3 has NOT been run. Next: run round 3 on the pictures in `_work/film/`, fix, repeat until approved (the user's rule: do not move on before that). Then first person, police with guns, frame rate.
+- Grip reviews: 12 strict rounds, see `Tools/grip_fit/REVIEW.md`. Drawing and putting away: the gun swings round behind and under the arm (`Human.DrawWay`, way points found by `HumanDrawSim.cs`); the rifle used last stays on the back, the pistol at the hip (`Human.Carried`).
+- Movement, third round (2026-12-26): stairs taken step by step (the body follows the line of the flight when running), ramps and kerbs without knee twitches, feet also placed for the eight people nearest the camera (about 50 us each frame for all of them together).
 - The "MP5A5" model is really a UMP: rename it with its figures.
+
+- Halted by the user on 2026-12-26, 18:00. Untested, only on the branch `wip-2026-12-24` (last commit): the open hand closes on the pistol later, the rifle's spare magazine leaves the belt only when the rifle is gone, tests skip the title page. Still to do: film that, police in a real fight, first person, one odd purple picture in a single test session (first Play after the first build; could not be repeated).
+
+## Standalone build and frame rate (2026-12-26)
+- `Assets/FreeRoam/Editor/Builder.cs`: `Builder.KeepShaders()` in Play (one small material for every shader variant that code-made materials need, in `Resources/Keep`; run it again after adding a new kind of material), then `Builder.Build()` -> `Builds/FreeRoam/FreeRoam.exe` (2 GB, about 10 minutes, not in the repository).
+- Benchmark in the built game: `FreeRoam.exe -perfbench stand,walk,drive,fight 40 name -novsync [-shots]` writes `name.csv` beside the exe and quits.
+- NOT YET MEASURED PROPERLY: the first runs of the built game (average 70-79, 1% low 39-50 fps; old against new 1.3-1.6 ms per frame gained, pictures identical to the pixel) turned out to show the city behind the TITLE page, not walking, driving or a fight. The title is skipped now with -perfbench (`Hud.Hands`). Next: `python _work/perf/oldnew.py on`, `bash _work/build.sh`, `bash _work/perf/exe.sh g47 stand,walk,drive,fight 40 -novsync -old 63 -shots`, `python _work/perf/oldnew.py off`, `python _work/perf/flipx.py g47`, then a clean build.
+- In the Editor long frames come from the Editor itself (EditorLoop 3 -> 12 ms), not from the game: judge smoothness in the build.
 
 ## To do next
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.
-2. Try Direct3D11 instead of Direct3D12 on Intel (often faster in the Editor); make a standalone build to measure real fps.
 2. Remaining junction scrapes (turning conflicts, ~1 per minute across 34 cars). Crash log: `Vehicle.CrashLog`.
 3. More Sketchfab models: traffic signals/poles/signs (`Assets/Sketchfab/Props/TrafficAssets.glb` is downloaded but needs splitting into parts), concrete barriers/cones for road works, the office tower (`City/Office.glb`, too wide for a lot at real scale), HDB-style housing, a bus and a lorry, a police helicopter livery (`Cars/EC135.glb` is downloaded, not used yet; it says POLITIA).
 4. Electric/hybrid sound for the Honda e and Prius (they still use the petrol engine sound).
