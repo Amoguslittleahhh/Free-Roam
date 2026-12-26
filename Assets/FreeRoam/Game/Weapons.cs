@@ -69,7 +69,7 @@ public class Arsenal
             owner.GunMag = model.Find("mag"); if (owner.GunMag) { owner.GunMagRest = owner.GunMag.localPosition; var mf = owner.GunMag.GetComponentInChildren<MeshFilter>(); owner.GunMagMid = owner.GunMagRest + (mf ? mf.sharedMesh.bounds.center : Vector3.zero); }
         }
         float up = inHands || Time.time > 1f ? (d.melee ? 0f : d.handgun ? 0.34f : 0.52f) : 0f; owner.TakeUp(inHands ? old : null, oldLong, up);
-        nextShot = Mathf.Max(nextShot, Time.time + up + (inHands ? oldLong ? 0.34f : 0.24f : 0f));
+        nextShot = Mathf.Max(nextShot, Time.time + up + (inHands ? oldLong ? 0.42f : 0.24f : 0f));
     }
     public void Reload()
     {

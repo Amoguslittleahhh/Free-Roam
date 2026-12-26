@@ -618,7 +618,7 @@ public partial class Human : MonoBehaviour
             for (int k = -1; k <= 3; k++) { Vector3 q = (k < 0 ? Vector3.Lerp(root, e, 0.65f) : Vector3.Lerp(e, at, k * 0.25f)) - belly; q -= trunk * Mathf.Clamp(Vector3.Dot(q, trunk), 0f, tall); float x = Vector3.Dot(q, rtB) / 0.21f, z = Vector3.Dot(q, fwB) / 0.17f, y = Vector3.Dot(q, upB) / 0.17f; cut = Mathf.Max(cut, 1f - Mathf.Sqrt(x * x + y * y + z * z) / (H / 1.75f)); }
             float turn = Mathf.DeltaAngle(left ? swingL : swingR, ang), cost = w * w * 0.018f + ang * ang * 0.0022f + turn * turn * 0.0016f /* an elbow does not hop from one side to the other */ + hi * hi * 1800f + ribs * ribs * 4000f + cut * cut * 6000f; if (cost < best) { best = cost; bestA = ang; }
         }
-        float now = left ? swingL : swingR; now = Mathf.LerpAngle(now, bestA, 1f - Mathf.Exp(-12f * Time.deltaTime)); if (!left && poleW > 0f) now = Mathf.LerpAngle(now, Vector3.SignedAngle(down, Vector3.ProjectOnPlane(pole, dir), dir) * axis, poleW); if (left) swingL = now; else swingR = now;
+        float now = left ? swingL : swingR; now = Mathf.LerpAngle(now, bestA, 1f - Mathf.Exp(-12f * Dt)); if (!left && poleW > 0f) now = Mathf.LerpAngle(now, Vector3.SignedAngle(down, Vector3.ProjectOnPlane(pole, dir), dir) * axis, poleW); if (left) swingL = now; else swingR = now;
         Vector3 elbow = root + (dir * c + Quaternion.AngleAxis(now * axis, dir) * down * sn) * a;
         u.rotation = Quaternion.FromToRotation(l.position - root, elbow - root) * u.rotation;
         l.rotation = Quaternion.FromToRotation(hd.position - l.position, at - l.position) * l.rotation;
