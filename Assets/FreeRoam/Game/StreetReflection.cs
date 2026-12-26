@@ -38,7 +38,7 @@ public class StreetReflection : MonoBehaviour
         usual = Mathf.Lerp(usual, Mathf.Min(Time.unscaledDeltaTime, 0.1f), 0.05f);
         if (cam == null || eye == null || Time.unscaledTime < nextRound || wait-- > 0) return;
         // not in a frame that has more to do than most anyway: a new car or person, or the physics catching up after a long frame (at most 4 frames later)
-        if (late < 4 && (PerfBench.Old & 4) == 0 && (!Budget.Free || Time.unscaledDeltaTime > usual * 1.2f)) { late++; return; } //TEMP
+        if (late < 4 && (!Budget.Free || Time.unscaledDeltaTime > usual * 1.2f)) { late++; return; }
         late = 0; wait = GraphicsTier.Integrated ? 2 : 0;
         if (side == 0) at = eye.position + Vector3.up * 1.5f;
         using (Hitch.Span("reflection"))
@@ -56,7 +56,7 @@ public class StreetReflection : MonoBehaviour
     // Drawn without the ambient occlusion, which would have every solid thing drawn once more beforehand.
     void Draw()
     {
-        var ao = (PerfBench.Old & 8) == 0 ? Occlusion() : null; //TEMP
+        var ao = Occlusion();
         var ur = (GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset)?.scriptableRenderer as UniversalRenderer; var was = ur != null ? ur.depthPrimingMode : DepthPrimingMode.Disabled;   // (this small picture comes out coarser with the depth kept from the first pass)
         if (ao) ao.SetActive(false); if (ur != null) ur.depthPrimingMode = DepthPrimingMode.Disabled;
         try { cam.Render(); } finally { if (ao) ao.SetActive(true); if (ur != null) ur.depthPrimingMode = was; }

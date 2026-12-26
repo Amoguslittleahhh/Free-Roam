@@ -89,10 +89,10 @@ public class PropInstancer : MonoBehaviour
         Vector3 cp = cam.transform.position;
         float sd = (GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.shadowDistance ?? 70f, shadow2 = sd * sd;
         var light = RenderSettings.sun; eye = cp; reach = sd + 2f; sun = light ? light.transform.forward : Vector3.down;
-        all = !light || sun.y > -0.03f || Searchlight() || (PerfBench.Old & 2) != 0;   // (the searchlight of the helicopter throws shadows, too) //TEMP
+        all = !light || sun.y > -0.03f || Searchlight();   // (the searchlight of the helicopter throws shadows, too)
         foreach (var k in kinds.Values)
         {
-            if (k == null) continue; bool apart = k.caster != null && (PerfBench.Old & 1) == 0; //TEMP
+            if (k == null) continue; bool apart = k.caster != null;
             foreach (var b in k.bucket) b.Clear(); foreach (var b in k.still) b.Clear(); k.shadowOnly.Clear(); Bounds reachOf = default, seenOf = default; bool any = false, anySeen = false; int off = Mathf.Min(1, k.lods.Length - 1);
             float md = k.maxDist * (GraphicsTier.Integrated ? 0.75f : 1f), max2 = md * md;
             if (k.filed != k.pos.Count) File(k);

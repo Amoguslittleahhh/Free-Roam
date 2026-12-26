@@ -13,7 +13,6 @@ public class PerfBench : MonoBehaviour
     public static PerfBench I; public static bool Busy => I != null; public static float Settle = 3f; public static System.Action<bool> Before;   // a scene named "walk!" is run with Before(true): to compare two ways of doing something in one session
     public static string Case => I && I.at >= 0 && I.at < I.cases.Length ? I.cases[I.at] : "";
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Before = null; }
-    public static int Old; //TEMP
     // Flip > 0: two ways of doing something by turns, that many seconds each, within every scene (Before(true) = the old way; column 'old' of the table; the first frames after a change do not count: old = -1)
     public static float Flip; int mode; float flipAt; int flipFrame;
     string[] cases; float secs, t, fixedAt; int at = -1, gc, lap, frames; string file; Vehicle car; bool shooting;
@@ -39,7 +38,8 @@ public class PerfBench : MonoBehaviour
     static async void FromCommandLine()
     {
         var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-perfbench"); if (i < 0 || i + 3 >= a.Length || Application.isEditor) return;
-        while (!Warmup.Done) await Awaitable.NextFrameAsync(); await Awaitable.WaitForSecondsAsync(3f); Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); Application.Quit();
+        while (!Warmup.Done) await Awaitable.NextFrameAsync(); if (System.Array.IndexOf(a, "-novsync") >= 0) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
+        Shots = System.Array.IndexOf(a, "-shots") >= 0; await Awaitable.WaitForSecondsAsync(3f); Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); Application.Quit();
     }
     readonly ProfilerRecorder[] rec = new ProfilerRecorder[what.Length];
 
@@ -93,10 +93,11 @@ public class PerfBench : MonoBehaviour
         }
         if (Flip > 0f && Time.unscaledTime >= flipAt) { flipAt = Time.unscaledTime + Flip; mode = 1 - mode; flipFrame = 0; Before?.Invoke(mode == 1); }
         flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;
+        if (Shots && at >= 0 && t >= secs * 0.6f && shot != at) { shot = at; ScreenCapture.CaptureScreenshot(Path.ChangeExtension(file, null) + "_" + cases[at] + ".png"); }
         if (at < 0 || t >= secs) { if (++at >= cases.Length) { End(); return; } Begin(); }
         t += Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
     }
-    bool full;
+    bool full; static bool Shots; int shot = -1;
     void LateUpdate() { if (!full) return; full = false; foreach (var kv in Hitch.Last) if (kv.Value > 0.2f) spans.Add((rows.Count - 1, kv.Key, kv.Value)); }   // (the FPS counter has turned the page in its Update)
     void End()
     {

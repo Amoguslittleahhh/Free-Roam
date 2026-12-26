@@ -276,8 +276,8 @@ public partial class Human
     public void Carries(GunDef now, GunDef lastLong, GunDef lastShort) { longNow = now.handgun || now.melee ? null : now; shortNow = now.handgun && !now.melee ? now : null; longLast = lastLong; shortLast = lastShort; }
     void Carried()
     {
-        if (!IsPlayer || !chest) return; bool free = !oldGun, inUse = drawT > 0.45f; float s = H / 1.75f;
-        GunDef back = longNow == null ? oldGun && oldLong ? null : longLast : free ? inUse ? longLast : null : oldLong ? null : longNow, hip = shortNow == null ? oldGun && !oldLong ? null : shortLast : free ? inUse ? shortLast : null : oldLong ? shortNow : null; if (free && back == longNow) back = null; if (free && hip == shortNow) hip = null;
+        if (!IsPlayer || !chest) return; bool free = !oldGun; float s = H / 1.75f;
+        GunDef back = longNow == null ? oldGun && oldLong ? null : longLast : free || oldLong ? null : longNow, hip = shortNow == null ? oldGun && !oldLong ? null : shortLast : free || !oldLong ? null : shortNow;   // one long gun and one pistol are shown, the ones used last; while a long gun is in the hands the back is empty
         bool seen = !Seated && !(Player.I && Player.I.body == this && Player.I.FirstPerson); Put(ref onBack, ref onBackId, seen ? back : null, true, s); Put(ref onHip, ref onHipId, seen ? hip : null, false, s);
     }
     void Put(ref Transform g, ref string id, GunDef d, bool two, float s)
@@ -308,7 +308,7 @@ public partial class Human
         poleW = oldLong ? 1f - S(0.70f, 1f, t) : S(0f, 0.3f, putT); led = true; pole = transform.TransformDirection(PoleA); oldGun.SetPositionAndRotation(at, aq);
         if (Posed && oldHold != null)
         {   // the hand takes it to the hip and lets go there: a long gun swings to the back on its sling
-            Arm(false, ha + hq * (hp + (oldLong ? Aside * (1f - S(Grab - 0.12f, Grab + 0.02f, t)) : Vector3.zero)), hq * oldHold.q); if (oldLong && t < Grab + 0.02f) Fingers(false, Opened(oldHold, false), oldHold, S(Grab - 0.10f, Grab + 0.02f, t)); else Fingers(false, oldHold, null, 0f);
+            Arm(false, ha + hq * (hp + (oldLong ? Aside * 1.3f * (1f - S(Grab - 0.02f, Grab + 0.12f, t)) : Vector3.zero)), hq * oldHold.q); if (oldLong && t < Grab + 0.14f) Fingers(false, Opened(oldHold, false), oldHold, S(Grab, Grab + 0.14f, t));   /* it is clear before the gun turns away */ else Fingers(false, oldHold, null, 0f);
             handP = transform.InverseTransformPoint(hdR.position); handQ = Quaternion.Inverse(transform.rotation) * hdR.rotation;
         }
         poleW = 0f;
