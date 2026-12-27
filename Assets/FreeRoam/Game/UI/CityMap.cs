@@ -66,6 +66,13 @@ public class CityMap : VisualElement
     float sin, cos;
 
     public CityMap(string cls) { Ui.Cls(this, cls); generateVisualContent += G; }
+    float was = float.NaN; Vector2 wasC; float wasS, wasY;
+    // painted anew only when something on it has moved by a visible amount
+    public void Refresh()
+    {
+        float h = SearchRadius + SearchAt.x * 3.1f + SearchAt.z * 1.7f + (Nav.Target != null ? Nav.WayLength + Nav.Way.Count * 13f : -5f); foreach (var b in Blips) h = h * 1.013f + Mathf.Round(b.at.x * Scale * 2f) + Mathf.Round(b.at.z * Scale * 2f) * 1.7f + Mathf.Round(b.turn) * 0.37f + b.c.r + b.c.g * 2f + b.c.a * 3f + b.size;
+        if (h == was && ((Center - wasC) * Scale).sqrMagnitude < 0.06f && Mathf.Abs(Scale - wasS) < 0.002f && Mathf.Abs(Mathf.DeltaAngle(Yaw, wasY)) < 0.08f) return; was = h; wasC = Center; wasS = Scale; wasY = Yaw; Redraw();
+    }
     public void Redraw() { float a = Yaw * Mathf.Deg2Rad; sin = Mathf.Sin(a); cos = Mathf.Cos(a); MarkDirtyRepaint(); }
 
     public Vector2 ToPanel(float x, float z) { float dx = (x - Center.x) * Scale, dz = (z - Center.y) * Scale; var r = contentRect; return new Vector2(r.width * 0.5f + dx * cos - dz * sin, r.height * 0.5f - dx * sin - dz * cos); }

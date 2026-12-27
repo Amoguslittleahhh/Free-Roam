@@ -87,7 +87,7 @@ public class Vehicle : MonoBehaviour
     static readonly Dictionary<string, CarModel> bodies = new Dictionary<string, CarModel>();
     static CarModel Body(string n) { if (!bodies.TryGetValue(n, out var m) || !m) { var g = Resources.Load<GameObject>("Cars/" + n + "/" + n); bodies[n] = m = g ? g.GetComponent<CarModel>() : null; } return m; }
     public static void Preload(string n, GameObject g) { if (g) bodies[n] = g.GetComponent<CarModel>(); }   // the warm-up loads the models in the background and hands them over
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { All.Clear(); LastCrash = null; CrashLog.Clear(); carGlass = null; bodyMat = null; bodies.Clear(); lampKinds.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { All.Clear(); afootAt = -1f; LastCrash = null; CrashLog.Clear(); carGlass = null; bodyMat = null; bodies.Clear(); lampKinds.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static Vehicle Create(Transform parent, Type t, Vector3 pos, float yawDeg, Color? paintOverride = null)
     {
@@ -179,10 +179,11 @@ public class Vehicle : MonoBehaviour
     public void Show(float dist, bool hidden)
     {
         if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f) || PlayerDriving ? 3 : 4;
+        if (driver && !driver.IsPlayer) driver.Unseen = want < 2;
         if (want == 1 && crew.Count == 0 && driver) { foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); } }   // the far version has dark panes
         if (want == shown && (want > 1 || driver)) return; if ((want > 1 || !driver) && crew.Count > 0) { foreach (var r in crew) if (r) r.forceRenderingOff = false; crew.Clear(); }
         if (want == shown) return; if (want == 0 && driver && crew.Count == 0) foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); }
-        shown = want; farR.enabled = want == 1;
+        if (want > 1 && shown < 2) PlaceWheels(); shown = want; farR.enabled = want == 1;
         foreach (var (r, t) in nearParts) { if (!r) continue; r.forceRenderingOff = want < 2; if (want < 2 || t.Length < 2) continue; int max = r.name.StartsWith("wheel") ? budget[want] / 22 : budget[want], l = 0; while (l < t.Length - 1 && t[l] > max) l++; r.forceMeshLod = (short)l; }
     }
     static bool Has(string n, string[] keys) { n = n.ToLowerInvariant().Replace("detail", ""); foreach (var k in keys) if (n.Contains(k)) return true; return false; }
@@ -567,18 +568,26 @@ public class Vehicle : MonoBehaviour
         if (Time.time > trailT) { trailT = Time.time + 0.25f; trail[trailN % 12] = new Vector3(transform.position.x, transform.eulerAngles.y, transform.position.z); trailN++; }
     }
 
+    // a loop nobody can hear does not run at all; volumes are written only when they change
+    readonly bool[] sounding = { true, true, true }; readonly float[] volWas = { -1f, -1f, -1f }; float pitchWas = -1f;
+    void Sound(AudioSource s, int i, float v)
+    {
+        bool on = v > 0.001f; if (on != sounding[i]) { sounding[i] = on; if (on) s.Play(); else s.Stop(); }
+        if (on && Mathf.Abs(v - volWas[i]) > 0.003f || v <= 0f && volWas[i] != 0f) s.volume = volWas[i] = v;
+    }
+    // wheels where the suspension has them; not while the car is drawn from afar or not at all (its far version and its shadow have wheels of their own)
+    void PlaceWheels()
+    {
+        float rest = RestLen(); foreach (var w in W)
+        {
+            float len = w.grounded ? (1f - w.compression) * rest : rest;
+            w.pivot.localPosition = new Vector3(w.local.x, S.r + rest - len - (w.flat ? S.r * 0.25f : 0f), w.local.z); w.pivot.localRotation = Quaternion.Euler(0, w.front ? w.steer : 0f, 0); w.visual.localRotation = Quaternion.Euler(w.angle, 0, 0);
+        }
+    }
     void LateUpdate()
     {
         if (Resting && driver == null && Health >= 400f && !Burning && !SirenOn) { if (restDrawn) return; restDrawn = true; } else restDrawn = false;   // nothing moves or glows on a parked car: drawn once, then left alone
-        float rest = RestLen();
-        foreach (var w in W)
-        {
-            float len = w.grounded ? (1f - w.compression) * rest : rest;
-            w.pivot.localPosition = new Vector3(w.local.x, S.r + rest - len - (w.flat ? S.r * 0.25f : 0f), w.local.z);
-            w.pivot.localRotation = Quaternion.Euler(0, w.front ? w.steer : 0f, 0);
-            w.angle += w.spin * Mathf.Rad2Deg * Time.deltaTime;
-            w.visual.localRotation = Quaternion.Euler(w.angle, 0, 0);
-        }
+        foreach (var w in W) w.angle = Mathf.Repeat(w.angle + w.spin * Mathf.Rad2Deg * Time.deltaTime, 360f); if (shown > 1) PlaceWheels();
         // lamps: headlights at dusk and night, brake lights brighten under braking
         bool night = DayNight.Night01 > 0.3f || DayNight.Rain01 > 0.6f;
         bool occupied = driver != null || PlayerDriving;
@@ -605,12 +614,13 @@ public class Vehicle : MonoBehaviour
                 barBlue.SetColor(idEmission, SirenOn && !red ? new Color(0.1f, 0.2f, 1f) * 8f : Color.black);
                 barLight.enabled = SirenOn; barLight.intensity = SirenOn ? 5f : 0f; barLight.color = red ? Color.red : new Color(0.2f, 0.3f, 1f);
             }
-            sirenSrc.volume = SirenOn && Siren ? 0.9f : 0f;
+            Sound(sirenSrc, 2, SirenOn && Siren ? 0.9f : 0f);
         }
         // sound: firing frequency = rpm / 60 x 2 for a four-cylinder; the clip is recorded at 900 rpm
-        engineSrc.pitch = S.ev ? Mathf.Lerp(0.3f, 2.2f, Mathf.Clamp01(rpm / S.redline)) : Mathf.Clamp(rpm / 900f, 0.5f, 3f) * 0.5f;
-        engineSrc.volume = (Wrecked ? 0f : (occupied ? 0.25f + 0.45f * Mathf.Max(throttle, 0.15f) : 0f) * (PlayerDriving ? 1f : 0.7f)) * (S.ev ? 0.35f * Mathf.Clamp01(rpm / 1500f) : 1f);
-        skidSrc.volume = Mathf.Clamp01((MaxSlip - 2f) / 6f) * 0.7f;
+        float pitch = S.ev ? Mathf.Lerp(0.3f, 2.2f, Mathf.Clamp01(rpm / S.redline)) : Mathf.Clamp(rpm / 900f, 0.5f, 3f) * 0.5f;
+        if (Mathf.Abs(pitch - pitchWas) > 0.004f) engineSrc.pitch = pitchWas = pitch;
+        Sound(engineSrc, 0, (Wrecked ? 0f : (occupied ? 0.25f + 0.45f * Mathf.Max(throttle, 0.15f) : 0f) * (PlayerDriving ? 1f : 0.7f)) * (S.ev ? 0.35f * Mathf.Clamp01(rpm / 1500f) : 1f));
+        Sound(skidSrc, 1, Mathf.Clamp01((MaxSlip - 2f) / 6f) * 0.7f);
         // damage: steam and smoke from the engine bay, then fire
         if (Health < 400f && Random.value < Time.deltaTime * 10f) Effects.Smoke(transform.TransformPoint(0, S.H * 0.6f, S.L * 0.35f), rb.linearVelocity, Health < 150f ? 1.3f : 0.7f, Health < 150f ? new Color(0.12f, 0.12f, 0.12f, 0.7f) : new Color(0.7f, 0.7f, 0.7f, 0.4f));
         if (Burning)
@@ -685,12 +695,20 @@ public class Vehicle : MonoBehaviour
     }
 
     // people in front of the car: struck with the car's speed at the contact point (an inelastic impact; the car loses m_person/m_car of its speed)
+    // where people stand on their own feet, listed once per physics step: a car asks the physics only when one is within reach
+    static readonly List<Vector3> afoot = new List<Vector3>(); static float afootAt = -1f;
+    bool SomebodyNear()
+    {
+        if (afootAt != Time.fixedTime) { afootAt = Time.fixedTime; afoot.Clear(); foreach (var h in Human.All) if (h && !h.Seated && !h.Dead && !h.Ragdolled) afoot.Add(h.transform.position); }
+        Vector3 p = transform.position; float r = S.L * 0.5f + 2f; foreach (var q in afoot) if ((q - p).sqrMagnitude < r * r) return true; return false;
+    }
     static readonly Collider[] near = new Collider[24];
     void PedestrianContact(float dt)
     {
         Vector3 vel = rb.linearVelocity; float sp = vel.magnitude;
         if (sp < 1.2f) return;
         Vector3 c = transform.TransformPoint(0, S.H * 0.45f, 0) + vel * dt;
+        if (!SomebodyNear()) return;
         int n = Physics.OverlapBoxNonAlloc(c, new Vector3(S.W * 0.5f + 0.05f, S.H * 0.45f, S.L * 0.5f + 0.1f), near, transform.rotation, 1 << Human.LAYER, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
         {

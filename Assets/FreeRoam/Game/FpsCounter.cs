@@ -87,7 +87,7 @@ public class FpsCounter : MonoBehaviour
         nowFps = s > 0f ? n / s : 0f;
 
         n = Recent(10f, tmp); System.Array.Sort(tmp, 0, n);
-        int k = Mathf.Max(1, n / 100); s = 0f; for (int i = n - k; i < n; i++) s += tmp[i];
+        int k = Mathf.Max(1, n / 100); k = Mathf.Min(k, n); s = 0f; for (int i = n - k; i < n; i++) s += tmp[i];
         low1Recent = n > 0 ? k / s : 0f;
 
     }

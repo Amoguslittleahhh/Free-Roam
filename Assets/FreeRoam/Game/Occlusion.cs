@@ -87,7 +87,7 @@ public static class Occlusion
     {
         int B = blocks.Count; if (blockWas == null || blockWas.Length != B) { blockWas = new bool[B]; if (blockBox.IsCreated) { blockBox.Dispose(); blockHid.Dispose(); } blockBox = new NativeArray<Box>(B, Allocator.Persistent); blockHid = new NativeArray<bool>(B, Allocator.Persistent); for (int i = 0; i < B; i++) blockBox[i] = new Box(blocks[i].b); }
         Judge(blockBox, blockHid, B); for (int i = 0; i < B; i++) { bool now = blockHid[i]; if (now == blockWas[i]) continue; blockWas[i] = now; blocks[i].r.forceRenderingOff = now; }   // (their shadows are separate shapes, see City.MergeDistricts)
-        int V = Vehicle.All.Count, H = Human.All.Count; if (!thingBox.IsCreated || thingBox.Length < V + H) { if (thingBox.IsCreated) { thingBox.Dispose(); thingHid.Dispose(); } thingBox = new NativeArray<Box>(V + H + 64, Allocator.Persistent); thingHid = new NativeArray<bool>(V + H + 64, Allocator.Persistent); }
+        Human.Shapes(); int V = Vehicle.All.Count, H = Human.All.Count; if (!thingBox.IsCreated || thingBox.Length < V + H) { if (thingBox.IsCreated) { thingBox.Dispose(); thingHid.Dispose(); } thingBox = new NativeArray<Box>(V + H + 64, Allocator.Persistent); thingHid = new NativeArray<bool>(V + H + 64, Allocator.Persistent); }
         for (int i = 0; i < V; i++) { var v = Vehicle.All[i]; if (v) thingBox[i] = new Box { c = v.transform.position + new Vector3(0f, 1.2f, 0f), e = new float3(2.7f, 1.4f, 2.7f) }; }
         for (int i = 0; i < H; i++) { var h = Human.All[i]; if (h) thingBox[V + i] = new Box { c = h.transform.position + new Vector3(0f, 1.2f, 0f), e = new float3(0.96f, 1.4f, 0.96f) }; }
         Judge(thingBox, thingHid, V + H); float3 low = new float3(0f, 1.2f, 0f), at = eye;

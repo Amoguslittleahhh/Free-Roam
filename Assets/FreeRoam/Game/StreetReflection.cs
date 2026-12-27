@@ -39,6 +39,7 @@ public class StreetReflection : MonoBehaviour
         if (cam == null || eye == null || Time.unscaledTime < nextRound || wait-- > 0) return;
         // not in a frame that has more to do than most anyway: a new car or person, or the physics catching up after a long frame (at most 4 frames later)
         if (late < 4 && (!Budget.Free || Time.unscaledDeltaTime > usual * 1.2f)) { late++; return; }
+        if (late < 14 && Pace.GpuMs > Pace.FrameMs * 0.9f) { late++; return; }   // nor while the graphics card is behind already
         late = 0; wait = GraphicsTier.Integrated ? 2 : 0;
         if (side == 0) at = eye.position + Vector3.up * 1.5f;
         using (Hitch.Span("reflection"))

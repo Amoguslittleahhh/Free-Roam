@@ -81,5 +81,7 @@ Shader "FreeRoam/CarFar"
             #include "Assets/Resources/Shaders/FRPasses.hlsl"
             ENDHLSL
         }
+        // where it was a frame ago, for the pictures between two real ones
+        UsePass "Hidden/Universal Render Pipeline/ObjectMotionVectorFallback/MOTIONVECTORS"
     }
 }

@@ -10,7 +10,7 @@ public static class Tune
     public static float Rain;
     public static string Set(string opts)
     {
-        Rain = 0f;         GraphicsTier.ApplyQuality(); var p = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!p) return "no pipeline";
+        Rain = 0f; PerfMarks.Set(false);         GraphicsTier.ApplyQuality(); var p = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!p) return "no pipeline";
         var ao = Feature(p); if (ao) ao.SetActive(true); if (Object.FindAnyObjectByType<StreetReflection>(FindObjectsInactive.Include) is StreetReflection sr) sr.enabled = true; foreach (var v in Object.FindObjectsByType<Volume>()) v.enabled = true; p.supportsCameraOpaqueTexture = true; p.supportsHDR = true; p.supportsMainLightShadows(true);
         var cam = Camera.main; var d = cam.GetUniversalAdditionalCameraData(); d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.cullingMask = ~0; Occlusion.On = true;
         foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); foreach (var r in castOff) if (r) r.shadowCastingMode = ShadowCastingMode.On; castOff.Clear(); if (props) props.enabled = true;
@@ -43,6 +43,7 @@ public static class Tune
                 case "drs": cam.allowDynamicResolution = true; ScalableBufferManager.ResizeBuffers(x, x); break;   // resolution without new textures
                 case "hold": Pace.Hold = on; break;
                 case "gen": FrameGen.Set(on); break;
+                case "marks": PerfMarks.Set(on); break;
                 case "probe": FrameGen.Probe(System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../probe_" + PerfBench.Case.Split('@')[0] + "_")), x); break;
                 case "genmode": FrameGen.Mode = i; break;
                 case "hour": DayNight.Hours = x; break;

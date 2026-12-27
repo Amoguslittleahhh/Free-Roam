@@ -20,6 +20,7 @@ public partial class Human : MonoBehaviour
     public string GunId; public float GunSightY, GunButtZ; public Transform GunMag; public Vector3 GunMagRest, GunMagMid;   // the held model: sight line, butt plate, magazine
     public float ReloadT = -1f;          // 0..1 through a reload, -1 when not reloading
     [System.NonSerialized] public System.Action<Human, float, Human> OnHurt;
+    bool sat; bool unseen; public bool Unseen { get => unseen; set { if (unseen == value) return; unseen = value; if (!value && anim && anim.enabled && Seated && anim.cullingMode == AnimatorCullingMode.CullCompletely) anim.Update(0.5f); } }   // drawn at all? (set by the car or the occlusion test); back in view, a driver is sitting already
     [System.NonSerialized] public Ped Walker; [System.NonSerialized] public bool Watched; [System.NonSerialized] public float StruckUntil, ScreamAt;   // the script that walks this body, whether the crime system listens to it, the end of the last push by a car, when it may scream again
     public static readonly List<Human> All = new List<Human>();
     // whose body part is this collider? (every shot, car and driver asks: looking it up beats searching up through the parents)
@@ -69,11 +70,11 @@ public partial class Human : MonoBehaviour
     {
         var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.position = pos;
         var h = go.AddComponent<Human>(); Budget.Use();
-        h.Build(look); foreach (var c in h.parts.Keys) owners[c] = h;
+        h.Build(look); if (look.player) h.Limp(); else h.Shape(Solid.Simple);
         All.Add(h); return h;
     }
 
-    void OnDestroy() { All.Remove(this); near.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); }
+    void OnDestroy() { All.Remove(this); near.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); if (plain) owners.Remove(plain); }
 
     Material Mat(Color c, float sm = 0.25f) => GameKit.Mat(c, sm);
 
@@ -145,7 +146,7 @@ public partial class Human : MonoBehaviour
         var m = Instantiate(prefab, transform, false); m.name = "body";
         anim = m.GetComponent<Animator>(); if (anim == null) anim = m.AddComponent<Animator>();
         bool fem = L.female && ctrlF != null;
-        anim.runtimeAnimatorController = fem ? ctrlF : ctrl; { string gn = (fem ? "PeopleF" : "People") + "_gait" + (name == (fem ? "Jody" : "Remy") ? "" : "_" + name); if (!gaits.TryGetValue(gn, out gait)) gaits[gn] = gait = Gait.Load("People/" + gn); } anim.applyRootMotion = false; anim.cullingMode = L.player ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;   // off-screen people keep walking but are not posed
+        anim.runtimeAnimatorController = fem ? ctrlF : ctrl; { string gn = (fem ? "PeopleF" : "People") + "_gait" + (name == (fem ? "Jody" : "Remy") ? "" : "_" + name); if (!gaits.TryGetValue(gn, out gait)) gaits[gn] = gait = Gait.Load("People/" + gn); } anim.applyRootMotion = false; anim.cullingMode = L.player ? AnimatorCullingMode.AlwaysAnimate : L.cop ? AnimatorCullingMode.CullUpdateTransforms : AnimatorCullingMode.CullCompletely;   // off-screen people keep walking but are not posed
         Transform B(HumanBodyBones b) => anim.GetBoneTransform(b);
         // scale the model to this stature (the head joint sits at about 0.87 of standing height)
         var headB = B(HumanBodyBones.Head);
@@ -174,30 +175,19 @@ public partial class Human : MonoBehaviour
         ColSeg(faL, hdL, Part.Forearm, 0.022f, 0.045f * s); ColSeg(faR, hdR, Part.Forearm, 0.022f, 0.045f * s);
         ColSeg(thL, shnL, Part.Thigh, 0.1f, 0.08f * s); ColSeg(thR, shnR, Part.Thigh, 0.1f, 0.08f * s);
         ColSeg(shnL, ftL, Part.Shin, 0.061f, 0.055f * s); ColSeg(shnR, ftR, Part.Shin, 0.061f, 0.055f * s);
-        Joint(spine, hips, 15, 30, 20); Joint(chest, spine, 15, 30, 20); Joint(head, chest, 40, 40, 40);
-        Joint(uaL, chest, 80, 90, 60); Joint(uaR, chest, 80, 90, 60); Joint(faL, uaL, 0, 140, 5, true); Joint(faR, uaR, 0, 140, 5, true);
-        Joint(thL, hips, 90, 30, 30); Joint(thR, hips, 90, 30, 30); Joint(shnL, thL, 0, 140, 5, true); Joint(shnR, thR, 0, 140, 5, true);
+        Joints(true);
         SetLayer(LAYER);
-        foreach (var t in m.GetComponentsInChildren<Transform>()) restLocal[t] = t.localPosition;
+        foreach (var t in m.GetComponentsInChildren<Transform>()) { restLocal[t] = t.localPosition; bind.Add((t, t.localPosition, t.localRotation)); }
         mocap = true;
         return true;
     }
 
     void ColSeg(Transform b, Transform child, Part part, float massFrac, float r)
     {
-        Collider col;
         float sc0 = Mathf.Max(b.lossyScale.x, 1e-4f);
-        if (child == null) { var sc = b.gameObject.AddComponent<SphereCollider>(); sc.center = b.InverseTransformPoint(b.position + Vector3.up * r * 0.9f); sc.radius = r / sc0; col = sc; }
-        else
-        {
-            Vector3 lc = b.InverseTransformPoint(child.position);
-            var cc = b.gameObject.AddComponent<CapsuleCollider>();
-            int ax = Mathf.Abs(lc.x) > Mathf.Abs(lc.y) ? (Mathf.Abs(lc.x) > Mathf.Abs(lc.z) ? 0 : 2) : (Mathf.Abs(lc.y) > Mathf.Abs(lc.z) ? 1 : 2);
-            cc.direction = ax; cc.center = lc * 0.5f; cc.radius = r / sc0; cc.height = lc.magnitude + cc.radius * 2f; col = cc;
-        }
-        parts[col] = part;
-        var rb = b.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.mass = Mass * massFrac; rb.linearDamping = 0.05f; rb.angularDamping = 0.5f;
-        bodies.Add(rb);
+        if (child == null) { limbs.Add(new Limb12 { b = b, part = part, mass = massFrac, ball = true, c = b.InverseTransformPoint(b.position + Vector3.up * r * 0.9f), r = r / sc0 }); return; }
+        Vector3 lc = b.InverseTransformPoint(child.position); int ax = Mathf.Abs(lc.x) > Mathf.Abs(lc.y) ? (Mathf.Abs(lc.x) > Mathf.Abs(lc.z) ? 0 : 2) : (Mathf.Abs(lc.y) > Mathf.Abs(lc.z) ? 1 : 2);
+        limbs.Add(new Limb12 { b = b, part = part, mass = massFrac, c = lc * 0.5f, r = r / sc0, h = lc.magnitude + r / sc0 * 2f, axis = ax });
     }
 
     void Build(Look L)
@@ -263,11 +253,9 @@ public partial class Human : MonoBehaviour
         Col(faL, Part.Forearm, 0.022f, new Vector3(0, -fa / 2 - 0.04f, 0), 0.045f * s, fa + 0.08f, 1); Col(faR, Part.Forearm, 0.022f, new Vector3(0, -fa / 2 - 0.04f, 0), 0.045f * s, fa + 0.08f, 1);
         Col(thL, Part.Thigh, 0.1f, new Vector3(0, -th / 2, 0), 0.08f * s, th, 1); Col(thR, Part.Thigh, 0.1f, new Vector3(0, -th / 2, 0), 0.08f * s, th, 1);
         Col(shnL, Part.Shin, 0.061f, new Vector3(0, -sh / 2 - 0.03f, 0.02f), 0.06f * s, sh + 0.06f, 1); Col(shnR, Part.Shin, 0.061f, new Vector3(0, -sh / 2 - 0.03f, 0.02f), 0.06f * s, sh + 0.06f, 1);
-        Joint(spine, hips, 15, 30, 20); Joint(chest, spine, 15, 30, 20); Joint(head, chest, 40, 40, 40);
-        Joint(uaL, chest, 80, 90, 60); Joint(uaR, chest, 80, 90, 60); Joint(faL, uaL, 0, 140, 5, true); Joint(faR, uaR, 0, 140, 5, true);
-        Joint(thL, hips, 90, 30, 30); Joint(thR, hips, 90, 30, 30); Joint(shnL, thL, 0, 140, 5, true); Joint(shnR, thR, 0, 140, 5, true);
+        Joints(false);
         SetLayer(LAYER);
-        foreach (var t in GetComponentsInChildren<Transform>()) if (t != transform && t.name != "v") restLocal[t] = t.localPosition;
+        foreach (var t in GetComponentsInChildren<Transform>()) if (t != transform && t.name != "v") { restLocal[t] = t.localPosition; bind.Add((t, t.localPosition, t.localRotation)); }
     }
     readonly Dictionary<Transform, Vector3> restLocal = new Dictionary<Transform, Vector3>();
 
@@ -286,26 +274,18 @@ public partial class Human : MonoBehaviour
         g.AddComponent<MeshFilter>().sharedMesh = GameKit.Prim(PrimitiveType.Capsule);
         g.AddComponent<MeshRenderer>().sharedMaterial = m;
     }
-    void Col(Transform b, Part part, float massFrac, Vector3 c, float r, float len, int dir)
+    void Col(Transform b, Part part, float massFrac, Vector3 c, float r, float len, int dir) => limbs.Add(new Limb12 { b = b, part = part, mass = massFrac, ball = part == Part.Head, c = c, r = r, h = Mathf.Max(len, r * 2f), axis = dir });
+    // How far a limp body's joints go (degrees), around which axis of the person as he stands straight: bending back is the negative side. (The axes used to be those of the bones, whichever way they lay: elbows and knees
+    // were held in poses they could not reach, and the dead leapt about like springs.) spread: the arms point sideways in that pose; otherwise they hang down.
+    void Joints(bool spread)
     {
-        Collider col;
-        if (part == Part.Head) { var sc = b.gameObject.AddComponent<SphereCollider>(); sc.center = c; sc.radius = r; col = sc; }
-        else { var cc = b.gameObject.AddComponent<CapsuleCollider>(); cc.center = c; cc.radius = r; cc.height = Mathf.Max(len, r * 2f); cc.direction = dir; col = cc; }
-        parts[col] = part;
-        var rb = b.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.mass = Mass * massFrac; rb.interpolation = RigidbodyInterpolation.None;
-        rb.collisionDetectionMode = CollisionDetectionMode.Discrete; rb.linearDamping = 0.05f; rb.angularDamping = 0.5f;
-        bodies.Add(rb);
+        Vector3 rt = Vector3.right, up = Vector3.up, fw = Vector3.forward; void J(Transform b, Transform to, Vector3 axis, Vector3 swing, float lo, float hi, float s1, float s2) => links.Add(new Link { b = b, to = to, axis = axis, swing = swing, lo = lo, hi = hi, s1 = s1, s2 = s2 });
+        J(spine, hips, rt, fw, -15f, 30f, 15f, 15f); J(chest, spine, rt, fw, -15f, 30f, 15f, 15f); J(head, chest, rt, fw, -35f, 40f, 30f, 35f);
+        J(uaL, chest, spread ? -rt : -up, fw, -50f, 50f, 105f, 105f); J(uaR, chest, spread ? rt : -up, fw, -50f, 50f, 105f, 105f);
+        J(faL, uaL, spread ? up : -rt, fw, -140f, 3f, 4f, 4f); J(faR, uaR, spread ? -up : -rt, fw, -140f, 3f, 4f, 4f);
+        J(thL, hips, rt, fw, -25f, 105f, 35f, 25f); J(thR, hips, rt, fw, -25f, 105f, 35f, 25f); J(shnL, thL, rt, fw, -140f, 3f, 4f, 4f); J(shnR, thR, rt, fw, -140f, 3f, 4f, 4f);
     }
-    void Joint(Transform b, Transform parent, float swing1, float twist, float swing2, bool hinge = false)
-    {
-        var j = b.gameObject.AddComponent<CharacterJoint>(); j.connectedBody = parent.GetComponent<Rigidbody>();
-        j.axis = Vector3.right; j.swingAxis = Vector3.forward;
-        j.lowTwistLimit = new SoftJointLimit { limit = hinge ? -twist : -twist * 0.5f };
-        j.highTwistLimit = new SoftJointLimit { limit = hinge ? 2f : twist * 0.5f };
-        j.swing1Limit = new SoftJointLimit { limit = hinge ? 3f : swing1 };
-        j.swing2Limit = new SoftJointLimit { limit = swing2 };
-        j.enableProjection = true;
-    }
+
     void SetLayer(int l) { foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = l; }
 
     public Part PartOf(Collider c) => parts.TryGetValue(c, out var p) ? p : Part.Chest;
@@ -330,7 +310,7 @@ public partial class Human : MonoBehaviour
         if (Armor > 0f && (part == Part.Chest || part == Part.Spine) && handgun) { Armor = Mathf.Max(0f, Armor - energyJ / 20f); dmg *= 0.12f; }   // the vest stops it; blunt trauma remains
         LastAttacker = attacker;
         Damage(dmg, attacker);
-        if (Dead && !Seated) Ragdoll(dir * Mathf.Sqrt(2f * Mathf.Max(energyJ, 1f) * 0.004f) * 3f, point, col.attachedRigidbody);   // killed in a seat: slumps there   // bullet momentum is small: people fall because they collapse, not because they are thrown
+        if (Dead && !Seated) Ragdoll(dir * Mathf.Sqrt(2f * Mathf.Max(energyJ, 1f) * 0.004f) * 3f, point, col);   // killed in a seat: slumps there   // bullet momentum is small: people fall because they collapse, not because they are thrown
         else BloodPuff(point, dir);
     }
 
@@ -344,21 +324,81 @@ public partial class Human : MonoBehaviour
 
     void BloodPuff(Vector3 p, Vector3 dir) => Effects.Blood(p, -dir);
 
-    // hand the body to physics: every segment keeps the speed it had, plus an impulse at the hit point
-    public void Ragdoll(Vector3 impulse, Vector3 at, Rigidbody hitBody = null)
+    // ---------- what bullets and cars can touch ----------
+    // Twelve shapes, one per limb, only on people near the player, or anywhere near his line of fire; everybody else has one plain capsule, and a driver far away none at all. The twelve bodies and eleven joints of a limp
+    // body are made when somebody goes down. (Every one of 60 people had all of it all the time: 750 moving bodies, the largest part of the physics.) The player keeps his.
+    enum Solid { None, Simple, Full }
+    class Limb12 { public Transform b; public Part part; public float mass, r, h; public bool ball; public Vector3 c; public int axis; public Collider col; }
+    struct Link { public Transform b, to; public Vector3 axis, swing; public float lo, hi, s1, s2; }
+    readonly List<Limb12> limbs = new List<Limb12>(); readonly List<Link> links = new List<Link>(); readonly List<CharacterJoint> ties = new List<CharacterJoint>(); readonly List<(Transform t, Vector3 p, Quaternion q)> bind = new List<(Transform, Vector3, Quaternion)>();
+    Solid solid = Solid.None; CapsuleCollider plain; Rigidbody root;
+    static readonly List<(Vector3 p, Quaternion q)> pose = new List<(Vector3, Quaternion)>(200);
+
+    void Shape(Solid want)
     {
-        if (Ragdolled) { (hitBody ?? bodies[1]).AddForceAtPosition(impulse, at, ForceMode.Impulse); return; }
+        if (want == solid) return; solid = want; if (want == Solid.None && root) { Destroy(root); root = null; }
+        if (want != Solid.None && !IsPlayer && bodies.Count == 0 && !root) { root = gameObject.AddComponent<Rigidbody>(); root.isKinematic = true; root.useGravity = false; root.automaticCenterOfMass = false; root.automaticInertiaTensor = false; root.interpolation = RigidbodyInterpolation.None; }   // shapes that move need a body to belong to; one does for all
+        if (want == Solid.Simple && !plain) { plain = gameObject.AddComponent<CapsuleCollider>(); plain.height = H; plain.radius = 0.24f; plain.center = Vector3.up * H * 0.5f; owners[plain] = this; }
+        if (plain) plain.enabled = want == Solid.Simple;
+        foreach (var l in limbs)
+        {
+            if (!l.col)
+            {
+                if (want != Solid.Full) continue;
+                if (l.ball) { var sc = l.b.gameObject.AddComponent<SphereCollider>(); sc.center = l.c; sc.radius = l.r; l.col = sc; } else { var cc = l.b.gameObject.AddComponent<CapsuleCollider>(); cc.direction = l.axis; cc.center = l.c; cc.radius = l.r; cc.height = l.h; l.col = cc; }
+                parts[l.col] = l.part; owners[l.col] = this;
+            }
+            l.col.enabled = want == Solid.Full;
+        }
+    }
+    // the bodies and joints of a limp body. A joint takes the pose it is made in as its middle, so the body stands straight for that moment.
+    void Limp()
+    {
+        Shape(Solid.Full); if (bodies.Count > 0) return; if (root) { DestroyImmediate(root); root = null; }
+        pose.Clear(); foreach (var (t, _, _) in bind) pose.Add((t.localPosition, t.localRotation)); foreach (var (t, p, q) in bind) t.SetLocalPositionAndRotation(p, q);
+        foreach (var l in limbs) { var rb = l.b.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.mass = Mass * l.mass; rb.linearDamping = 0.05f; rb.angularDamping = 1.5f; rb.maxDepenetrationVelocity = 1.5f; rb.solverIterations = 12; bodies.Add(rb); }
+        foreach (var k in links)
+        {
+            var j = k.b.gameObject.AddComponent<CharacterJoint>(); j.connectedBody = k.to.GetComponent<Rigidbody>(); j.axis = k.b.InverseTransformDirection(transform.TransformDirection(k.axis)); j.swingAxis = k.b.InverseTransformDirection(transform.TransformDirection(k.swing));
+            j.lowTwistLimit = new SoftJointLimit { limit = k.lo }; j.highTwistLimit = new SoftJointLimit { limit = k.hi }; j.swing1Limit = new SoftJointLimit { limit = k.s1 }; j.swing2Limit = new SoftJointLimit { limit = k.s2 }; j.enableProjection = true; ties.Add(j);
+        }
+        // neighbours that overlap in the straight pose (hips and chest, the two thighs) do not push each other away
+        for (int a = 0; a < limbs.Count; a++) for (int b = a + 1; b < limbs.Count; b++) { var A = limbs[a]; var B = limbs[b]; if (Physics.ComputePenetration(A.col, A.b.position, A.b.rotation, B.col, B.b.position, B.b.rotation, out _, out _)) Physics.IgnoreCollision(A.col, B.col); }
+        for (int i = 0; i < bind.Count; i++) bind[i].t.SetLocalPositionAndRotation(pose[i].p, pose[i].q);
+        foreach (var rb in bodies) { rb.position = rb.transform.position; rb.rotation = rb.transform.rotation; }
+    }
+    void Unlimp()
+    {
+        foreach (var j in ties) if (j) DestroyImmediate(j); ties.Clear(); foreach (var rb in bodies) if (rb) DestroyImmediate(rb); bodies.Clear(); solid = Solid.None; Shape(Solid.Full);
+    }
+    // a few people a frame: who needs the exact shapes?
+    static int asked; 
+    public static void Shapes()
+    {
+        if (!Player.I || All.Count == 0) return; Vector3 at = Player.I.transform.position; bool aim = Player.I.Aiming || Player.I.body && Player.I.body.Aiming; var cam = GameKit.Cam; Vector3 eye = cam ? cam.transform.position : at, fw = cam ? cam.transform.forward : Vector3.forward;
+        for (int n = Mathf.Min(aim ? 16 : 6, All.Count), made = 0; n > 0 && made < 2; n--)
+        {
+            asked = (asked + 1) % All.Count; var h = All[asked]; if (!h || h.IsPlayer || h.Dead || h.Ragdolled || h.bodies.Count > 0) continue;
+            Vector3 p = h.transform.position, d = p - eye; bool full = (p - at).sqrMagnitude < (h.solid == Solid.Full ? 60f * 60f : 50f * 50f) || aim && Vector3.Dot(d, fw) > 0.94f * d.magnitude; var want = full ? Solid.Full : h.Seated ? Solid.None : Solid.Simple;
+            if (want != h.solid) { h.Shape(want); made++; }
+        }
+    }
+
+    // hand the body to physics: every segment keeps the speed it had, plus an impulse at the hit point
+    public void Ragdoll(Vector3 impulse, Vector3 at, Collider hit = null)
+    {
+        if (Ragdolled) { ((hit ? hit.attachedRigidbody : null) ?? bodies[1]).AddForceAtPosition(impulse, at, ForceMode.Impulse); return; }
         Ragdolled = true;
         if (Gun) { Drop(Gun, Velocity); Gun = null; GunMag = null; }
+        if (anim) anim.enabled = false; Limp();
         SetLayer(RAGDOLL);
-        if (anim) anim.enabled = false;
         foreach (var rb in bodies)
         {
             rb.isKinematic = false; rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             rb.linearVelocity = Velocity;
         }
-        var target = hitBody != null && bodies.Contains(hitBody) ? hitBody : bodies[1];
+        var target = hit && hit.TryGetComponent<Rigidbody>(out var own) && bodies.Contains(own) ? own : bodies[1];
         target.AddForceAtPosition(impulse, at, ForceMode.Impulse);
         enabled = false;
     }
@@ -411,7 +451,7 @@ public partial class Human : MonoBehaviour
         bool faceUp = Vector3.Dot(Vector3.Cross(uaR.position - uaL.position, head.position - hips.position), Vector3.up) > 0f;   // the chest's front normal
         Vector3 headDir = Vector3.ProjectOnPlane(head.position - hips.position, Vector3.up);
         Vector3 fw = faceUp ? -headDir : headDir; if (fw.sqrMagnitude < 0.01f) fw = transform.forward;
-        foreach (var rb in bodies) { rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None; }
+        foreach (var rb in bodies) { rb.isKinematic = true; rb.interpolation = RigidbodyInterpolation.None; } if (!IsPlayer) Unlimp();
         transform.SetPositionAndRotation(new Vector3(p.x, y, p.z), Quaternion.LookRotation(fw));
         foreach (var kv in restLocal) { kv.Key.localPosition = kv.Value; if (!mocap) kv.Key.localRotation = Quaternion.identity; }
         SetLayer(LAYER); Ragdolled = false; Velocity = Vector3.zero; enabled = true;
@@ -438,6 +478,7 @@ public partial class Human : MonoBehaviour
         {
             Vector3 hv = Velocity; hv.y = 0f;
             float dtA = Time.deltaTime; if (dtA <= 0f) return;
+            if (Unseen && Seated && !IsPlayer && sat) return; sat = Seated;   // behind the dark panes of a far car, or behind a building
             if (geared != Time.frameCount) Gear(dtA);
             var model = anim.transform; Sway(model, hv, dtA);
             if (Seated)

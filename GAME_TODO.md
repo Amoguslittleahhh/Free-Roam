@@ -84,7 +84,7 @@ How it works:
 - Built with IL2CPP (`Builder.Build()`; Unity module "Windows Build Support (IL2CPP)" installed); dev builds stay Mono.
 Traps found: `GraphicsTier.Integrated` was false while the city was built, so the short detail distances never applied in the built game; `Builder.KeepShaders()` lost the "transparent" and "emission" switches (white squares for smoke): it now reports what is lost; an idle hidden Unity takes 1.3 cores and with them the graphics power: freeze or close it while measuring (`fair.sh` does, and lists what else ran).
 Next:
-1. Less power per frame, so that 120 lasts: main thread 6 ms, graphics 10-12 ms with generation at the lowest scale. Or a higher limit: the laptop's performance mode (MyASUS), not tried yet.
+1. Less power per frame, so that 120 lasts: main thread 6 ms, graphics 10-12 ms with generation at the lowest scale. The laptop was in performance mode all along: 38 W is its ceiling.
 2. Driving at night in rain: find the slow spot.
 3. Near tracers, muzzle flashes, rain and shadows carry no motion of their own: in the calculated picture they are a mix of both neighbours.
 4. Merge `fps60` into `master-build`.

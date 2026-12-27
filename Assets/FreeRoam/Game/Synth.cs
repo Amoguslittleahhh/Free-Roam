@@ -143,7 +143,7 @@ public static class Synth
     public static AudioSource Loop(GameObject on, AudioClip clip, float vol, float minDist = 3f, float maxDist = 150f)
     {
         var s = on.AddComponent<AudioSource>(); s.clip = clip; s.loop = true; s.volume = vol; s.spatialBlend = 1f;
-        s.rolloffMode = AudioRolloffMode.Logarithmic; s.minDistance = minDist; s.maxDistance = maxDist; s.dopplerLevel = 1f;
+        s.rolloffMode = AudioRolloffMode.Logarithmic; s.minDistance = minDist; s.maxDistance = maxDist; s.dopplerLevel = 1f; s.velocityUpdateMode = AudioVelocityUpdateMode.Dynamic;   // (left to itself, a source on a physics body is looked after in every physics step)
         s.time = Random.Range(0f, clip.length * 0.9f); s.Play();
         return s;
     }

@@ -86,6 +86,8 @@ public class Pace : MonoBehaviour
     [DllImport("GpuClock")] static extern System.IntPtr GpuClock_Event();
     [DllImport("GpuClock")] static extern float GpuClock_Ms();
     [DllImport("GpuClock")] static extern int GpuClock_Count();
+    [DllImport("GpuClock")] static extern float GpuClock_Part(int k);
+    public static float Part(int k) => works ? GpuClock_Part(k) : -1f; public static System.IntPtr Clock => works ? mark : System.IntPtr.Zero;   // for the benchmark: moments within the frame, see PerfMarks
     [DllImport("GpuClock")] static extern int GpuClock_Shown(out uint pictures, out uint refresh);
     // pictures shown so far and the refresh of the screen at which the last one appeared; false = the screen keeps no record
     public static int Shown(out uint pictures, out uint refresh) { pictures = refresh = 0; return works ? GpuClock_Shown(out pictures, out refresh) : 0; }
@@ -102,6 +104,7 @@ public class Pace : MonoBehaviour
     IEnumerator Ends() { var w = new WaitForEndOfFrame(); while (true) { yield return w; if (works && begun) { begun = false; if (!FrameGen.On) GL.IssuePluginEvent(mark, 7302); } } }
     void OnDestroy() { start?.Dispose(); }
 #else
+    public static float Part(int k) => -1f; public static System.IntPtr Clock => System.IntPtr.Zero;
     public static void Mark(ScriptableRenderContext c) { }
     public static int Shown(out uint pictures, out uint refresh) { pictures = refresh = 0; return 0; }
     void Begin(ScriptableRenderContext c, System.Collections.Generic.List<Camera> cams) { }

@@ -137,7 +137,8 @@ public class PropInstancer : MonoBehaviour
         Vector3 cp = cam.transform.position;
         float sd = (GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.shadowDistance ?? 70f, shadow2 = sd * sd;
         var light = RenderSettings.sun; Vector3 sun = light ? light.transform.forward : Vector3.down;
-        bool all = !light || sun.y > -0.03f || Searchlight();   // (the searchlight of the helicopter throws shadows, too)
+        bool search = Searchlight(); float cast = light && light.shadows == LightShadows.None && !search ? 0f : sd; shadow2 = cast * cast;   // no shadows, nothing to prepare for them
+        bool all = !light || sun.y > -0.03f || search;   // (the searchlight of the helicopter throws shadows, too)
         if (!sides.IsCreated) sides = new NativeArray<float4>(6, Allocator.Persistent); for (int i = 0; i < 6; i++) sides[i] = new float4(planes[i].normal, planes[i].distance);
         Occlusion.Look(cp); Occlusion.Apply(sd);
         foreach (var k in kinds.Values)
@@ -145,7 +146,7 @@ public class PropInstancer : MonoBehaviour
             if (k == null) continue; bool apart = k.caster != null; float md = k.maxDist * (GraphicsTier.Integrated ? 0.75f : 1f); if (k.filed != k.pos.Count) File(k);
             new Sort
             {
-                h = Occlusion.View, planes = sides, cp = cp, sun = sun, max2 = md * md, shadow2 = shadow2, reach = sd + 2f, radius = k.radius, all = all, apart = apart, dense = k.dense, levels = k.lods.Length, off = Mathf.Min(k.dense ? 9 : 1, k.lods.Length - 1),
+                h = Occlusion.View, planes = sides, cp = cp, sun = sun, max2 = md * md, shadow2 = shadow2, reach = cast > 0f ? cast + 2f : 0f, radius = k.radius, all = all, apart = apart, dense = k.dense, levels = k.lods.Length, off = Mathf.Min(k.dense ? 9 : 1, k.lods.Length - 1),
                 at = k.at, p = k.p, fills = k.fills, cells = k.cells, first = k.first, steps = k.steps, hits = k.hits, drawn = k.drawn, starts = k.starts, lone = k.lone, ends = k.ends
             }.Run();
             var wide = new Bounds(cp, Vector3.one * k.maxDist * 2f); Bounds seenOf = wide, reachOf = wide; if (!all) { seenOf.SetMinMax(k.ends[0], k.ends[1]); reachOf.SetMinMax(k.ends[2], k.ends[3]); }

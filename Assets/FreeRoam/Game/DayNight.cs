@@ -105,7 +105,7 @@ public class DayNight : MonoBehaviour
         sun.transform.rotation = Quaternion.LookRotation(day ? -toSun : -toMoon);
         sun.color = day ? new Color(1f, tr.g / peak, tr.b / peak).gamma : new Color(0.62f, 0.72f, 0.95f);
         sun.intensity = day ? 2.75f * peak * Mathf.Clamp01((el + 1f) / 3f) * overcast : 0.05f * overcast;
-        sun.shadowStrength = Mathf.Lerp(1f, 0.55f, Rain01);
+        sun.shadowStrength = Mathf.Lerp(1f, 0.55f, Rain01); sun.shadows = sun.intensity * sun.shadowStrength > 0.01f ? LightShadows.Soft : LightShadows.None;   // (the moon behind rain clouds gives 0.006: a shadow map for that was drawn for nothing)
 
         // ambient light: the mean of the sky dome, whitened by the clouds in it, plus sunlight bounced off the ground; at night the glow of the city
         Vector3 sf = new Vector3(toSun.x, 0f, toSun.z).normalized, sr = new Vector3(sf.z, 0f, -sf.x);

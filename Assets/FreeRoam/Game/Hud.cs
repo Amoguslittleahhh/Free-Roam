@@ -140,7 +140,7 @@ public partial class Hud : MonoBehaviour
         // radar: the camera's heading is up; it shows more ground at speed
         var cam = p.cam; float want = (p.car ? 300f + Mathf.Abs(p.car.Kmh) * 1.1f : 210f) / GameSettings.MapZoom;
         radar.Center = new Vector2(at.x, at.z); radar.Yaw = GameSettings.RadarTurns && cam ? cam.transform.eulerAngles.y : 0f; radar.Scale = Mathf.Lerp(radar.Scale, 340f / want, 1f - Mathf.Exp(-dt * 3f));
-        radar.Collect(p, false); radar.Redraw();
+        radar.Collect(p, false); radar.Refresh();
         if (now > homeT) { homeT = now + 0.3f; street.Set(Nav.Street(at)); district.Set(Nav.District(at)); wayL.Set(Nav.Target != null ? GameSettings.Distance(Nav.WayLength) : ""); bars.MarkDirtyRepaint(); }
 
         // time, weather, money

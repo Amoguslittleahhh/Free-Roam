@@ -114,7 +114,7 @@ public class PerfBench : MonoBehaviour
     void LateUpdate() { if (!full) return; full = false; foreach (var kv in Hitch.Last) if (kv.Value > 0.2f) spans.Add((rows.Count - 1, kv.Key, kv.Value)); }   // (the FPS counter has turned the page in its Update)
     void End()
     {
-        Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; Player.DbgFire = false; Crime.Clear();
+        PerfMarks.Set(false); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; Player.DbgFire = false; Crime.Clear();
         Directory.CreateDirectory(Path.GetDirectoryName(file)); 
         var log = new StringBuilder("case,t,ms,loop,gpu,refr,pics,phys,gcms,factor,shader,batches,tris,g_DOpaqueObjects,g_ROpaqueGeometry,g_DDepthNormalPrepass,g_DepthPrepass,g_MainLightShadow,g_DMLS,g_SSAO,g_SMAAEdgeDetection,g_SMAABlendWeight,g_SMAANeighborhoodBlend,g_Bloom,g_UberPostProcess,g_FSRUpscaling,g_FinalPostProcessing,g_DSkybox,g_CopyColor,g_CopyDepth,g_DTransparentObjects,g_ColorGradingLUT,g_AdditionalLightsShadow,g_eye,g_MainCamera,steps,gc,busy,old,spans\n"); int sp = 0;
         for (int i = 0; i < rows.Count; i++) { log.Append(cases[rowCase[i]]); foreach (float x in rows[i]) log.Append(',').Append(x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)); log.Append(','); for (; sp < spans.Count && spans[sp].row == i; sp++) log.Append(spans[sp].n).Append('=').Append(spans[sp].ms.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(' '); log.Append('\n'); }

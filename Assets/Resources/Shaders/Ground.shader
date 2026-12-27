@@ -56,7 +56,7 @@ Shader "FreeRoam/Ground"
                 float pud = smoothstep(0.80 - 0.23 * w, 0.88 - 0.23 * w, low) * w;
                 g.c *= lerp(1.0, porous, w); g.s = lerp(g.s, 0.70, w * 0.75); g.s = lerp(g.s, 0.96, pud); g.c *= lerp(1.0, 0.75, pud);
                 float3 up = float3(0, 1, 0);
-                if (_FRRain > 0.05) { float t = _Time.y, e = 0.012; float h0 = Ripples(p, t), hx = Ripples(p + float2(e, 0), t), hz = Ripples(p + float2(0, e), t); up = normalize(float3((h0 - hx) * 0.25 * _FRRain, 1, (h0 - hz) * 0.25 * _FRRain)); }
+                [branch] if (_FRRain > 0.05 && pud > 0.001) { float t = _Time.y, e = 0.012; float h0 = Ripples(p, t), hx = Ripples(p + float2(e, 0), t), hz = Ripples(p + float2(0, e), t); up = normalize(float3((h0 - hx) * 0.25 * _FRRain, 1, (h0 - hz) * 0.25 * _FRRain)); }
                 g.n = normalize(lerp(g.n, up, pud * 0.96));
             }
 
