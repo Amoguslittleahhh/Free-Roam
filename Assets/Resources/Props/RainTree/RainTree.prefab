@@ -105,13 +105,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PropLods
   lods:
   - {fileID: 4300000, guid: 3672292f31e9ceb449cae88d6852f80d, type: 2}
+  - {fileID: 4300000, guid: 9c81a7655fe60bb4eaad36dbeed638b9, type: 2}
   - {fileID: 4300000, guid: 8e20bbaaa54560b499d525723117cf01, type: 2}
   - {fileID: 4300000, guid: 84cc38ceb93dc7d4f9b10fcc0083b94c, type: 2}
   forceLod: 
   lodDistance:
+  - 26
   - 45
   - 130
   drawDistance: 420
   radius: 7.9645295
   materials:
   - {fileID: 2100000, guid: 78fc5a6fd83dd2b4b8e833aa9cda6969, type: 2}
+  farMesh: {fileID: 0}
+  farMaterial: {fileID: 0}
+  farFrom: 0

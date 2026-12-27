@@ -8,15 +8,19 @@ using UnityEngine.Rendering.Universal;
 // glass and wet roads reflect the actual sky and street (refreshed one face at a time, a few times a second).
 public class GraphicsTier : MonoBehaviour
 {
-    public static bool Integrated;
-    static RenderPipelineAsset prevQuality; static bool changedPipeline;
-
-    public static void Apply()
+    // worked out at the first question: the city is built before Apply() runs, and in the built game the detail distances of houses and trees were chosen for a card of its own
+    public static bool Integrated => integrated ??= Look(); static bool? integrated;
+    static bool Look()
     {
         string n = SystemInfo.graphicsDeviceName.ToLowerInvariant();
         // integrated: Intel Iris/UHD/Arc Graphics (laptop Arc 130T/140T/140V), AMD Radeon xxxM / "Radeon Graphics"; not dedicated Arc A/B cards (A770, B580)
         bool dedicatedArc = System.Text.RegularExpressions.Regex.IsMatch(n, @"arc\(tm\) [ab]\d{3}") || System.Text.RegularExpressions.Regex.IsMatch(n, @"arc [ab]\d{3}");
-        Integrated = !dedicatedArc && (n.Contains("intel") || n.Contains("iris") || n.Contains("uhd") || (n.Contains("radeon") && (n.Contains("graphics") || n.Contains("780m") || n.Contains("880m") || n.Contains("890m"))));
+        return !dedicatedArc && (n.Contains("intel") || n.Contains("iris") || n.Contains("uhd") || (n.Contains("radeon") && (n.Contains("graphics") || n.Contains("780m") || n.Contains("880m") || n.Contains("890m"))));
+    }
+    static RenderPipelineAsset prevQuality; static bool changedPipeline;
+
+    public static void Apply()
+    {
         // work on a copy of the pipeline asset, so these per-machine choices never get saved into the project or a build
         var src = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
         UniversalRenderPipelineAsset urp = null;

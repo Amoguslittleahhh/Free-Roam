@@ -174,7 +174,7 @@ public partial class Hud
         Pick(a, "Quality", new[] { "Automatic", "Low", "Medium", "High", "Ultra" }, () => (int)GameSettings.Graphics, i => GameSettings.Graphics = (GameSettings.Quality)i);
         int[] sc = { 0, 50, 60, 70, 80, 90, 100 }; Pick(a, "Render resolution", new[] { "By quality", "50%", "60%", "70%", "80%", "90%", "100%" }, () => Mathf.Max(0, Array.IndexOf(sc, GameSettings.RenderScale)), i => GameSettings.RenderScale = sc[i]);
         int[] cap = { 0, 30, 60, 90, 120, 144 }; Pick(a, "Frame rate limit", new[] { "None", "30", "60", "90", "120", "144" }, () => Mathf.Max(0, Array.IndexOf(cap, GameSettings.FpsCap)), i => GameSettings.FpsCap = cap[i]);
-        Bool(a, "Vertical sync", () => GameSettings.VSync, v => GameSettings.VSync = v); Bool(a, "Full screen", () => UnityEngine.Screen.fullScreen, v => UnityEngine.Screen.fullScreen = v);
+        Bool(a, "Vertical sync", () => GameSettings.VSync, v => GameSettings.VSync = v); Bool(a, "Frame generation", () => GameSettings.FrameGen, v => GameSettings.FrameGen = v); Bool(a, "Full screen", () => UnityEngine.Screen.fullScreen, v => UnityEngine.Screen.fullScreen = v);
         Slide(a, "Field of view", 50f, 85f, 1f, () => GameSettings.Fov, v => GameSettings.Fov = v, v => v.ToString("0") + "\u00b0");
         var b = Col("Mouse and sound");
         Slide(b, "Look sensitivity", 0.2f, 3f, 0.05f, () => GameSettings.Sens, v => GameSettings.Sens = v, v => v.ToString("0.00")); Slide(b, "Aiming sensitivity", 0.2f, 1.5f, 0.05f, () => GameSettings.AimSens, v => GameSettings.AimSens = v, v => v.ToString("0.00"));

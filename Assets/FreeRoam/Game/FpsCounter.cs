@@ -108,12 +108,14 @@ public class FpsCounter : MonoBehaviour
     {
         box = Ui.Box(parent, "fps"); box.SendToBack(); nowL = Ui.Label(box, "", "fps-now"); avgL = Ui.Label(box, "", "fps-part"); lowL = Ui.Label(box, "", "fps-part"); graph = new PaintEl("fps-graph", Graph); box.Add(graph);
     }
+    bool gen;
     void Paint()
     {
         if (box == null) return; Ui.Show(box, GameSettings.ShowFps); if (!GameSettings.ShowFps) return;
+        if (gen != FrameGen.On) { gen = FrameGen.On; shNow = shAvg = shLow = -1; }   // with frame generation the large figure is what the screen shows, the small ones are the real pictures
         int a = Mathf.RoundToInt(nowFps), b = Mathf.RoundToInt(Average), c = Mathf.RoundToInt(Low1);
-        if (a != shNow) { shNow = a; nowL.text = a.ToString(); nowL.style.color = a >= 55 ? Ui.Green : a >= 30 ? Ui.Amber : Ui.Red; }
-        if (b != shAvg) { shAvg = b; avgL.text = "avg " + b; } if (c != shLow) { shLow = c; lowL.text = "1% low " + c; }
+        if (a != shNow) { shNow = a; nowL.text = (FrameGen.On ? a * 2 : a).ToString(); nowL.style.color = a >= 55 ? Ui.Green : a >= 30 ? Ui.Amber : Ui.Red; }
+        if (b != shAvg) { shAvg = b; avgL.text = (FrameGen.On ? "real avg " : "avg ") + b; } if (c != shLow) { shLow = c; lowL.text = (FrameGen.On ? "real 1% low " : "1% low ") + c; }
         graph.MarkDirtyRepaint();
     }
     // the last 75 frame times, newest at the right; full height = 33.3 ms, the line marks 16.7 ms

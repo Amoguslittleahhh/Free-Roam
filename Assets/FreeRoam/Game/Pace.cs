@@ -14,7 +14,7 @@ public class Pace : MonoBehaviour
     public static bool Hold = true;             // debug: false = leave the resolution alone
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = true; }
 
-    const float Least = 0.6f, Step = 0.05f;
+    const float Step = 0.05f; static float Least => FrameGen.On ? 0.5f : 0.6f;
     readonly float[] last = new float[240], sorted = new float[240]; int n, at, seen; float changed; bool begun;
     // Processor and graphics of a laptop chip share one power budget (37 W here): with a helper thread on every core the processor took so much of it that the graphics part ran at half speed.
     static void Helpers() { if (GraphicsTier.Integrated && !System.Environment.CommandLine.Contains("-job-worker-count")) Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = Mathf.Min(Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerMaximumCount, 4); }
@@ -37,8 +37,11 @@ public class Pace : MonoBehaviour
     void OnEnable() { RenderPipelineManager.beginContextRendering += Begin; StartCoroutine(Ends()); }
     void OnDisable() { RenderPipelineManager.beginContextRendering -= Begin; }
     float nextLook;
+    // (not in the Editor, which shows pictures in its own way)
+    static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && GameSettings.FpsCap == 0 && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders;
     void Update()
     {
+        if (Warmup.Done && !PerfBench.Running && FrameGen.On != WantsGen) FrameGen.Set(WantsGen);
         if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != (FrameGen.On ? 1 : Interval())) Apply(); }   // the window may have moved to another screen
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         if (!works) return; int c = GpuClock_Count(); if (c == seen) return; seen = c; GpuMs = GpuClock_Ms();
@@ -48,11 +51,12 @@ public class Pace : MonoBehaviour
 
     // the time that all but the slowest tenth of the last k pictures stayed under
     float High(int k) { k = Mathf.Min(k, n); for (int i = 0; i < k; i++) sorted[i] = last[(at - 1 - i + last.Length) % last.Length]; System.Array.Sort(sorted, 0, k); return sorted[Mathf.Clamp(k * 9 / 10, 0, k - 1)]; }
+    static float Room => FrameGen.On ? 0.88f : 1f;   // with frame generation two more passes over the whole screen follow after the measured part
     static float Cost(float f) => 0.55f + 0.45f * f * f;   // a good half of the work does not depend on the number of pixels
     void Steer()
     {
         if (!Hold || GameSettings.RenderScale > 0) { Set(1f); return; }
-        float t = FrameMs, since = Time.unscaledTime - changed; if (n < 16) return;
+        float t = FrameMs * Room, since = Time.unscaledTime - changed; if (n < 16) return;
         float now = High(16);
         if (now > t * 0.88f && since > 0.35f && Factor > Least) { float f = Factor; do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * 0.80f); Set(f); }
         else if (n == last.Length && since > 5f && Factor < 0.999f && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * 0.74f) Set(Factor + Step);

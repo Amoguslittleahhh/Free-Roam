@@ -17,7 +17,7 @@ Shader "FreeRoam/FrameGenMove"
             float4 Frag(Varyings i) : SV_Target
             {
                 float2 uv = i.texcoord; int2 c = (int2)(uv * _InSize.xy), best = c; float d = UNITY_RAW_FAR_CLIP_VALUE;
-                for (int k = 0; k < 9; k++) { int2 q = clamp(c + int2(k % 3 - 1, k / 3 - 1), 0, (int2)_InSize.xy - 1); float e = LOAD_TEXTURE2D_X_LOD(_DepthIn, q, 0).r;
+                for (int k = 0; k < 5; k++) { int2 q = clamp(c + (k == 0 ? int2(0, 0) : int2((k & 1) * 2 - 1, (k > 2) * 2 - 1)), 0, (int2)_InSize.xy - 1); float e = LOAD_TEXTURE2D_X_LOD(_DepthIn, q, 0).r;
                 #if UNITY_REVERSED_Z
                     if (e > d)
                 #else

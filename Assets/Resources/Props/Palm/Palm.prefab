@@ -111,10 +111,10 @@ MonoBehaviour:
   - {fileID: 4300000, guid: d4cad85a7fcf1154e9509ac55a9db9d3, type: 2}
   - {fileID: 4300000, guid: d4cad85a7fcf1154e9509ac55a9db9d3, type: 2}
   - {fileID: 4300000, guid: d4cad85a7fcf1154e9509ac55a9db9d3, type: 2}
-  forceLod: 000000000300000005000000i
+  forceLod: 000000000100000001000000i
   lodDistance:
-  - 45
-  - 130
+  - 115
+  - 200
   drawDistance: 420
   radius: 6.9914603
   materials:
@@ -123,3 +123,6 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 834e55d3b526a544880b87548146e246, type: 2}
   - {fileID: 2100000, guid: 855afcd1b7e279c45ad7266b07a3a988, type: 2}
   - {fileID: 2100000, guid: 44af08d3202d42d4ebc85f0853db6a5e, type: 2}
+  farMesh: {fileID: 0}
+  farMaterial: {fileID: 0}
+  farFrom: 0

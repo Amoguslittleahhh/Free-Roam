@@ -175,10 +175,10 @@ public class Vehicle : MonoBehaviour
     Material farMat; MeshRenderer farR; readonly List<(MeshRenderer r, int[] tris)> nearParts = new List<(MeshRenderer, int[])>(); int shown = 5; readonly List<Renderer> crew = new List<Renderer>();
     static readonly Dictionary<Mesh, int[]> levels = new Dictionary<Mesh, int[]>();
     static int[] Levels(Mesh m) { if (levels.TryGetValue(m, out var t)) return t; t = new int[Mathf.Max(1, m.lodCount)]; for (int s = 0; s < m.subMeshCount; s++) for (int l = 0; l < t.Length; l++) t[l] += (int)(m.lodCount > 1 ? m.GetLod(s, l).indexCount : m.GetIndexCount(s)) / 3; return levels[m] = t; }
-    static readonly int[] budget = { 0, 0, 55000, 110000, 220000 };
+    static readonly int[] budget = { 0, 0, 40000, 110000, 220000 };
     public void Show(float dist, bool hidden)
     {
-        if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 31f : 34f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f) || PlayerDriving ? 3 : 4;
+        if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f) || PlayerDriving ? 3 : 4;
         if (want == 1 && crew.Count == 0 && driver) { foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); } }   // the far version has dark panes
         if (want == shown && (want > 1 || driver)) return; if ((want > 1 || !driver) && crew.Count > 0) { foreach (var r in crew) if (r) r.forceRenderingOff = false; crew.Clear(); }
         if (want == shown) return; if (want == 0 && driver && crew.Count == 0) foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); }

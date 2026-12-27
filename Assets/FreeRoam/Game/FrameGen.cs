@@ -23,19 +23,19 @@ public class FrameGen : MonoBehaviour
     public static Vector2Int Size;              // of the picture; zero = the screen
 
     Camera main, front; const int RING = 4; readonly RenderTexture[] color = new RenderTexture[RING], move = new RenderTexture[RING]; readonly RTHandle[] handle = new RTHandle[RING], moveH = new RTHandle[RING]; readonly Matrix4x4[] vp = new Matrix4x4[RING], world = new Matrix4x4[RING]; readonly Vector4[] lens = new Vector4[RING];
-    RenderTexture mid, fieldA, fieldB, ahead; RTHandle midH; ComputeShader make; Material moves; CommandBuffer cmd; int turn; bool second; long shown;
+    RenderTexture way, fieldA, fieldB, ahead; RTHandle wayH; Material showing; ComputeShader make; Material moves; CommandBuffer cmd; int turn; bool second; long shown;
     PlayerLoopSystem before; bool hooked; ScriptableRenderPass pass, look; public static int Span = 1;   // debug: 2 = the middle of the last three pictures, to be compared with the real one in the middle
 
     void OnEnable()
     {
         main = GetComponent<Camera>(); var g = new GameObject("screen"); g.transform.SetParent(transform, false); front = g.AddComponent<Camera>(); front.cullingMask = 0; front.clearFlags = CameraClearFlags.Nothing; front.depth = main.depth + 50; front.allowHDR = false; front.allowMSAA = false; front.useOcclusionCulling = false; front.farClipPlane = 1f;
         var d = front.GetUniversalAdditionalCameraData(); d.renderPostProcessing = false; d.renderShadows = false; d.antialiasing = AntialiasingMode.None; d.requiresColorOption = d.requiresDepthOption = CameraOverrideOption.Off;
-        pass = new Show(this); look = new Look(this); make = Resources.Load<ComputeShader>("Shaders/FrameGen"); moves = new Material(Shader.Find("FreeRoam/FrameGenMove")); cmd = new CommandBuffer { name = "frame between" }; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; shown = 0; Hook(); Pace.Apply();
+        pass = new Show(this); look = new Look(this); make = Resources.Load<ComputeShader>("Shaders/FrameGen"); moves = new Material(Shader.Find("FreeRoam/FrameGenMove")); showing = new Material(Shader.Find("FreeRoam/FrameGenShow")); cmd = new CommandBuffer { name = "frame between" }; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; shown = 0; Hook(); Pace.Apply();
     }
     void OnDisable()
     {
         Unhook(); RenderPipelineManager.beginCameraRendering -= Begin; RenderPipelineManager.endCameraRendering -= End; if (main) { main.targetTexture = null; main.enabled = true; } if (front) Destroy(front.gameObject);
-        Free(); if (moves) Destroy(moves); cmd?.Dispose(); cmd = null; Pace.Apply();
+        Free(); if (moves) Destroy(moves); if (showing) Destroy(showing); cmd?.Dispose(); cmd = null; Pace.Apply();
     }
 
     // ---- the loop: a second round of drawing and showing after the first ----
@@ -64,12 +64,12 @@ public class FrameGen : MonoBehaviour
     {
         Free(); int fw = (w + 1) / 2, fh = (h + 1) / 2;
         for (int i = 0; i < RING; i++) { color[i] = Make("picture " + i, w, h, GraphicsFormat.B8G8R8A8_SRGB, false); handle[i] = RTHandles.Alloc(color[i]); move[i] = Make("motion " + i, fw, fh, GraphicsFormat.R16G16B16A16_SFloat, false); moveH[i] = RTHandles.Alloc(move[i]); }
-        mid = Make("picture between", w, h, GraphicsFormat.R16G16B16A16_SFloat, true); midH = RTHandles.Alloc(mid); fieldA = Make("field A", fw, fh, GraphicsFormat.R32_UInt, true); fieldB = Make("field B", fw, fh, GraphicsFormat.R32_UInt, true); ahead = Make("ahead", fw, fh, GraphicsFormat.R16G16_SFloat, true); shown = 0;
+        way = Make("ways", fw, fh, GraphicsFormat.R16G16B16A16_SFloat, true); wayH = RTHandles.Alloc(way); fieldA = Make("field A", fw, fh, GraphicsFormat.R32_UInt, true); fieldB = Make("field B", fw, fh, GraphicsFormat.R32_UInt, true); ahead = Make("ahead", fw, fh, GraphicsFormat.R16G16_SFloat, true); shown = 0;
     }
     void Free()
     {
         for (int i = 0; i < RING; i++) { handle[i]?.Release(); moveH[i]?.Release(); handle[i] = moveH[i] = null; Drop(ref color[i]); Drop(ref move[i]); }
-        midH?.Release(); midH = null; Drop(ref mid); Drop(ref fieldA); Drop(ref fieldB); Drop(ref ahead);
+        wayH?.Release(); wayH = null; Drop(ref way); Drop(ref fieldA); Drop(ref fieldB); Drop(ref ahead);
         static void Drop(ref RenderTexture t) { if (t) { t.Release(); Destroy(t); } t = null; }
     }
 
@@ -77,15 +77,15 @@ public class FrameGen : MonoBehaviour
     void Between2(ScriptableRenderContext c)
     {
         int a = (turn + RING - Span) % RING, before = (a + RING - 1) % RING; if (shown < 3) return;
-        int fw = fieldA.width, fh = fieldA.height, w = mid.width, h = mid.height; cmd.Clear();
-        cmd.SetComputeVectorParam(make, "F", new Vector4(fw, fh, 1f / fw, 1f / fh)); cmd.SetComputeVectorParam(make, "S", new Vector4(w, h, 1f / w, 1f / h)); cmd.SetComputeFloatParam(make, "Span", Span); cmd.SetComputeIntParam(make, "Paint", Mode);
+        int fw = fieldA.width, fh = fieldA.height; cmd.Clear();
+        cmd.SetComputeVectorParam(make, "F", new Vector4(fw, fh, 1f / fw, 1f / fh)); cmd.SetComputeFloatParam(make, "Span", Span);
         cmd.SetComputeMatrixParam(make, "WorldA", world[a]); cmd.SetComputeMatrixParam(make, "ViewProjB", vp[turn]); cmd.SetComputeMatrixParam(make, "ViewProjBefore", vp[before]); cmd.SetComputeVectorParam(make, "LensA", lens[a]);
         int k = 0; void Run(int x, int y) => cmd.DispatchCompute(make, k, (x + 7) / 8, (y + 7) / 8, 1);
         cmd.SetComputeTextureParam(make, k, "FieldA", fieldA); cmd.SetComputeTextureParam(make, k, "FieldB", fieldB); Run(fw, fh);
         k = 1; cmd.SetComputeTextureParam(make, k, "MoveB", move[turn]); cmd.SetComputeTextureParam(make, k, "FieldB", fieldB); Run(fw, fh);
         k = 2; cmd.SetComputeTextureParam(make, k, "MoveA", move[a]); cmd.SetComputeTextureParam(make, k, "FieldA", fieldA); cmd.SetComputeTextureParam(make, k, "Ahead", ahead); Run(fw, fh);
-        k = 3; cmd.SetComputeTextureParam(make, k, "MoveA", move[a]); cmd.SetComputeTextureParam(make, k, "MoveB", move[turn]); cmd.SetComputeTextureParam(make, k, "ColorA", color[a]); cmd.SetComputeTextureParam(make, k, "ColorB", color[turn]);
-        cmd.SetComputeTextureParam(make, k, "FieldInA", fieldA); cmd.SetComputeTextureParam(make, k, "FieldInB", fieldB); cmd.SetComputeTextureParam(make, k, "AheadIn", ahead); cmd.SetComputeTextureParam(make, k, "Out", mid); Run(w, h);
+        k = 3; cmd.SetComputeTextureParam(make, k, "MoveA", move[a]); cmd.SetComputeTextureParam(make, k, "MoveB", move[turn]);
+        cmd.SetComputeTextureParam(make, k, "FieldInA", fieldA); cmd.SetComputeTextureParam(make, k, "FieldInB", fieldB); cmd.SetComputeTextureParam(make, k, "AheadIn", ahead); cmd.SetComputeTextureParam(make, k, "Out", way); Run(fw, fh);
         Graphics.ExecuteCommandBuffer(cmd);
     }
 
@@ -102,15 +102,18 @@ public class FrameGen : MonoBehaviour
     }
     void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; pipe.renderScale = scale; if (ao) ao.SetActive(true); ao = null; }
 
+    static readonly int genA = Shader.PropertyToID("_GenA"), genB = Shader.PropertyToID("_GenB"), genWay = Shader.PropertyToID("_GenWay"), paint = Shader.PropertyToID("_GenPaint");
     class Show : ScriptableRenderPass
     {
         readonly FrameGen f; public Show(FrameGen f) { this.f = f; renderPassEvent = RenderPassEvent.AfterRenderingTransparents; requiresIntermediateTexture = false; }
-        class Data { public TextureHandle a; }
+        class Data { public TextureHandle a, b, way; public Material mat; }
         public override void RecordRenderGraph(RenderGraph g, ContextContainer frame)
         {
-            var res = frame.Get<UniversalResourceData>(); var now = f.handle[f.turn]; var old = Mode > 0 ? f.midH : f.handle[(f.turn + RING - 1) % RING]; if (now == null || old == null) return;
-            using var b = g.AddRasterRenderPass<Data>("show", out var data); data.a = g.ImportTexture(f.second || f.shown < 4 ? now : old); b.UseTexture(data.a); b.SetRenderAttachment(res.activeColorTexture, 0); b.AllowPassCulling(false);
-            b.SetRenderFunc((Data d, RasterGraphContext x) => Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), 0, true));
+            var res = frame.Get<UniversalResourceData>(); var now = f.handle[f.turn]; var old = f.handle[(f.turn + RING - 1) % RING]; if (now == null || old == null) return;
+            using var b = g.AddRasterRenderPass<Data>("show", out var data); bool real = f.second || f.shown < 4 || Mode == 0; data.a = g.ImportTexture(f.second || f.shown < 4 ? now : old); b.UseTexture(data.a); b.SetRenderAttachment(res.activeColorTexture, 0); b.AllowPassCulling(false);
+            if (real) { b.SetRenderFunc((Data d, RasterGraphContext x) => Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), 0, false)); return; }
+            data.b = g.ImportTexture(now); data.way = g.ImportTexture(f.wayH); b.UseTexture(data.b); b.UseTexture(data.way); data.mat = f.showing; b.AllowGlobalStateModification(true);
+            b.SetRenderFunc((Data d, RasterGraphContext x) => { d.mat.SetFloat(paint, Mode); x.cmd.SetGlobalTexture(genA, d.a); x.cmd.SetGlobalTexture(genB, d.b); x.cmd.SetGlobalTexture(genWay, d.way); Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), d.mat, 0); });
         }
     }
 
@@ -134,14 +137,14 @@ public class FrameGen : MonoBehaviour
     {
         Span = 2; Time.captureDeltaTime = 1f / 120f; float t = 0f; int k = 0; while (I && k < 4)
         {
-            await Awaitable.EndOfFrameAsync(); if (!I) break; t += 1f / 120f; if (t < at * (k + 1)) continue; k++; int n = I.turn; Save(I.color[(n + RING - 2) % RING], to + k + "_a"); Save(I.color[(n + RING - 1) % RING], to + k + "_real"); Save(I.color[n], to + k + "_b"); Save(I.mid, to + k + "_made"); Raw(I.move[n], to + k + "_moveb"); Raw(I.move[(n + RING - 2) % RING], to + k + "_movea"); Raw(I.ahead, to + k + "_ahead");
+            await Awaitable.EndOfFrameAsync(); if (!I) break; t += 1f / 120f; if (t < at * (k + 1)) continue; k++; int n = I.turn; Save(I.color[(n + RING - 2) % RING], to + k + "_a"); Save(I.color[(n + RING - 1) % RING], to + k + "_real"); Save(I.color[n], to + k + "_b"); Shader.SetGlobalTexture(genA, I.color[(n + RING - 2) % RING]); Shader.SetGlobalTexture(genB, I.color[n]); Shader.SetGlobalTexture(genWay, I.way); I.showing.SetFloat(paint, Mode); Save(I.color[n], to + k + "_made", I.showing); Raw(I.move[n], to + k + "_moveb"); Raw(I.move[(n + RING - 2) % RING], to + k + "_movea"); Raw(I.ahead, to + k + "_ahead");
         }
         Span = 1; Time.captureDeltaTime = 0f;
     }
     static void Raw(RenderTexture t, string to) { var o = RenderTexture.active; RenderTexture.active = t; var x = new Texture2D(t.width, t.height, TextureFormat.RGBAFloat, false, true); x.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; System.IO.File.WriteAllBytes(to + ".f32", x.GetRawTextureData()); Destroy(x); }
-    static void Save(RenderTexture t, string to)
+    static void Save(RenderTexture t, string to, Material by = null)
     {
-        var o = RenderTexture.active; var s = RenderTexture.GetTemporary(t.width, t.height, 0, GraphicsFormat.B8G8R8A8_SRGB); Graphics.Blit(t, s); RenderTexture.active = s; var x = new Texture2D(t.width, t.height, TextureFormat.RGB24, false); x.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; RenderTexture.ReleaseTemporary(s);
+        var o = RenderTexture.active; var s = RenderTexture.GetTemporary(t.width, t.height, 0, GraphicsFormat.B8G8R8A8_SRGB); if (by) { RenderTexture.active = s; Shader.SetGlobalVector("_BlitScaleBias", new Vector4(1, 1, 0, 0)); by.SetPass(0); Graphics.DrawProceduralNow(MeshTopology.Triangles, 3); } else Graphics.Blit(t, s); RenderTexture.active = s; var x = new Texture2D(t.width, t.height, TextureFormat.RGB24, false); x.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; RenderTexture.ReleaseTemporary(s);
         System.IO.File.WriteAllBytes(to + ".png", x.EncodeToPNG()); Destroy(x);
     }
 }
