@@ -36,6 +36,15 @@ public class Pace : MonoBehaviour
 
     void OnEnable() { RenderPipelineManager.beginContextRendering += Begin; StartCoroutine(Ends()); }
     void OnDisable() { RenderPipelineManager.beginContextRendering -= Begin; }
+    // What the screen itself says it showed since the last frame: how many pictures, and for how long each. (The rhythm of the game loop is a poor witness: with pictures in reserve it may stumble while the screen runs evenly.)
+    public static bool Seen { get; private set; } public static int SeenPictures { get; private set; } public static float SeenEach { get; private set; }
+    uint picWas, refWas; bool slipped;
+    void Watch()
+    {
+        Seen = Shown(out uint pic, out uint rf) == 1 && QualitySettings.vSyncCount > 0; int dp = (int)(pic - picWas), dr = (int)(rf - refWas); bool first = picWas == 0; picWas = pic; refWas = rf;
+        if (!Seen || first || dp < 0 || dr < 0 || dp > 1000) { SeenPictures = 0; slipped = !Seen && Time.unscaledDeltaTime * 1000f > FrameMs * 1.3f; return; }
+        SeenPictures = dp; SeenEach = dp > 0 ? dr / Refresh / dp : 0f; slipped = dr > dp * QualitySettings.vSyncCount;
+    }
     float nextLook;
     // (not in the Editor, which shows pictures in its own way)
     static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && GameSettings.FpsCap == 0 && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders && Time.unscaledTime > pausedTill;
@@ -49,7 +58,7 @@ public class Pace : MonoBehaviour
     }
     void Update()
     {
-        late = Mathf.Lerp(late, Time.unscaledDeltaTime * 1000f > FrameMs * 1.3f ? 1f : 0f, 0.02f);   // share of late pictures over the last second
+        Watch(); late = Mathf.Lerp(late, slipped ? 1f : 0f, 0.02f);   // share of late pictures over the last second
         if (Warmup.Done && (!PerfBench.Running || PerfBench.Play) && FrameGen.On != WantsGen) FrameGen.Set(WantsGen);
         if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != (FrameGen.On ? 1 : Interval())) Apply(); }   // the window may have moved to another screen
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
@@ -67,8 +76,9 @@ public class Pace : MonoBehaviour
         if (!Hold || GameSettings.RenderScale > 0) { Set(1f); return; }
         float t = FrameMs * Room, since = Time.unscaledTime - changed; if (n < 16) return;
         float now = High(16); Relief(t);
-        if (now > t * 0.88f && since > 0.35f && Factor > Least) { float f = Factor; do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * 0.80f); Set(f); }
-        else if (n == last.Length && since > 5f && Factor < 0.999f && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * 0.74f) Set(Factor + Step);
+        float most = FrameGen.On ? 0.88f : 0.80f, aim = FrameGen.On ? 0.80f : 0.68f, calm = FrameGen.On ? 0.74f : 0.62f;   // without extra pictures there is room to spare for bursts of other work
+        if (now > t * most && since > 0.35f && Factor > Least) { float f = Factor; do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * aim); Set(f); }
+        else if (n == last.Length && since > 5f && Factor < 0.999f && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * calm) Set(Factor + Step);
     }
     void Set(float f) { f = Mathf.Clamp(f, Least, 1f); if (Mathf.Abs(f - Factor) < 0.001f) return; Factor = f; changed = Time.unscaledTime; n = 0; GraphicsTier.ApplyScale(); }
 

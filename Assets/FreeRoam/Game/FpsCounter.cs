@@ -18,11 +18,11 @@ public class FpsCounter : MonoBehaviour
     long frames, stalls; double total, worst; float startT;
 
     const int RING = 4096; readonly float[] ring = new float[RING]; int head, count;   // recent frame times (s)
-    float nowFps, low1Recent, refreshT; 
+    float nowFps, low1Recent, refreshT; long loops; double loopTime;
 
     public static FpsCounter Create(Transform parent, VisualElement corner) { var go = new GameObject("FpsCounter"); go.transform.SetParent(parent, false); I = go.AddComponent<FpsCounter>(); I.Build(corner); return I; }
 
-    public void ResetStats() { System.Array.Clear(hist, 0, BINS); frames = stalls = 0; total = worst = 0; count = head = 0; startT = Time.unscaledTime; }
+    public void ResetStats() { System.Array.Clear(hist, 0, BINS); frames = stalls = loops = 0; loopTime = 0; total = worst = 0; count = head = 0; startT = Time.unscaledTime; }
     void Start() { ResetStats(); }
 
     void Update()
@@ -33,9 +33,14 @@ public class FpsCounter : MonoBehaviour
         float dt = Time.unscaledDeltaTime; string why = Hitch.Frame(dt > 0.05f);
         if (dt <= 0f || Time.unscaledTime - startT < 1f) return;
         if (dt > 0.5f) { stalls++; return; }   // editor stalls, breakpoints, alt-tab freezes: counted, kept out of the FPS stats
-        frames++; total += dt; if (dt > worst) worst = dt;
-        hist[Mathf.Min((int)(dt / BIN), BINS - 1)]++;
-        ring[head] = dt; head = (head + 1) % RING; if (count < RING) count++;
+        // what the screen showed counts, where it keeps a record; otherwise the time between two turns of the game loop
+        int pics = Pace.Seen ? Pace.SeenPictures : 1; float each = Pace.Seen ? Pace.SeenEach : dt; loops++; loopTime += dt;
+        for (int i = 0; i < pics; i++)
+        {
+            frames++; total += each; if (each > worst) worst = each;
+            hist[Mathf.Min((int)(each / BIN), BINS - 1)]++;
+            ring[head] = each; head = (head + 1) % RING; if (count < RING) count++;
+        }
 
         if (dt > 0.05f && benchEnd > 0f && hitches.Count < 200) hitches.Add((Time.unscaledTime - benchStart).ToString("0.0") + "s " + (dt * 1000f).ToString("0") + "ms" + why);
         if (Time.unscaledTime >= refreshT) { refreshT = Time.unscaledTime + 0.25f; Refresh(); Paint(); }
@@ -112,10 +117,10 @@ public class FpsCounter : MonoBehaviour
     void Paint()
     {
         if (box == null) return; Ui.Show(box, GameSettings.ShowFps); if (!GameSettings.ShowFps) return;
-        if (gen != FrameGen.On) { gen = FrameGen.On; shNow = shAvg = shLow = -1; }   // with frame generation the large figure is what the screen shows, the small ones are the real pictures
+        if (gen != FrameGen.On) { gen = FrameGen.On; shNow = shAvg = shLow = -1; }
         int a = Mathf.RoundToInt(nowFps), b = Mathf.RoundToInt(Average), c = Mathf.RoundToInt(Low1);
-        if (a != shNow) { shNow = a; nowL.text = (FrameGen.On ? a * 2 : a).ToString(); nowL.style.color = a >= 55 ? Ui.Green : a >= 30 ? Ui.Amber : Ui.Red; }
-        if (b != shAvg) { shAvg = b; avgL.text = (FrameGen.On ? "real avg " : "avg ") + b; } if (c != shLow) { shLow = c; lowL.text = (FrameGen.On ? "real 1% low " : "1% low ") + c; }
+        if (a != shNow) { shNow = a; nowL.text = a.ToString(); nowL.style.color = a >= 55 ? Ui.Green : a >= 30 ? Ui.Amber : Ui.Red; }
+        if (b != shAvg) { shAvg = b; avgL.text = "avg " + b + (FrameGen.On ? " (" + Mathf.RoundToInt(loopTime > 0 ? (float)(loops / loopTime) : 0f) + " drawn)" : ""); } if (c != shLow) { shLow = c; lowL.text = "1% low " + c; }
         graph.MarkDirtyRepaint();
     }
     // the last 75 frame times, newest at the right; full height = 33.3 ms, the line marks 16.7 ms

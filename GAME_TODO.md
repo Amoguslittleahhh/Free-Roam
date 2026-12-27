@@ -73,28 +73,21 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - Measured in play in the built game (Arc 140T, 1920 x 1200 window, no vsync), old and new way by turns every second, 40 s each: 1% low standing 41 -> 52, walking 45 -> 57, driving 32 -> 34, police fight 44 -> 52 fps; 0.9-1.8 ms per frame saved, same picture. Repeat: `python _work/perf/oldnew.py on`, `bash _work/perf/oldnew.sh`. Absolute numbers move by 20 % with heat and with an Editor open beside it. Driving is the weakest (graphics card, 20 ms at the 95th percentile): look there next.
 - In the Editor long frames come from the Editor itself (EditorLoop 3 -> 12 ms), not from the game: judge smoothness in the build.
 
-## Goal: 60 fps with 1% lows of 55+ everywhere, then 120 fps with frame generation (2026-12-27, branch `fps60`, HALTED by the user half way)
-Judged in the built game at 2880 x 1800 (`-size 2880x1800`), not in the Editor.
-Done:
-- Far versions: cars beyond 34 m are one 12-19k triangle piece (`CarFar.Make()` in the Editor after changing a car -> `Cars/<car>/far.asset`, shader `FreeRoam/CarFar`; nearer cars get a triangle budget in `Vehicle.Show`); shophouse and old block beyond 85/78 m are flat pictures (`PropFar.Bake`).
-- Shadows: coarse car shapes (`CarShadows.Make()`), one merged shape per city block. Hidden buildings, cars and people are not drawn (`Occlusion.cs`).
-- Without vsync (dev build, 10 s each): walk 94 fps / 1% low 73, fight 93 / 73, drive 68 / 32 (was 40 / 17), stand 49 / 36 (first scene of the run: the graphics chip was still speeding up, 25 -> 17 ms).
-- With vsync (release build, 20 s each): averages 57-67 fps, 1% lows only 28-39. NOT at the goal.
-Second session the same day (halted by the user again):
-- Even pacing: `Pace.cs`. With vertical sync every picture stays for the same number of refreshes (2 on a 120 Hz screen); a frame limit in the settings now also works with vertical sync. Averages are 59-60 fps in all scenes but driving (55-59).
-- Resolution adapts to the load (0.6-1.0 of the quality level's scale, only while "render scale" is on automatic), steered by the real graphics time from a small plugin of our own (`Tools/gpu_clock`, `build.bat` -> `Assets/Plugins/x86_64/GpuClock.dll`): Unity's FrameTimingManager gives nonsense on this Intel chip. `ScalableBufferManager` was tried and shows a wrongly zoomed picture: do not use.
-- MAIN FINDING: processor and graphics share about 37 W. When the processor is busy the graphics part gets 3 W and is half as fast (walk: 15 ms instead of 7 ms). An idle hidden Unity alone eats 1.3 cores, so `exe.sh`/`exed.sh` now freeze it while measuring (`_work/perf/freeze.ps1`); all earlier numbers were measured with it running and are too low.
-- Best run so far, walking 22 s with vertical sync and nothing else running: 1318 of 1321 frames on time. With `-job-worker-count 4` the game uses 1.4 instead of 1.8 cores, the graphics part gets 10 W instead of 8 and the picture stays at full scale.
-- Full set with Unity frozen, before the change of worker threads (16 s each, Windows Update running for the first part): 1% lows stand 30, walk 28, sprint 32, drive 27, fight 43, turn 30. Still NOT at the goal.
+## Goal: 60 fps with 1% lows of 55+ everywhere, then 120 fps with frame generation (branch `fps60`, 2026-12-27)
+Judged in the built game at 2880 x 1800 with vertical sync, by what the screen itself records as shown (`_work/perf/shown.py`), not in the Editor.
+State:
+- 60 without frame generation: reached. Clean run of 7 scenes: 1% lows 57.6-60. With a browser working in the background, 8 scenes: 7 of them 54.5-60; driving at night in rain fell to 26 for six seconds (graphics suddenly half as fast, cause not found; the same scene held 60 on screen on average in the run before, 1% low 39).
+- 120 with frame generation: 119.4-120 while the chip has the power (first minute: 0-6 repeated pictures in 1195 frames). After that only when little else runs: the chip falls back to its 38 W limit, generation pauses by itself for 20-90 s and the game stays at 60.
+How it works:
+- `Pace.cs`: every picture stays for the same number of refreshes, one in reserve, 4 helper threads, resolution follows the graphics time (own clock: `Tools/gpu_clock`).
+- `FrameGen.cs`, `FrameGen.compute`, `FrameGenMove/Show.shader`: one turn of the loop = one real picture and two shown (a second FinishFrameRendering + PresentAfterDraw in the player loop). The middle picture comes from colour, distance and motion of both neighbours. Setting "Frame generation" (default on, needs 100 Hz or more, vertical sync, no frame limit; never in the Editor). Check against real middle pictures: `_work/perf/fg.sh`, `probe.py`.
+- Built with IL2CPP (`Builder.Build()`; Unity module "Windows Build Support (IL2CPP)" installed); dev builds stay Mono.
+Traps found: `GraphicsTier.Integrated` was false while the city was built, so the short detail distances never applied in the built game; `Builder.KeepShaders()` lost the "transparent" and "emission" switches (white squares for smoke): it now reports what is lost; an idle hidden Unity takes 1.3 cores and with them the graphics power: freeze or close it while measuring (`fair.sh` does, and lists what else ran).
 Next:
-1. Measure all scenes with 4 and with 2 worker threads (`exe.sh name scenes 20 -size 2880x1800 -job-worker-count 4`; the run was cut off), then set the better one in the game (`JobsUtility.JobWorkerCount`, only on shared-memory chips). It is not in the game yet.
-2. Less processor work (it buys graphics power): props 1.8 ms, physics, cars; perhaps slower clocks for the worker threads.
-3. Late frames that remain (4 refreshes = 33 ms): find them with `long.py`; single ones of 50-75 ms are probably graphics pipelines made at first use: `GraphicsStateCollection`, and show the far versions in `Warmup.Show`.
-4. Driving still draws 5-12 M triangles in shophouse / tree streets; the reflection camera adds 1-4 ms to the frames it draws in.
-5. The first ~12 s of a run are slower (17 -> 11 ms standing).
-6. Before merging into `master-build`: set `m_UpscalingFilter` in `PC_RPAsset.asset` back to 0 (4 was only for a test), and undo the soft-shadow test change in `Mobile_RPAsset.asset`.
-7. Then frame generation, own implementation: real frames at 60, the frame between two real ones built from colour, depth and motion vectors, interface drawn on top; check against real frames. Not started.
-Tools: `_work/perf/exed.sh`, `exe.sh` (runs), `ab.py`, `med.py`, `long.py` (long frames), `pace.py` (frames by refreshes, graphics time, scale), `threads.ps1` and `power.ps1` (cores, watts), `Tune.cs` (options by scene, e.g. `drive#hide=1`).
+1. Less power per frame, so that 120 lasts: main thread 6 ms, graphics 10-12 ms with generation at the lowest scale. Or a higher limit: the laptop's performance mode (MyASUS), not tried yet.
+2. Driving at night in rain: find the slow spot.
+3. Near tracers, muzzle flashes, rain and shadows carry no motion of their own: in the calculated picture they are a mix of both neighbours.
+4. Merge `fps60` into `master-build`.
 
 ## To do next
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.
