@@ -3,11 +3,12 @@ Usage: python Tools/slow_push.py <commit> [<commit> ...]      (pushed in that or
 The line's ping decides the speed: it starts only when ping is good, speeds up while it stays good, backs off when it rises, and stops when it stays bad.
 Nothing is sent while a game (GAMES) runs; the ceiling is 100 KB/s otherwise. Write a number (KB/s) into _work/push_speed.txt to override, 0 pauses.
 Progress: _work/push_status.txt"""
+# FAST=1 in the environment: as fast as the line goes (six files at once, no limit, no pause for games); only when the user asks for it
 import socket, threading, subprocess, sys, time, os, ctypes, re
 try: ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
 except Exception: pass
 GAMES = ("robloxplayerbeta.exe",); GAMING, IDLE = 0, 100; NOWIN = 0x08000000
-rate = 6000.0; sent = 0; tokens = 0.0; lock = threading.Lock()
+FAST = os.environ.get('FAST') == '1'; rate = 6000.0; sent = 0; tokens = 0.0; lock = threading.Lock()
 GOOD, BAD = 150, 300; FLOOR = 6; ping_ms = 9999; bad_since = good_since = None; cap = 0
 def playing():   # a game of GAMES with a real window (also a minimised one); Roblox closed to the tray keeps running with an empty window and does not count
     from ctypes import wintypes as w
@@ -33,8 +34,8 @@ def watch():
             rate = min(max(k, FLOOR), cap) * 1000
         except Exception: rate = FLOOR * 1000
         time.sleep(6)
-def line_ok(): return cap > 0 and good_since is not None and time.time() - good_since > 20
-def line_bad(): return cap <= 0 or (bad_since is not None and time.time() - bad_since > 60)
+def line_ok(): return FAST or cap > 0 and good_since is not None and time.time() - good_since > 20
+def line_bad(): return not FAST and (cap <= 0 or (bad_since is not None and time.time() - bad_since > 60))
 def refill():
     global tokens; last = time.time()
     while True:
@@ -47,12 +48,16 @@ def take(n):   # waits until n bytes may be sent
         with lock:
             if tokens >= n or (rate > 0 and tokens >= rate * .14): tokens -= n; sent += n; return
         time.sleep(.02)
+def count(n):
+    global sent
+    with lock: sent += n
 def pipe(a, b, limit):
     try:
         while True:
             d = a.recv(4096 if limit else 65536)
             if not d: break
-            if limit: take(len(d))
+            if limit and FAST: count(len(d))
+            elif limit: take(len(d))
             b.sendall(d)
     except OSError: pass
     for s in (a, b):
@@ -67,7 +72,7 @@ def client(c):
             h += d
         m, target, _ = h.split(b'\r\n')[0].split(b' ', 2)
         if m != b'CONNECT': c.sendall(b'HTTP/1.1 405 no\r\n\r\n'); return
-        host, port = target.decode().rsplit(':', 1); r = socket.create_connection((host, int(port)), 30); r.settimeout(None); r.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 16384)
+        host, port = target.decode().rsplit(':', 1); r = socket.create_connection((host, int(port)), 30); r.settimeout(None); FAST or r.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 16384)
         c.sendall(b'HTTP/1.1 200 ok\r\n\r\n'); threading.Thread(target=pipe, args=(r, c, False), daemon=True).start(); pipe(c, r, True)
     except Exception: pass
     finally:
@@ -85,7 +90,7 @@ for n, c in enumerate(sys.argv[1:], 1):
         while not line_ok(): status(f'stage {n}: waiting for a good line'); time.sleep(5)
         attempt += 1; stopped = False
         log = open('_work/push.log', 'w'); env = dict(os.environ, GIT_LFS_PROGRESS=os.path.abspath('_work/lfs_progress.txt'))
-        p = subprocess.Popen(['git', '-c', f'http.proxy=http://127.0.0.1:{port}', '-c', 'lfs.concurrenttransfers=1', '-c', 'lfs.activitytimeout=300', '-c', 'lfs.transfer.maxretries=20', 'push', 'origin', f'{c}:refs/heads/master-build'], stdout=log, stderr=log, env=env, creationflags=NOWIN)
+        p = subprocess.Popen(['git', '-c', f'http.proxy=http://127.0.0.1:{port}', '-c', f'lfs.concurrenttransfers={6 if FAST else 1}', '-c', 'lfs.activitytimeout=300', '-c', 'lfs.transfer.maxretries=20', 'push', 'origin', f'{c}:refs/heads/master-build'], stdout=log, stderr=log, env=env, creationflags=NOWIN)
         while p.poll() is None: status(f'stage {n}/{len(sys.argv) - 1} attempt {attempt}'); time.sleep(5); stopped = stopped or line_bad(); stopped and subprocess.run(['taskkill', '/f', '/t', '/pid', str(p.pid)], capture_output=True, creationflags=NOWIN)
         log.close(); t = open('_work/push.log', errors='ignore').read()
         if p.returncode == 0: ok = True; print('PUSHED stage', n, c, flush=True); break
