@@ -104,7 +104,7 @@ public class PerfBench : MonoBehaviour
         }
         if (Flip > 0f && Time.unscaledTime >= flipAt) { flipAt = Time.unscaledTime + Flip; mode = 1 - mode; flipFrame = 0; Before?.Invoke(mode == 1); }
         flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;
-        if (Shots && at >= 0 && t >= secs * 0.6f && shot != at) { shot = at; string to = Path.ChangeExtension(file, null) + "_" + cases[at].Replace('@', '_').Replace('#', '_').Replace(';', '_') + ".png"; if (canvas) SavePng(to); else ScreenCapture.CaptureScreenshot(to); }
+        if (Shots && at >= 0 && t >= secs * 0.6f && shot != at) { shot = at; string to = Path.ChangeExtension(file, null) + "_" + cases[at].Replace('@', '_').Replace('#', '_').Replace(';', '_') + ".png"; if (canvas && FrameGen.On) ScreenCapture.CaptureScreenshot(Path.ChangeExtension(to, null) + "_screen.png"); if (canvas) SavePng(to); else ScreenCapture.CaptureScreenshot(to); }
         if (at < 0 || t >= secs) { if (++at >= cases.Length) { End(); return; } Begin(); }
         t += Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
     }
