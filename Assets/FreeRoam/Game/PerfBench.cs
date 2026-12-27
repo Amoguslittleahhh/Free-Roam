@@ -61,7 +61,7 @@ public class PerfBench : MonoBehaviour
     string Name(int i) { string c = cases[i]; int k = c.IndexOfAny(new[] { '@', '#' }); return (k < 0 ? c : c.Substring(0, k)).TrimEnd('!'); }
     void Begin()
     {
-        if (canvas) Camera.main.targetTexture = canvas;
+        if (canvas) { FrameGen.Size = new Vector2Int(canvas.width, canvas.height); if (!FrameGen.On) Camera.main.targetTexture = canvas; }
         var p = Player.I; string c = Name(at); int h = cases[at].IndexOf('#'); if (h > 0) { string o = cases[at].Substring(h + 1); Flip = 0.6f; Before = old => Tune.Set(old ? "" : o); } else if (Flip == 0.6f) { Flip = 0f; Before = null; }   /* "walk#ssao=0": with and without by turns */ Tune.Set(cases[at].Contains("@") ? cases[at].Substring(cases[at].IndexOf('@') + 1) : ""); t = -Settle; if (Flip <= 0f) Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
         if (p.car && c != "drive") { var old = p.car; old.rb.detectCollisions = true; old.rb.linearVelocity = Vector3.zero; p.ExitCar(); Destroy(old.gameObject); }
         if (c != "drive") { p.cc.enabled = false; p.transform.position = new Vector3(City.Road(8) + 9f, City.KERB + 0.05f, City.Road(8) + 30f); p.cc.enabled = true; Yaw(c == "stand" ? 215f : 0f); if (c != "fight") p.Equip(2); }
@@ -70,6 +70,7 @@ public class PerfBench : MonoBehaviour
     static readonly Vector2Int[] loop = { new Vector2Int(5, 11), new Vector2Int(11, 11), new Vector2Int(11, 5), new Vector2Int(5, 5) };
     void Act()
     {
+        if (canvas && !FrameGen.On && Camera.main.targetTexture != canvas) Camera.main.targetTexture = canvas;
         var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = Name(at); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = 0f;
         if (c == "walk" || c == "sprint") { Player.DbgMove = new Vector3(0f, 1f, c == "walk" ? 1f : 2f); }
         else if (c == "turn") Yaw(Mathf.Sin(Mathf.Max(0f, t) * 2.2f) * 200f);   // up to 440 degrees a second
@@ -89,6 +90,7 @@ public class PerfBench : MonoBehaviour
             Player.DbgAim = aim; if (p.arms.Cur.inMag == 0) { if (p.arms.Cur.reserve < 60) p.arms.Cur.reserve = 200; p.arms.Reload(); } else if (frames % 5 == 0) Player.DbgFire = true;
         }
     }
+    uint rfWas, picWas; int howWas = 77;
     void Update()
     {
         if (!Player.I || Game.Over) { End(); return; }
@@ -96,13 +98,13 @@ public class PerfBench : MonoBehaviour
         if (at >= 0 && t >= 0f)
         {   // everything here is about the frame that has just ended
             var r = new float[rec.Length + 6]; r[0] = t; r[1] = Time.unscaledDeltaTime * 1000f; for (int i = 0; i < rec.Length; i++) r[2 + i] = rec[i].Valid ? rec[i].LastValue * what[i].k : -1f;
-            r[3] = Pace.GpuMs; r[8] = Pace.Factor; r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; r[rec.Length + 4] = (float)((Cycles() - cycles) / perMs); r[rec.Length + 5] = Flip > 0f && flipFrame < 6 ? -1 : mode; rows.Add(r); rowCase.Add(at); full = true;
+            r[3] = Pace.GpuMs; r[8] = Pace.Factor; int how = Pace.Shown(out uint pic, out uint rf); r[4] = rf - rfWas; r[5] = pic - picWas; rfWas = rf; picWas = pic; if (how != howWas) { howWas = how; Debug.Log("screen record: " + how.ToString("X")); } r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; r[rec.Length + 4] = (float)((Cycles() - cycles) / perMs); r[rec.Length + 5] = Flip > 0f && flipFrame < 6 ? -1 : mode; rows.Add(r); rowCase.Add(at); full = true;
         }
         if (Flip > 0f && Time.unscaledTime >= flipAt) { flipAt = Time.unscaledTime + Flip; mode = 1 - mode; flipFrame = 0; Before?.Invoke(mode == 1); }
         flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;
         if (Shots && at >= 0 && t >= secs * 0.6f && shot != at) { shot = at; string to = Path.ChangeExtension(file, null) + "_" + cases[at].Replace('@', '_').Replace('#', '_').Replace(';', '_') + ".png"; if (canvas) SavePng(to); else ScreenCapture.CaptureScreenshot(to); }
         if (at < 0 || t >= secs) { if (++at >= cases.Length) { End(); return; } Begin(); }
-        t += Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
+        t += Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
     }
     static RenderTexture canvas;   // the picture at full screen size, whatever the size of the test window
     static void SavePng(string to) { var o = RenderTexture.active; RenderTexture.active = canvas; var x = new Texture2D(canvas.width, canvas.height, TextureFormat.RGB24, false); x.ReadPixels(new Rect(0, 0, canvas.width, canvas.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(to, x.EncodeToPNG()); Destroy(x); }
@@ -112,7 +114,7 @@ public class PerfBench : MonoBehaviour
     {
         Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; Player.DbgFire = false; Crime.Clear();
         Directory.CreateDirectory(Path.GetDirectoryName(file)); 
-        var log = new StringBuilder("case,t,ms,loop,gpu,rt,kb,phys,gcms,factor,shader,batches,tris,g_DOpaqueObjects,g_ROpaqueGeometry,g_DDepthNormalPrepass,g_DepthPrepass,g_MainLightShadow,g_DMLS,g_SSAO,g_SMAAEdgeDetection,g_SMAABlendWeight,g_SMAANeighborhoodBlend,g_Bloom,g_UberPostProcess,g_FSRUpscaling,g_FinalPostProcessing,g_DSkybox,g_CopyColor,g_CopyDepth,g_DTransparentObjects,g_ColorGradingLUT,g_AdditionalLightsShadow,g_eye,g_MainCamera,steps,gc,busy,old,spans\n"); int sp = 0;
+        var log = new StringBuilder("case,t,ms,loop,gpu,refr,pics,phys,gcms,factor,shader,batches,tris,g_DOpaqueObjects,g_ROpaqueGeometry,g_DDepthNormalPrepass,g_DepthPrepass,g_MainLightShadow,g_DMLS,g_SSAO,g_SMAAEdgeDetection,g_SMAABlendWeight,g_SMAANeighborhoodBlend,g_Bloom,g_UberPostProcess,g_FSRUpscaling,g_FinalPostProcessing,g_DSkybox,g_CopyColor,g_CopyDepth,g_DTransparentObjects,g_ColorGradingLUT,g_AdditionalLightsShadow,g_eye,g_MainCamera,steps,gc,busy,old,spans\n"); int sp = 0;
         for (int i = 0; i < rows.Count; i++) { log.Append(cases[rowCase[i]]); foreach (float x in rows[i]) log.Append(',').Append(x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)); log.Append(','); for (; sp < spans.Count && spans[sp].row == i; sp++) log.Append(spans[sp].n).Append('=').Append(spans[sp].ms.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(' '); log.Append('\n'); }
         File.WriteAllText(file, log.ToString()); I = null; Destroy(gameObject);
     }

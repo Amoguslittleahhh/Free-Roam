@@ -61,7 +61,7 @@ public class StreetReflection : MonoBehaviour
         if (ao) ao.SetActive(false); if (ur != null) ur.depthPrimingMode = DepthPrimingMode.Disabled;
         try { cam.Render(); } finally { if (ao) ao.SetActive(true); if (ur != null) ur.depthPrimingMode = was; }
     }
-    static ScreenSpaceAmbientOcclusion Occlusion()
+    public static ScreenSpaceAmbientOcclusion Occlusion()
     {
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) foreach (var d in urp.rendererDataList) if (d) foreach (var f in d.rendererFeatures) if (f is ScreenSpaceAmbientOcclusion o && o.isActive) return o;
         return null;

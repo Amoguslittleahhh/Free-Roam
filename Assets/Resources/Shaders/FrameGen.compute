@@ -1,0 +1,68 @@
+// The picture of the moment halfway between two real ones, A (older) and B (newer). See FrameGen.cs.
+// 1. every surface point seen in B is moved back half its way, every one seen in A forward half its way; where two meet, the nearer one stays (two "fields" at half resolution: which source point is seen where)
+// 2. each pixel then looks up its colour in A and in B along that motion, and takes only the pictures in which the point was really visible
+#pragma kernel Clear
+#pragma kernel FromB
+#pragma kernel FromA
+#pragma kernel Draw
+#pragma target 5.0
+
+Texture2D<float4> MoveA, MoveB;      // xy = how far the point came since the picture before (in shares of the picture), z = distance from the eye
+Texture2D<float4> ColorA, ColorB; SamplerState sampler_LinearClamp, sampler_PointClamp;
+RWTexture2D<uint> FieldA, FieldB; RWTexture2D<float2> Ahead; RWTexture2D<float4> Out;
+Texture2D<uint> FieldInA, FieldInB; Texture2D<float2> AheadIn;
+float4 F, S;                         // field size, 1/size;  picture size, 1/size
+float4x4 WorldA, ViewProjB, ViewProjBefore;   // eye A to world, world to picture B, world to the picture before A
+float4 LensA; float Span; int Paint; // 1/P00, 1/P11; how many steps of motion lie between A and B (1; 2 when checked against a real middle picture)
+
+uint Pack(uint2 id, float z) { uint near = 2047u - (uint)clamp(log2(max(z, 0.1) * 10.0) * 140.0, 0.0, 2046.0); return near << 21 | (id.y * (uint)F.x + id.x + 1u); }
+bool Get(uint v, out uint2 id) { uint i = v & 0x1FFFFFu; id = uint2(0, 0); if (i == 0u) return false; i--; id = uint2(i % (uint)F.x, i / (uint)F.x); return true; }
+void Put(RWTexture2D<uint> f, float2 uv, uint v)
+{
+    int2 q = (int2)floor(uv * F.xy - 0.5), size = (int2)F.xy;
+    for (int k = 0; k < 4; k++) { int2 p = q + int2(k & 1, k >> 1); if (all(p >= 0) && all(p < size)) InterlockedMax(f[p], v); }
+}
+
+[numthreads(8, 8, 1)] void Clear(uint2 id : SV_DispatchThreadID) { FieldA[id] = 0u; FieldB[id] = 0u; }
+
+[numthreads(8, 8, 1)] void FromB(uint2 id : SV_DispatchThreadID)
+{
+    if (any(id >= (uint2)F.xy)) return; float4 m = MoveB[id]; Put(FieldB, (id + 0.5) * F.zw - 0.5 * Span * m.xy, Pack(id, m.z));
+}
+
+float2 See(float4x4 vp, float3 w) { float4 c = mul(vp, float4(w, 1.0)); return c.xy / max(c.w, 1e-4) * 0.5 + 0.5; }
+[numthreads(8, 8, 1)] void FromA(uint2 id : SV_DispatchThreadID)
+{
+    if (any(id >= (uint2)F.xy)) return; float4 m = MoveA[id]; float2 uv = (id + 0.5) * F.zw, n = uv * 2.0 - 1.0;
+    float3 w = mul(WorldA, float4(n.x * LensA.x * m.z, n.y * LensA.y * m.z, -m.z, 1.0)).xyz;
+    float2 cam = See(ViewProjB, w) - uv, own = m.xy - (uv - See(ViewProjBefore, w));   // what the eye's own motion makes of it, and what the thing itself did (it is taken to go on like that)
+    if (dot(abs(own * F.xy), 1.0) < 0.35) own = 0.0; float2 a = cam + own * Span; Ahead[id] = a; Put(FieldA, uv + 0.5 * a, Pack(id, m.z));
+}
+
+struct Way { float2 m; float z; bool ok; };
+Way LookB(int2 p) { Way w; uint2 s; w.ok = Get(FieldInB[clamp(p, 0, (int2)F.xy - 1)], s); float4 v = MoveB[s]; w.m = v.xy * Span; w.z = v.z; return w; }
+Way LookA(int2 p) { Way w; uint2 s; w.ok = Get(FieldInA[clamp(p, 0, (int2)F.xy - 1)], s); w.m = AheadIn[s]; w.z = MoveA[s].z; return w; }
+static const int2 around[8] = { int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1), int2(1, 1), int2(-1, 1), int2(1, -1), int2(-1, -1) };
+
+bool Seen(Texture2D<float4> move, float2 uv, float z)
+{   // is the thing at this distance what the picture shows there? (any of the four points around)
+    if (any(uv < 0.0) || any(uv > 1.0)) return false; float4 d = move.GatherBlue(sampler_PointClamp, uv); return any(abs(d - z) < z * 0.06 + 0.05);
+}
+
+[numthreads(8, 8, 1)] void Draw(uint2 id : SV_DispatchThreadID)
+{
+    if (any(id >= (uint2)S.xy)) return; float2 uv = (id + 0.5) * S.zw; int2 p = (int2)(uv * F.xy); Way b = LookB(p), a = LookA(p);
+    if (!b.ok && !a.ok) for (int k = 0; k < 8 && !b.ok && !a.ok; k++) { b = LookB(p + around[k]); a = LookA(p + around[k]); }
+    bool guess = false; float3 c;
+    if (!b.ok && !a.ok) { float2 m = MoveB[p].xy * Span; c = ColorB.SampleLevel(sampler_LinearClamp, uv + 0.5 * m, 0).rgb; guess = true; }
+    else
+    {
+        bool useB = b.ok && (!a.ok || b.z <= a.z * 1.03); Way w = b; if (!useB) w = a;
+        float2 ua = uv - 0.5 * w.m, ub = uv + 0.5 * w.m; bool sa = Seen(MoveA, ua, w.z), sb = Seen(MoveB, ub, w.z);
+        if (!sa && !sb) { guess = true; if (useB) sb = true; else sa = true; }
+        float3 ca = ColorA.SampleLevel(sampler_LinearClamp, ua, 0).rgb, cb = ColorB.SampleLevel(sampler_LinearClamp, ub, 0).rgb; c = sa && sb ? 0.5 * (ca + cb) : sa ? ca : cb;
+        if (Paint == 2) c = lerp(c, sa && sb ? c : sa ? float3(0, 0, 1) : float3(0, 1, 0), 0.6);
+    }
+    if (Paint == 2 && guess) c = float3(1, 0, 0);
+    Out[id] = float4(c, 1.0);
+}

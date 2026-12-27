@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.LowLevel;
+using UnityEngine.PlayerLoop;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.RenderGraphModule;
+using UnityEngine.Rendering.RenderGraphModule.Util;
+using UnityEngine.Rendering.Universal;
+
+// Twice the pictures: the game draws a real one at half the rate of the screen, and between every two real ones a picture of the moment in the middle is worked out from both
+// (their colours, how far everything was and how it moved). One turn of the game loop = one game step, one real picture, two pictures shown: first the one in the middle, then the real one.
+// The interface is drawn on top of both, never warped. Costs one half of a real frame of delay.
+public class FrameGen : MonoBehaviour
+{
+    public static FrameGen I;
+    public static bool On => I && I.enabled;
+    public static bool Second => On && I.second;   // now drawing the second of the two pictures
+    public static int Mode = 1;                 // debug: 0 = show the older real picture in place of the calculated one, 2 = paint what had to be guessed
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Mode = 1; }
+
+    public static void Set(bool on) { if (on && !I && GameKit.Cam) I = GameKit.Cam.gameObject.AddComponent<FrameGen>(); if (I && I.enabled != on) I.enabled = on; }
+    public static Vector2Int Size;              // of the picture; zero = the screen
+
+    Camera main, front; const int RING = 4; readonly RenderTexture[] color = new RenderTexture[RING], move = new RenderTexture[RING]; readonly RTHandle[] handle = new RTHandle[RING], moveH = new RTHandle[RING]; readonly Matrix4x4[] vp = new Matrix4x4[RING], world = new Matrix4x4[RING]; readonly Vector4[] lens = new Vector4[RING];
+    RenderTexture mid, fieldA, fieldB, ahead; RTHandle midH; ComputeShader make; Material moves; CommandBuffer cmd; int turn; bool second; long shown;
+    PlayerLoopSystem before; bool hooked; ScriptableRenderPass pass, look; public static int Span = 1;   // debug: 2 = the middle of the last three pictures, to be compared with the real one in the middle
+
+    void OnEnable()
+    {
+        main = GetComponent<Camera>(); var g = new GameObject("screen"); g.transform.SetParent(transform, false); front = g.AddComponent<Camera>(); front.cullingMask = 0; front.clearFlags = CameraClearFlags.Nothing; front.depth = main.depth + 50; front.allowHDR = false; front.allowMSAA = false; front.useOcclusionCulling = false; front.farClipPlane = 1f;
+        var d = front.GetUniversalAdditionalCameraData(); d.renderPostProcessing = false; d.renderShadows = false; d.antialiasing = AntialiasingMode.None; d.requiresColorOption = d.requiresDepthOption = CameraOverrideOption.Off;
+        pass = new Show(this); look = new Look(this); make = Resources.Load<ComputeShader>("Shaders/FrameGen"); moves = new Material(Shader.Find("FreeRoam/FrameGenMove")); cmd = new CommandBuffer { name = "frame between" }; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; shown = 0; Hook(); Pace.Apply();
+    }
+    void OnDisable()
+    {
+        Unhook(); RenderPipelineManager.beginCameraRendering -= Begin; RenderPipelineManager.endCameraRendering -= End; if (main) { main.targetTexture = null; main.enabled = true; } if (front) Destroy(front.gameObject);
+        Free(); if (moves) Destroy(moves); cmd?.Dispose(); cmd = null; Pace.Apply();
+    }
+
+    // ---- the loop: a second round of drawing and showing after the first ----
+    struct Between { } struct After { }
+    void Hook()
+    {
+        before = PlayerLoop.GetCurrentPlayerLoop(); var loop = before; loop.subSystemList = (PlayerLoopSystem[])before.subSystemList.Clone();
+        for (int i = 0; i < loop.subSystemList.Length; i++)
+        {
+            if (loop.subSystemList[i].type != typeof(PostLateUpdate)) continue; var l = new List<PlayerLoopSystem>(loop.subSystemList[i].subSystemList); int draw = l.FindIndex(x => x.type == typeof(PostLateUpdate.FinishFrameRendering)), show = l.FindIndex(x => x.type == typeof(PostLateUpdate.PresentAfterDraw)); if (draw < 0 || show < 0) return;
+            l.InsertRange(show + 1, new[] { new PlayerLoopSystem { type = typeof(Between), updateDelegate = Middle }, l[draw], l[show], new PlayerLoopSystem { type = typeof(After), updateDelegate = Done } }); loop.subSystemList[i].subSystemList = l.ToArray(); hooked = true;
+        }
+        if (hooked) PlayerLoop.SetPlayerLoop(loop);
+    }
+    void Unhook() { if (hooked) PlayerLoop.SetPlayerLoop(before); hooked = false; second = false; }
+    void Middle() { second = true; if (main) main.enabled = false; }
+    void Done() { second = false; if (main) main.enabled = true; shown++; }
+
+    void LateUpdate()
+    {
+        int w = Size.x > 0 ? Size.x : Screen.width, h = Size.y > 0 ? Size.y : Screen.height; turn = (turn + 1) % RING; if (!color[0] || color[0].width != w || color[0].height != h) Alloc(w, h);
+        main.targetTexture = color[turn];
+    }
+    static RenderTexture Make(string n, int w, int h, GraphicsFormat f, bool write) { var t = new RenderTexture(w, h, 0, f) { name = n, enableRandomWrite = write, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; t.Create(); return t; }
+    void Alloc(int w, int h)
+    {
+        Free(); int fw = (w + 1) / 2, fh = (h + 1) / 2;
+        for (int i = 0; i < RING; i++) { color[i] = Make("picture " + i, w, h, GraphicsFormat.B8G8R8A8_SRGB, false); handle[i] = RTHandles.Alloc(color[i]); move[i] = Make("motion " + i, fw, fh, GraphicsFormat.R16G16B16A16_SFloat, false); moveH[i] = RTHandles.Alloc(move[i]); }
+        mid = Make("picture between", w, h, GraphicsFormat.R16G16B16A16_SFloat, true); midH = RTHandles.Alloc(mid); fieldA = Make("field A", fw, fh, GraphicsFormat.R32_UInt, true); fieldB = Make("field B", fw, fh, GraphicsFormat.R32_UInt, true); ahead = Make("ahead", fw, fh, GraphicsFormat.R16G16_SFloat, true); shown = 0;
+    }
+    void Free()
+    {
+        for (int i = 0; i < RING; i++) { handle[i]?.Release(); moveH[i]?.Release(); handle[i] = moveH[i] = null; Drop(ref color[i]); Drop(ref move[i]); }
+        midH?.Release(); midH = null; Drop(ref mid); Drop(ref fieldA); Drop(ref fieldB); Drop(ref ahead);
+        static void Drop(ref RenderTexture t) { if (t) { t.Release(); Destroy(t); } t = null; }
+    }
+
+    // the picture between the last two real ones, right after the newer one is finished
+    void Between2(ScriptableRenderContext c)
+    {
+        int a = (turn + RING - Span) % RING, before = (a + RING - 1) % RING; if (shown < 3) return;
+        int fw = fieldA.width, fh = fieldA.height, w = mid.width, h = mid.height; cmd.Clear();
+        cmd.SetComputeVectorParam(make, "F", new Vector4(fw, fh, 1f / fw, 1f / fh)); cmd.SetComputeVectorParam(make, "S", new Vector4(w, h, 1f / w, 1f / h)); cmd.SetComputeFloatParam(make, "Span", Span); cmd.SetComputeIntParam(make, "Paint", Mode);
+        cmd.SetComputeMatrixParam(make, "WorldA", world[a]); cmd.SetComputeMatrixParam(make, "ViewProjB", vp[turn]); cmd.SetComputeMatrixParam(make, "ViewProjBefore", vp[before]); cmd.SetComputeVectorParam(make, "LensA", lens[a]);
+        int k = 0; void Run(int x, int y) => cmd.DispatchCompute(make, k, (x + 7) / 8, (y + 7) / 8, 1);
+        cmd.SetComputeTextureParam(make, k, "FieldA", fieldA); cmd.SetComputeTextureParam(make, k, "FieldB", fieldB); Run(fw, fh);
+        k = 1; cmd.SetComputeTextureParam(make, k, "MoveB", move[turn]); cmd.SetComputeTextureParam(make, k, "FieldB", fieldB); Run(fw, fh);
+        k = 2; cmd.SetComputeTextureParam(make, k, "MoveA", move[a]); cmd.SetComputeTextureParam(make, k, "FieldA", fieldA); cmd.SetComputeTextureParam(make, k, "Ahead", ahead); Run(fw, fh);
+        k = 3; cmd.SetComputeTextureParam(make, k, "MoveA", move[a]); cmd.SetComputeTextureParam(make, k, "MoveB", move[turn]); cmd.SetComputeTextureParam(make, k, "ColorA", color[a]); cmd.SetComputeTextureParam(make, k, "ColorB", color[turn]);
+        cmd.SetComputeTextureParam(make, k, "FieldInA", fieldA); cmd.SetComputeTextureParam(make, k, "FieldInB", fieldB); cmd.SetComputeTextureParam(make, k, "AheadIn", ahead); cmd.SetComputeTextureParam(make, k, "Out", mid); Run(w, h);
+        Graphics.ExecuteCommandBuffer(cmd);
+    }
+
+    ScreenSpaceAmbientOcclusion ao; float scale; UniversalRenderPipelineAsset pipe;
+    void Begin(ScriptableRenderContext c, Camera cam)
+    {
+        if (cam == main)
+        {
+            vp[turn] = cam.projectionMatrix * cam.worldToCameraMatrix; world[turn] = cam.cameraToWorldMatrix; lens[turn] = new Vector4(1f / cam.projectionMatrix.m00, 1f / cam.projectionMatrix.m11); cam.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(look); return;
+        }
+        if (cam != front) return; pipe = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!pipe) return;
+        scale = pipe.renderScale; pipe.renderScale = 1f; ao = StreetReflection.Occlusion(); if (ao) ao.SetActive(false);   // the pictures are finished: nothing to scale or shade here
+        front.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(pass);
+    }
+    void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; pipe.renderScale = scale; if (ao) ao.SetActive(true); ao = null; }
+
+    class Show : ScriptableRenderPass
+    {
+        readonly FrameGen f; public Show(FrameGen f) { this.f = f; renderPassEvent = RenderPassEvent.AfterRenderingTransparents; requiresIntermediateTexture = false; }
+        class Data { public TextureHandle a; }
+        public override void RecordRenderGraph(RenderGraph g, ContextContainer frame)
+        {
+            var res = frame.Get<UniversalResourceData>(); var now = f.handle[f.turn]; var old = Mode > 0 ? f.midH : f.handle[(f.turn + RING - 1) % RING]; if (now == null || old == null) return;
+            using var b = g.AddRasterRenderPass<Data>("show", out var data); data.a = g.ImportTexture(f.second || f.shown < 4 ? now : old); b.UseTexture(data.a); b.SetRenderAttachment(res.activeColorTexture, 0); b.AllowPassCulling(false);
+            b.SetRenderFunc((Data d, RasterGraphContext x) => Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), 0, true));
+        }
+    }
+
+    // motion and distance, kept for this picture and the next
+    class Look : ScriptableRenderPass
+    {
+        readonly FrameGen f; static readonly int moveIn = Shader.PropertyToID("_MoveIn"), depthIn = Shader.PropertyToID("_DepthIn"), size = Shader.PropertyToID("_InSize");
+        public Look(FrameGen f) { this.f = f; renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing; ConfigureInput(ScriptableRenderPassInput.Motion | ScriptableRenderPassInput.Depth); }
+        class Data { public TextureHandle move, depth; public Vector4 size; public Material mat; }
+        public override void RecordRenderGraph(RenderGraph g, ContextContainer frame)
+        {
+            var res = frame.Get<UniversalResourceData>(); if (!res.motionVectorColor.IsValid() || !res.cameraDepthTexture.IsValid() || f.moveH[f.turn] == null) return; var d = res.motionVectorColor.GetDescriptor(g);
+            using var b = g.AddRasterRenderPass<Data>("motion for the frame between", out var data); data.move = res.motionVectorColor; data.depth = res.cameraDepthTexture; data.size = new Vector4(d.width, d.height); data.mat = f.moves;
+            b.UseTexture(data.move); b.UseTexture(data.depth); b.SetRenderAttachment(g.ImportTexture(f.moveH[f.turn]), 0, AccessFlags.WriteAll); b.AllowPassCulling(false); b.AllowGlobalStateModification(true);
+            b.SetRenderFunc((Data x, RasterGraphContext c) => { x.mat.SetVector(size, x.size); c.cmd.SetGlobalTexture(moveIn, x.move); c.cmd.SetGlobalTexture(depthIn, x.depth); Blitter.BlitTexture(c.cmd, x.move, new Vector4(1, 1, 0, 0), x.mat, 0); });
+        }
+    }
+
+    // debug: the calculated middle picture beside the real one. The game runs at half steps; A, the real middle, B and the calculated middle are saved
+    public static async void Probe(string to, float at)
+    {
+        Span = 2; Time.captureDeltaTime = 1f / 120f; float t = 0f; int k = 0; while (I && k < 4)
+        {
+            await Awaitable.EndOfFrameAsync(); if (!I) break; t += 1f / 120f; if (t < at * (k + 1)) continue; k++; int n = I.turn; Save(I.color[(n + RING - 2) % RING], to + k + "_a"); Save(I.color[(n + RING - 1) % RING], to + k + "_real"); Save(I.color[n], to + k + "_b"); Save(I.mid, to + k + "_made"); Raw(I.move[n], to + k + "_moveb"); Raw(I.move[(n + RING - 2) % RING], to + k + "_movea"); Raw(I.ahead, to + k + "_ahead");
+        }
+        Span = 1; Time.captureDeltaTime = 0f;
+    }
+    static void Raw(RenderTexture t, string to) { var o = RenderTexture.active; RenderTexture.active = t; var x = new Texture2D(t.width, t.height, TextureFormat.RGBAFloat, false, true); x.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; System.IO.File.WriteAllBytes(to + ".f32", x.GetRawTextureData()); Destroy(x); }
+    static void Save(RenderTexture t, string to)
+    {
+        var o = RenderTexture.active; var s = RenderTexture.GetTemporary(t.width, t.height, 0, GraphicsFormat.B8G8R8A8_SRGB); Graphics.Blit(t, s); RenderTexture.active = s; var x = new Texture2D(t.width, t.height, TextureFormat.RGB24, false); x.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; RenderTexture.ReleaseTemporary(s);
+        System.IO.File.WriteAllBytes(to + ".png", x.EncodeToPNG()); Destroy(x);
+    }
+}

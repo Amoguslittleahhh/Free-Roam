@@ -27,11 +27,11 @@ public class Pace : MonoBehaviour
         float r = Refresh; if (GameSettings.FpsCap > 0) return Mathf.Clamp(Mathf.CeilToInt(r / GameSettings.FpsCap - 0.1f), 1, 4);
         return GraphicsTier.Integrated ? Mathf.Clamp(Mathf.FloorToInt(r / 60f + 0.05f), 1, 4) : 1;
     }
-    public static float FrameMs => QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : 1000f / Mathf.Max(60, Application.targetFrameRate);
+    public static float FrameMs => FrameGen.On ? 2000f / Refresh : QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : 1000f / Mathf.Max(60, Application.targetFrameRate);
     public static void Apply()
     {
         QualitySettings.maxQueuedFrames = GameSettings.VSync && GraphicsTier.Integrated ? 3 : 2;   // one finished picture in reserve: a burst of other work on the machine no longer shows (of 840 walking frames 839 came on time instead of 831)
-        QualitySettings.vSyncCount = GameSettings.VSync ? Interval() : 0; Application.targetFrameRate = !GameSettings.VSync && GameSettings.FpsCap > 0 ? GameSettings.FpsCap : -1;
+        QualitySettings.vSyncCount = !GameSettings.VSync ? 0 : FrameGen.On ? 1 : Interval(); Application.targetFrameRate = !GameSettings.VSync && GameSettings.FpsCap > 0 ? GameSettings.FpsCap : -1;
     }
 
     void OnEnable() { RenderPipelineManager.beginContextRendering += Begin; StartCoroutine(Ends()); }
@@ -39,7 +39,7 @@ public class Pace : MonoBehaviour
     float nextLook;
     void Update()
     {
-        if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != Interval()) Apply(); }   // the window may have moved to another screen
+        if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != (FrameGen.On ? 1 : Interval())) Apply(); }   // the window may have moved to another screen
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         if (!works) return; int c = GpuClock_Count(); if (c == seen) return; seen = c; GpuMs = GpuClock_Ms();
         last[at] = GpuMs; at = (at + 1) % last.Length; n = Mathf.Min(n + 1, last.Length); if (Warmup.Done) Steer();
@@ -63,17 +63,24 @@ public class Pace : MonoBehaviour
     [DllImport("GpuClock")] static extern System.IntPtr GpuClock_Event();
     [DllImport("GpuClock")] static extern float GpuClock_Ms();
     [DllImport("GpuClock")] static extern int GpuClock_Count();
-    static System.IntPtr mark; static bool works; CommandBuffer start;
+    [DllImport("GpuClock")] static extern int GpuClock_Shown(out uint pictures, out uint refresh);
+    // pictures shown so far and the refresh of the screen at which the last one appeared; false = the screen keeps no record
+    public static int Shown(out uint pictures, out uint refresh) { pictures = refresh = 0; return works ? GpuClock_Shown(out pictures, out refresh) : 0; }
+    static System.IntPtr mark; static bool works; CommandBuffer start, stop;
+    // the end of the real work of a frame, when more follows that waits for the screen
+    public static void Mark(ScriptableRenderContext c) { if (works && I && I.stop != null) Graphics.ExecuteCommandBuffer(I.stop); }
     void Awake()
     {
         works = false; if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12) return;
         try { mark = GpuClock_Event(); works = mark != System.IntPtr.Zero; } catch (System.Exception e) { Debug.LogWarning("no graphics clock: " + e.Message); }
-        if (works) { start = new CommandBuffer { name = "clock" }; start.IssuePluginEvent(mark, 7301); }
+        if (works) { start = new CommandBuffer { name = "clock" }; start.IssuePluginEvent(mark, 7301); stop = new CommandBuffer { name = "clock" }; stop.IssuePluginEvent(mark, 7302); }
     }
-    void Begin(ScriptableRenderContext c, System.Collections.Generic.List<Camera> cams) { if (!works || begun) return; begun = true; c.ExecuteCommandBuffer(start); }
-    IEnumerator Ends() { var w = new WaitForEndOfFrame(); while (true) { yield return w; if (works && begun) { begun = false; GL.IssuePluginEvent(mark, 7302); } } }
+    void Begin(ScriptableRenderContext c, System.Collections.Generic.List<Camera> cams) { if (!works || begun || FrameGen.Second) return; begun = true; c.ExecuteCommandBuffer(start); }
+    IEnumerator Ends() { var w = new WaitForEndOfFrame(); while (true) { yield return w; if (works && begun) { begun = false; if (!FrameGen.On) GL.IssuePluginEvent(mark, 7302); } } }
     void OnDestroy() { start?.Dispose(); }
 #else
+    public static void Mark(ScriptableRenderContext c) { }
+    public static int Shown(out uint pictures, out uint refresh) { pictures = refresh = 0; return 0; }
     void Begin(ScriptableRenderContext c, System.Collections.Generic.List<Camera> cams) { }
     IEnumerator Ends() { yield break; }
 #endif

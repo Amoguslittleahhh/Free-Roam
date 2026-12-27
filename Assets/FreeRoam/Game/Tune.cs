@@ -14,7 +14,7 @@ public static class Tune
         var cam = Camera.main; var d = cam.GetUniversalAdditionalCameraData(); d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.cullingMask = ~0; Occlusion.On = true;
         foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); foreach (var r in castOff) if (r) r.shadowCastingMode = ShadowCastingMode.On; castOff.Clear(); if (props) props.enabled = true;
         if (cam.allowDynamicResolution) ScalableBufferManager.ResizeBuffers(1f, 1f);
-        Pace.Hold = !PerfBench.NoSync;
+        Pace.Hold = !PerfBench.NoSync; FrameGen.Set(false);
         foreach (var o in (opts ?? "").Split(';'))
         {
             var a = o.Split('='); if (a.Length < 2) continue; float x = float.Parse(a[1], CultureInfo.InvariantCulture); int i = Mathf.RoundToInt(x); bool on = i != 0;
@@ -41,6 +41,10 @@ public static class Tune
                 case "occ": Occlusion.On = on; break;
                 case "drs": cam.allowDynamicResolution = true; ScalableBufferManager.ResizeBuffers(x, x); break;   // resolution without new textures
                 case "hold": Pace.Hold = on; break;
+                case "gen": FrameGen.Set(on); break;
+                case "probe": FrameGen.Probe(System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../probe_" + PerfBench.Case.Split('@')[0] + "_")), x); break;
+                case "genmode": FrameGen.Mode = i; break;
+                case "hour": DayNight.Hours = x; break;
                 case "vs": QualitySettings.vSyncCount = i; break;
                 case "queue": QualitySettings.maxQueuedFrames = i; break;
                 case "aniso": QualitySettings.anisotropicFiltering = (AnisotropicFiltering)i; break;

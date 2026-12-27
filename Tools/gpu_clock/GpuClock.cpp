@@ -62,5 +62,10 @@ extern "C"
     UNITY_INTERFACE_EXPORT UnityRenderingEvent UNITY_INTERFACE_API GpuClock_Event() { return OnEvent; }
     UNITY_INTERFACE_EXPORT float UNITY_INTERFACE_API GpuClock_Ms() { return ms; }          // the last finished frame: from its first to its last command
     UNITY_INTERFACE_EXPORT float UNITY_INTERFACE_API GpuClock_Gap() { return gap; }        // how long the card had stood idle before it
+    // the screen's own record: pictures shown so far and the refresh at which the last one appeared (0 = no record)
+    UNITY_INTERFACE_EXPORT int UNITY_INTERFACE_API GpuClock_Shown(unsigned* pictures, unsigned* refresh)
+    {
+        *pictures = *refresh = 0; IDXGISwapChain* s = gfx ? gfx->GetSwapChain() : nullptr; if (!s) return -1; DXGI_FRAME_STATISTICS t = {}; HRESULT r = s->GetFrameStatistics(&t); if (FAILED(r)) return (int)r; *pictures = t.PresentCount; *refresh = t.PresentRefreshCount; return 1;
+    }
     UNITY_INTERFACE_EXPORT int UNITY_INTERFACE_API GpuClock_Count() { return count; }      // frames finished so far
 }
