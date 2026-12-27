@@ -14,7 +14,7 @@ public class Player : MonoBehaviour
     public Camera cam;
     public WeaponAim fp;
     public bool FirstPerson;
-    public int Money = 2500;
+    public int Money = 2500; public readonly Gear gear = new Gear();
     public float Stamina = 1f;
     public static float DbgThrottle = -1f, DbgSteer, DbgBrake; public static bool DbgFire; public static Vector3? DbgAim;
     // test hook: x = right, y = forward input; z: 0 jog, 1 walk, 2 sprint, 3 aim (walk facing the camera)
@@ -82,7 +82,7 @@ public class Player : MonoBehaviour
         if (kb == null || mouse == null) return;
         Effects.Tick();
         if (FirstPerson && (body.Dead || body.Ragdolled)) SetFirstPerson(false);   // the fall is seen from outside
-        if (Paused || Game.Over || Hud.MenuOpen) { qDown = -1f; return; }
+        if (Paused || Game.Over || Hud.MenuOpen || Hud.Fading) { qDown = -1f; return; }
         Stats.Tick(this, Time.deltaTime);
         if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && Application.isFocused) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         bool locked = Cursor.lockState == CursorLockMode.Locked;
@@ -99,6 +99,7 @@ public class Player : MonoBehaviour
             Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
         }
         if (kb.vKey.wasPressedThisFrame && car == null) SetFirstPerson(!FirstPerson);
+        if (kb.eKey.wasPressedThisFrame && !Entering && Interact.Look(this) is Interact.Spot use) { use.use(this); return; }   // a door, a counter, a person; otherwise E is for cars like F
         if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { if (car != null) { ExitCar(); return; } else TryEnter(); }   // after leaving a car (perhaps tumbling out at speed) nothing else moves the body this frame
         if (!entering) entering = null; else if (entering.Wrecked || (entering.DoorPoint - transform.position).sqrMagnitude > 9f) entering = null;   // gone, burnt out, or no longer at this door
         if (entering != null) { if (Time.time >= enterT) EnterCar(entering); return; }
@@ -212,7 +213,7 @@ public class Player : MonoBehaviour
         if (qDown >= 0f && !Hud.WheelOpen && kb.qKey.isPressed && Time.unscaledTime - qDown > 0.18f) Hud.OpenWheel();
         if (qDown >= 0f && !kb.qKey.isPressed) { qDown = -1f; if (Hud.WheelOpen) Hud.CloseWheel(true); else Equip(arms.cur + 1); }
         if (Hud.WheelOpen) return;
-        for (int i = 0; i < digits.Length && i < arms.slots.Count; i++) if (digits[i].wasPressedThisFrame) Equip(i);
+        if (!Hud.Talking) for (int i = 0; i < digits.Length && i < arms.slots.Count; i++) if (digits[i].wasPressedThisFrame) Equip(i);
         float roll = mouse.scroll.ReadValue().y; if (roll > 0.1f) Equip(arms.cur + 1); else if (roll < -0.1f) Equip(arms.cur - 1);
     }
     public void Equip(int i)
@@ -396,6 +397,12 @@ public class Player : MonoBehaviour
         cam.transform.rotation = rot;
         float fovT = car != null ? GameSettings.Fov + Mathf.Clamp(car.rb.linearVelocity.magnitude - 15f, 0f, 30f) * 0.4f : Mathf.Lerp(GameSettings.Fov + 5f * Mathf.SmoothStep(0f, 1f, runCam), GameSettings.Fov * 0.80f, Mathf.SmoothStep(0f, 1f, aimCam));
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovT, 1f - Mathf.Exp(-(car != null ? 4f : 12f) * dt));
+    }
+
+    // put down somewhere else, on his feet (a door, a lift, a train)
+    public void MoveTo(Vector3 at, float yawDeg)
+    {
+        if (car != null) ExitCar(); entering = null; cc.enabled = false; transform.SetParent(Game.Root, true); transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
     }
 
     // after Wasted/Busted

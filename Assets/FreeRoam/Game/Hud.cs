@@ -8,13 +8,13 @@ using UnityEngine.UIElements;
 public partial class Hud : MonoBehaviour
 {
     public enum Note { Info, Police, Good, Bad, Money }
-    public enum Page { None, Title, Pause, Guns, Hospital }
+    public enum Page { None, Title, Pause, Guns, Hospital, List }
     public static Hud I;
     public static Page Open { get; private set; }
     public static bool MenuOpen => Open != Page.None;
     public static bool WheelOpen { get; private set; }
     public static Vehicle LastCar;   // the car the player left last, marked on the map
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Open = Page.None; WheelOpen = false; LastCar = null; queue.Clear(); hitT = 0f; hinted.Clear(); clock = 1f; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Open = Page.None; WheelOpen = false; LastCar = null; queue.Clear(); hitT = 0f; hinted.Clear(); clock = 1f; fading = false; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     static readonly Queue<(string, Note)> queue = new Queue<(string, Note)>(); static float hitT; static bool hitHead; static readonly HashSet<string> hinted = new HashSet<string>();
     public static void Toast(string s, Note kind = Note.Info) { queue.Enqueue((s, kind)); }
@@ -60,7 +60,7 @@ public partial class Hud : MonoBehaviour
         BuildWheel(hud);
         big = Ui.Box(Ui.Root, "big"); bigL = Ui.Label(big, "", "big-text"); bigSub = Ui.Label(big, "", "big-sub"); Ui.Show(big, false);
         pages = Ui.Box(Ui.Root, "fill"); fader = Ui.Box(Ui.Root, "fill fader"); fader.style.opacity = 0f;
-        BuildPages(pages);
+        BuildPages(pages); BuildDialogue(pages, hud);
     }
 
     public static void ApplySettings()
@@ -78,14 +78,14 @@ public partial class Hud : MonoBehaviour
         if (Game.Over && p != Page.None) return;   // Wasted and Busted run to their end first
         if (WheelOpen) CloseWheel(false);
         var was = Open; Open = p; LeavePage(was); EnterPage(p);
-        bool still = p == Page.Pause || p == Page.Guns || p == Page.Hospital;
+        bool still = p == Page.Pause || p == Page.Guns || p == Page.Hospital || p == Page.List;
         AudioListener.pause = still; Ui.Show(hud, p == Page.None); Ui.Show(corner, p == Page.None);
         UnityEngine.Cursor.lockState = p == Page.None ? CursorLockMode.Locked : CursorLockMode.None; UnityEngine.Cursor.visible = p != Page.None;
         SetClock();
     }
     void SetClock()
     {
-        float want = Open == Page.Pause || Open == Page.Guns || Open == Page.Hospital ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
+        float want = Open == Page.Pause || Open == Page.Guns || Open == Page.Hospital || Open == Page.List ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
         if (Mathf.Abs(want - clock) > 0.001f) { clock = want; Time.timeScale = want; }   // written only on a change, so tests may set their own speed
     }
     void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Hands) Show(Page.Pause); }
@@ -157,7 +157,7 @@ public partial class Hud : MonoBehaviour
         Gun(p); Dash(p); Prompt(p, now); Feed();
         hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
         Aim(p, now, dt);
-        if (WheelOpen) TickWheel(p);
+        if (WheelOpen) TickWheel(p); TickTalk(p, Keyboard.current);
         if (p.car && p.car != LastCar) LastCar = p.car;
     }
     int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastArmor, lastStam;
@@ -221,12 +221,15 @@ public partial class Hud : MonoBehaviour
         {
             if (Near(p, City.GunShopDoor)) { key = "B"; what = "Browse the gun store"; }
             else if (Near(p, City.HospitalDoor)) { key = "B"; what = "Hospital reception"; }
+            else if (Interact.Look(p) is Interact.Spot spot) { key = "E"; what = spot.text(); }
             else
             {
                 float best = 9f; Vehicle v = null; foreach (var o in Vehicle.All) if (o && !o.Wrecked) { float d = (o.DoorPoint - p.transform.position).sqrMagnitude; if (d < best) { best = d; v = o; } }
                 if (v) { key = "F"; what = (v.driver ? "Take the " : "Get in the ") + v.Title; }
             }
         }
+        else if (p.car != null && !Game.Over && Interact.Look(p) is Interact.Spot by) { key = "E"; what = by.text(); }
+        if (Talking || Fading) key = null;
         Ui.Show(prompt, key != null); if (key != null) { promptKey.Set(key); promptText.Set(what); }
     }
 

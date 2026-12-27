@@ -181,3 +181,24 @@
 .unity-scroller--vertical > .unity-scroller__slider { margin: 0; }
 .unity-scroller--vertical .unity-base-slider__tracker { background-color: rgba(238, 242, 236, 0); border-width: 0; }
 .unity-scroller--vertical .unity-base-slider__dragger { background-color: #4A5A62; border-width: 0; border-radius: 4px; width: 8px; left: 0; }
+
+/* lists of offers, conversations, the line that says what to do next */
+.list-sub { margin: 0 64px 18px 64px; font-size: 20px; color: rgba(238, 242, 236, 0.7); max-width: 1100px; }
+.list-scroll { flex-grow: 1; margin: 0 56px; }
+.list-grid { flex-direction: row; flex-wrap: wrap; }
+.offer { width: 570px; min-height: 104px; margin: 8px; padding: 12px 18px; flex-direction: row; align-items: center; background-color: rgba(24, 34, 37, 0.92); border-left-width: 4px; border-left-color: rgba(255, 180, 46, 0); }
+.offer:hover, .offer.focused { background-color: rgba(38, 50, 53, 0.96); border-left-color: rgb(255, 180, 46); }
+.offer:disabled { opacity: 0.45; }
+.offer-pic { width: 92px; height: 72px; margin-right: 16px; -unity-background-scale-mode: scale-to-fit; }
+.offer-text { align-items: flex-start; }
+.offer-name { font-size: 22px; color: rgb(238, 242, 236); }
+.offer-price { font-size: 22px; color: rgb(255, 180, 46); margin-left: 12px; }
+.talk { position: absolute; bottom: 60px; left: 560px; right: 560px; padding: 18px 26px; background-color: rgba(11, 16, 18, 0.86); border-left-width: 4px; border-left-color: rgb(255, 180, 46); }
+.talk-name { font-size: 18px; color: rgb(255, 180, 46); }
+.talk-line { font-size: 24px; color: rgb(238, 242, 236); margin-top: 4px; }
+.talk-answers { margin-top: 12px; flex-direction: row; flex-wrap: wrap; }
+.talk-answers > .key-row { margin-right: 26px; margin-top: 6px; }
+.goal { position: absolute; top: 40px; left: 560px; right: 560px; align-items: center; }
+.goal-text { font-size: 24px; -unity-text-align: upper-center; }
+.goal-track { width: 320px; height: 6px; margin-top: 8px; background-color: rgba(11, 16, 18, 0.62); }
+.goal-fill { height: 6px; background-color: rgb(255, 180, 46); }

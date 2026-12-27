@@ -20,13 +20,13 @@ public partial class Hud
 
     void EnterPage(Page p)
     {
-        Ui.Show(title, p == Page.Title); Ui.Show(pause, p == Page.Pause); Ui.Show(shopPage, p == Page.Guns); Ui.Show(clinic, p == Page.Hospital);
+        Ui.Show(title, p == Page.Title); Ui.Show(pause, p == Page.Pause); Ui.Show(shopPage, p == Page.Guns); Ui.Show(clinic, p == Page.Hospital); Ui.Show(listPage, p == Page.List);
         if (p == Page.Title) { titleOptions = false; playBtn.Focus(); titleT = 0f; }
         if (p == Page.Pause) { OpenPause(false); }
         if (p == Page.Guns) OpenShop();
         if (p == Page.Hospital) OpenClinic();
     }
-    void LeavePage(Page p) { Ui.Root.panel?.focusController?.focusedElement?.Blur(); if (stage) stage.gameObject.SetActive(false); if (p == Page.Pause || p == Page.Title) GameSettings.Save(); quitAsked = false; }
+    void LeavePage(Page p) { if (p == Page.List) LeaveList(); Ui.Root.panel?.focusController?.focusedElement?.Blur(); if (stage) stage.gameObject.SetActive(false); if (p == Page.Pause || p == Page.Title) GameSettings.Save(); quitAsked = false; }
 
     void TickPage(Player p)
     {
