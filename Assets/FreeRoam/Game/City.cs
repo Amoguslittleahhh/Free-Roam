@@ -643,12 +643,19 @@ public static class City
             l.Add(new CombineInstance { mesh = mf.sharedMesh, transform = mr.transform.localToWorldMatrix });
             dead.Add(mr.gameObject);
         }
-        var dist = new GameObject("districts").transform; dist.SetParent(root, false);
+        var casts = new Dictionary<(int, int), List<CombineInstance>>(); var dist = new GameObject("districts").transform; dist.SetParent(root, false);
         foreach (var kv in groups)
         {
             var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, name = $"d{kv.Key.Item1}_{kv.Key.Item2}_{kv.Key.Item3.name}" };
             m.CombineMeshes(kv.Value.ToArray(), true, true);
-            Occlusion.Block(GameKit.Render(dist, m.name, m, kv.Key.Item3, true, true).GetComponent<MeshRenderer>());
+            bool solid = kv.Key.Item3.renderQueue < 2450; var mr = GameKit.Render(dist, m.name, m, kv.Key.Item3, false, true).GetComponent<MeshRenderer>(); Occlusion.Block(mr); if (!solid) { mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; continue; }
+            var at = (kv.Key.Item1, kv.Key.Item2); if (!casts.TryGetValue(at, out var cl)) casts[at] = cl = new List<CombineInstance>(); cl.Add(new CombineInstance { mesh = m, transform = Matrix4x4.identity });
+        }
+        // the shadow of a whole block is one shape without materials (one draw for each shadow cascade instead of one for each of its ten materials)
+        foreach (var kv in casts)
+        {
+            var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, name = $"shadow{kv.Key.Item1}_{kv.Key.Item2}" }; m.CombineMeshes(kv.Value.ToArray(), true, false); m.tangents = null; m.uv = null; m.colors = null;
+            var mr = GameKit.Render(dist, m.name, m, GameKit.Mat(Color.white, key: "shadow2"), true, true).GetComponent<MeshRenderer>(); mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
         }
         // the per-block meshes were made at runtime: free them with their objects (otherwise the city sits in memory twice)
         foreach (var g in dead) { var mf = g.GetComponent<MeshFilter>(); if (mf && mf.sharedMesh) Object.Destroy(mf.sharedMesh); Object.Destroy(g); }

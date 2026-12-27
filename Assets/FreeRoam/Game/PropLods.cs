@@ -9,4 +9,5 @@ public class PropLods : MonoBehaviour
     public float drawDistance = 300f;    // not drawn beyond
     public float radius = 1f;            // bounding radius at scale 1
     public Material[] materials;
+    public Mesh farMesh; public Material farMaterial; public float farFrom;   // flat pictures of a building for beyond farFrom metres (PropFar)
 }

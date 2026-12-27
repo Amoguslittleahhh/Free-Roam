@@ -170,7 +170,22 @@ public class Vehicle : MonoBehaviour
         if (!d.TryGetValue(m, out int k)) { string n = m.name; d[m] = k = (n == cm.paintMaterial ? 1 : 0) | (Has(n, HEAD) ? 2 : 0) | (Has(n, TAIL) ? 4 : 0); }
         return k;
     }
-    static bool Has(string n, string[] keys) { n = n.ToLowerInvariant(); foreach (var k in keys) if (n.Contains(k)) return true; return false; }
+    public static int LampKind(CarModel cm, Material m) => Kind(cm, m);
+    // how a car is drawn: 0 not at all (behind a building), 1 the far version, 2 and up the real one, as fine as its distance deserves (a scanned body has up to 1.9 million triangles)
+    Material farMat; MeshRenderer farR; readonly List<(MeshRenderer r, int[] tris)> nearParts = new List<(MeshRenderer, int[])>(); int shown = 5; readonly List<Renderer> crew = new List<Renderer>();
+    static readonly Dictionary<Mesh, int[]> levels = new Dictionary<Mesh, int[]>();
+    static int[] Levels(Mesh m) { if (levels.TryGetValue(m, out var t)) return t; t = new int[Mathf.Max(1, m.lodCount)]; for (int s = 0; s < m.subMeshCount; s++) for (int l = 0; l < t.Length; l++) t[l] += (int)(m.lodCount > 1 ? m.GetLod(s, l).indexCount : m.GetIndexCount(s)) / 3; return levels[m] = t; }
+    static readonly int[] budget = { 0, 0, 55000, 110000, 220000 };
+    public void Show(float dist, bool hidden)
+    {
+        if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 31f : 34f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f) || PlayerDriving ? 3 : 4;
+        if (want == 1 && crew.Count == 0 && driver) { foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); } }   // the far version has dark panes
+        if (want == shown && (want > 1 || driver)) return; if ((want > 1 || !driver) && crew.Count > 0) { foreach (var r in crew) if (r) r.forceRenderingOff = false; crew.Clear(); }
+        if (want == shown) return; if (want == 0 && driver && crew.Count == 0) foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); }
+        shown = want; farR.enabled = want == 1;
+        foreach (var (r, t) in nearParts) { if (!r) continue; r.forceRenderingOff = want < 2; if (want < 2 || t.Length < 2) continue; int max = r.name.StartsWith("wheel") ? budget[want] / 22 : budget[want], l = 0; while (l < t.Length - 1 && t[l] > max) l++; r.forceMeshLod = (short)l; }
+    }
+    static bool Has(string n, string[] keys) { n = n.ToLowerInvariant().Replace("detail", ""); foreach (var k in keys) if (n.Contains(k)) return true; return false; }
     void BuildModel()
     {
         using var span = Hitch.Span("new car");
@@ -207,6 +222,9 @@ public class Vehicle : MonoBehaviour
             foreach (var r in inst.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var cast = GameKit.Render(inst.transform, "shadow", low, GameKit.Mat(Color.white, key: "carshadow")); cast.GetComponent<MeshRenderer>().sharedMaterial.SetFloat("_Cull", 0f); cast.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
         }
+        // seen from afar: one piece of some thousand triangles with its colours in the corners
+        var afar = Resources.Load<Mesh>("Cars/" + model.name + "/far"); var fs = Shader.Find("FreeRoam/CarFar");
+        if (afar && fs) { farMat = new Material(fs); farMat.SetColor("_Paint", paint); owned.Add(farMat); farR = GameKit.Render(inst.transform, "far", afar, farMat, false).GetComponent<MeshRenderer>(); farR.enabled = false; }
         // wheels: each one hangs from a pivot that steers and rises with the suspension; the tyre and rim spin inside it
         for (int i = 0; i < 4; i++)
         {
@@ -216,6 +234,7 @@ public class Vehicle : MonoBehaviour
             w.visual = new GameObject("spin").transform; w.visual.SetParent(w.pivot, false);
             if (mesh) { mesh.SetParent(w.visual, false); mesh.localPosition = Vector3.zero; mesh.localRotation = Quaternion.identity; }
         }
+        foreach (var r in inst.GetComponentsInChildren<MeshRenderer>()) if (r != farR && r.name != "shadow") nearParts.Add((r, Levels(r.GetComponent<MeshFilter>().sharedMesh))); for (int i = 0; i < 4; i++) foreach (var r in W[i].visual.GetComponentsInChildren<MeshRenderer>()) nearParts.Add((r, Levels(r.GetComponent<MeshFilter>().sharedMesh)));
         headMat = tailMat = null;   // the model's own lamp materials glow instead
         if (type == Type.Police)
         {
@@ -569,6 +588,7 @@ public class Vehicle : MonoBehaviour
         if (change && tailMat) tailMat.SetColor(idEmission, !occupied || Wrecked ? Color.black : new Color(1f, 0.05f, 0.03f) * (braking ? 5f : night ? 1.2f : 0f));
         if (change && model != null)
         {
+            if (farMat) { farMat.SetColor("_Head", night && occupied && !Wrecked ? new Color(1f, 0.97f, 0.9f) * 6f : Color.black); farMat.SetColor("_Tail", !occupied || Wrecked ? Color.black : new Color(1f, 0.04f, 0.02f) * (braking ? 6f : night ? 1.5f : 0f)); }
             SetLamps(headMats, night && occupied && !Wrecked ? new Color(1f, 0.97f, 0.9f) * 6f : Color.black);
             SetLamps(tailMats, !occupied || Wrecked ? Color.black : new Color(1f, 0.04f, 0.02f) * (braking ? 6f : night ? 1.5f : 0f));
         }

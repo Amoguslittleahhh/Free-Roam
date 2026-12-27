@@ -10,7 +10,7 @@ public class PropInstancer : MonoBehaviour
 {
     class Kind
     {
-        public Mesh[] lods; public int[] force; public Material[] mats; public float[] lodDist; public float maxDist, radius;
+        public Mesh[] lods; public int[] force; public Material[] mats, far; public float[] lodDist; public float maxDist, radius;
         public readonly List<Matrix4x4> all = new List<Matrix4x4>(); public readonly List<Vector3> pos = new List<Vector3>();
         public readonly List<Cell> cells = new List<Cell>(); public int filed;   // the copies by 108 m squares, so whole squares out of range or out of view are skipped at once
         public bool dense; public List<Matrix4x4>[] casts;   // dense: its shadow is thrown by the next coarser level (casts: by that level)
@@ -39,6 +39,12 @@ public class PropInstancer : MonoBehaviour
         var pl = pf ? pf.GetComponent<PropLods>() : null;
         if (pl == null) { kinds[key] = null; return null; }
         k = new Kind { lods = pl.lods, force = pl.forceLod, lodDist = pl.lodDistance, maxDist = pl.drawDistance, radius = pl.radius };
+        if (GraphicsTier.Integrated) { k.lodDist = (float[])k.lodDist.Clone(); for (int i = 0; i < k.lodDist.Length; i++) k.lodDist[i] *= k.radius > 6f && pl.materials.Length > 3 ? 0.40f : 0.70f; }   // a house 5.5 m wide with 280 000 triangles 60 m away: several to every pixel
+        if (pl.farMesh)
+        {   // the last level: flat pictures, with a material of their own
+            System.Array.Resize(ref k.lods, k.lods.Length + 1); k.lods[k.lods.Length - 1] = pl.farMesh; System.Array.Resize(ref k.lodDist, k.lodDist.Length + 1); k.lodDist[k.lodDist.Length - 1] = pl.farFrom; k.far = new[] { pl.farMaterial };
+            if (k.force != null) { System.Array.Resize(ref k.force, k.lods.Length); k.force[k.force.Length - 1] = -1; }
+        }
         // instancing-enabled copies of the materials (the imported ones are read-only sub-assets)
         k.mats = new Material[pl.materials.Length];
         for (int i = 0; i < k.mats.Length; i++) {
@@ -80,7 +86,7 @@ public class PropInstancer : MonoBehaviour
     Heli heli; float lookAt;
     bool Searchlight() { if (DayNight.Night01 < 0.25f) return false; if (!heli && Time.unscaledTime > lookAt) { lookAt = Time.unscaledTime + 0.5f; heli = FindAnyObjectByType<Heli>(); } return heli; }
 
-    System.Func<Bounds, bool> falls; readonly Plane[] planes = new Plane[6];
+    readonly Plane[] planes = new Plane[6];
     readonly List<Matrix4x4> chunk = new List<Matrix4x4>(1023);
     void LateUpdate()
     {
@@ -91,7 +97,7 @@ public class PropInstancer : MonoBehaviour
         float sd = (GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.shadowDistance ?? 70f, shadow2 = sd * sd;
         var light = RenderSettings.sun; eye = cp; reach = sd + 2f; sun = light ? light.transform.forward : Vector3.down;
         all = !light || sun.y > -0.03f || Searchlight();   // (the searchlight of the helicopter throws shadows, too)
-        Occlusion.Look(cp); Occlusion.Apply(sd, falls ??= Falls);
+        Occlusion.Look(cp); Occlusion.Apply(sd);
         foreach (var k in kinds.Values)
         {
             if (k == null) continue; bool apart = k.caster != null;
@@ -129,7 +135,7 @@ public class PropInstancer : MonoBehaviour
     // a building's shadow comes from its next coarser level: 280 000 triangles or 45 000, the outline is the same
     static void Cast(Kind k, int L, int i)
     {
-        int fine = Mathf.Min(L, k.caster.Length - 1); L = Mathf.Min(L + 1, k.lods.Length - 1); Note(k, L, "cast", 1);
+        int fine = Mathf.Min(L, k.caster.Length - 1); L = Mathf.Min(Mathf.Max(L, 1) + 1, k.lods.Length - (k.far != null ? 2 : 1)); Note(k, L, "cast", 1);
         var c = k.caster[fine]; for (int s = 0; s < c.mats.Length; s++) Graphics.RenderMesh(new RenderParams(c.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = ShadowCastingMode.ShadowsOnly, worldBounds = k.box[i] }, c.mesh, s, k.all[i]);
     }
     public static Dictionary<string, long> Count;   // debug: triangles by kind and use
@@ -137,9 +143,10 @@ public class PropInstancer : MonoBehaviour
     void Draw(Kind k, int L, List<Matrix4x4> list, ShadowCastingMode shadows, Bounds bounds)
     {
         if (list.Count == 0) return; Note(k, L, shadows.ToString(), list.Count); var mesh = k.lods[L];
-        for (int s = 0; s < mesh.subMeshCount && s < k.mats.Length; s++)
+        var mats = k.far != null && L == k.lods.Length - 1 ? k.far : k.mats;
+        for (int s = 0; s < mesh.subMeshCount && s < mats.Length; s++)
         {
-            var rp = new RenderParams(k.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = shadows, receiveShadows = true, worldBounds = bounds };
+            var rp = new RenderParams(mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = shadows, receiveShadows = true, worldBounds = bounds };
             for (int c0 = 0; c0 < list.Count; c0 += 1023)
             {
                 int n = Mathf.Min(1023, list.Count - c0);

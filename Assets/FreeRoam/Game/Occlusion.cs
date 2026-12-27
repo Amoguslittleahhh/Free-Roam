@@ -49,20 +49,18 @@ public static class Occlusion
 
     // things made of ordinary renderers: city blocks (they stay where they are), cars and people
     class Thing { public Renderer[] r; public bool off; }
-    static readonly List<(Renderer r, Bounds b)> blocks = new List<(Renderer, Bounds)>(); static byte[] blockWas; static readonly Dictionary<Component, Thing> things = new Dictionary<Component, Thing>(); static int sweep;
+    static readonly List<(Renderer r, Bounds b)> blocks = new List<(Renderer, Bounds)>(); static bool[] blockWas; static readonly Dictionary<Component, Thing> things = new Dictionary<Component, Thing>(); static int sweep;
     public static void Block(Renderer r) { blocks.Add((r, r.bounds)); }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetThings() { blocks.Clear(); blockWas = null; things.Clear(); }
-    // falls: can the shadow of what stands in this box fall on something in view?
-    public static void Apply(float shadows, System.Func<Bounds, bool> falls)
+    public static void Apply(float shadows)
     {
-        if (blockWas == null || blockWas.Length != blocks.Count) blockWas = new byte[blocks.Count];
+        if (blockWas == null || blockWas.Length != blocks.Count) blockWas = new bool[blocks.Count];
         for (int i = 0; i < blocks.Count; i++)
-        {   // 0 drawn, 1 only its shadow, 2 not at all
-            var (r, b) = blocks[i]; byte now = Hidden(b) ? falls(b) ? (byte)1 : (byte)2 : (byte)0; if (now == blockWas[i]) continue; blockWas[i] = now;
-            r.forceRenderingOff = now == 2; if (now != 2) r.shadowCastingMode = now == 1 ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+        {   // (their shadows are separate shapes, see City.MergeDistricts)
+            var (r, b) = blocks[i]; bool now = Hidden(b); if (now == blockWas[i]) continue; blockWas[i] = now; r.forceRenderingOff = now;
         }
-        foreach (var v in Vehicle.All) if (v && !v.PlayerDriving) Set(v, v.transform.position, 3f, shadows);
-        foreach (var h in Human.All) if (h && !h.IsPlayer) Set(h, h.transform.position, 1.2f, shadows);
+        foreach (var v in Vehicle.All) if (v) { Vector3 p = v.transform.position; v.Show(Vector3.Distance(p, eye), !v.PlayerDriving && Hidden(new Bounds(p + Vector3.up * 1.2f, new Vector3(5.4f, 2.8f, 5.4f)))); }   // (its shadow is a separate shape)
+        foreach (var h in Human.All) if (h && !h.IsPlayer && !h.Seated) Set(h, h.transform.position, 1.2f, shadows);
         if (++sweep > 600) { sweep = 0; gone.Clear(); foreach (var k in things.Keys) if (!k) gone.Add(k); foreach (var k in gone) things.Remove(k); }
     }
     static readonly List<Component> gone = new List<Component>();
