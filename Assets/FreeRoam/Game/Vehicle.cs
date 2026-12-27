@@ -7,13 +7,14 @@ using UnityEngine;
 // Grip falls on wet roads. Crashes do damage from the change of speed (delta-v), people are struck with the car's real momentum.
 public class Vehicle : MonoBehaviour
 {
-    public enum Type { Hatch, Sedan, Taxi, SUV, Sports, Van, Police }
+    public enum Type { Hatch, Sedan, Taxi, SUV, Sports, Van, Police, Bus, BusTall }
     public class Spec
     {
         public string name; public float mass, L, W, H, wheelbase, track, r, cogH, freq, Tpeak, rpmPeak, redline, CdA, maxSteerDeg = 35f;
         public float[] gears; public float final; public bool fwd, rwd; public Color[] paints; public float price;
         public string model; public bool ev, noTCS; public float Pmax;          // ev: an electric motor (constant torque, then constant power), Pmax in W
         public Vector3 wheelC; public float wheelTilt = 25f, wheelR = 0.18f;   // the model's own steering wheel: rim centre (above the road), rake, rim radius
+        public float hubShift;                                           // buses: how far the middle of the wheelbase lies before the middle of the body
         public float seatX = 0.38f, seatZ = -0.15f, hipY = 0.5f;         // driver's hip point: +x = right-hand drive; hipY above the road
         public Spec Clone() => (Spec)MemberwiseClone();
     }
@@ -49,6 +50,9 @@ public class Vehicle : MonoBehaviour
         { Type.Sports, new Spec { name = "Coupe", mass = 1480, L = 4.45f, W = 1.88f, H = 1.28f, wheelbase = 2.58f, track = 1.6f, r = 0.335f, cogH = 0.46f, freq = 2.0f, Tpeak = 470, rpmPeak = 4500, redline = 7200, CdA = 0.6f, gears = new[] { 3.6f, 2.2f, 1.6f, 1.25f, 1.0f, 0.82f }, final = 3.5f, rwd = true, maxSteerDeg = 33f, paints = new[] { new Color(0.85f, 0.08f, 0.05f), new Color(0.95f, 0.65f, 0.05f), new Color(0.05f, 0.05f, 0.05f) } } },
         { Type.Van,    new Spec { name = "Van", mass = 2100, L = 5.1f, W = 1.95f, H = 2.0f, wheelbase = 3.1f, track = 1.65f, r = 0.34f, cogH = 0.85f, freq = 1.5f, Tpeak = 320, rpmPeak = 2200, redline = 4500, CdA = 1.35f, gears = new[] { 4.0f, 2.3f, 1.5f, 1.0f, 0.78f }, final = 3.6f, rwd = true, paints = new[] { new Color(0.95f, 0.95f, 0.95f), new Color(0.75f, 0.75f, 0.72f) } } },
         { Type.Police, new Spec { name = "Police car", mass = 1520, L = 4.75f, W = 1.8f, H = 1.47f, wheelbase = 2.78f, track = 1.56f, r = 0.325f, cogH = 0.54f, freq = 1.6f, Tpeak = 245, rpmPeak = 4400, redline = 6800, CdA = 0.68f, gears = new[] { 3.3f, 1.95f, 1.35f, 1.0f, 0.8f, 0.67f }, final = 3.9f, fwd = true, paints = new[] { new Color(0.95f, 0.95f, 0.97f) } } },
+        // city buses (12 m, low floor, 8.9 l diesel with 210 kW and 1250 Nm, 6-speed automatic; unladen 11.4 t, the double-decker 15.2 t); their bodies are built by BusModel
+        { Type.Bus,     new Spec { name = "City bus", mass = 11400, L = 12f, W = 2.5f, H = 3.0f, wheelbase = 5.9f, hubShift = 0.35f, track = 2.1f, r = 0.478f, cogH = 0.95f, freq = 1.35f, Tpeak = 1250, rpmPeak = 1400, redline = 2300, CdA = 4.6f, maxSteerDeg = 46f, gears = new[] { 3.36f, 1.91f, 1.42f, 1.0f, 0.72f, 0.62f }, final = 5.7f, rwd = true, paints = new[] { new Color(0.10f, 0.42f, 0.24f) }, seatX = 0.72f, seatZ = 4.55f, hipY = 1.10f, wheelC = new Vector3(0.72f, 1.36f, 5.02f), wheelTilt = 52f, wheelR = 0.21f, price = 180000 } },
+        { Type.BusTall, new Spec { name = "Double-decker", mass = 15200, L = 12f, W = 2.5f, H = 4.4f, wheelbase = 5.9f, hubShift = 0.35f, track = 2.1f, r = 0.478f, cogH = 1.2f, freq = 1.35f, Tpeak = 1600, rpmPeak = 1300, redline = 2300, CdA = 6.2f, maxSteerDeg = 46f, gears = new[] { 3.36f, 1.91f, 1.42f, 1.0f, 0.72f, 0.62f }, final = 5.7f, rwd = true, paints = new[] { new Color(0.10f, 0.42f, 0.24f) }, seatX = 0.72f, seatZ = 4.55f, hipY = 1.10f, wheelC = new Vector3(0.72f, 1.36f, 5.02f), wheelTilt = 52f, wheelR = 0.21f, price = 260000 } },
     };
 
     class Wheel
@@ -59,8 +63,17 @@ public class Vehicle : MonoBehaviour
 
     public Type type; [System.NonSerialized] public Spec S;
     public Rigidbody rb;
-    public float throttle, brake, steer; public bool handbrake;
+    // the pedals and the wheel. While the player is only a passenger (Rider) what he presses does not reach them: the program at the wheel uses Pedals
+    float thr, brk, str; bool hand; public bool Rider;
+    public float throttle { get => thr; set { if (!Rider) thr = value; } } public float brake { get => brk; set { if (!Rider) brk = value; } } public float steer { get => str; set { if (!Rider) str = value; } } public bool handbrake { get => hand; set { if (!Rider) hand = value; } }
+    public void Pedals(float gas, float stop, float wheel, bool park) { thr = gas; brk = stop; str = wheel; hand = park; }
     public Human driver; public bool PlayerDriving;
+    [System.NonSerialized] public bool Keep, Stalled, Hazard;     // Keep: traffic neither counts nor removes it; Stalled: broken down, hazard lights on; Hazard: only the lights
+    Traffic.Body road; public Traffic.Body Road => road ??= new Traffic.Body { v = this, f = Vector3.forward, hl = S.L * 0.5f, hw = S.W * 0.5f };   // what other drivers know of it
+    public float LampY => (model != null ? Sag() : 0f) + (S.L > 8f ? 0.75f : S.H * 0.46f);   // height of the indicators
+    [System.NonSerialized] public BusModel bus; Material signMat; bool signOn = true;
+    // the taxi's roof sign: lit while it is free
+    public void Sign(bool on) { if (!signMat || on == signOn) return; signOn = on; signMat.SetColor(idEmission, on ? new Color(1f, 0.6f, 0.1f) * 0.6f : Color.black); }
     public float Health = 1000f; public bool Wrecked, Burning;
     public int gear = 1; public float rpm = 800f; public float Kmh => rb ? Vector3.Dot(rb.linearVelocity, transform.forward) * 3.6f : 0f;
     public bool Siren, SirenOn, Reverse; public Color paint;
@@ -132,6 +145,7 @@ public class Vehicle : MonoBehaviour
             b2.center = new Vector3(0, sag + (belt + Hh) * 0.5f, type == Type.Van ? -L * 0.06f : -L * 0.05f); b2.size = new Vector3(Wd - 0.2f, Hh - belt - 0.03f, cabLen); b2.sharedMaterial = pm;
             rb.centerOfMass = new Vector3(0, sag + S.cogH, (model.hubs[0].z + model.hubs[2].z) * 0.5f + (type == Type.Sports ? -0.35f : type == Type.Hatch ? -0.05f : 0.12f));   // 930: engine behind the rear axle; Honda e: rear motor, battery under the floor
         }
+        else if (S.L > 8f) { rb.centerOfMass = new Vector3(0f, Sag() + S.cogH, -0.2f); }   // a bus: BusModel gives it a floor, walls and a roof
         else
         {
             var b1 = gameObject.AddComponent<BoxCollider>(); b1.center = new Vector3(0, ground + 0.32f, 0); b1.size = new Vector3(Wd, 0.62f, L); b1.sharedMaterial = pm;
@@ -147,9 +161,10 @@ public class Vehicle : MonoBehaviour
         {
             bool front = i < 2, left = i % 2 == 0;
             W[i] = new Wheel { local = new Vector3(left ? -hx : hx, S.r + RestLen() * 0.5f, front ? fz : -fz), front = front, left = left, drive = front ? S.fwd : S.rwd };
-            if (model != null) { W[i].local.x = model.hubs[i].x; W[i].local.z = model.hubs[i].z; }
+            if (model != null) { W[i].local.x = model.hubs[i].x; W[i].local.z = model.hubs[i].z; } else W[i].local.z += S.hubShift;
         }
-        if (model != null) BuildModel(); else BuildBody();
+        if (model != null) BuildModel(); else if (S.L > 8f) { bus = BusModel.Build(this, Sag(), pm, out headMat, out tailMat, owned); for (int i = 0; i < 4; i++) { W[i].pivot = bus.pivots[i]; W[i].visual = bus.spins[i]; } headL = MakeHeadlight(-0.95f, Sag() + 0.72f, 6f); headR = MakeHeadlight(0.95f, Sag() + 0.72f, 6f); }
+        else BuildBody();
         engineSrc = Synth.Loop(gameObject, S.ev ? Synth.Motor() : Synth.Engine(), 0.4f, 3f, 120f);   // electric: the motor's whine, rising with speed
         skidSrc = Synth.Loop(gameObject, Synth.Skid(), 0f, 3f, 120f);
         if (type == Type.Police) { sirenSrc = Synth.Loop(gameObject, Synth.Siren(), 0f, 10f, 600f); }
@@ -178,7 +193,7 @@ public class Vehicle : MonoBehaviour
     static readonly int[] budget = { 0, 0, 40000, 110000, 220000 };
     public void Show(float dist, bool hidden)
     {
-        if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f) || PlayerDriving ? 3 : 4;
+        if (bus) { bus.Show(dist, hidden, driver); return; } if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f) || PlayerDriving ? 3 : 4;
         if (driver && !driver.IsPlayer) driver.Unseen = want < 2;
         if (want == 1 && crew.Count == 0 && driver) { foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); } }   // the far version has dark panes
         if (want == shown && (want > 1 || driver)) return; if ((want > 1 || !driver) && crew.Count > 0) { foreach (var r in crew) if (r) r.forceRenderingOff = false; crew.Clear(); }
@@ -260,7 +275,7 @@ public class Vehicle : MonoBehaviour
         foreach (var vn in new[] { "lightbar", "taxisign" })
         {
             var vt = transform.Find(vn); if (vt == null) continue;
-            foreach (var mf in vt.GetComponentsInChildren<MeshFilter>()) { owned.Add(mf.sharedMesh); var mm = mf.GetComponent<MeshRenderer>().sharedMaterial; if (mf.name != "barBase") owned.Add(mm); }
+            foreach (var mf in vt.GetComponentsInChildren<MeshFilter>()) { owned.Add(mf.sharedMesh); var mm = mf.GetComponent<MeshRenderer>().sharedMaterial; if (mf.name != "barBase") owned.Add(mm); if (vn == "taxisign") signMat = mm; }
         }
         headL = MakeHeadlight(-Wd / 2 + 0.3f, sag + 0.68f, f); headR = MakeHeadlight(Wd / 2 - 0.3f, sag + 0.68f, f);
     }
@@ -363,7 +378,7 @@ public class Vehicle : MonoBehaviour
             var rr = GameKit.Render(w.visual, "rim", rimMesh, chrome); if (!w.left) { } else rr.transform.localScale = new Vector3(-1, 1, 1);
         }
         headL = MakeHeadlight(-Wd / 2 + 0.3f, g + 0.48f, f); headR = MakeHeadlight(Wd / 2 - 0.3f, g + 0.48f, f);
-        foreach (var mf in vis.GetComponentsInChildren<MeshFilter>()) { owned.Add(mf.sharedMesh); if (mf.name == "taxisign") owned.Add(mf.GetComponent<MeshRenderer>().sharedMaterial); }
+        foreach (var mf in vis.GetComponentsInChildren<MeshFilter>()) { owned.Add(mf.sharedMesh); if (mf.name == "taxisign") { signMat = mf.GetComponent<MeshRenderer>().sharedMaterial; owned.Add(signMat); } }
         owned.Add(tyreMesh); owned.Add(rimMesh); owned.Add(headMat); owned.Add(tailMat); if (barRed) { owned.Add(barRed); owned.Add(barBlue); }
     }
     // a wheel arch cut into the bottom edge of the body: a half circle 6 cm clear of the tyre, centred on the axle
@@ -387,10 +402,42 @@ public class Vehicle : MonoBehaviour
         return l;
     }
 
+    // ---------- led along its way ----------
+    // A bus on its route is not a matter of tyres and springs: it follows its driver's line exactly (rear axle first, so it cuts corners as a long vehicle does) and nothing pushes it off. The moment somebody else takes the wheel it is an ordinary vehicle again.
+    public bool Kinematic { get; private set; } Vector3 atNow, atWas; float yawNow, yawWas, glide, glideSteer, turnRate;
+    public Vector3 Velocity => Kinematic ? Quaternion.Euler(0f, yawNow, 0f) * Vector3.forward * glide : rb ? rb.linearVelocity : Vector3.zero;
+    public Vector3 Place => Kinematic ? atNow : transform.position; public Vector3 Ahead => Kinematic ? Quaternion.Euler(0f, yawNow, 0f) * Vector3.forward : transform.forward;   // where the physics has it (a led vehicle is drawn between two steps)
+    public void Lead(bool on)
+    {
+        if (on == Kinematic || !rb) return; Vector3 was = Velocity; Kinematic = on;
+        if (on) { rb.interpolation = RigidbodyInterpolation.None; rb.collisionDetectionMode = CollisionDetectionMode.Discrete; rb.isKinematic = true; atNow = atWas = new Vector3(transform.position.x, -Sag(), transform.position.z); yawNow = yawWas = transform.eulerAngles.y; glide = was.magnitude; glideSteer = 0f; transform.SetPositionAndRotation(atNow, Quaternion.Euler(0f, yawNow, 0f)); gear = 1; foreach (var w in W) { w.grounded = true; w.compression = Sag() / RestLen(); } }
+        else { transform.SetPositionAndRotation(atNow, Quaternion.Euler(0f, yawNow, 0f)); rb.isKinematic = false; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; rb.linearVelocity = Quaternion.Euler(0f, yawNow, 0f) * Vector3.forward * glide; }
+    }
+    // one physics step along the way: speed in m/s, front wheels in degrees
+    public void Glide(float speed, float steerDeg, float dt)
+    {
+        if (!Kinematic) return; atWas = atNow; yawWas = yawNow; float was = glide; glide = speed; glideSteer = Mathf.MoveTowards(glideSteer, Mathf.Clamp(steerDeg, -S.maxSteerDeg, S.maxSteerDeg), 60f * dt); float half = S.wheelbase * 0.5f;
+        Vector3 f = Quaternion.Euler(0f, yawNow, 0f) * Vector3.forward, rear = atNow - f * half + f * speed * dt; yawNow += speed / S.wheelbase * Mathf.Tan(glideSteer * Mathf.Deg2Rad) * Mathf.Rad2Deg * dt; atNow = rear + Quaternion.Euler(0f, yawNow, 0f) * Vector3.forward * half;
+        float a = (speed - was) / dt; thr = Mathf.Clamp01(a * 0.4f + (speed > 1f ? 0.15f : 0f)); brk = a < -0.4f ? 0.5f : speed < 0.1f ? 0.4f : 0f; rpm = Mathf.Lerp(rpm, 700f + Mathf.Repeat(Mathf.Abs(speed) * 0.24f, 1f) * 900f * Mathf.Clamp01(Mathf.Abs(speed)), dt * 5f);
+        for (int i = 0; i < 4; i++) { W[i].spin = speed / S.r; W[i].steer = i < 2 ? glideSteer : 0f; }
+        PedestrianContact(dt);
+    }
+    // put a led vehicle (or the player's taxi) somewhere else at once
+    public void PutAt(Vector3 at, float yaw, float speed = 0f)
+    {
+        at.y = Kinematic ? -Sag() : at.y; atNow = atWas = at; yawNow = yawWas = yaw; glide = speed; transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); if (Kinematic) return;
+        rb.position = at; rb.rotation = Quaternion.Euler(0f, yaw, 0f); rb.linearVelocity = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * speed; rb.angularVelocity = Vector3.zero;
+    }
+    void Update()
+    {
+        if (!Kinematic) return; float k = Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime); transform.SetPositionAndRotation(Vector3.Lerp(atWas, atNow, k), Quaternion.Euler(0f, Mathf.LerpAngle(yawWas, yawNow, k), 0f)); Rides.Moved(transform);
+    }
+
     // ---------- physics ----------
     void FixedUpdate()
     {
         if (rb == null) return;
+        if (Kinematic) { if (!PlayerDriving && !Wrecked && ai) return; Lead(false); }
         // a car left standing sleeps (parked cars ran the whole tyre model a hundred times a second); a push, a shot, a blast or a driver wakes it
         bool nobody = !PlayerDriving && (driver == null || driver.Dead) && (ai == null || !ai.enabled);
         Resting = nobody && rb.IsSleeping(); if (Resting) return;
@@ -592,7 +639,7 @@ public class Vehicle : MonoBehaviour
         bool night = DayNight.Night01 > 0.3f || DayNight.Rain01 > 0.6f;
         bool occupied = driver != null || PlayerDriving;
         bool braking = (gear > 0 ? brake : throttle) > 0.1f;
-        int lamps = !occupied || Wrecked ? 0 : 1 | (night ? 2 : 0) | (braking ? 4 : 0); bool change = lamps != lampsWere; lampsWere = lamps;   // materials are written only when a lamp switches
+        if (Rider) occupied = true; int lamps = !occupied || Wrecked ? 0 : 1 | (night ? 2 : 0) | (braking ? 4 : 0); bool change = lamps != lampsWere; lampsWere = lamps;   // materials are written only when a lamp switches
         if (change && headMat) headMat.SetColor(idEmission, night && occupied && !Wrecked ? Color.white * 3f : Color.black);
         if (change && tailMat) tailMat.SetColor(idEmission, !occupied || Wrecked ? Color.black : new Color(1f, 0.05f, 0.03f) * (braking ? 5f : night ? 1.2f : 0f));
         if (change && model != null)
@@ -670,6 +717,7 @@ public class Vehicle : MonoBehaviour
         if (dv > 12f) Effects.Sparks(col.GetContact(0).point, col.GetContact(0).normal);
         if (driver != null && dv > 25f) driver.Damage((dv - 25f) * 3f, null);
         if (PlayerDriving && dv > 25f) Player.I?.body.Damage((dv - 25f) * 2.5f, null);
+        LastHit = Time.time; LastBlow = dv;
         var other = Of(col.collider);
         if (other != null && PlayerDriving) Crime.Report(Crime.Kind.CarCrash, transform.position, Player.I?.body);
         // fire after a crash is uncommon (a few per cent of severe crashes); it starts in the engine bay
@@ -678,6 +726,7 @@ public class Vehicle : MonoBehaviour
         CrashLog.Add($"{Time.time:0} {S.model ?? name} dv {dv:0} vs {col.collider.name} ({(other ? other.S.model : "-")}) steer {steer:0.00} thr {throttle:0.00} brk {brake:0.00} rev {Reverse} age {Time.time - born:0.0} at {transform.position.x:0},{transform.position.z:0} yaw {transform.eulerAngles.y:0} v {rb.linearVelocity.magnitude * 3.6f:0} trail {Trail()}"); if (CrashLog.Count > 40) CrashLog.RemoveAt(0);
     }
 
+    [System.NonSerialized] public float LastHit = -99f, LastBlow;   // when it last ran into something, and the change of speed in km/h
     string Trail() { var sb = new System.Text.StringBuilder(); for (int i = Mathf.Max(0, trailN - 12); i < trailN; i++) { var t = trail[i % 12]; sb.Append($"({t.x:0},{t.z:0} y{t.y:0}) "); } return sb.ToString(); }
 
     public void BulletHit(float energyJ, Vector3 p, Vector3 dir, Human attacker)
@@ -705,39 +754,46 @@ public class Vehicle : MonoBehaviour
     static readonly Collider[] near = new Collider[24];
     void PedestrianContact(float dt)
     {
-        Vector3 vel = rb.linearVelocity; float sp = vel.magnitude;
+        Vector3 vel = Velocity; float sp = vel.magnitude;
         if (sp < 1.2f) return;
-        Vector3 c = transform.TransformPoint(0, S.H * 0.45f, 0) + vel * dt;
+        Vector3 c = Place + transform.up * (S.H * 0.45f) + vel * dt;
         if (!SomebodyNear()) return;
         int n = Physics.OverlapBoxNonAlloc(c, new Vector3(S.W * 0.5f + 0.05f, S.H * 0.45f, S.L * 0.5f + 0.1f), near, transform.rotation, 1 << Human.LAYER, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
         {
             var h = Human.Of(near[i]);
             if (h == null || h.Dead || h.Ragdolled || h == driver || h.Seated || Time.time < h.StruckUntil) continue;
-            Vector3 pv = rb.GetPointVelocity(h.Center);
+            if (h.IsPlayer && Rides.In == transform) continue;   // he is aboard
+            Vector3 pv = Kinematic ? vel : rb.GetPointVelocity(h.Center);
             Vector3 rel = pv - h.Velocity;
             if (Vector3.Dot(rel, h.Center - transform.position) <= 0f) continue;   // moving away from them
             h.StruckUntil = Time.time + 0.5f;   // one contact is one blow (a nudge at walking pace hurt again for each limb in every physics step, and killed)
             h.HitByVehicle(pv, h.Center, S.mass);
             if (h.Dead) { if (PlayerDriving && !h.IsPlayer) Stats.Kill(h.IsCop); }
             else if (!h.Ragdolled && h.Walker) h.Walker.SetFree(transform.position, 1.5f);   // only nudged: they hurry out of the way
-            rb.linearVelocity -= rel * (h.Mass / (S.mass + h.Mass));
+            if (!Kinematic) rb.linearVelocity -= rel * (h.Mass / (S.mass + h.Mass));
             Synth.At(Synth.Thud(), h.Center, 1f);
             if (PlayerDriving) Crime.Report(Crime.Kind.RunOver, h.transform.position, Player.I?.body);
         }
     }
 
-    public Vector3 Seat(bool driverSeat = true) => model != null
-        ? transform.TransformPoint(new Vector3(driverSeat ? S.seatX : -S.seatX, Sag() + S.hipY, S.seatZ))   // the model's own driver's seat (some are left-hand drive)
-        : transform.TransformPoint(new Vector3(driverSeat ? (City.LeftHandTraffic ? 0.38f : -0.38f) : -0.38f, S.r * 0.95f + 0.22f, type == Type.Van ? S.L * 0.3f : -0.15f));   // right-hand drive in Singapore; the hip point sits ~0.5 m above the road
-    public Vector3 DoorPoint => model != null
+    bool Fitted => model != null || S.L > 8f;   // seat, wheel and doors measured from its own body
+    // where the player sits in it: at the wheel, or behind it when somebody else drives
+    public Vector3 Seat(bool driverSeat = true) => Rider ? RearSeat(false) : driverSeat ? DriverSeat() : Fitted ? transform.TransformPoint(new Vector3(-S.seatX, Sag() + S.hipY, S.seatZ)) : transform.TransformPoint(new Vector3(-0.38f, S.r * 0.95f + 0.22f, type == Type.Van ? S.L * 0.3f : -0.15f));
+    public Vector3 DriverSeat() => Fitted
+        ? transform.TransformPoint(new Vector3(S.seatX, Sag() + S.hipY, S.seatZ))   // the model's own driver's seat (some are left-hand drive)
+        : transform.TransformPoint(new Vector3(City.LeftHandTraffic ? 0.38f : -0.38f, S.r * 0.95f + 0.22f, type == Type.Van ? S.L * 0.3f : -0.15f));   // right-hand drive in Singapore; the hip point sits ~0.5 m above the road
+    // the back seat: the kerb side first
+    public Vector3 RearSeat(bool offSide) => transform.TransformPoint(new Vector3((offSide ? 1f : -1f) * Mathf.Abs(S.seatX), (Fitted ? Sag() + S.hipY : S.r * 0.95f + 0.22f) - 0.02f, (Fitted ? S.seatZ : -0.15f) - 0.88f));
+    public Vector3 RearDoor(bool offSide) => transform.TransformPoint(new Vector3((offSide ? 1f : -1f) * (S.W * 0.5f + 0.55f), Fitted ? Sag() : 0f, (Fitted ? S.seatZ : -0.15f) - 0.75f));
+    public Vector3 DoorPoint => S.L > 8f ? transform.TransformPoint(new Vector3(-(S.W * 0.5f + 0.6f), Sag(), BusModel.DOOR_Z)) : model != null
         ? transform.TransformPoint(new Vector3(Mathf.Sign(S.seatX) * (S.W * 0.5f + 0.6f), Sag(), S.seatZ + 0.25f))
         : transform.TransformPoint(new Vector3((City.LeftHandTraffic ? 1f : -1f) * (S.W * 0.5f + 0.6f), 0f, type == Type.Van ? S.L * 0.3f : 0f));
     // where a hand holds the steering wheel: a little above 9 and 3 o'clock (10 and 2 on the 930, whose model has only the upper half of the rim).
     // The frame's origin lies on the rim's centre line, x across the wheel, y up in its plane, z away from the driver.
     public void WheelHand(bool left, out Vector3 p, out Quaternion q)
     {
-        Vector3 c = model != null ? S.wheelC + Vector3.up * Sag() : new Vector3(City.LeftHandTraffic ? 0.38f : -0.38f, S.r * 0.95f + 0.62f, (type == Type.Van ? S.L * 0.3f : -0.15f) + 0.48f);
+        Vector3 c = Fitted ? S.wheelC + Vector3.up * Sag() : new Vector3(City.LeftHandTraffic ? 0.38f : -0.38f, S.r * 0.95f + 0.62f, (type == Type.Van ? S.L * 0.3f : -0.15f) + 0.48f);
         float t = S.wheelTilt * Mathf.Deg2Rad; Quaternion w = Quaternion.LookRotation(new Vector3(0f, -Mathf.Sin(t), Mathf.Cos(t)), new Vector3(0f, Mathf.Cos(t), Mathf.Sin(t)));
         q = w * Quaternion.AngleAxis((S.model == "Porsche930" ? 32f : 14f) * (left ? -1f : 1f), Vector3.forward);
         p = transform.TransformPoint(c + q * new Vector3(left ? -S.wheelR : S.wheelR, 0f, 0f)); q = transform.rotation * q;
@@ -745,5 +801,5 @@ public class Vehicle : MonoBehaviour
 
     // each car owns its paint, lamp and sign materials and the small meshes made for it: Unity does not free those with the object
     readonly List<Object> owned = new List<Object>();
-    void OnDestroy() { All.Remove(this); foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
+    void OnDestroy() { if (Rides.In == transform) Rides.Leave(); All.Remove(this); foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 }

@@ -132,3 +132,6 @@ _work/
 /Assets/Resources/Anims/Rifle.meta
 /Assets/Resources/Anims/Pistol.meta
 /Assets/Resources/Anims/JumpRun.fbx*
+
+# Intel's XeSS library (78 MB): fetched by Tools/xess/get.sh
+/Assets/Plugins/x86_64/libxess*

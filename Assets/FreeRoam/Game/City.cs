@@ -1,25 +1,44 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The city: a 16 x 16 grid of 40 m blocks between 14 m roads (two 3.5 m lanes each way). Traffic keeps to the LEFT, as in Singapore.
+// The city: a 22 x 22 grid of 40 m blocks between 14 m roads (two 3.5 m lanes each way), its middle at 0,0. Traffic keeps to the LEFT, as in Singapore.
 // Kerbs are 0.15 m, floors 3.2 m, window bays 3 m, lamp posts 8 m, so every size reads true next to a 1.75 m person.
-// Everything static is merged into one mesh per material per block; colliders are plain boxes.
-public static class City
+// Everything static is merged into one mesh per material per block; colliders are plain boxes that stand where something is drawn.
+// This file: the grid, signals, materials, pavements, roads and questions about places. CityParts: the builder's tools. CityDistricts: what stands where. CityHomes, CityPlaces, CityYards: the buildings. CityEdge: sea, canal and barriers around it.
+public static partial class City
 {
-    public const int N = 16;
+    public const int N = 22;
     public const float BLOCK = 40f, ROAD = 14f, P = BLOCK + ROAD, HALF = N * P / 2f, WALK = 3.5f, KERB = 0.15f, LANE = 3.5f;
     public const bool LeftHandTraffic = true;
-    public enum Kind { Buildings, Park, Parking, Plaza, Hospital, Police, GunShop }
-    public class Block { public int i, j; public Kind kind; public float x0, z0, x1, z1; public List<Bounds> buildings = new List<Bounds>(); public Vector3 door; }
+    public enum Kind { Buildings, Park, Parking, Plaza, Yard, Camp }
+    // buildings: what stands on the block, for the map; walls: what one cannot walk through at street level (the pillars and the lift lobby of a block of flats, not the open deck between them)
+    public class Block { public int i, j; public Kind kind; public Area area; public float x0, z0, x1, z1; public readonly List<Bounds> buildings = new List<Bounds>(); public readonly List<Rect> walls = new List<Rect>(); }
     public static Block[,] Blocks;
     public static readonly List<Vector3> Lamps = new List<Vector3>();       // lamp head positions
     public static readonly List<Vector3> ParkingSpots = new List<Vector3>(); // xyz, w = heading in degrees packed in a parallel list
     public static readonly List<float> ParkingHeadings = new List<float>();
     public static readonly List<Material> WindowMats = new List<Material>();
-    public static Material LampMat, SignalRedA, SignalAmberA, SignalGreenA, SignalRedB, SignalAmberB, SignalGreenB, WalkA, WalkB;
-    public static Vector3 HospitalDoor, PoliceDoor, GunShopDoor, PlayerStart;
+    public static Material LampMat;
+    public static Vector3 HospitalDoor, PoliceDoor, GunShopDoor, PlayerStart;   // the main hospital, the police headquarters, the first gun dealer
+    public static Block Start => Blocks[N / 2, N / 2];   // the plaza in the middle of town where the player begins
+    // where buses halt: 'at' is the point on the pavement at the kerb, 'travel' the direction of the lane beside it
+    public struct BusStop { public Vector3 at, travel; public string name; public Block block; }
+    public static readonly List<BusStop> BusStops = new List<BusStop>();
+    // the elevated railway runs above these roads: a loop along the roads 5 and 17 in both directions, between those two
+    public const int METRO_A = 5, METRO_B = 17;
+    public static bool UnderMetro(int road, bool alongZ) => road == METRO_A || road == METRO_B;
+    // is this point on (or beside) a stretch of road that has the railway above it?
+    public static bool UnderMetro(Vector3 p)
+    {
+        float lo = Road(METRO_A) - ROAD, hi = Road(METRO_B) + ROAD; if (p.x < lo || p.x > hi || p.z < lo || p.z > hi) return false; float r = ROAD * 0.5f + WALK;
+        return Mathf.Abs(p.x - Road(METRO_A)) < r || Mathf.Abs(p.x - Road(METRO_B)) < r || Mathf.Abs(p.z - Road(METRO_A)) < r || Mathf.Abs(p.z - Road(METRO_B)) < r;
+    }
     static Transform root;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { signalsWere = -1; shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); LampMat = SignalRedA = SignalAmberA = SignalGreenA = SignalRedB = SignalAmberB = SignalGreenB = WalkA = WalkB = null; root = null; asphaltM = walkM = kerbM = grassM = roofM = paintW = paintY = poleM = darkM = trunkM = leafM = leafM2 = dirtM = benchM = glassM = signM = redCrossM = policeBlueM = metalM = concreteM = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
+    {   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+        BusStops.Clear(); shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); holes.Clear(); edges.Clear(); edge = null; details.Clear(); detailNext = 0; TankSpots.Clear(); BusBays.Clear();
+        LampMat = asphaltM = walkM = grassM = paintW = paintY = paintM = waterM = null; slab = drum = null; root = null; HospitalDoor = PoliceDoor = GunShopDoor = PlayerStart = Vector3.zero; wetAt = 0f; ResetPlan();
+    }
 
     public static float Road(int k) => -HALF + k * P;                         // centre line of road k (k = 0..N)
     public static float BlockMin(int i) => Road(i) + ROAD * 0.5f;
@@ -33,181 +52,159 @@ public static class City
     // the side of the road a driver keeps to: left of the direction of travel
     public static Vector3 KeepSide(Vector3 dir) => LeftHandTraffic ? new Vector3(-dir.z, 0f, dir.x) : new Vector3(dir.z, 0f, -dir.x);
 
-    // ---------- traffic signals: fixed-time plan, the same at every junction ----------
-    // axis 0 = traffic moving along x, axis 1 = along z. 24 s green, 3 s amber, 2 s all-red, then the other axis.
+    // ---------- traffic signals: every junction has its own clock and answers to who is coming (Life/Signals.cs) ----------
+    // axis 0 = traffic moving along x, axis 1 = along z. 'at': the junction meant (any point near it). Without it the answer is that of a fixed plan which no junction follows any more: always say where.
     public const float GREEN = 24f, AMBER = 3f, ALLRED = 2f, CYCLE = 2f * (GREEN + AMBER + ALLRED);
     public enum Sig { Green, Amber, Red }
-    public static Sig Signal(int axis)
+    public static Sig Signal(int axis, Vector3? at = null)
     {
-        float t = Mathf.Repeat(Time.time + (axis == 1 ? GREEN + AMBER + ALLRED : 0f), CYCLE);
+        if (at.HasValue) return Signals.State(axis, at.Value); float t = Mathf.Repeat(Time.time + (axis == 1 ? GREEN + AMBER + ALLRED : 0f), CYCLE);
         return t < GREEN ? Sig.Green : t < GREEN + AMBER ? Sig.Amber : Sig.Red;
     }
-    public static float SignalTimeLeft(int axis)
+    public static float SignalTimeLeft(int axis, Vector3? at = null)
     {
-        float t = Mathf.Repeat(Time.time + (axis == 1 ? GREEN + AMBER + ALLRED : 0f), CYCLE);
+        if (at.HasValue) return Signals.TimeLeft(axis, at.Value); float t = Mathf.Repeat(Time.time + (axis == 1 ? GREEN + AMBER + ALLRED : 0f), CYCLE);
         return t < GREEN ? GREEN - t : t < GREEN + AMBER ? GREEN + AMBER - t : CYCLE - t;
     }
 
-    static int signalsWere = -1;
-    public static void UpdateSignals()
-    {
-        void Set(Material m, bool on, Color c) { if (m) m.SetColor("_EmissionColor", on ? c * 2.4f : c * 0.02f); }
-        var a = Signal(0); var b = Signal(1);
-        // pedestrians cross the road that runs along the OTHER axis: they walk while that traffic is held
-        bool walkA = b == Sig.Red && SignalTimeLeft(1) > 8f, walkB = a == Sig.Red && SignalTimeLeft(0) > 8f;
-        int now = (int)a | (int)b << 2 | (walkA ? 16 : 0) | (walkB ? 32 : 0); if (now == signalsWere || !SignalRedA) return; signalsWere = now;   // the lamps are written only when one changes
-        Color R = new Color(1f, 0.008f, 0.004f), A = new Color(1f, 0.30f, 0.004f), G = new Color(0.002f, 0.36f, 0.10f), W = new Color(0.002f, 0.36f, 0.06f);   // pure and not too bright: the film curve turns a glaring red into white
-        Set(SignalRedA, a == Sig.Red, R); Set(SignalAmberA, a == Sig.Amber, A); Set(SignalGreenA, a == Sig.Green, G);
-        Set(SignalRedB, b == Sig.Red, R); Set(SignalAmberB, b == Sig.Amber, A); Set(SignalGreenB, b == Sig.Green, G);
-        Set(WalkA, walkA, W); Set(WalkB, walkB, W);
-    }
-    // can a pedestrian walk across a road running along 'roadAxis' now?
-    public static bool CanCross(int roadAxis) => Signal(roadAxis) == Sig.Red && SignalTimeLeft(roadAxis) > 6f;
+    // the lamps built into the poles are dark lenses; those that are lit near the player are drawn by Signals
+    static readonly Color[] lens = { new Color(0.3f, 0.02f, 0.02f), new Color(0.3f, 0.18f, 0.02f), new Color(0.02f, 0.25f, 0.1f), new Color(0.02f, 0.2f, 0.06f) };   // red, amber, green, the green man
+    public static void UpdateSignals() => Signals.Tick();
+    // can a pedestrian at 'at' walk across the road running along 'roadAxis' now? (asking presses the button at the crossing)
+    public static bool CanCross(int roadAxis, Vector3? at = null) => at.HasValue ? Signals.Cross(roadAxis, at.Value) : Signal(roadAxis) == Sig.Red && SignalTimeLeft(roadAxis) > 6f;
 
     // ---------- materials ----------
-    static Material asphaltM, walkM, kerbM, grassM, roofM, paintW, paintY, poleM, darkM, trunkM, leafM, leafM2, dirtM, benchM, glassM, signM, redCrossM, policeBlueM, metalM, concreteM;
+    static Material asphaltM, walkM, grassM, paintW, paintY, waterM;   // paintM (CityParts) carries every other colour
 
-    public static void Build(Transform parent)
+    static void MakeMaterials()
     {
-        root = new GameObject("City").transform; root.SetParent(parent, false);
         // the stand-in textures are computed in code (over a million noise pixels): only when a photographed ground is missing
         bool photo = Shader.Find("FreeRoam/Ground") is Shader gs && gs && gs.isSupported; foreach (var set in new[] { "Asphalt", "Paving", "Grass", "Concrete" }) photo &= Resources.Load<Material>("PBR/" + set + "/" + set) != null;
-        asphaltM = GameKit.Mat(Color.white, 0.18f, 0f, photo ? null : GameKit.Asphalt, key: "asphalt");
-        walkM = GameKit.Mat(Color.white, 0.12f, 0f, photo ? null : GameKit.Pavement, key: "walk");
-        kerbM = GameKit.Mat(Color.white, 0.1f, 0f, photo ? null : GameKit.Curb, key: "kerb");
-        grassM = GameKit.Mat(Color.white, 0.05f, 0f, photo ? null : GameKit.Grass, key: "grass");
-        roofM = GameKit.Mat(Color.white, 0.1f, 0f, photo ? null : GameKit.Roof, key: "roof");
-        dirtM = GameKit.Mat(Color.white, 0.05f, 0f, photo ? null : GameKit.Dirt, key: "dirt");
-        paintW = GameKit.Mat(new Color(0.92f, 0.92f, 0.88f), 0.35f, key: "paintW");
-        paintY = GameKit.Mat(new Color(0.95f, 0.75f, 0.1f), 0.35f, key: "paintY");
-        poleM = GameKit.Mat(new Color(0.27f, 0.285f, 0.29f), 0.36f, 0.55f, key: "pole");
-        darkM = GameKit.Mat(new Color(0.06f, 0.06f, 0.07f), 0.4f, key: "dark");
-        trunkM = GameKit.Mat(new Color(0.30f, 0.23f, 0.17f), 0.1f, key: "trunk");
-        leafM = GameKit.Mat(new Color(0.17f, 0.33f, 0.12f), 0.15f, key: "leaf");
-        leafM2 = GameKit.Mat(new Color(0.24f, 0.40f, 0.14f), 0.15f, key: "leaf2");
-        benchM = GameKit.Mat(new Color(0.45f, 0.3f, 0.18f), 0.2f, key: "bench");
-        glassM = GameKit.Mat(new Color(0.08f, 0.12f, 0.15f), 0.95f, 0.6f, key: "glass");
-        signM = GameKit.Mat(new Color(0.95f, 0.95f, 0.95f), 0.3f, key: "signW");
-        redCrossM = GameKit.Glow(new Color(0.85f, 0.05f, 0.05f), new Color(1f, 0.05f, 0.05f) * 1.5f);
-        policeBlueM = GameKit.Mat(new Color(0.08f, 0.16f, 0.45f), 0.4f, key: "polblue");
-        metalM = GameKit.Mat(new Color(0.6f, 0.62f, 0.64f), 0.6f, 0.8f, key: "metal");
-        concreteM = GameKit.Mat(new Color(0.62f, 0.61f, 0.58f), 0.15f, key: "concrete");
-        // photographed ground materials where available (tile sizes: road sheet 4 m, pavement 2.4 m, grass 3 m, concrete 3 m)
+        asphaltM = GameKit.Mat(Color.white, 0.18f, 0f, photo ? null : GameKit.Asphalt, key: "asphalt"); walkM = GameKit.Mat(Color.white, 0.12f, 0f, photo ? null : GameKit.Pavement, key: "walk"); grassM = GameKit.Mat(Color.white, 0.05f, 0f, photo ? null : GameKit.Grass, key: "grass");
+        paintW = GameKit.Mat(new Color(0.92f, 0.92f, 0.88f), 0.35f, key: "paintW"); paintY = GameKit.Mat(new Color(0.95f, 0.75f, 0.1f), 0.35f, key: "paintY");
+        // photographed ground materials where available (tile sizes: road sheet 4 m, pavement 2.4 m, grass 3 m)
         // (the Road photograph has its own yellow lines, which ran across every junction: the plain asphalt sheet is used instead)
         asphaltM = CityArt.Ground("Asphalt", 0, new Color(0.62f, 0.62f, 0.63f), 3f, Pbr("Asphalt", 4f, 4f, asphaltM));
         walkM = CityArt.Ground("Paving", 1, new Color(0.80f, 0.84f, 1.02f), 2.4f, Pbr("Paving", 2.4f, 2.4f, walkM));
         grassM = CityArt.Ground("Grass", 2, Color.white, 1.4f, Pbr("Grass", 3f, 3f, grassM));
-        var con = Pbr("Concrete", 3f, 3f, concreteM);
-        concreteM = CityArt.Ground("Concrete", 3, new Color(0.80f, 0.79f, 0.76f), 1.6f, con); kerbM = CityArt.Ground("Concrete", 3, new Color(0.66f, 0.65f, 0.62f), 1.1f, kerbM);
-        roofM = CityArt.Ground("Concrete", 3, new Color(0.46f, 0.455f, 0.44f), 2.2f, roofM); dirtM = CityArt.Ground("Concrete", 3, new Color(0.52f, 0.385f, 0.265f), 1.3f, dirtM);
         paintW = CityArt.Ground("Asphalt", 4, new Color(0.74f, 0.74f, 0.71f), 3f, paintW); paintY = CityArt.Ground("Asphalt", 4, new Color(0.78f, 0.50f, 0.055f), 3f, paintY);
-        LampMat = GameKit.Glow(new Color(0.95f, 0.92f, 0.85f), Color.black);
-        Color off = Color.black;
-        SignalRedA = GameKit.Glow(new Color(0.3f, 0.02f, 0.02f), off); SignalAmberA = GameKit.Glow(new Color(0.3f, 0.18f, 0.02f), off); SignalGreenA = GameKit.Glow(new Color(0.02f, 0.25f, 0.1f), off);
-        SignalRedB = GameKit.Glow(new Color(0.3f, 0.02f, 0.02f), off); SignalAmberB = GameKit.Glow(new Color(0.3f, 0.18f, 0.02f), off); SignalGreenB = GameKit.Glow(new Color(0.02f, 0.25f, 0.1f), off);
-        WalkA = GameKit.Glow(new Color(0.02f, 0.2f, 0.06f), off); WalkB = GameKit.Glow(new Color(0.02f, 0.2f, 0.06f), off);
+        paintM = CityArt.Paint(); waterM = GameKit.Mat(new Color(0.022f, 0.050f, 0.050f), 0.965f, 0f, key: "water"); LampMat = GameKit.Glow(new Color(0.95f, 0.92f, 0.85f), Color.black); LampMat.name = "lamps";
+        WindowMats.Add(CityArt.Letters(true));   // signs light up with the windows
+    }
 
-        // ground: one asphalt sheet under the whole city, and a grass apron around it
-        float E = HALF + ROAD * 0.5f;
-        var g = new GameKit.MB(); g.Flat(-E, -E, E, E, 0f, 4f);
-        GameKit.Render(root, "asphalt", g.ToMesh("asphalt"), asphaltM, false, true).GetComponent<MeshRenderer>().receiveShadows = true;
-        GameKit.Solid(root, new Vector3(-E - 400f, -2f, -E - 400f), new Vector3(E + 400f, 0f, E + 400f), "ground");
-        var apron = new GameKit.MB();
-        apron.Flat(-E - 400f, -E - 400f, E + 400f, -E, -0.01f, 6f); apron.Flat(-E - 400f, E, E + 400f, E + 400f, -0.01f, 6f);
-        apron.Flat(-E - 400f, -E, -E, E, -0.01f, 6f); apron.Flat(E, -E, E + 400f, E, -0.01f, 6f);
-        GameKit.Render(root, "apron", apron.ToMesh("apron"), grassM, false, true);
-        // the edge of the map: a low wall of trees and an invisible barrier
-        {
-            float w = E + 25f;
-            GameKit.Solid(root, new Vector3(-w - 1, 0, -w - 1), new Vector3(w + 1, 30, -w), "edge");
-            GameKit.Solid(root, new Vector3(-w - 1, 0, w), new Vector3(w + 1, 30, w + 1), "edge");
-            GameKit.Solid(root, new Vector3(-w - 1, 0, -w), new Vector3(-w, 30, w), "edge");
-            GameKit.Solid(root, new Vector3(w, 0, -w), new Vector3(w + 1, 30, w), "edge");
-        }
-
+    public static void Build(Transform parent)
+    {
+        root = new GameObject("City").transform; root.SetParent(parent, false); MakeMaterials();
         Blocks = new Block[N, N];
-        // special buildings near the middle, a gun shop to the east
         for (int i = 0; i < N; i++)
             for (int j = 0; j < N; j++)
             {
-                var b = new Block { i = i, j = j, x0 = BlockMin(i), z0 = BlockMin(j) };
-                b.x1 = b.x0 + BLOCK; b.z1 = b.z0 + BLOCK;
-                float r = GameKit.Rf(0f, 1f);
-                b.kind = r < 0.12f ? Kind.Park : r < 0.19f ? Kind.Parking : r < 0.23f ? Kind.Plaza : Kind.Buildings;
-                Blocks[i, j] = b;
+                var b = new Block { i = i, j = j, x0 = BlockMin(i), z0 = BlockMin(j), area = AreaOf(i, j) };
+                b.x1 = b.x0 + BLOCK; b.z1 = b.z0 + BLOCK; Blocks[i, j] = b;
             }
-        Blocks[9, 7].kind = Kind.Hospital; Blocks[6, 9].kind = Kind.Police; Blocks[10, 10].kind = Kind.GunShop; Blocks[8, 8].kind = Kind.Plaza; Blocks[7, 8].kind = Kind.Park;
-
         for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) BuildBlock(Blocks[i, j]);
-        BuildRoads();
+        BuildRoads(); BuildEdge();   // (last: the ground needs to know where steps lead down through it)
         MergeDistricts(1);
-        PlayerStart = new Vector3(Blocks[8, 8].x0 + 20f, KERB + 0.05f, Blocks[8, 8].z0 + 20f);
+        PlayerStart = new Vector3(Start.x0 + 20f, KERB + 0.05f, Start.z0 + 8f);
     }
 
-    // ---------- blocks ----------
-    class Chunk
+    // called every frame (Game.Update): small things far away are left out, and whoever went over the edge of the city is brought back
+    static float wetAt;
+    public static void Tick(Player p)
     {
-        public readonly Dictionary<Material, GameKit.MB> parts = new Dictionary<Material, GameKit.MB>();
-        public GameKit.MB this[Material m] { get { if (!parts.TryGetValue(m, out var mb)) parts[m] = mb = new GameKit.MB(); return mb; } }
-        public void Emit(Transform parent, string name)
+        var cam = GameKit.Cam; if (cam) ShowDetails(cam.transform.position, p ? p.Zoom : 1f);
+        if (!p || Time.time < wetAt) return; wetAt = Time.time + 0.25f; Vector3 at = p.car ? p.car.transform.position : p.transform.position; float E = HALF + ROAD * 0.5f;
+        if (at.y > -0.9f || Mathf.Abs(at.x) < E && Mathf.Abs(at.z) < E || Game.Over) return;
+        wetAt = Time.time + 2f; float lim = E + 2.5f; Vector3 dry = new Vector3(Mathf.Clamp(at.x, -lim, lim), 0.1f, Mathf.Clamp(at.z, -lim, lim));
+        p.MoveTo(dry, Mathf.Atan2(-dry.x, -dry.z) * Mathf.Rad2Deg); Hud.Toast("You climbed back up to the road", Hud.Note.Info);
+    }
+
+    // ---------- pavements ----------
+    // a block's own ground: a raised slab with rounded kerb corners (5 m radius, so turning cars clear them) and a solid of the same shape; steps to a basement leave a hole in it
+    static Mesh slab; static readonly List<Rect> holes = new List<Rect>();
+    static void Pavement(Work o)
+    {
+        var b = o.b; var outline = Rounded(b.x0, b.z0, b.x1, b.z1, CORNER_R, 6); var top = o.c[walkM]; int n = outline.Count, first = top.Count; bool cut = false; foreach (var h in holes) cut |= h.Overlaps(Rect.MinMaxRect(b.x0, b.z0, b.x1, b.z1));
+        void Up(float x, float z) { top.v.Add(new Vector3(x, KERB, z)); top.n.Add(Vector3.up); top.uv.Add(new Vector2(x / 2.4f, z / 2.4f)); }
+        if (!cut)
         {
-            var go = new GameObject(name); go.transform.SetParent(parent, false); go.isStatic = true;
-            foreach (var kv in parts) if (kv.Value.Count > 0) GameKit.Render(go.transform, kv.Key.name, kv.Value.ToMesh(name), kv.Key, true, true);
+            Up((b.x0 + b.x1) * 0.5f, (b.z0 + b.z1) * 0.5f); foreach (var q in outline) Up(q.x, q.y);
+            for (int q = 0; q < n; q++) { top.t.Add(first); top.t.Add(first + 1 + (q + 1) % n); top.t.Add(first + 1 + q); }
         }
+        else
+        {
+            float R = CORNER_R; int seg = n / 4; for (int k = 0; k < 4; k++)
+            {   // a fan in each corner, and the cross between them in rectangles around the hole
+                int at = top.Count; Up(k < 2 ? b.x1 - R : b.x0 + R, k == 0 || k == 3 ? b.z0 + R : b.z1 - R); for (int i = 0; i < seg; i++) Up(outline[k * seg + i].x, outline[k * seg + i].y); for (int i = 0; i < seg - 1; i++) { top.t.Add(at); top.t.Add(at + 2 + i); top.t.Add(at + 1 + i); }
+            }
+            foreach (var r in new[] { Rect.MinMaxRect(b.x0 + R, b.z0, b.x1 - R, b.z1), Rect.MinMaxRect(b.x0, b.z0 + R, b.x0 + R, b.z1 - R), Rect.MinMaxRect(b.x1 - R, b.z0 + R, b.x1, b.z1 - R) }) foreach (var q in Around(r, holes)) top.Flat(q.xMin, q.yMin, q.xMax, q.yMax, KERB, 2.4f);
+        }
+        int last = top.Count, lastT = top.t.Count, firstT = 0; for (int i = 0; i < top.t.Count; i++) if (top.t[i] >= first) { firstT = i; break; }
+        var k2 = o.c[paintM]; var stone = CityArt.Code(KERBSTONE, 0f);
+        for (int q = 0; q < n; q++)
+        {
+            Vector2 p0 = outline[q], p1 = outline[(q + 1) % n]; Vector3 nrm = new Vector3(p1.y - p0.y, 0, -(p1.x - p0.x)).normalized, A = new Vector3(p0.x, 0, p0.y), B = new Vector3(p1.x, 0, p1.y);
+            k2.Quad(A, A + Vector3.up * KERB, B + Vector3.up * KERB, B, nrm, stone, stone, stone, stone);
+        }
+        var go = new GameObject("pavement"); go.transform.SetParent(o.t, false); go.isStatic = true; var mc = go.AddComponent<MeshCollider>();
+        if (!cut)
+        {   // the same convex slab under every block, prepared once
+            Vector3 mid = new Vector3((b.x0 + b.x1) * 0.5f, 0f, (b.z0 + b.z1) * 0.5f); go.transform.position = mid;
+            if (!slab)
+            {
+                slab = new Mesh { name = "pavement slab" }; var sv = new List<Vector3>(); foreach (var q in outline) { sv.Add(new Vector3(q.x - mid.x, KERB, q.y - mid.z)); sv.Add(new Vector3(q.x - mid.x, -0.5f, q.y - mid.z)); }
+                var st = new List<int>(); for (int q = 1; q < n - 1; q++) { st.Add(0); st.Add(2 * q + 2); st.Add(2 * q); } slab.SetVertices(sv); slab.SetTriangles(st, 0);
+            }
+            mc.convex = true; mc.sharedMesh = slab;
+        }
+        else
+        {   // the slab as it is drawn, with its kerb faces
+            var sv = new List<Vector3>(); var st = new List<int>(); for (int i = first; i < last; i++) sv.Add(top.v[i]); for (int i = firstT; i < lastT; i++) st.Add(top.t[i] - first);
+            for (int q = 0; q < n; q++) { int at = sv.Count; Vector2 p0 = outline[q], p1 = outline[(q + 1) % n]; sv.Add(new Vector3(p0.x, -0.1f, p0.y)); sv.Add(new Vector3(p0.x, KERB, p0.y)); sv.Add(new Vector3(p1.x, KERB, p1.y)); sv.Add(new Vector3(p1.x, -0.1f, p1.y)); st.Add(at); st.Add(at + 1); st.Add(at + 2); st.Add(at); st.Add(at + 2); st.Add(at + 3); }
+            var m = new Mesh { name = "pavement with steps" }; m.SetVertices(sv); m.SetTriangles(st, 0); mc.sharedMesh = m;
+        }
+    }
+    // a rectangle without the holes in it, as rectangles
+    static List<Rect> Around(Rect r, List<Rect> cuts)
+    {
+        var l = new List<Rect> { r }; foreach (var h in cuts)
+        {
+            var next = new List<Rect>(); foreach (var q in l)
+            {
+                if (!q.Overlaps(h)) { next.Add(q); continue; } float z0 = Mathf.Max(q.yMin, h.yMin), z1 = Mathf.Min(q.yMax, h.yMax);
+                if (h.yMin > q.yMin) next.Add(Rect.MinMaxRect(q.xMin, q.yMin, q.xMax, h.yMin)); if (h.yMax < q.yMax) next.Add(Rect.MinMaxRect(q.xMin, h.yMax, q.xMax, q.yMax));
+                if (h.xMin > q.xMin) next.Add(Rect.MinMaxRect(q.xMin, z0, h.xMin, z1)); if (h.xMax < q.xMax) next.Add(Rect.MinMaxRect(h.xMax, z0, q.xMax, z1));
+            }
+            l = next;
+        }
+        return l;
     }
 
     static void BuildBlock(Block b)
     {
-        var c = new Chunk(); var t = new GameObject($"block_{b.i}_{b.j}").transform; t.SetParent(root, false);
-        float x0 = b.x0, z0 = b.z0, x1 = b.x1, z1 = b.z1;
-        // raised pavement slab with rounded kerb corners (5 m radius, so turning cars clear them) and a convex collider of the same shape
-        var outline = Rounded(x0, z0, x1, z1, CORNER_R, 6);
-        var top = c[walkM]; int baseI = top.Count;
-        Vector3 cen = new Vector3((x0 + x1) / 2, KERB, (z0 + z1) / 2);
-        top.v.Add(cen); top.n.Add(Vector3.up); top.uv.Add(new Vector2(cen.x / 2.4f, cen.z / 2.4f));
-        foreach (var q in outline) { top.v.Add(new Vector3(q.x, KERB, q.y)); top.n.Add(Vector3.up); top.uv.Add(new Vector2(q.x / 2.4f, q.y / 2.4f)); }
-        for (int q = 0; q < outline.Count; q++) { top.t.Add(baseI); top.t.Add(baseI + 1 + (q + 1) % outline.Count); top.t.Add(baseI + 1 + q); }
-        var k = c[kerbM]; float run = 0f;
-        for (int q = 0; q < outline.Count; q++)
-        {
-            Vector2 p0 = outline[q], p1 = outline[(q + 1) % outline.Count]; float len = (p1 - p0).magnitude;
-            Vector3 nrm = new Vector3(p1.y - p0.y, 0, -(p1.x - p0.x)).normalized;
-            Vector3 A = new Vector3(p0.x, 0, p0.y), B = new Vector3(p1.x, 0, p1.y);
-            k.Quad(A, A + Vector3.up * KERB, B + Vector3.up * KERB, B, nrm, new Vector2(run, 0), new Vector2(run, 0.25f), new Vector2(run + len, 0.25f), new Vector2(run + len, 0));
-            run += len;
-        }
-        var slabMesh = new Mesh();
-        var sv = new List<Vector3>(); foreach (var q in outline) { sv.Add(new Vector3(q.x, KERB, q.y)); sv.Add(new Vector3(q.x, -0.5f, q.y)); }
-        var st = new List<int>(); for (int q = 1; q < outline.Count - 1; q++) { st.Add(0); st.Add(2 * q + 2); st.Add(2 * q); }
-        slabMesh.SetVertices(sv); slabMesh.SetTriangles(st, 0);
-        var sgo = new GameObject("pavement"); sgo.transform.SetParent(t, false); sgo.isStatic = true;
-        var mc = sgo.AddComponent<MeshCollider>(); mc.sharedMesh = slabMesh; mc.convex = true;
+        var o = new Work { b = b, t = new GameObject($"lot_{b.i}_{b.j}").transform }; o.t.SetParent(root, false); int places = Places.All.Count;
+        Fill(o);        // the buildings (CityDistricts)
+        Pavement(o); Kerbside(o, places); Poles(o); o.c.Emit(o.t, o.t.name);
+    }
 
-        // street trees (rain trees along the kerb, every 13 m) and lamp posts (every 20 m, offset from the trees)
+    // does the railway run above the street on this side of the block?
+    static bool Rail(Block b, int side) { int road = side == 0 ? b.j : side == 1 ? b.i + 1 : side == 2 ? b.j + 1 : b.i, along = side % 2 == 0 ? b.i : b.j; return (road == METRO_A || road == METRO_B) && along >= METRO_A && along < METRO_B; }
+    // street trees and lamp posts (about every 20 m; the middle of a side stays clear, because that is where most doors are), a litter bin, a hydrant and here and there a bus stop. Where cars drive in and out of a yard the kerb is left free.
+    static void Kerbside(Work o, int firstPlace)
+    {
+        var b = o.b; bool Free(int side, float s, float r) { foreach (var g in o.gaps) if (g.side == side && s > g.from - r && s < g.to + r) return false; return true; }
         for (int side = 0; side < 4; side++)
         {
-            for (float s = 6f; s < BLOCK - 4f; s += 13f) { var p = Edge(b, side, s, 1.2f); if (!NearCorner(b, p)) Tree(c, t, p); }
-            for (float s = 6f; s < BLOCK - 4f; s += 14f) { var p = Edge(b, side, s, 0.5f); Lamp(c, t, p, -Inward(side)); }
+            bool rail = Rail(b, side);   // no trees under the railway, and lamps that stay below its deck and clear of its legs (in the middle and at the ends of a block)
+            if (!rail) foreach (float s in new[] { 14.6f, 33f }) if (Free(side, s, 1f)) Tree(o, Edge(b, side, s, 1.2f));
+            if (rail) { if (Free(side, 14f, 0.6f)) Lamp(o, Edge(b, side, 14f, 0.5f), -Inward(side), 6.4f); if (Free(side, 29f, 0.6f)) Lamp(o, Edge(b, side, 29f, 0.5f), -Inward(side), 6.4f); }
+            else foreach (float s in new[] { 9.5f, 30.5f }) { float q = Free(side, s, 0.6f) ? s : Free(side, s + 6f, 0.6f) ? s + 6f : Free(side, s - 4.5f, 0.6f) ? s - 4.5f : -1f; if (q > 0f) Lamp(o, Edge(b, side, q, 0.5f), -Inward(side), 8f); }
             // a litter bin by the crossing at the start of each side, a fire hydrant on alternate sides (roughly every 100 m of kerb)
-            { var p = Edge(b, side, 12.5f, 0.75f); if (Place(t, "Bin", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) { var bc = GameKit.Solid(t, p + new Vector3(-0.3f, 0f, -0.3f), p + new Vector3(0.3f, 1f, 0.3f), "bin"); } }
-            if (side % 2 == 0) { var p = Edge(b, side, 26f, 0.6f); if (Place(t, "Hydrant", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) { var hc = GameKit.Solid(t, p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), "hydrant"); } }
+            if (Free(side, 12.5f, 0.5f)) { var p = Edge(b, side, 12.5f, 0.75f); if (Place(o.t, "Bin", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) o.Box(p + new Vector3(-0.3f, 0f, -0.3f), p + new Vector3(0.3f, 1f, 0.3f), Hard.Scenery); }
+            if (side % 2 == 0 && Free(side, 27.6f, 0.4f)) { var p = Edge(b, side, 27.6f, 0.6f); if (Place(o.t, "Hydrant", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) o.Box(p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), Hard.Scenery); }
         }
-        if (b.kind != Kind.Parking && (b.i * 7 + b.j * 3) % 5 < 2) Shelter(c, t, b, (b.i + b.j) % 4);
-        // traffic signal poles on the four corners
-        Signals(c, t, b);
-
-        float ix0 = x0 + WALK, iz0 = z0 + WALK, ix1 = x1 - WALK, iz1 = z1 - WALK;
-        switch (b.kind)
-        {
-            case Kind.Park: Park(c, t, ix0, iz0, ix1, iz1); break;
-            case Kind.Parking: Parking(c, t, ix0, iz0, ix1, iz1); break;
-            case Kind.Plaza: Plaza(c, t, ix0, iz0, ix1, iz1); break;
-            case Kind.Hospital: b.door = Special(c, t, b, ix0, iz0, ix1, iz1, 7, new Color(0.93f, 0.93f, 0.92f), redCrossM); HospitalDoor = b.door; break;
-            case Kind.Police: b.door = Special(c, t, b, ix0, iz0, ix1, iz1, 5, new Color(0.75f, 0.78f, 0.82f), policeBlueM); PoliceDoor = b.door; break;
-            case Kind.GunShop: Lots(c, t, b, ix0, iz0, ix1, iz1); b.door = new Vector3((ix0 + ix1) * 0.5f, KERB, iz0 - 0.5f); GunShopDoor = b.door; Awning(c, b.door, new Color(0.6f, 0.1f, 0.1f)); break;
-            default: Lots(c, t, b, ix0, iz0, ix1, iz1); break;
-        }
-        c.Emit(t, t.name);
+        if ((b.i * 7 + b.j * 3) % 5 >= 2) return;
+        for (int k = 0; k < 4; k++) { int side = (b.i + b.j + k) % 4; if (Free(side, STOP, 2.2f)) { Shelter(o, side, firstPlace); break; } }
     }
 
     public const float CORNER_R = 5f;
@@ -250,390 +247,119 @@ public static class City
         return g.transform;
     }
 
-    static void Tree(Chunk c, Transform t, Vector3 p, float scale = 1f)
+    static void Tree(Work o, Vector3 p, float scale = 1f)
     {
         // street trees: coconut palms; parks: broad shade trees and palms (real models, see CREDITS.md)
         bool shade = scale > 1f && GameKit.R.NextDouble() < 0.45;
-        if (Place(t, shade ? "RainTree" : "Palm", p, GameKit.Rf(0f, 360f), (shade ? 1f : 0.9f) * GameKit.Rf(0.85f, 1.15f) * (scale > 1f ? 1.1f : 1f), shade ? 0.03f : 0.025f) != null)
-        {
-            var tc = new GameObject("tree").AddComponent<CapsuleCollider>(); tc.transform.SetParent(t, false);
-            tc.center = p + Vector3.up * 2.5f; tc.radius = shade ? 0.3f : 0.16f; tc.height = 5f; tc.gameObject.isStatic = true;
-            return;
-        }
-        float h = GameKit.Rf(3.2f, 4.5f) * scale, r = GameKit.Rf(2.2f, 3.2f) * scale;
-        c[trunkM].Cylinder(p, p + Vector3.up * h, 0.2f * scale, 0.14f * scale, 7, false);
+        if (Place(o.t, shade ? "RainTree" : "Palm", p, GameKit.Rf(0f, 360f), (shade ? 1f : 0.9f) * GameKit.Rf(0.85f, 1.15f) * (scale > 1f ? 1.1f : 1f), shade ? 0.03f : 0.025f) != null) { o.Post(p, shade ? 0.3f : 0.16f, 5f); return; }
+        float h = GameKit.Rf(3.2f, 4.5f) * scale, r = GameKit.Rf(2.2f, 3.2f) * scale; var q = o.c[paintM]; int n = q.uv.Count; q.Cylinder(p, p + Vector3.up * h, 0.2f * scale, 0.14f * scale, 7, false); int m = q.uv.Count;
         // spreading umbrella crown, several overlapping lobes
-        for (int i = 0; i < 6; i++)
-        {
-            float a = i * 1.047f + GameKit.Rf(0, 0.5f), d = i == 0 ? 0f : r * 0.55f;
-            var cc = p + new Vector3(Mathf.Cos(a) * d, h + GameKit.Rf(0.2f, 0.9f), Mathf.Sin(a) * d);
-            c[i % 2 == 0 ? leafM : leafM2].Sphere(cc, new Vector3(r * 0.7f, r * 0.42f, r * 0.7f), 8);
-        }
-        var col = new GameObject("tree").AddComponent<CapsuleCollider>(); col.transform.SetParent(t, false);
-        col.center = p + Vector3.up * h * 0.5f; col.radius = 0.22f * scale; col.height = h; col.gameObject.isStatic = true;
+        for (int i = 0; i < 6; i++) { float a = i * 1.047f + GameKit.Rf(0, 0.5f), d = i == 0 ? 0f : r * 0.55f; q.Sphere(p + new Vector3(Mathf.Cos(a) * d, h + GameKit.Rf(0.2f, 0.9f), Mathf.Sin(a) * d), new Vector3(r * 0.7f, r * 0.42f, r * 0.7f), 8); }
+        for (int i = n; i < q.uv.Count; i++) q.uv[i] = CityArt.Code(i < m ? WOOD : HEDGE, 0f); o.Post(p, 0.22f * scale, h);
     }
 
-    static void Lamp(Chunk c, Transform t, Vector3 p, Vector3 toRoad)
+    static void Lamp(Work o, Vector3 p, Vector3 toRoad, float H)
     {
-        const float H = 8f;
-        c[poleM].Cylinder(p, p + Vector3.up * 0.5f, 0.16f, 0.13f, 10);
-        c[poleM].Cylinder(p + Vector3.up * 0.5f, p + Vector3.up * H, 0.09f, 0.06f, 8, false);
-        Vector3 top = p + Vector3.up * H, head = top + toRoad * 1.6f;
-        c[poleM].Cylinder(top, head + Vector3.up * 0.05f, 0.04f, 0.04f, 6);
-        var hm = Matrix4x4.TRS(head - Vector3.up * 0.05f, Quaternion.LookRotation(toRoad), Vector3.one);
-        c[poleM].Box(new Vector3(-0.18f, 0f, -0.35f), new Vector3(0.18f, 0.12f, 0.35f), 1, 1, true, true, 0f, hm);
-        c[LampMat].Box(new Vector3(-0.15f, -0.02f, -0.3f), new Vector3(0.15f, 0.0f, 0.3f), 1, 1, false, true, 0f, hm);
-        Lamps.Add(head - Vector3.up * 0.1f);
-        var col = new GameObject("lamp").AddComponent<CapsuleCollider>(); col.transform.SetParent(t, false);
-        col.center = p + Vector3.up * H * 0.5f; col.radius = 0.14f; col.height = H; col.gameObject.isStatic = true;
+        var q = o.c.Small(paintM); int n = q.uv.Count; q.Cylinder(p, p + Vector3.up * 0.5f, 0.16f, 0.13f, 7); q.Cylinder(p + Vector3.up * 0.5f, p + Vector3.up * H, 0.09f, 0.06f, 7, false);
+        Vector3 top = p + Vector3.up * H, head = top + toRoad * 1.6f; q.Cylinder(top, head + Vector3.up * 0.05f, 0.04f, 0.04f, 5);
+        var hm = Matrix4x4.TRS(head - Vector3.up * 0.05f, Quaternion.LookRotation(toRoad), Vector3.one); q.Box(new Vector3(-0.18f, 0f, -0.35f), new Vector3(0.18f, 0.12f, 0.35f), 1, 1, true, true, 0f, hm);
+        var u = CityArt.Code(POLE, 0.4f); for (int i = n; i < q.uv.Count; i++) q.uv[i] = u;
+        o.c[LampMat].Box(new Vector3(-0.15f, -0.02f, -0.3f), new Vector3(0.15f, 0.0f, 0.3f), 1, 1, false, true, 0f, hm); Lamps.Add(head - Vector3.up * 0.1f); o.Post(p, 0.14f, H);
     }
 
     // a signal pole on each corner: one head facing each approaching road, plus a pedestrian man on each crossing
-    static void Signals(Chunk c, Transform t, Block b)
+    static void Poles(Work o)
     {
-        const float pi = 2.3f;
-        var corners = new[] { new Vector3(b.x0 + pi, KERB, b.z0 + pi), new Vector3(b.x1 - pi, KERB, b.z0 + pi), new Vector3(b.x1 - pi, KERB, b.z1 - pi), new Vector3(b.x0 + pi, KERB, b.z1 - pi) };
-        foreach (var p in corners)
+        const float pi = 2.3f; var b = o.b; var q = o.c.Small(paintM); int n = q.uv.Count;
+        foreach (var p in new[] { new Vector3(b.x0 + pi, KERB, b.z0 + pi), new Vector3(b.x1 - pi, KERB, b.z0 + pi), new Vector3(b.x1 - pi, KERB, b.z1 - pi), new Vector3(b.x0 + pi, KERB, b.z1 - pi) })
         {
-            if (Mathf.Abs(p.x) > HALF - 1f || Mathf.Abs(p.z) > HALF - 1f) continue;
-            c[poleM].Cylinder(p, p + Vector3.up * 3.6f, 0.08f, 0.07f, 8);
-            var col = new GameObject("signal").AddComponent<CapsuleCollider>(); col.transform.SetParent(t, false);
-            col.center = p + Vector3.up * 1.8f; col.radius = 0.1f; col.height = 3.6f; col.gameObject.isStatic = true;
+            q.Cylinder(p, p + Vector3.up * 3.6f, 0.08f, 0.07f, 8); o.Post(p, 0.1f, 3.6f);
             // which roads touch this corner: the x road (running along z) on the side away from the block, and the z road
             float sx = p.x < (b.x0 + b.x1) * 0.5f ? -1f : 1f, sz = p.z < (b.z0 + b.z1) * 0.5f ? -1f : 1f;
-            // head facing traffic that runs along z (axis 1) and arrives at this corner on its side of the road
-            Head(c, p + Vector3.up * 2.6f, new Vector3(0, 0, -sz), 1);
-            Head(c, p + Vector3.up * 2.6f, new Vector3(-sx, 0, 0), 0);
-            // pedestrian lamps: crossing the z-running road (axis 1) faces along x; crossing the x-running road faces along z
-            Walk(c, p + Vector3.up * 2.0f, new Vector3(sx, 0, 0), 1);
-            Walk(c, p + Vector3.up * 2.0f, new Vector3(0, 0, sz), 0);
+            // heads facing the traffic that arrives at this corner on its side of the road; the green man across the road that runs along z faces along x
+            Head(q, p + Vector3.up * 2.6f, new Vector3(0, 0, -sz)); Head(q, p + Vector3.up * 2.6f, new Vector3(-sx, 0, 0));
+            Man(q, p + Vector3.up * 2.0f, new Vector3(sx, 0, 0)); Man(q, p + Vector3.up * 2.0f, new Vector3(0, 0, sz));
         }
+        var u = CityArt.Code(DARK, 0.35f); for (int i = n; i < q.uv.Count; i++) if (q.uv[i].x < 256f && q.uv[i].y < 256f) q.uv[i] = u;   // (the lenses have their colour already)
     }
-    static void Head(Chunk c, Vector3 at, Vector3 face, int axis)
+    static void LampFace(GameKit.MB q, int lamp, Matrix4x4 m, float x, float y, float s, float z)
+    { var t = CityArt.Code(lens[lamp], 0.6f); Vector3 P(float a, float b1) => m.MultiplyPoint3x4(new Vector3(a, b1, z)); q.Quad(P(x + s, y - s), P(x + s, y + s), P(x - s, y + s), P(x - s, y - s), m.MultiplyVector(Vector3.forward).normalized, t, t, t, t); }
+    static void Head(GameKit.MB q, Vector3 at, Vector3 face)
     {
-        var m = Matrix4x4.TRS(at + face * 0.18f, Quaternion.LookRotation(face), Vector3.one);
-        c[darkM].Box(new Vector3(-0.17f, 0f, -0.1f), new Vector3(0.17f, 0.95f, 0.1f), 1, 1, true, true, 0f, m);
-        var mats = axis == 0 ? new[] { SignalRedA, SignalAmberA, SignalGreenA } : new[] { SignalRedB, SignalAmberB, SignalGreenB };
-        for (int i = 0; i < 3; i++)
+        var m = Matrix4x4.TRS(at + face * 0.18f, Quaternion.LookRotation(face), Vector3.one); q.Box(new Vector3(-0.17f, 0f, -0.1f), new Vector3(0.17f, 0.95f, 0.1f), 1, 1, true, true, 0f, m);
+        for (int i = 0; i < 3; i++) LampFace(q, i, m, 0f, 0.78f - i * 0.3f, 0.1f, 0.112f);
+    }
+    static void Man(GameKit.MB q, Vector3 at, Vector3 face)
+    { var m = Matrix4x4.TRS(at + face * 0.12f, Quaternion.LookRotation(face), Vector3.one); q.Box(new Vector3(-0.14f, 0f, -0.06f), new Vector3(0.14f, 0.3f, 0.06f), 1, 1, true, true, 0f, m); LampFace(q, 3, m, 0f, 0.15f, 0.1f, 0.072f); }
+
+    static void Bench(Work o, Vector3 p, float yaw)
+    {
+        yaw = Mathf.Round(yaw / 90f) * 90f; bool ew = Mathf.RoundToInt(Mathf.Abs(yaw) / 90f) % 2 == 1; Vector3 half = ew ? new Vector3(0.25f, 0f, 0.85f) : new Vector3(0.85f, 0f, 0.25f);
+        if (Place(o.t, "Bench", p, yaw + 180f, 1f, 0.02f) == null)
         {
-            float y = 0.78f - i * 0.3f;
-            c[mats[i]].Box(new Vector3(-0.1f, y - 0.1f, 0.1f), new Vector3(0.1f, y + 0.1f, 0.13f), 1, 1, false, false, 0f, m);
+            var q = o.c.Small(paintM); int n = q.uv.Count; var m = Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one); q.Box(new Vector3(-0.8f, 0.42f, -0.22f), new Vector3(0.8f, 0.47f, 0.22f), 1, 1, true, true, 0f, m); q.Box(new Vector3(-0.8f, 0.5f, -0.24f), new Vector3(0.8f, 0.85f, -0.2f), 1, 1, true, true, 0f, m);
+            foreach (float x in new[] { -0.7f, 0.7f }) q.Box(new Vector3(x - 0.03f, 0f, -0.2f), new Vector3(x + 0.03f, 0.42f, 0.2f), 1, 1, true, false, 0f, m); var u = CityArt.Code(WOOD, 0.2f); for (int i = n; i < q.uv.Count; i++) q.uv[i] = u;
         }
-    }
-    static void Walk(Chunk c, Vector3 at, Vector3 face, int roadAxis)
-    {
-        var m = Matrix4x4.TRS(at + face * 0.12f, Quaternion.LookRotation(face), Vector3.one);
-        c[darkM].Box(new Vector3(-0.14f, 0f, -0.06f), new Vector3(0.14f, 0.3f, 0.06f), 1, 1, true, true, 0f, m);
-        c[roadAxis == 0 ? WalkA : WalkB].Box(new Vector3(-0.1f, 0.05f, 0.06f), new Vector3(0.1f, 0.25f, 0.08f), 1, 1, false, false, 0f, m);
+        o.Box(p - half, p + half + Vector3.up * 0.8f, Hard.Scenery);
     }
 
-    static void Park(Chunk c, Transform t, float x0, float z0, float x1, float z1)
+    const float STOP = 23.4f;   // where along a block a bus stops: past the railway's leg in the middle
+    // a bus shelter at the kerb: steel frame, glass back, flat roof, bench, and the stop's sign
+    static void Shelter(Work o, int side, int firstPlace)
     {
-        c[grassM].Flat(x0, z0, x1, z1, KERB + 0.01f, 3f);
-        float mx = (x0 + x1) * 0.5f, mz = (z0 + z1) * 0.5f;
-        c[dirtM].Flat(mx - 1.2f, z0, mx + 1.2f, z1, KERB + 0.02f, 3f);
-        c[dirtM].Flat(x0, mz - 1.2f, x1, mz + 1.2f, KERB + 0.02f, 3f);
-        for (int k = 0; k < 7; k++)
-        {
-            var p = new Vector3(GameKit.Rf(x0 + 3, x1 - 3), KERB, GameKit.Rf(z0 + 3, z1 - 3));
-            if (Mathf.Abs(p.x - mx) < 3f || Mathf.Abs(p.z - mz) < 3f) continue;
-            Tree(c, t, p, GameKit.Rf(1.1f, 1.6f));
-        }
-        for (int k = 0; k < 4; k++) Bench(c, t, new Vector3(mx + (k < 2 ? -2.2f : 2.2f), KERB, mz + (k % 2 == 0 ? -6f : 6f)), k < 2 ? 90f : -90f);
-        // beds of tropical plants (palms, bananas, monstera, ferns) in the four quarters
-        for (int k = 0; k < 4; k++) Place(t, "Plants", new Vector3(k < 2 ? GameKit.Rf(x0 + 3f, mx - 4f) : GameKit.Rf(mx + 4f, x1 - 3f), KERB, k % 2 == 0 ? GameKit.Rf(z0 + 3f, mz - 4f) : GameKit.Rf(mz + 4f, z1 - 3f)), GameKit.Rf(0f, 360f), GameKit.Rf(0.8f, 1.2f), 0.02f);
+        var c = o.c; var b = o.b; Vector3 p = Edge(b, side, STOP, 0.95f), inw = Inward(side); var m = Matrix4x4.TRS(p, Quaternion.LookRotation(inw), Vector3.one);   // local z points away from the road
+        var q = c.Small(paintM); int n = q.uv.Count; q.Box(new Vector3(-1.7f, 2.45f, -0.75f), new Vector3(1.7f, 2.56f, 0.62f), 1, 1, true, true, 0f, m); foreach (float x in new[] { -1.62f, 0f, 1.62f }) q.Box(new Vector3(x - 0.035f, 0f, 0.48f), new Vector3(x + 0.035f, 2.45f, 0.55f), 1, 1, false, false, 0f, m);
+        q.Box(new Vector3(-1.2f, 0.42f, 0.12f), new Vector3(1.2f, 0.47f, 0.44f), 1, 1, true, true, 0f, m); foreach (float x in new[] { -1.0f, 1.0f }) q.Box(new Vector3(x - 0.025f, 0f, 0.24f), new Vector3(x + 0.025f, 0.42f, 0.32f), 1, 1, false, false, 0f, m);
+        Vector3 pole = p + m.MultiplyVector(new Vector3(-2.1f, 0f, -0.55f)); q.Cylinder(pole, pole + Vector3.up * 2.7f, 0.035f, 0.035f, 6); var u = CityArt.Code(DARK, 0.45f); for (int i = n; i < q.uv.Count; i++) q.uv[i] = u; o.Post(pole, 0.05f, 2.7f);
+        Vector3 right = m.MultiplyVector(Vector3.right); foreach (float s in new[] { -1f, 1f }) CityArt.Write(c.Small(CityArt.Letters(false)), "BUS", CityArt.GREEN, pole + Vector3.up * 2.45f + right * s * 0.045f, inw * s, right * s, 0.22f, 0.62f, 0.6f);
+        if (shelterGlass == null) { shelterGlass = GameKit.Transparent(new Color(0.55f, 0.65f, 0.66f, 0.16f), 0.96f); shelterGlass.name = "shelter glass"; }
+        c.Small(shelterGlass).Box(new Vector3(-1.58f, 0.25f, 0.505f), new Vector3(1.58f, 2.3f, 0.52f), 1, 1, false, false, 0f, m);
+        void Solid(Vector3 lo, Vector3 hi) { Vector3 a = m.MultiplyPoint3x4(lo), z = m.MultiplyPoint3x4(hi); o.Box(Vector3.Min(a, z), Vector3.Max(a, z), Hard.Scenery); }
+        Solid(new Vector3(-1.65f, 0f, 0.47f), new Vector3(1.65f, 2.45f, 0.56f)); Solid(new Vector3(-1.2f, 0f, 0.12f), new Vector3(1.2f, 0.47f, 0.46f));
+        // named after what stands on the block, or else after the two streets
+        bool ns = side % 2 == 1; int road = side == 0 ? b.j : side == 1 ? b.i + 1 : side == 2 ? b.j + 1 : b.i, cross = ns ? b.j : b.i; string name = null;
+        for (int i = firstPlace; i < Places.All.Count; i++) { var pl = Places.All[i]; if (!pl.secret && pl.kind != PlaceKind.Flats && pl.kind != PlaceKind.Condo) { name = pl.name; break; } }
+        if (name == null) name = Nav.Road(road, ns) + " by " + Nav.Road(cross, !ns); foreach (var s in BusStops) if (s.name == name) { name = Nav.Road(road, ns) + " by " + Nav.Road(cross, !ns); break; }
+        BusStops.Add(new BusStop { at = Edge(b, side, STOP, 0.3f), travel = new Vector3(inw.z, 0f, -inw.x), name = name, block = b });
     }
-    static void Bench(Chunk c, Transform t, Vector3 p, float yaw)
-    {
-        if (Place(t, "Bench", p, yaw + 180f, 1f, 0.02f) != null)
-        {
-            var bc = GameKit.Solid(t, Vector3.zero, Vector3.one, "bench");
-            bc.transform.position = p; bc.transform.rotation = Quaternion.Euler(0, yaw, 0); bc.center = new Vector3(0, 0.4f, 0); bc.size = new Vector3(1.7f, 0.8f, 0.5f);
-            return;
-        }
-        var m = Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one);
-        c[benchM].Box(new Vector3(-0.8f, 0.42f, -0.22f), new Vector3(0.8f, 0.47f, 0.22f), 1, 1, true, true, 0f, m);
-        c[benchM].Box(new Vector3(-0.8f, 0.5f, -0.24f), new Vector3(0.8f, 0.85f, -0.2f), 1, 1, true, true, 0f, m);
-        foreach (float x in new[] { -0.7f, 0.7f }) c[poleM].Box(new Vector3(x - 0.03f, 0f, -0.2f), new Vector3(x + 0.03f, 0.42f, 0.2f), 1, 1, true, false, 0f, m);
-        var b = GameKit.Solid(t, Vector3.zero, Vector3.one, "bench");
-        b.transform.position = p; b.transform.rotation = Quaternion.Euler(0, yaw, 0); b.center = new Vector3(0, 0.4f, 0); b.size = new Vector3(1.6f, 0.8f, 0.45f);
-    }
+    static Material shelterGlass;
 
-    static void Parking(Chunk c, Transform t, float x0, float z0, float x1, float z1)
-    {
-        c[asphaltM].Flat(x0, z0, x1, z1, KERB + 0.01f, 4f);
-        // bays 2.5 m x 5 m (the standard car park lot), two rows facing a 6 m aisle
-        for (int row = 0; row < 2; row++)
-        {
-            float zr = row == 0 ? z0 + 1f : z1 - 6f;
-            for (float x = x0 + 1.5f; x + 2.5f < x1 - 1f; x += 2.5f)
-            {
-                c[paintW].Flat(x - 0.05f, zr, x + 0.05f, zr + 5f, KERB + 0.02f);
-                if (GameKit.Rf(0, 1) < 0.55f) { ParkingSpots.Add(new Vector3(x + 1.25f, KERB + 0.05f, zr + 2.5f)); ParkingHeadings.Add(row == 0 ? 0f : 180f); }
-            }
-        }
-    }
-
-    static void Plaza(Chunk c, Transform t, float x0, float z0, float x1, float z1)
-    {
-        float mx = (x0 + x1) * 0.5f, mz = (z0 + z1) * 0.5f;
-        // a fountain basin with a low wall and water
-        c[concreteM].Cylinder(new Vector3(mx, KERB, mz), new Vector3(mx, KERB + 0.5f, mz), 4f, 4f, 24);
-        var water = GameKit.Mat(new Color(0.022f, 0.050f, 0.050f), 0.965f, 0f, key: "water");
-        c[water].Cylinder(new Vector3(mx, KERB + 0.5f, mz), new Vector3(mx, KERB + 0.52f, mz), 3.7f, 3.7f, 24);
-        c[concreteM].Cylinder(new Vector3(mx, KERB, mz), new Vector3(mx, KERB + 2.2f, mz), 0.4f, 0.25f, 12);
-        var col = new GameObject("fountain").AddComponent<CapsuleCollider>(); col.transform.SetParent(t, false);
-        col.center = new Vector3(mx, KERB + 0.4f, mz); col.radius = 4f; col.height = 0.8f; col.direction = 1; col.gameObject.isStatic = true;
-        for (int k = 0; k < 4; k++) { float a = k * Mathf.PI * 0.5f + 0.785f; Tree(c, t, new Vector3(mx + Mathf.Cos(a) * 11f, KERB, mz + Mathf.Sin(a) * 11f), 1.2f); }
-        for (int k = 0; k < 4; k++) { float a = k * Mathf.PI * 0.5f; Bench(c, t, new Vector3(mx + Mathf.Cos(a) * 7f, KERB, mz + Mathf.Sin(a) * 7f), -a * Mathf.Rad2Deg + 90f); }
-    }
-
-    // ordinary city block: 1, 2 or 4 buildings. Height grows toward the centre of town (a CBD skyline), floors are 3.2 m.
-    static void Lots(Chunk c, Transform t, Block b, float x0, float z0, float x1, float z1)
-    {
-        float dc = new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f).magnitude / HALF;   // 0 in the middle of town, ~1.4 in the far corners
-        int split = GameKit.Rf(0, 1) < 0.35f ? 1 : GameKit.Rf(0, 1) < 0.5f ? 2 : 4;
-        var lots = new List<Rect>();
-        float gap = 2.5f;   // a service lane between buildings
-        if (split == 1) lots.Add(Rect.MinMaxRect(x0, z0, x1, z1));
-        else if (split == 2)
-        {
-            float m = GameKit.Rf(0.4f, 0.6f);
-            if (GameKit.Rf(0, 1) < 0.5f) { float xm = Mathf.Lerp(x0, x1, m); lots.Add(Rect.MinMaxRect(x0, z0, xm - gap / 2, z1)); lots.Add(Rect.MinMaxRect(xm + gap / 2, z0, x1, z1)); }
-            else { float zm = Mathf.Lerp(z0, z1, m); lots.Add(Rect.MinMaxRect(x0, z0, x1, zm - gap / 2)); lots.Add(Rect.MinMaxRect(x0, zm + gap / 2, x1, z1)); }
-        }
-        else
-        {
-            float xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
-            lots.Add(Rect.MinMaxRect(x0, z0, xm - gap / 2, zm - gap / 2)); lots.Add(Rect.MinMaxRect(xm + gap / 2, z0, x1, zm - gap / 2));
-            lots.Add(Rect.MinMaxRect(x0, zm + gap / 2, xm - gap / 2, z1)); lots.Add(Rect.MinMaxRect(xm + gap / 2, zm + gap / 2, x1, z1));
-        }
-        foreach (var r in lots)
-        {
-            GameKit.Facade f; int floors;
-            float roll = GameKit.Rf(0, 1);
-            if (dc < 0.35f && roll < 0.7f) { f = roll < 0.45f ? GameKit.Facade.Glass : GameKit.Facade.Stone; floors = GameKit.Ri(14, 46); }
-            else if (roll < 0.35f) { f = GameKit.Facade.Housing; floors = GameKit.Ri(10, 26); }
-            else if (roll < 0.6f) { f = GameKit.Facade.Brick; floors = GameKit.Ri(3, 8); }
-            else if (roll < 0.8f) { f = GameKit.Facade.Shop; floors = GameKit.Ri(2, 5); }
-            else { f = GameKit.Facade.Stone; floors = GameKit.Ri(5, 16); }
-            if (dc > 0.9f) floors = Mathf.Min(floors, 12);
-            // real buildings where they fit: a conservation district of shophouse rows (north-west of the centre, like Chinatown),
-            // and five-storey walk-up blocks among the low-rise lots elsewhere
-            bool district = (x0 + x1) * 0.5f < -80f && (z0 + z1) * 0.5f > 60f && (z0 + z1) * 0.5f < 330f && (x0 + x1) * 0.5f > -350f;
-            if (district && floors <= 16 && Shophouses(t, b, r, x0, z0, x1, z1)) continue;
-            if (f == GameKit.Facade.Brick && WalkUp(t, b, r, x0, z0, x1, z1)) continue;
-            Building(c, t, b, r, floors, f, GameKit.Ri(0, 6));
-        }
-    }
-
-    // the street-facing edges of a lot: outward normals of the sides that lie on the block's edge
-    static List<(Vector3 n, float len)> Fronts(Rect r, float x0, float z0, float x1, float z1)
-    {
-        var l = new List<(Vector3, float)>();
-        if (Mathf.Abs(r.xMin - x0) < 0.1f) l.Add((Vector3.left, r.height)); if (Mathf.Abs(r.xMax - x1) < 0.1f) l.Add((Vector3.right, r.height));
-        if (Mathf.Abs(r.yMin - z0) < 0.1f) l.Add((Vector3.back, r.width)); if (Mathf.Abs(r.yMax - z1) < 0.1f) l.Add((Vector3.forward, r.width));
-        l.Sort((a, c) => c.Item2.CompareTo(a.Item2));
-        return l;
-    }
-    static void Solidify(Transform t, Block b, Vector3 centre, Vector3 size, float yaw)
-    {
-        var box = GameKit.Solid(t, -size * 0.5f, size * 0.5f, "building"); box.transform.position = centre + Vector3.up * size.y * 0.5f; box.transform.rotation = Quaternion.Euler(0, yaw, 0);
-        box.gameObject.AddComponent<BulletSurface>().material = Ammo556.Mat.Brick;
-        Vector3 w = Quaternion.Euler(0, yaw, 0) * size; w = new Vector3(Mathf.Abs(w.x), size.y, Mathf.Abs(w.z));
-        b.buildings.Add(new Bounds(centre + Vector3.up * size.y * 0.5f, w));
-        // what it hides for certain: the core behind the five-foot way or balconies, up to the eaves
-        float top = size.y * 0.72f; Occlusion.Solids.Add(new Bounds(centre + Vector3.up * top * 0.5f, new Vector3(w.x - 5f, top, w.z - 5f)));
-    }
-    // a terrace of two-storey shophouses (5.6 m wide, 12.4 m deep) along the lot's main street front, five-foot way to the street
-    static bool Shophouses(Transform t, Block b, Rect r, float x0, float z0, float x1, float z1)
-    {
-        var pf = PropPrefab("Shophouse"); if (pf == null) return false;
-        var fr = Fronts(r, x0, z0, x1, z1); if (fr.Count == 0) return false;
-        const float W = 5.56f, D = 12.39f, H = 9.5f;
-        int placed = 0;
-        foreach (var (n, len) in fr)
-        {
-            int count = Mathf.FloorToInt(len / W); if (count < 2) continue;
-            float depthAvail = Mathf.Abs(n.x) > 0.5f ? r.width : r.height; if (depthAvail < D) continue;
-            Vector3 along = new Vector3(-n.z, 0, n.x);
-            Vector3 edgeMid = new Vector3(r.center.x + n.x * r.width * 0.5f, KERB, r.center.y + n.z * r.height * 0.5f);
-            Vector3 rowMid = edgeMid - n * D * 0.5f;
-            float yaw = Mathf.Atan2(n.x, n.z) * Mathf.Rad2Deg;
-            for (int k = 0; k < count; k++) Place(t, "Shophouse", rowMid + along * ((k - (count - 1) * 0.5f) * W), yaw, 1f, 0.03f);
-            Solidify(t, b, rowMid, new Vector3(count * W, H, D), yaw);
-            placed++;
-            break;   // one terrace per lot; corner lots keep their side yard as a back lane
-        }
-        return placed > 0;
-    }
-    // a five-storey walk-up block (22.4 x 13.2 m) facing the street
-    static bool WalkUp(Transform t, Block b, Rect r, float x0, float z0, float x1, float z1)
-    {
-        if (PropPrefab("BlockOld") == null) return false;
-        const float W = 22.39f, D = 13.19f, H = 16.5f;
-        foreach (var (n, len) in Fronts(r, x0, z0, x1, z1))
-        {
-            float depthAvail = Mathf.Abs(n.x) > 0.5f ? r.width : r.height;
-            if (len < W + 1f || depthAvail < D + 1f) continue;
-            Vector3 edgeMid = new Vector3(r.center.x + n.x * r.width * 0.5f, KERB, r.center.y + n.z * r.height * 0.5f);
-            Vector3 pos = edgeMid - n * (D * 0.5f + 0.5f);
-            float yaw = Mathf.Atan2(n.x, n.z) * Mathf.Rad2Deg;
-            Place(t, "BlockOld", pos, yaw, 1f, 0.02f);
-            Solidify(t, b, pos, new Vector3(W, H, D), yaw);
-            return true;
-        }
-        return false;
-    }
-
-    // photographed PBR materials (ambientCG, CC0; built by TexPrep into Resources/PBR), metres covered by one texture repeat
-    static readonly Dictionary<string, float> pbrMetres = new Dictionary<string, float> { { "FacadeBrickRed", 13f }, { "FacadeBrickGrey", 13f }, { "FacadeBrickTan", 13f }, { "FacadeGlass", 24f }, { "FacadeGlassDay", 24f }, { "FacadeOffice", 24f }, { "Road", 4f }, { "Asphalt", 3f }, { "Paving", 2.4f }, { "Concrete", 1.1f }, { "Grass", 1.4f } };
+    // photographed PBR materials (ambientCG, CC0; built by TexPrep into Resources/PBR), metres covered by one texture repeat. Facades: width and height of a repeat, chosen so that a storey is 3.2 m and a bay about 3 m
+    static readonly Dictionary<string, float> pbrMetres = new Dictionary<string, float> { { "Asphalt", 3f }, { "Paving", 2.4f }, { "Grass", 1.4f } };
+    static readonly Dictionary<string, Vector2> facadeMetres = new Dictionary<string, Vector2> { { "FacadeBrickRed", new Vector2(18f, 19.2f) }, { "FacadeBrickGrey", new Vector2(18f, 19.2f) }, { "FacadeBrickTan", new Vector2(18f, 19.2f) }, { "FacadeGlass", new Vector2(24f, 32f) }, { "FacadeOffice", new Vector2(24f, 25.6f) } };
     static readonly Dictionary<string, Material> pbrCache = new Dictionary<string, Material>();
     // a copy of a PBR material whose tiling turns the geometry's UVs (one unit = 'tileU' x 'tileV' metres) into the texture's real size
     static Material Pbr(string name, float tileU, float tileV, Material fallback)
     {
-        string key = name + tileU + "x" + tileV;
-        if (pbrCache.TryGetValue(key, out var c)) return c;
-        var src = Resources.Load<Material>("PBR/" + name + "/" + name);
-        if (src == null) return fallback;
-        c = new Material(src) { name = key };
-        c.SetTextureScale("_BaseMap", new Vector2(tileU / pbrMetres[name], tileV / pbrMetres[name]));
-        pbrCache[key] = c; return c;
+        string key = name + tileU + "x" + tileV; if (pbrCache.TryGetValue(key, out var c)) return c;
+        var src = Resources.Load<Material>("PBR/" + name + "/" + name); if (src == null) return fallback;
+        Vector2 size = facadeMetres.TryGetValue(name, out var f) ? f : Vector2.one * pbrMetres[name]; c = new Material(src) { name = key }; c.SetTextureScale("_BaseMap", new Vector2(tileU / size.x, tileV / size.y)); pbrCache[key] = c; return c;
     }
 
     static Material FacadeMat(GameKit.Facade f, int variant)
     {
         {   // real photographed facades: red brick, grey brick, tan brick walk-ups and slabs, glass and office curtain walls
             string n = f == GameKit.Facade.Glass ? (variant % 3 == 0 ? "FacadeOffice" : "FacadeGlass") : f == GameKit.Facade.Brick ? "FacadeBrickRed" : f == GameKit.Facade.Shop ? (variant % 2 == 0 ? "FacadeBrickTan" : "FacadeBrickRed") : f == GameKit.Facade.Housing ? "FacadeBrickTan" : (variant % 2 == 0 ? "FacadeBrickGrey" : "FacadeBrickTan");
-            var fm = CityArt.Facade(n, new Vector2(GameKit.BAY * 8f / pbrMetres[n], GameKit.FLOOR * 8f / pbrMetres[n])); if (fm != null) return fm;
+            string key = "wall " + n; if (pbrCache.TryGetValue(key, out var had) && had) return had;
+            var size = facadeMetres[n]; var fm = CityArt.Facade(n, new Vector2(GameKit.BAY * 8f / size.x, GameKit.FLOOR * 8f / size.y)); if (fm != null) return pbrCache[key] = fm;
             var pm = Pbr(n, GameKit.BAY * 8f, GameKit.FLOOR * 8f, null);
-            if (pm != null) { if (pm.HasTexture("_EmissionMap") && pm.GetTexture("_EmissionMap") != null && !WindowMats.Contains(pm)) WindowMats.Add(pm); return pm; }
+            if (pm != null) { if (pm.HasTexture("_EmissionMap") && pm.GetTexture("_EmissionMap") != null && !WindowMats.Contains(pm)) WindowMats.Add(pm); return pbrCache[key] = pm; }
         }
-        var tx = GameKit.FacadeTex(f, variant);
-        string key = "facade" + f + variant;
-        var m = GameKit.Mat(Color.white, f == GameKit.Facade.Glass ? 0.85f : 0.2f, f == GameKit.Facade.Glass ? 0.35f : 0f, tx[0], tx[1], Color.black, key);
-        if (!WindowMats.Contains(m)) WindowMats.Add(m);
-        return m;
+        var tx = GameKit.FacadeTex(f, variant); var m = GameKit.Mat(Color.white, f == GameKit.Facade.Glass ? 0.85f : 0.2f, f == GameKit.Facade.Glass ? 0.35f : 0f, tx[0], tx[1], Color.black, "facade" + f + variant); if (!WindowMats.Contains(m)) WindowMats.Add(m); return m;
     }
 
     // ground-floor walls as whole shop units about 4 m wide; uv.x counts 4 per unit to the viewer's right, uv.y is metres above the pavement (see Shop.shader)
     static int shopLot;
-    static void ShopWalls(GameKit.MB mb, Vector3 a, Vector3 b)
-    {
-        int lot = shopLot++ % 40;
-        void Wall(int side, Vector3 l, Vector3 r, Vector3 n)
-        {
-            float w = Vector3.Distance(l, r), u0 = (lot * 40 + side * 10) * 4f, u1 = u0 + Mathf.Clamp(Mathf.RoundToInt(w / 4f), 1, 10) * 4f; float h = b.y - a.y; Vector3 up = Vector3.up * h;
-            mb.Quad(l, l + up, r + up, r, n, new Vector2(u0, 0f), new Vector2(u0, h), new Vector2(u1, h), new Vector2(u1, 0f));   // seen from outside: l on the left, r on the right
-        }
-        Wall(0, new Vector3(b.x, a.y, b.z), new Vector3(a.x, a.y, b.z), Vector3.forward); Wall(1, new Vector3(a.x, a.y, a.z), new Vector3(b.x, a.y, a.z), Vector3.back);
-        Wall(2, new Vector3(b.x, a.y, a.z), new Vector3(b.x, a.y, b.z), Vector3.right); Wall(3, new Vector3(a.x, a.y, b.z), new Vector3(a.x, a.y, a.z), Vector3.left);
-    }
-
-    // a bus shelter at the kerb: steel frame, glass back, flat roof, bench
-    static void Shelter(Chunk c, Transform t, Block b, int side)
-    {
-        Vector3 p = Edge(b, side, 22.6f, 0.95f), inw = Inward(side); var m = Matrix4x4.TRS(p, Quaternion.LookRotation(inw), Vector3.one);   // local z points away from the road
-        c[darkM].Box(new Vector3(-1.7f, 2.45f, -0.75f), new Vector3(1.7f, 2.56f, 0.62f), 1, 1, true, true, 0f, m);
-        foreach (float x in new[] { -1.62f, 0f, 1.62f }) c[poleM].Box(new Vector3(x - 0.035f, 0f, 0.48f), new Vector3(x + 0.035f, 2.45f, 0.55f), 1, 1, false, false, 0f, m);
-        if (shelterGlass == null) shelterGlass = GameKit.Transparent(new Color(0.55f, 0.65f, 0.66f, 0.16f), 0.96f);
-        c[shelterGlass].Box(new Vector3(-1.58f, 0.25f, 0.505f), new Vector3(1.58f, 2.3f, 0.52f), 1, 1, false, false, 0f, m);
-        c[metalM].Box(new Vector3(-1.2f, 0.42f, 0.12f), new Vector3(1.2f, 0.47f, 0.44f), 1, 1, true, true, 0f, m); foreach (float x in new[] { -1.0f, 1.0f }) c[poleM].Box(new Vector3(x - 0.025f, 0f, 0.24f), new Vector3(x + 0.025f, 0.42f, 0.32f), 1, 1, false, false, 0f, m);
-        var col = GameKit.Solid(t, Vector3.zero, Vector3.one, "shelter"); col.transform.position = p; col.transform.rotation = Quaternion.LookRotation(inw); col.center = new Vector3(0f, 1.2f, 0.34f); col.size = new Vector3(3.3f, 2.4f, 0.46f);
-    }
-    static Material shelterGlass;
-
-    static void Building(Chunk c, Transform t, Block b, Rect r, int floors, GameKit.Facade f, int variant)
-    {
-        float h = floors * GameKit.FLOOR, y0 = KERB;
-        var mat = FacadeMat(f, variant);
-        Vector3 mn = new Vector3(r.xMin, y0, r.yMin), mx = new Vector3(r.xMax, y0 + h, r.yMax);
-        // ground floor: shop fronts (4.2 m tall) under the upper floors on commercial buildings
-        if (f != GameKit.Facade.Housing && floors > 2)
-        {
-            var shop = CityArt.Shop();
-            if (shop != null) ShopWalls(c[shop], mn, new Vector3(mx.x, y0 + 4.2f, mx.z)); else c[FacadeMat(GameKit.Facade.Shop, variant % 3)].Box(mn, new Vector3(mx.x, y0 + 4.2f, mx.z), GameKit.BAY * 8f, GameKit.FLOOR * 8f, false, false);
-            GameKit.Rf(0, 1);   // keeps the city's random sequence as it was
-            mn.y = y0 + 4.2f;
-            // a canopy over the pavement (shelter from tropical rain)
-            c[concreteM].Box(new Vector3(r.xMin - 1.5f, y0 + 3.9f, r.yMin - 1.5f), new Vector3(r.xMax + 1.5f, y0 + 4.2f, r.yMax + 1.5f), 4, 4, true, true);
-        }
-        else if (f == GameKit.Facade.Housing)
-        {
-            // void deck: the open ground floor of a housing block, pillars only
-            float pillar = 0.6f;
-            for (float x = r.xMin; x <= r.xMax - pillar + 0.01f; x += Mathf.Max(3f, (r.width - pillar) / Mathf.Max(1, Mathf.Floor(r.width / 6f))))
-                for (float z = r.yMin; z <= r.yMax - pillar + 0.01f; z += Mathf.Max(3f, (r.height - pillar) / Mathf.Max(1, Mathf.Floor(r.height / 6f))))
-                    if (x < r.xMin + 0.1f || z < r.yMin + 0.1f || x > r.xMax - pillar - 0.1f || z > r.yMax - pillar - 0.1f || ((int)(x * 7 + z * 3)) % 3 == 0)
-                    {
-                        c[concreteM].Box(new Vector3(x, y0, z), new Vector3(x + pillar, y0 + 3.6f, z + pillar), 2, 2, false);
-                        GameKit.Solid(t, new Vector3(x, y0, z), new Vector3(x + pillar, y0 + 3.6f, z + pillar), "pillar");
-                    }
-            c[concreteM].Box(new Vector3(r.xMin, y0 + 3.3f, r.yMin), new Vector3(r.xMax, y0 + 3.6f, r.yMax), 2, 2, false, true);
-            mn.y = y0 + 3.6f;
-        }
-        c[mat].Box(mn, mx, GameKit.BAY * 8f, GameKit.FLOOR * 8f, false, false, GameKit.Rf(0, 1));
-        // roof: membrane, parapet, plant rooms and water tanks
-        c[roofM].Flat(r.xMin, r.yMin, r.xMax, r.yMax, mx.y, 4f);
-        float pt = 0.25f, ph = 1.1f;
-        c[concreteM].Box(new Vector3(r.xMin, mx.y, r.yMin), new Vector3(r.xMax, mx.y + ph, r.yMin + pt), 3, 3);
-        c[concreteM].Box(new Vector3(r.xMin, mx.y, r.yMax - pt), new Vector3(r.xMax, mx.y + ph, r.yMax), 3, 3);
-        c[concreteM].Box(new Vector3(r.xMin, mx.y, r.yMin), new Vector3(r.xMin + pt, mx.y + ph, r.yMax), 3, 3);
-        c[concreteM].Box(new Vector3(r.xMax - pt, mx.y, r.yMin), new Vector3(r.xMax, mx.y + ph, r.yMax), 3, 3);
-        int units = GameKit.Ri(1, 4);
-        for (int u = 0; u < units; u++)
-        {
-            float w = GameKit.Rf(2f, 5f), d = GameKit.Rf(2f, 4f), hh = GameKit.Rf(1.5f, 3.5f);
-            float ux = GameKit.Rf(r.xMin + 1.5f, r.xMax - w - 1.5f), uz = GameKit.Rf(r.yMin + 1.5f, r.yMax - d - 1.5f);
-            if (r.width < w + 3 || r.height < d + 3) break;
-            c[u % 2 == 0 ? concreteM : metalM].Box(new Vector3(ux, mx.y, uz), new Vector3(ux + w, mx.y + hh, uz + d), 2, 2);
-        }
-        if (floors > 20 && f == GameKit.Facade.Glass)
-        {   // aircraft warning light and a crown on the tallest towers
-            c[metalM].Cylinder(new Vector3(r.center.x, mx.y, r.center.y), new Vector3(r.center.x, mx.y + 12f, r.center.y), 0.25f, 0.08f, 6);
-        }
-        GameKit.Solid(t, new Vector3(r.xMin, y0, r.yMin), new Vector3(r.xMax, mx.y, r.yMax), "building").gameObject.AddComponent<BulletSurface>().material = f == GameKit.Facade.Brick ? Ammo556.Mat.Brick : Ammo556.Mat.Concrete;
-        b.buildings.Add(new Bounds(new Vector3(r.center.x, mx.y * 0.5f, r.center.y), new Vector3(r.width, mx.y, r.height)));
-        if (f != GameKit.Facade.Housing) Occlusion.Solids.Add(new Bounds(new Vector3(r.center.x, mx.y * 0.5f, r.center.y), new Vector3(r.width - 0.3f, mx.y - 0.1f, r.height - 0.3f)));
-    }
-
-    // hospital / police station: a wide low building set back behind a forecourt, with its sign over the door
-    static Vector3 Special(Chunk c, Transform t, Block b, float x0, float z0, float x1, float z1, int floors, Color wall, Material signMat)
-    {
-        var r = Rect.MinMaxRect(x0 + 2f, z0 + 8f, x1 - 2f, z1 - 2f);
-        float h = floors * GameKit.FLOOR;
-        var wm = CityArt.Ground("Concrete", 3, wall * 1.15f, 2.4f, GameKit.Mat(wall, 0.25f, key: "special" + wall));
-        var fm = FacadeMat(GameKit.Facade.Glass, 7);
-        c[wm].Box(new Vector3(r.xMin, KERB, r.yMin), new Vector3(r.xMax, KERB + h, r.yMax), 4, 4, true);
-        c[fm].Box(new Vector3(r.xMin + 3f, KERB + 3.2f, r.yMin - 0.05f), new Vector3(r.xMax - 3f, KERB + h - 1f, r.yMin + 0.01f), GameKit.BAY * 8f, GameKit.FLOOR * 8f, false);
-        c[glassM].Box(new Vector3(r.center.x - 2.5f, KERB, r.yMin - 0.06f), new Vector3(r.center.x + 2.5f, KERB + 2.8f, r.yMin), 1, 1, false);
-        // sign: red cross / blue panel
-        if (signMat == redCrossM)
-        {
-            c[signMat].Box(new Vector3(r.center.x - 1.5f, KERB + h - 4f, r.yMin - 0.2f), new Vector3(r.center.x + 1.5f, KERB + h - 3f, r.yMin), 1, 1);
-            c[signMat].Box(new Vector3(r.center.x - 0.5f, KERB + h - 5f, r.yMin - 0.2f), new Vector3(r.center.x + 0.5f, KERB + h - 2f, r.yMin), 1, 1);
-        }
-        else c[signMat].Box(new Vector3(r.xMin, KERB + 2.9f, r.yMin - 0.15f), new Vector3(r.xMax, KERB + 3.6f, r.yMin), 1, 1);
-        c[concreteM].Flat(x0, z0, x1, r.yMin, KERB + 0.01f, 3f);
-        GameKit.Solid(t, new Vector3(r.xMin, KERB, r.yMin), new Vector3(r.xMax, KERB + h, r.yMax), "building");
-        b.buildings.Add(new Bounds(new Vector3(r.center.x, h * 0.5f, r.center.y), new Vector3(r.width, h, r.height))); Occlusion.Solids.Add(new Bounds(new Vector3(r.center.x, h * 0.5f, r.center.y), new Vector3(r.width - 0.3f, h, r.height - 0.3f)));
-        return new Vector3(r.center.x, KERB, r.yMin - 2f);
-    }
-
-    static void Awning(Chunk c, Vector3 door, Color col)
-    {
-        var m = GameKit.Mat(col, 0.3f, key: "awning" + col);
-        c[m].Box(new Vector3(door.x - 3f, KERB + 3f, door.z - 2f), new Vector3(door.x + 3f, KERB + 3.25f, door.z + 0.5f), 1, 1, true, true);
-    }
 
     // ---------- road paint ----------
     // one renderer per material and district of n x n blocks (1: single blocks, so that those behind other buildings can be left out, see Occlusion)
     // (each district keeps its own bounds, so the ones behind the camera are still culled)
+    // (the blocks themselves come out merged, see Chunk.Emit; this is for what others hang under a parent named "block_...")
     static void MergeDistricts(int n)
     {
         var groups = new Dictionary<(int, int, Material), List<CombineInstance>>();
         var dead = new List<GameObject>();
-        foreach (var mr in root.GetComponentsInChildren<MeshRenderer>())
+        for (int k = 0; k < root.childCount; k++) if (!root.GetChild(k).name.StartsWith("lot_")) foreach (var mr in root.GetChild(k).GetComponentsInChildren<MeshRenderer>())
         {
             var mf = mr.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) continue;
             if (!mr.transform.parent || !mr.transform.parent.name.StartsWith("block_")) continue;
@@ -663,7 +389,7 @@ public static class City
 
     static void BuildRoads()
     {
-        var c = new Chunk(); var t = new GameObject("roads").transform; t.SetParent(root, false);
+        var t = new GameObject("roads").transform; t.SetParent(root, false); var pieces = new Chunk[16]; for (int i = 0; i < 16; i++) pieces[i] = new Chunk();   // in 16 pieces, so that what lies behind the camera is left out
         const float Y = 0.012f, LW = 0.12f;   // paint 12 cm wide
         for (int k = 0; k <= N; k++)
         {
@@ -674,6 +400,7 @@ public static class City
                 // centre: double solid white; lane lines: 3 m dash, 9 m gap... shortened to 2 m / 4 m on city streets
                 foreach (var axis in new[] { 0, 1 })
                 {
+                    var c = pieces[Mathf.Min(3, k * 4 / N) * (axis == 1 ? 1 : 4) + s * 4 / N * (axis == 1 ? 4 : 1)];
                     void Line(float off, float from, float to)
                     {
                         if (axis == 1) c[paintW].Flat(rc + off - LW / 2, from, rc + off + LW / 2, to, Y);
@@ -704,7 +431,7 @@ public static class City
                 }
             }
         }
-        c.Emit(t, "roads");
+        for (int i = 0; i < 16; i++) pieces[i].Emit(t, "roads" + i, false);
     }
 
     // ---------- queries for people and traffic ----------
@@ -715,10 +442,11 @@ public static class City
         var b = Blocks[i, j];
         return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 ? b : null;
     }
+    // is there a wall (or a pillar, a counter, a fence) at this spot? Under a block of flats, in an arcade or an open hall one can walk.
     public static bool InsideBuilding(Vector3 p, float pad = 0.4f)
     {
         var b = BlockAt(p.x, p.z); if (b == null) return false;
-        foreach (var bb in b.buildings) if (p.x > bb.min.x - pad && p.x < bb.max.x + pad && p.z > bb.min.z - pad && p.z < bb.max.z + pad) return true;
+        for (int i = 0; i < b.walls.Count; i++) { var r = b.walls[i]; if (p.x > r.xMin - pad && p.x < r.xMax + pad && p.z > r.yMin - pad && p.z < r.yMax + pad) return true; }
         return false;
     }
     // a random point on a pavement, 1.5-2.5 m in from the kerb (where people walk), within a distance band of 'near'

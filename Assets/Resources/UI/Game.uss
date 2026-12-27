@@ -28,7 +28,7 @@
 .street { font-size: 24px; }
 .district { font-size: 18px; color: rgba(238, 242, 236, 0.8); flex-grow: 1; }
 .way { font-size: 20px; color: #FFB42E; }
-.bars { height: 18px; margin-top: 5px; }
+.bars { height: 42px; margin-top: 6px; }
 .feed { margin-bottom: 18px; }
 .note { flex-direction: row; align-items: center; background-color: rgba(11, 16, 18, 0.90); padding: 9px 16px 9px 12px; margin-top: 6px; border-left-width: 4px; border-radius: 3px; align-self: flex-start; max-width: 460px; opacity: 1; translate: 0 0; transition-property: opacity, translate; transition-duration: 0.25s; }
 .note-in { opacity: 0; translate: -26px 0; }
@@ -202,3 +202,51 @@
 .goal-text { font-size: 24px; -unity-text-align: upper-center; }
 .goal-track { width: 320px; height: 6px; margin-top: 8px; background-color: rgba(11, 16, 18, 0.62); }
 .goal-fill { height: 6px; background-color: rgb(255, 180, 46); }
+
+
+/* the carried guns with their number keys, small signs under them, the large stamina bar */
+.slots { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 480px; margin-top: 12px; margin-right: -6px; }
+.slot { width: 90px; height: 64px; margin: 0 0 6px 6px; padding: 3px 5px 3px 5px; background-color: rgba(11, 16, 18, 0.78); border-radius: 4px; border-width: 2px; border-color: rgba(238, 242, 236, 0); }
+.slot-on { border-color: #FFB42E; background-color: rgba(38, 32, 18, 0.92); }
+.slot-key { position: absolute; left: 4px; top: 2px; min-width: 20px; height: 20px; -unity-text-align: middle-center; font-size: 15px; color: #0B1012; background-color: #EEF2EC; border-radius: 3px; }
+.slot-pic { height: 36px; margin-top: 4px; margin-left: 14px; -unity-background-scale-mode: scale-to-fit; }
+.slot-fists { font-size: 15px; color: rgba(238, 242, 236, 0.86); margin-top: 8px; }
+.slot-ammo { position: absolute; right: 6px; bottom: 1px; font-size: 15px; color: rgba(238, 242, 236, 0.86); }
+.chip { margin-top: 8px; background-color: rgba(11, 16, 18, 0.72); border-radius: 4px; padding: 5px 4px 5px 10px; }
+.chip > .key-row { margin-right: 6px; }
+.chip-warn { background-color: rgba(60, 40, 8, 0.86); }
+.sign-text { font-size: 18px; margin-right: 10px; }
+.sign-key { min-width: 28px; height: 28px; font-size: 16px; margin-right: 4px; }
+.breath { position: absolute; bottom: 72px; align-self: center; width: 330px; height: 34px; border-radius: 4px; }
+.wheel-key { min-width: 24px; height: 24px; padding: 0 5px 0 5px; font-size: 15px; border-bottom-width: 2px; }
+
+/* counters, papers, inventory */
+.shop-bar { min-height: 44px; margin-top: -12px; margin-bottom: 14px; }
+.list-tabs { margin: 0 64px 14px 64px; }
+.tab-small { font-size: 23px; padding: 5px 16px 5px 16px; }
+.shelf-sub { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 215px; }
+.stage-icon { position: absolute; left: 50%; top: 50%; width: 180px; height: 180px; margin-left: -90px; margin-top: -90px; }
+.deal { margin-top: 10px; font-size: 20px; padding: 10px 14px 10px 14px; }
+.deal-note { margin-top: 4px; margin-left: 4px; }
+.form { width: 900px; max-height: 1000px; padding: 30px 40px 28px 40px; }
+.form-lane { margin-top: 4px; margin-bottom: 10px; }
+.form-rows { flex-shrink: 1; min-height: 60px; }
+.form-row { min-height: 42px; }
+.form-total { margin-top: 12px; margin-bottom: 14px; }
+.choice { flex-direction: column; align-items: flex-start; -unity-text-align: middle-left; padding: 11px 18px 11px 18px; margin-top: 9px; border-left-width: 4px; border-left-color: rgba(255, 180, 46, 0); flex-shrink: 0; }
+.choice:hover, .choice.focused { border-left-color: #FFB42E; }
+.choice-name { font-size: 23px; }
+.inv-look { width: 400px; margin: 0 10px 0 10px; }
+.inv-pic { margin: 0 0 12px 0; }
+.inv-card { padding: 20px 20px 16px 20px; }
+.inv-scroll { flex-grow: 1; flex-shrink: 1; }
+.inv-row { flex-direction: row; align-items: center; min-height: 58px; padding: 6px 8px 6px 0; border-bottom-width: 1px; border-color: #2A353A; }
+.inv-row > .keycap { min-width: 26px; height: 26px; font-size: 16px; padding: 0 4px 0 4px; }
+.inv-none { opacity: 0.6; }
+.inv-name { font-size: 20px; }
+.inv-gun { width: 84px; height: 34px; margin-right: 10px; -unity-background-scale-mode: scale-to-fit; }
+.mini { font-size: 17px; padding: 5px 12px 5px 12px; margin-left: 8px; flex-shrink: 0; }
+.mt16 { margin-top: 16px; }
+.paper { min-height: 38px; }
+.paper > .stat-v { font-size: 19px; }
+.near { flex-grow: 1; flex-shrink: 1; margin-bottom: 14px; }

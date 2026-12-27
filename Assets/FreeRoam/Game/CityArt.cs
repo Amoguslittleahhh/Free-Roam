@@ -5,7 +5,7 @@ using UnityEngine;
 public static class CityArt
 {
     static Texture2D noise, signs; static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { noise = signs = null; cache.Clear(); }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { noise = signs = null; openShops = null; cache.Clear(); }
 
     public static void Bind(Material m) { if (!noise) noise = Resources.Load<Texture2D>("Art/noise"); m.SetTexture("_NoiseTex", noise); }
 
@@ -16,7 +16,7 @@ public static class CityArt
     }
     static void Copy(Material from, Material to) { foreach (var t in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap" }) if (from.HasTexture(t) && to.HasTexture(t) && from.GetTexture(t)) to.SetTexture(t, from.GetTexture(t)); }
 
-    // mode: 0 asphalt, 1 paving, 2 grass, 3 concrete, 4 road paint
+    // mode: 0 asphalt, 1 paving, 2 grass, 3 concrete, 4 road paint, 5 painted (see Paint)
     public static Material Ground(string set, int mode, Color tint, float tile, Material fallback)
     {
         string key = "ground" + set + mode + tint; if (cache.TryGetValue(key, out var c) && c) return c;
@@ -36,6 +36,54 @@ public static class CityArt
         if (cache.TryGetValue("shop", out var c) && c) return c;
         var m = New("Shop", "shop"); if (m == null) return null;
         if (!signs) signs = Resources.Load<Texture2D>("Art/signs"); m.SetTexture("_SignTex", signs); return m;
+    }
+
+    // One material for everything the city's builders paint, cast or glaze: the colour travels in the mesh (Code), so a block needs one draw for all of it. (Ground.shader, mode 5; 1.4 = as bright as the colour asked for)
+    public static Material Paint() => Ground("Concrete", 5, new Color(1.4f, 1.4f, 1.4f), 1.9f, GameKit.Mat(new Color(0.6f, 0.6f, 0.58f), 0.2f, key: "paint"));
+    // gloss 0 = rough wall, 0.5 = lacquer or metal, 0.9 = glass
+    public static Vector2 Code(Color k, float gloss) { Color32 c = k; return new Vector2(c.r * 256 + c.g, c.b * 256 + Mathf.Clamp(Mathf.RoundToInt(gloss * 255f), 0, 255)); }
+
+    // ---------- names on buildings: Resources/Art/letters.png, made by Tools/make_letters.py (which also prints these two tables) ----------
+    const string LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&'-.,/# ";
+    static readonly int[] letterX = { 0, 56, 112, 168, 224, 276, 323, 384, 440, 461, 504, 560, 608, 672, 728, 789, 840, 901, 957, 1009, 1056, 1112, 1164, 1237, 1289, 1341, 1388, 1431, 1474, 1517, 1560, 1603, 1646, 1689, 1732, 1776, 1819, 1875, 1893, 1919, 1940, 1962, 1983, 2026, 2048 };
+    static readonly int[] letterW = { 83, 83, 83, 83, 77, 70, 89, 83, 32, 64, 83, 70, 95, 83, 89, 77, 89, 83, 77, 70, 83, 77, 108, 77, 77, 70, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 83, 27, 38, 32, 32, 32, 64, 32 };
+    public const int RED = 0, BLUE = 1, GREEN = 2, YELLOW = 3, BLACK = 4, WHITE = 5, ORANGE = 6, PURPLE = 7;   // the colours of a sign: rows of the picture
+    // lit: glows after dark, as a lightbox does (the city's lit windows drive it)
+    public static Material Letters(bool lit)
+    {
+        string key = lit ? "letters lit" : "letters"; if (cache.TryGetValue(key, out var c) && c) return c;
+        var tx = Resources.Load<Texture2D>("Art/letters"); c = lit ? GameKit.Glow(Color.white, Color.black, tx, tx) : GameKit.Mat(Color.white, 0.25f, 0f, tx, key: key); c.name = key; if (lit) c.SetFloat("_Smoothness", 0.35f); cache[key] = c; return c;
+    }
+    static int Letter(char ch) { int i = LETTERS.IndexOf(char.ToUpperInvariant(ch)); return i < 0 ? LETTERS.Length - 1 : i; }
+    public static float Width(string s, float cap) { float w = 0f; foreach (char ch in s) w += letterW[Letter(ch)]; return w * 0.01f * cap; }
+    // Writes s on a board: 'mid' its centre, 'right' the reader's right, 'n' towards the reader, 'cap' the height of a capital in metres, made smaller to fit 'max'; the board is at least 'board' wide. Returns the board's size.
+    public static Vector2 Write(GameKit.MB mb, string s, int row, Vector3 mid, Vector3 right, Vector3 n, float cap, float max, float board = 0f)
+    {
+        float w = Width(s, cap); if (w + cap * 0.5f > max) { cap *= max / (w + cap * 0.5f); w = Width(s, cap); }
+        float h = cap * 118f / 86f, full = Mathf.Max(w + cap * 0.5f, board), v1 = 1f - (row * 128f + 5f) / 1024f, v0 = 1f - (row * 128f + 123f) / 1024f; Vector3 up = Vector3.up * h, at = mid - Vector3.up * h * 0.5f; var plain = new Vector2(2037f / 2048f, (v0 + v1) * 0.5f);
+        void Part(float a, float b, float ua, float ub, bool blank)
+        {
+            Vector3 l = at + right * a, r = at + right * b; if (blank) mb.Quad(l, l + up, r + up, r, n, plain, plain, plain, plain);
+            else mb.Quad(l, l + up, r + up, r, n, new Vector2(ua, v0), new Vector2(ua, v1), new Vector2(ub, v1), new Vector2(ub, v0));
+        }
+        float x = -w * 0.5f; Part(-full * 0.5f, x, 0f, 0f, true); Part(-x, full * 0.5f, 0f, 0f, true);
+        foreach (char ch in s) { int i = Letter(ch); float e = x + letterW[i] * 0.01f * cap; Part(x, e, letterX[i] / 2048f, letterX[i + 1] / 2048f, i == LETTERS.Length - 1); x = e; }
+        return new Vector2(full, h);
+    }
+
+    public static Vector2 Plain(int row) => new Vector2(2037f / 2048f, 1f - (row * 128f + 64f) / 1024f);   // the bare board of a pair of colours
+
+    // A shop window (see Shop.shader) that is never behind its shutter: the numbers of such shops, found with the shader's own formula
+    static int[] openShops;
+    public static int OpenShop(int i)
+    {
+        if (openShops == null)
+        {
+            var l = new List<int>(); float F(float x) => x - Mathf.Floor(x);
+            for (int id = 1700; id < 2300; id++) { float px = F(id * 0.1031f), py = F(11f * 0.1030f), q = px * (py + 33.33f) + py * (px + 33.33f); px += q; py += q; if (F((px + py) * px) < 0.45f) l.Add(id); }
+            openShops = l.ToArray();
+        }
+        return openShops[((i % openShops.Length) + openShops.Length) % openShops.Length];
     }
 
     // ---------- the sky, as in Sky.shader ----------

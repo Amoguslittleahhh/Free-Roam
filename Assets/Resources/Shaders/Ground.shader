@@ -8,7 +8,7 @@ Shader "FreeRoam/Ground"
         _OcclusionMap ("Occlusion", 2D) = "white" {}
         _BaseColor ("Tint", Color) = (1,1,1,1)
         _Tile ("Metres per repeat", Float) = 3
-        _Mode ("0 asphalt, 1 paving, 2 grass or soil, 3 concrete, 4 road paint", Float) = 0
+        _Mode ("0 asphalt, 1 paving, 2 grass or soil, 3 concrete, 4 road paint, 5 painted", Float) = 0
         _NoiseTex ("Noise", 2D) = "gray" {}
     }
     SubShader
@@ -38,7 +38,7 @@ Shader "FreeRoam/Ground"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); TEXTURE2D(_MetallicGlossMap); TEXTURE2D(_OcclusionMap);
             #define SMP(t, uv) SAMPLE_TEXTURE2D(t, sampler_BaseMap, uv)
 
-            // city grid (City.cs): 54 m between road centres, first centre at -432; roads 14 m wide, lanes 3.5 m
+            // city grid (City.cs): 54 m between road centres, one of them at 0 (432 = any whole number of them); roads 14 m wide, lanes 3.5 m
             #define HALFC 432.0
             #define PITCH 54.0
             struct G { half3 c; half s, m, o; float3 n; };
@@ -124,6 +124,11 @@ Shader "FreeRoam/Ground"
             {
                 UNITY_SETUP_INSTANCE_ID(i); float3 n = normalize(i.n); G g;
                 if (_Mode < 0.5) g = Asphalt(i.ws); else if (_Mode < 1.5) g = Paving(i.ws); else if (_Mode < 2.5) g = Grass(i.ws); else if (_Mode < 3.5) g = Concrete(i.ws, n);
+                else if (_Mode > 4.5)
+                {   // painted concrete, metal and dark glass: the colour comes with the mesh, as whole numbers in its texture coordinates (red x 256 + green, blue x 256 + gloss), so one material serves every colour of the city
+                    float2 q = floor(i.uv + 0.5), hi = floor(q / 256.0), lo = q - hi * 256.0; half3 tint = pow(max(half3(hi.x, lo.x, hi.y) / 255.0, 0.0001), 2.2); half gloss = lo.y / 255.0;
+                    g = Concrete(i.ws, n); half k = smoothstep(0.25, 0.7, gloss); g.c = lerp(g.c, _BaseColor.rgb * 0.45, k) * tint; g.s = max(g.s, gloss); g.n = normalize(lerp(g.n, n, k)); g.o = 1;
+                }
                 else
                 {   // thermoplastic road paint worn through to the asphalt
                     g = Asphalt(float3(i.ws.x, 0, i.ws.z)); float4 a = FRNoise(i.ws.xz / 1.9), b = FRNoise(i.ws.xz / 13.0);

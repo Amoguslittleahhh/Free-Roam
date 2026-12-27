@@ -20,13 +20,15 @@ public class FrameGen : MonoBehaviour
     public static bool Rest { get => On && I.rest; set { if (!On || I.rest == value) return; I.rest = value; I.shown = 0; if (value) I.Unhook(); else I.Hook(); Pace.Apply(); } }
     bool rest;
     // the view jumps (another person view, a new start): nothing to work out between these two pictures
-    public static void Cut() { if (I && I.shown > 2) I.shown = 2; }
+    public static void Cut() { Xess.Cut(); if (I && I.shown > 2) I.shown = 2; }
     public static bool Second => On && I.second;   // now drawing the second of the two pictures
     public static int Mode = 1;                 // debug: 0 = show the older real picture in place of the calculated one, 2 = paint what had to be guessed
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Mode = 1; }
 
     public static void Set(bool on) { if (on && !I && GameKit.Cam) I = GameKit.Cam.gameObject.AddComponent<FrameGen>(); if (I && I.enabled != on) I.enabled = on; }
-    public static Vector2Int Size;              // of the picture; zero = the screen
+    public static Vector2Int Size;              // debug: of the picture; zero = Share of the screen
+    // The pictures are rebuilt at three quarters of a very fine screen (2160 x 1350 on 2880 x 1800) and enlarged with a sharp filter as they are shown: at 240 dots an inch the eye hardly sees the last quarter, and it costs 4 ms of the 16.
+    static float Share(int height) => GraphicsTier.Integrated && height > 1350 ? Mathf.Max(0.75f, 1350f / height) : 1f;
 
     Camera main, front; const int RING = 4; readonly RenderTexture[] color = new RenderTexture[RING], move = new RenderTexture[RING]; readonly RTHandle[] handle = new RTHandle[RING], moveH = new RTHandle[RING]; readonly Matrix4x4[] vp = new Matrix4x4[RING], world = new Matrix4x4[RING]; readonly Vector4[] lens = new Vector4[RING];
     RenderTexture way, fieldA, fieldB, ahead; RTHandle wayH; Material showing; ComputeShader make; Material moves; CommandBuffer cmd; int turn; bool second; long shown;
@@ -69,7 +71,7 @@ public class FrameGen : MonoBehaviour
 
     void LateUpdate()
     {
-        int w = Size.x > 0 ? Size.x : Screen.width, h = Size.y > 0 ? Size.y : Screen.height; turn = (turn + 1) % RING; if (!color[0] || color[0].width != w || color[0].height != h) Alloc(w, h);
+        float q = Share(Screen.height); int w = Size.x > 0 ? Size.x : Mathf.RoundToInt(Screen.width * q), h = Size.y > 0 ? Size.y : Mathf.RoundToInt(Screen.height * q); turn = (turn + 1) % RING; if (!color[0] || color[0].width != w || color[0].height != h) Alloc(w, h);
         main.targetTexture = color[turn];
     }
     static RenderTexture Make(string n, int w, int h, GraphicsFormat f, bool write) { var t = new RenderTexture(w, h, 0, f) { name = n, enableRandomWrite = write, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; t.Create(); return t; }
@@ -110,10 +112,13 @@ public class FrameGen : MonoBehaviour
             vp[turn] = cam.projectionMatrix * cam.worldToCameraMatrix; world[turn] = cam.cameraToWorldMatrix; lens[turn] = new Vector4(1f / cam.projectionMatrix.m00, 1f / cam.projectionMatrix.m11); if (cam.GetUniversalAdditionalCameraData().scriptableRenderer is ScriptableRenderer sr && !rest) sr.EnqueuePass(look); return;
         }
         if (cam != front) return; pipe = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!pipe) return;
-        scale = pipe.renderScale; pipe.renderScale = 1f; ao = StreetReflection.Occlusion(); if (ao) ao.SetActive(false);   // the pictures are finished: nothing to scale or shade here
+        #if !ENABLE_UPSCALER_FRAMEWORK
+        scale = pipe.renderScale; pipe.renderScale = 1f;
+#endif
+        ao = StreetReflection.Occlusion(); if (ao) ao.SetActive(false);   // the pictures are finished: nothing to scale or shade here
         front.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(pass);
     }
-    void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0 && !rest) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; pipe.renderScale = scale; if (ao) ao.SetActive(true); ao = null; }
+    void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0 && !rest) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; if (scale > 0f) pipe.renderScale = scale; if (ao) ao.SetActive(true); ao = null; }
 
     static readonly int genA = Shader.PropertyToID("_GenA"), genB = Shader.PropertyToID("_GenB"), genWay = Shader.PropertyToID("_GenWay"), paint = Shader.PropertyToID("_GenPaint");
     class Show : ScriptableRenderPass
@@ -124,7 +129,7 @@ public class FrameGen : MonoBehaviour
         {
             var res = frame.Get<UniversalResourceData>(); var now = f.handle[f.turn]; var old = f.handle[(f.turn + RING - 1) % RING]; if (now == null || old == null) return;
             using var b = g.AddRasterRenderPass<Data>("show", out var data); bool real = f.rest || f.second || f.shown < 4 || Mode == 0; data.a = g.ImportTexture(f.rest || f.second || f.shown < 4 ? now : old); b.UseTexture(data.a); b.SetRenderAttachment(res.activeColorTexture, 0); b.AllowPassCulling(false);
-            if (real) { b.SetRenderFunc((Data d, RasterGraphContext x) => Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), 0, false)); return; }
+            if (real) { data.mat = f.showing; b.AllowGlobalStateModification(true); b.SetRenderFunc((Data d, RasterGraphContext x) => { x.cmd.SetGlobalTexture(genA, d.a); Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), d.mat, 1); }); return; }
             data.b = g.ImportTexture(now); data.way = g.ImportTexture(f.wayH); b.UseTexture(data.b); b.UseTexture(data.way); data.mat = f.showing; b.AllowGlobalStateModification(true);
             b.SetRenderFunc((Data d, RasterGraphContext x) => { d.mat.SetFloat(paint, Mode); x.cmd.SetGlobalTexture(genA, d.a); x.cmd.SetGlobalTexture(genB, d.b); x.cmd.SetGlobalTexture(genWay, d.way); Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), d.mat, 0); });
         }

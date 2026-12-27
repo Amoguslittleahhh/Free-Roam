@@ -48,7 +48,7 @@ public partial class Human : MonoBehaviour
         Physics.IgnoreLayerCollision(RAGDOLL, RAGDOLL, false);
     }
 
-    public struct Look { public bool female; public float height; public Color skin, hair, top, bottom, shoes; public bool longHair, cop, player, shorts; }
+    public struct Look { public bool female; public float height; public Color skin, hair, top, bottom, shoes; public bool longHair, cop, player, shorts; public Folk folk; public int set; public float build; public Hat hat; public bool pack, vest, remy; }   // folk: what kind of person (their clothes, see HumanLooks); set: which clothes of that kind, from 1 (0: any); build: width against height; vest: a police vest; remy: built on the third body (shorts and jumper)
     public static Look RandomLook()
     {
         var l = new Look();
@@ -62,6 +62,7 @@ public partial class Human : MonoBehaviour
         l.shoes = Random.value < 0.5f ? new Color(0.08f, 0.08f, 0.08f) : new Color(0.85f, 0.85f, 0.85f);
         l.longHair = l.female && Random.value < 0.7f;
         l.shorts = Random.value < 0.35f;   // tropical: plenty of shorts
+        l.build = Mathf.Clamp(Gauss(1f, 0.05f), 0.92f, 1.13f); l.remy = !l.female && Random.value < 0.35f; l.folk = Random.value < 0.3f ? Folk.Office : Folk.Casual;
         return l;
     }
     static float Gauss(float m, float sd) { float u = 1f - Random.value, v = Random.value; return m + sd * Mathf.Sqrt(-2f * Mathf.Log(u)) * Mathf.Cos(2f * Mathf.PI * v); }
@@ -138,7 +139,7 @@ public partial class Human : MonoBehaviour
         {
             triedLoad = true; ctrl = Resources.Load<RuntimeAnimatorController>("People/People"); ctrlF = Resources.Load<RuntimeAnimatorController>("People/PeopleF");
         }
-        string name = L.cop ? "Swat" : L.player ? "Remy" : L.female ? "Jody" : "Lewis";
+        string name = L.cop && L.folk == Folk.Tactical ? "Swat" : L.player || L.remy && !L.female && !L.cop && L.folk == Folk.Casual ? "Remy" : L.female ? "Jody" : "Lewis";   // ordinary officers are ordinary people in uniform; only the tactical team wears the heavy kit
         var prefab = ctrl ? Model(name) : null;
         if (prefab == null) return false;
         H = L.height; Female = L.female; IsCop = L.cop; IsPlayer = L.player;
@@ -151,7 +152,7 @@ public partial class Human : MonoBehaviour
         // scale the model to this stature (the head joint sits at about 0.87 of standing height)
         var headB = B(HumanBodyBones.Head);
         float modelH = (headB.position.y - transform.position.y) / 0.87f;
-        if (modelH > 0.5f) { modelScale = H / modelH; m.transform.localScale = Vector3.one * modelScale; }
+        if (modelH > 0.5f) { modelScale = H / modelH; wide = L.player || L.cop || L.build <= 0f ? 1f : L.build; m.transform.localScale = new Vector3(modelScale * wide, modelScale, modelScale * wide); }
         bodyName = name; skin = m.GetComponentInChildren<SkinnedMeshRenderer>();
         for (int i = 0; i < 15; i++) { finL[i] = B(HumanBodyBones.LeftThumbProximal + i); finR[i] = B(HumanBodyBones.RightThumbProximal + i); }
         hips = B(HumanBodyBones.Hips); spine = B(HumanBodyBones.Spine); chest = B(HumanBodyBones.Chest) ?? spine; neck = B(HumanBodyBones.Neck) ?? chest; head = headB;
@@ -178,6 +179,7 @@ public partial class Human : MonoBehaviour
         Joints(true);
         SetLayer(LAYER);
         foreach (var t in m.GetComponentsInChildren<Transform>()) { restLocal[t] = t.localPosition; bind.Add((t, t.localPosition, t.localRotation)); }
+        Dress(L, m);
         mocap = true;
         return true;
     }
@@ -307,7 +309,8 @@ public partial class Human : MonoBehaviour
             case Part.Spine: case Part.Hips: dmg = energyJ / 7f; break;
             default: dmg = energyJ / 18f; break;
         }
-        if (Armor > 0f && (part == Part.Chest || part == Part.Spine) && handgun) { Armor = Mathf.Max(0f, Armor - energyJ / 20f); dmg *= 0.12f; }   // the vest stops it; blunt trauma remains
+        if (IsPlayer && Player.I && Player.I.body == this) dmg = Player.I.gear.Stop(part, energyJ, dmg, handgun);   // helmet, vest, trousers and boots each cover their own part
+        else if (Armor > 0f && (part == Part.Chest || part == Part.Spine) && handgun) { Armor = Mathf.Max(0f, Armor - energyJ / 20f); dmg *= 0.12f; }   // the vest stops it; blunt trauma remains
         LastAttacker = attacker;
         Damage(dmg, attacker);
         if (Dead && !Seated) Ragdoll(dir * Mathf.Sqrt(2f * Mathf.Max(energyJ, 1f) * 0.004f) * 3f, point, col);   // killed in a seat: slumps there   // bullet momentum is small: people fall because they collapse, not because they are thrown
@@ -504,7 +507,7 @@ public partial class Human : MonoBehaviour
             if (geared != Time.frameCount) Gear(dtA);
             var model = anim.transform; Sway(model, hv, dtA);
             if (Seated) SeatPose(false);
-            if (Seated) { if (Wheel == null && Gun) HoldGun(); Carried(); return; }
+            if (Seated) { if (Wheel == null && Gun) HoldGun(); else if (Wheel == null && !IsPlayer && Posed) Manner(dtA); Carried(); return; }
             if (Gun && Gun.gameObject.activeSelf == HandsUp) Gun.gameObject.SetActive(!HandsUp);   // the police have it
             if (HandsUp)
             {   // hands raised: palms beside the head, elbows out and down
@@ -513,7 +516,7 @@ public partial class Human : MonoBehaviour
                 Ik(uaR, faR, hdR, head.position + up * 0.22f * s3 + rt * 0.24f * s3 + fw2 * 0.04f, uaR.position + rt * 0.4f - up * 0.2f);
                 return;
             }
-            if (Posed) { feetCost.Begin(); Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); feetCost.End(); TurnHead(dtA); }
+            if (Posed) { feetCost.Begin(); Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); feetCost.End(); TurnHead(dtA); if (!IsPlayer) Manner(dtA); }
             if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; } Carried();
             Steps(hv);
             return;
@@ -585,7 +588,7 @@ public partial class Human : MonoBehaviour
     {
         if (mocap)
         {
-            if (heldId != GunId) { heldId = GunId; heldR = GripHolds.Get(bodyName, GunId, false); heldL = GripHolds.Get(bodyName, GunId, true); heldMag = GripHolds.Get(bodyName, GunId + ".mag", true); }
+            if (heldId != GunId) { heldId = GunId; heldR = HoldOf(bodyName, GunId, false); heldL = HoldOf(bodyName, GunId, true); heldMag = HoldOf(bodyName, GunId + ".mag", true); OfficerDrills(); }
             var hr = heldR; var hl = heldL;
             if (hr != null && hl != null) { HoldFitted(hr, hl); return; }
         }

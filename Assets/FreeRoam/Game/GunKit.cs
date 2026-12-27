@@ -6,7 +6,7 @@ using UnityEngine;
 // and the surfaces are told apart: phosphated steel, moulded polymer, oiled wood.
 public static class GunKit
 {
-    public class Info { public GameObject proto; public float sightY, buttZ; public Vector3 muzzle; }
+    public class Info { public GameObject proto; public float sightX, sightY, sightZ, relief, adsTime, sway, buttZ; public Vector3 muzzle; }
     static readonly Dictionary<string, Info> cache = new Dictionary<string, Info>();
     static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { cache.Clear(); mats.Clear(); }
@@ -18,7 +18,7 @@ public static class GunKit
         var ta = Resources.Load<TextAsset>("Guns/" + id); if (ta == null) { Debug.LogError("Missing gun mesh Guns/" + id); return null; }
         var g = JsonUtility.FromJson<GunFile>(ta.text);
         bool mirror = id == "awm" || id == "r870";   // these models came in mirrored: the real rifle's bolt and the shotgun's port are on the right
-        info = new Info { sightY = g.sightY, buttZ = g.bmin[2] };
+        info = new Info { sightY = g.sightY, sightZ = g.sightZ, relief = Mathf.Max(0.09f, g.relief), adsTime = g.adsTime, sway = g.sway, buttZ = g.bmin[2] };
         var root = new GameObject("proto_" + id); root.SetActive(false); if (Game.Root) root.transform.SetParent(Game.Root, false); info.proto = root;
         var groups = new Dictionary<(string, Material), List<Vector3>>(); var pivots = new Dictionary<string, Vector3>();
         float my = 0f; int mn = 0;
@@ -89,6 +89,7 @@ public static class GunKit
             var mb = new GameKit.MB(); mb.Box(new Vector3(-0.012f, -0.0045f, -0.0055f), new Vector3(0.012f, 0.0045f, 0.0055f), 1, 1, true, true); mb.Box(new Vector3(0.008f, -0.006f, -0.0045f), new Vector3(0.014f, 0.014f, 0.0085f), 1, 1, true, true);
             var t = new GameObject("bolt").transform; t.SetParent(root.transform, false); t.localPosition = new Vector3(0.025f, 0.086f, 0.020f); GameKit.Render(t, "part", mb.ToMesh(), Mat(new Color(0.038f, 0.038f, 0.037f), "ak47", "handle")).layer = Human.LAYER;
         }
+        GunSights.Fit(id, root.transform, info);
         cache[id] = info; return info;
     }
 

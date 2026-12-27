@@ -12,7 +12,7 @@ public class BarrelThermal
     public const double RoundJ = 380.0;                                                                              // J into the hot section per round (calibrated, see above)
     public double T = 30.0;                                                                                          // hot-section temperature, deg C
 
-    public void Shot() { T += RoundJ / (Mass * SteelC); }
+    public void Shot(double share = 1.0) { T += RoundJ * share / (Mass * SteelC); }   // share: the powder of this round against a 5.56 round's, over the weight of this barrel against the rifle's
 
     /// <param name="airC">air temperature, C</param><param name="windMs">wind speed, m/s</param><param name="moveMs">the shooter's own speed through the air, m/s</param>
     public void Step(double dt, double airC, double windMs, double moveMs)
@@ -47,7 +47,7 @@ public class BarrelThermal
     public double PackTempC { get { return PackE < PackWarm ? PackStartC + PackE / (PackMass * IceC) : 0.0; } }
     public double PackLeft { get { return Math.Max(0.0, 1.0 - PackE / PackCap); } }
     public bool PackSpent { get { return PackE >= PackCap; } }
-    public int PackStock = 3;   // spare packs carried (the pack in use is not counted); a partly used pack stays in the pouch and is used again before a fresh one is taken
+    public static int Carried = 3; public int PackStock { get => Carried; set => Carried = value; }   // spare packs carried (the pack in use is not counted); a partly used pack stays in the pouch and is used again before a fresh one is taken
     public bool PackApply()
     {
         if (PackE <= 0.0 || PackSpent) { if (PackStock <= 0) return false; PackStock--; PackE = 0.0; }

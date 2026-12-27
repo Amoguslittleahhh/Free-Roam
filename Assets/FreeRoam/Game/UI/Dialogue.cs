@@ -9,23 +9,42 @@ using UnityEngine.UIElements;
 public partial class Hud
 {
     public class Offer { public string name, note, price; public Ico icon = Ico.Info; public Color? tint; public Texture2D pic; public bool enabled = true; public Action pick; public bool close; }
-    VisualElement listPage, listBody, talk, talkAnswers, goal; Label listTitle, listSub, listMoney, talkName, talkLine, goalText; VisualElement goalFill, goalTrack;
+    VisualElement listPage, listBody, listTabs, talk, talkAnswers, goal, form, formBody; Label listTitle, listSub, listMoney, talkName, talkLine, goalText; VisualElement goalFill, goalTrack;
     Func<List<Offer>> listOffers; Action listClosed; (string label, Action pick)[] answers; Action talkClosed; Transform talkWith;
     public static bool Talking => I != null && I.answers != null;
 
     void BuildDialogue(VisualElement pagesIn, VisualElement hudIn)
     {
         listPage = Ui.Box(pagesIn, "fill page"); listPage.pickingMode = PickingMode.Position; var head = Ui.Box(listPage, "page-head"); listTitle = Ui.Label(head, "", "page-title"); listMoney = Ui.Label(head, "", "page-money"); listPage.Add(Lane("page-lane"));
-        listSub = Ui.Label(listPage, "", "list-sub wrap"); var sc = new ScrollView(ScrollViewMode.Vertical); sc.AddToClassList("list-scroll"); sc.horizontalScrollerVisibility = ScrollerVisibility.Hidden; listPage.Add(sc); listBody = Ui.Box(sc, "list-grid");
+        listTabs = Ui.Box(listPage, "row list-tabs"); listSub = Ui.Label(listPage, "", "list-sub wrap"); var sc = new ScrollView(ScrollViewMode.Vertical); sc.AddToClassList("list-scroll"); sc.horizontalScrollerVisibility = ScrollerVisibility.Hidden; listPage.Add(sc); listBody = Ui.Box(sc, "list-grid");
         var foot = Ui.Box(listPage, "page-foot"); Ui.Key(Ui.Box(foot, "row"), "Esc", "Leave"); Ui.Button(Ui.Box(foot, "row"), "Leave", "main", () => Show(Page.None)); Ui.Show(listPage, false);
+        form = Ui.Box(pagesIn, "fill center scrim"); form.pickingMode = PickingMode.Position; formBody = Ui.Box(form, "dialog form"); Ui.Show(form, false);
         talk = Ui.Box(hudIn, "talk"); talkName = Ui.Label(talk, "", "talk-name"); talkLine = Ui.Label(talk, "", "talk-line wrap"); talkAnswers = Ui.Box(talk, "talk-answers"); Ui.Show(talk, false);
         goal = Ui.Box(hudIn, "goal"); goalText = Ui.Label(goal, "", "goal-text shadow wrap"); goalTrack = Ui.Box(goal, "goal-track"); goalFill = Ui.Box(goalTrack, "goal-fill"); Ui.Show(goal, false);
     }
     // a page of things to pick; the list is asked for again after every pick, so prices, stock and money stay right
-    public static void List(string title, string subtitle, Func<List<Offer>> offers, Action closed = null) { if (I == null) return; I.listTitle.text = title; I.listSub.text = subtitle ?? ""; I.listOffers = offers; I.listClosed = closed; I.Show(Page.List); I.FillList(); }
+    public static void List(string title, string subtitle, Func<List<Offer>> offers, Action closed = null) { if (I == null) return; I.TabRow(I.listTabs, null, 0, null); I.listNames = null; I.listTitle.text = title; I.listSub.text = subtitle ?? ""; I.listOffers = offers; I.listClosed = closed; I.Show(Page.List); I.FillList(); }
+    // tabs over the list that was just opened (call right after List); pick opens the list again with the other section
+    public static void Sections(string[] names, int on, Action<int> pick) { if (I == null || Open != Page.List) return; I.listNames = names; I.listTab = on; I.listPick = pick; I.TabRow(I.listTabs, names, on, pick); }
+    string[] listNames; int listTab; Action<int> listPick;
+
+    // A paper that has to be answered: a bill, a charge sheet. Rows with amounts, their sum, a note, and what one can do about it. Esc picks 'escape'.
+    public class Choice { public string label, note; public bool enabled = true, quiet; public Action pick; }
+    public class Paper { public Ico icon; public Color tint; public string title, sub, total, note; public List<(string, int)> rows; public int sum, escape; public List<Choice> picks; }
+    Paper paper; public static bool Unattended => Hands;   // nobody sits at it (a test): papers are answered by themselves
+    public static void Form(Paper p)
+    {
+        if (I == null) return; I.paper = null; if (Open == Page.Form) I.Show(Page.None); I.paper = p; I.Show(Page.Form); if (Open != Page.Form) { I.paper = null; p.picks[p.escape].pick?.Invoke(); return; }
+        var b = I.formBody; b.Clear(); var h = Ui.Box(b, "row mb8"); h.Add(new IconEl(p.icon, p.tint, "s34 mr10")); Ui.Label(h, p.title, "h1 grow"); Ui.Label(h, p.sub, "dim"); b.Add(Lane("page-lane form-lane"));
+        var rows = new ScrollView(ScrollViewMode.Vertical); rows.AddToClassList("form-rows"); rows.horizontalScrollerVisibility = ScrollerVisibility.Hidden; b.Add(rows); foreach (var (k, v) in p.rows) { var r = Ui.Box(rows, "stat form-row"); Ui.Label(r, k, "stat-k"); Ui.Label(r, (v < 0 ? "-$" : "$") + Mathf.Abs(v).ToString("N0"), v < 0 ? "stat-v good" : "stat-v"); }
+        var t = Ui.Box(b, "row between form-total"); Ui.Label(t, p.total, "h2"); Ui.Label(t, "$" + p.sum.ToString("N0"), "h2"); if (!string.IsNullOrEmpty(p.note)) Ui.Label(b, p.note, "dim wrap mb16");
+        for (int i = 0; i < p.picks.Count; i++) { int k = i; var c = p.picks[i]; var e = Ui.Button(b, "", "choice", () => Answer(k)); Ui.Label(e, c.label, "choice-name"); if (!string.IsNullOrEmpty(c.note)) Ui.Label(e, c.note, "dim small wrap"); e.SetEnabled(c.enabled); }
+    }
+    static void Answer(int i) { if (I == null || I.paper == null) return; var p = I.paper; I.paper = null; I.Show(Page.None); p.picks[i].pick?.Invoke(); }
+
     void FillList()
     {
-        listBody.Clear(); listMoney.text = "$" + Player.I.Money.ToString("N0"); if (listOffers == null) return;
+        listBody.Clear(); listMoney.text = Purse.S((int)Math.Min(int.MaxValue, Purse.Have)); if (listOffers == null) return;
         foreach (var o in listOffers())
         {
             var b = Ui.Button(listBody, "", "offer", () => { o.pick?.Invoke(); if (o.close) Show(Page.None); else if (Open == Page.List) FillList(); }); var pic = Ui.Box(b, "offer-pic center"); if (o.pic) pic.style.backgroundImage = new StyleBackground(o.pic); else pic.Add(new IconEl(o.icon, o.tint ?? Ui.Amber, "s34"));

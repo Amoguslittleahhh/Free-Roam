@@ -3,12 +3,12 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
-// Everything the player reads: the live display while playing (this file), the weapon wheel, and the full-screen pages (UI/Pages.cs, UI/Shops.cs).
+// Everything the player reads: the live display while playing (this file and UI/Carried.cs), the weapon wheel, and the full-screen pages (UI/Pages.cs, UI/Inventory.cs, UI/Shops.cs, UI/Dialogue.cs).
 // This class alone decides which page is up, and with it whether the game's clock runs, whether sound plays and who has the mouse.
 public partial class Hud : MonoBehaviour
 {
     public enum Note { Info, Police, Good, Bad, Money }
-    public enum Page { None, Title, Pause, Guns, Hospital, List }
+    public enum Page { None, Title, Pause, Guns, List, Form }   // Guns: any counter with a shelf (Hud.Counter); List: a list of offers; Form: a paper to be answered
     public static Hud I;
     public static Page Open { get; private set; }
     public static bool MenuOpen => Open != Page.None;
@@ -50,6 +50,7 @@ public partial class Hud : MonoBehaviour
         starRow = Ui.Box(status, "row end stars"); for (int i = 0; i < 5; i++) { stars[i] = new IconEl(Ico.StarEmpty, Ui.A(Ui.Text, 0.4f), "s34 ml6"); starRow.Add(stars[i]); }
         gunRow = Ui.Box(status, "gun-row"); gunPic = Ui.Box(gunRow, "gun-pic"); var am = Ui.Box(gunRow, "row end base"); mag = new NumberLabel(Ui.Label(am, "", "mag shadow"), v => v < 0 ? "" : v.ToString()); reserve = new NumberLabel(Ui.Label(am, "", "reserve shadow"), v => v < 0 ? "" : "/ " + v);
         gunName = Ui.Label(gunRow, "", "gun-name shadow"); gunMode = Ui.Label(gunRow, "", "gun-mode shadow");
+        BuildCarried(status, hud);
         heat = Ui.Box(gunRow, "heat"); heatL = Ui.Label(heat, "", "heat-text shadow"); heatFill = Ui.Box(Ui.Box(heat, "heat-track"), "heat-fill"); packL = Ui.Label(heat, "", "heat-text shadow");
 
         dash = Ui.Box(hud, "dash"); gauge = new PaintEl("fill", DrawGauge); dash.Add(gauge); var mid = Ui.Box(dash, "dash-mid"); speed = new NumberLabel(Ui.Label(mid, "", "speed shadow"), v => v.ToString()); unitL = Ui.Label(mid, "", "unit shadow"); gearL = Ui.Label(dash, "", "gear"); carL = Ui.Label(dash, "", "car-name shadow");
@@ -71,21 +72,22 @@ public partial class Hud : MonoBehaviour
     }
 
     // ---------- pages, clock and mouse ----------
-    static float clock = 1f; float homeT;
+    static float clock = 1f; float homeT; int openedAt;   // openedAt: the key that opened a page must not turn its leaf in the same frame
     public void Show(Page p)
     {
         if (p == Open) return;
         if (Game.Over && p != Page.None) return;   // Wasted and Busted run to their end first
         if (WheelOpen) CloseWheel(false);
-        var was = Open; Open = p; LeavePage(was); EnterPage(p);
-        bool still = p == Page.Pause || p == Page.Guns || p == Page.Hospital || p == Page.List;
+        var was = Open; Open = p; openedAt = Time.frameCount; LeavePage(was); EnterPage(p);
+        bool still = Still(p);
         AudioListener.pause = still; Ui.Show(hud, p == Page.None); Ui.Show(corner, p == Page.None);
         UnityEngine.Cursor.lockState = p == Page.None ? CursorLockMode.Locked : CursorLockMode.None; UnityEngine.Cursor.visible = p != Page.None;
         SetClock();
     }
+    static bool Still(Page p) => p == Page.Pause || p == Page.Guns || p == Page.List || p == Page.Form;   // the world waits
     void SetClock()
     {
-        float want = Open == Page.Pause || Open == Page.Guns || Open == Page.Hospital || Open == Page.List ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
+        float want = Still(Open) ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
         if (Mathf.Abs(want - clock) > 0.001f) { clock = want; Time.timeScale = want; }   // written only on a change, so tests may set their own speed
     }
     void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Hands) Show(Page.Pause); }
@@ -120,14 +122,15 @@ public partial class Hud : MonoBehaviour
         bool esc = kb.escapeKey.wasPressedThisFrame;
         if (esc || kb.pKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame)
         {
-            if (Open == Page.None) { if (kb.mKey.wasPressedThisFrame) tab = 0; Show(Page.Pause); if (Open == Page.Pause) Ui.SndOk(); }
+            if (Open == Page.Form) { if (esc && paper != null) { Ui.SndBack(); Answer(paper.escape); } }
+            else if (Open == Page.None) { if (kb.mKey.wasPressedThisFrame) tab = MAP; Show(Page.Pause); if (Open == Page.Pause) Ui.SndOk(); }
             else if (Open != Page.Title && (esc || Open == Page.Pause)) { Ui.SndBack(); Show(Page.None); }
             else if (Open == Page.Title && esc && titleOptions) TitleOptions(false);
         }
-        if (p == null || p.car != null || Open != Page.None || Game.Over) return;
-        if (kb.bKey.wasPressedThisFrame) { if (Near(p, City.GunShopDoor)) Show(Page.Guns); else if (Near(p, City.HospitalDoor)) Show(Page.Hospital); }
+        if (p == null || Game.Over) return;
+        if (kb.iKey.wasPressedThisFrame) { if (Open == Page.None) { tab = INVENTORY; Show(Page.Pause); Ui.SndOk(); } else if (Open == Page.Pause && !titleOptions) { if (tab == INVENTORY) { Ui.SndBack(); Show(Page.None); } else SetTab(INVENTORY); } return; }
+        if (Open == Page.None && kb.bKey.wasPressedThisFrame) p.gear.EatBest();
     }
-    static bool Near(Player p, Vector3 door) => (p.transform.position - door).sqrMagnitude < 16f;
 
     // ---------- the live display ----------
     void Live(Player p)
@@ -154,13 +157,13 @@ public partial class Hud : MonoBehaviour
         bool blink = Crime.Stars > 0 && !Crime.Seen && Mathf.Repeat(now, Mathf.Lerp(0.35f, 0.9f, Crime.SearchLeft01)) < Mathf.Lerp(0.17f, 0.45f, Crime.SearchLeft01);
         Ui.Show(starRow, Crime.Stars > 0); for (int i = 0; i < 5; i++) { bool on = i < Crime.Stars; stars[i].Set(on ? Ico.Star : Ico.StarEmpty, on ? (blink ? Ui.A(Ui.Text, 0.35f) : Ui.Amber) : Ui.A(Ui.Text, 0.4f)); }
 
-        Gun(p); Dash(p); Prompt(p, now); Feed();
+        Gun(p); Carried(p, now); Bars(p, now); Dash(p); Prompt(p, now); Feed();
         hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
         Aim(p, now, dt);
         if (WheelOpen) TickWheel(p); TickTalk(p, Keyboard.current);
         if (p.car && p.car != LastCar) LastCar = p.car;
     }
-    int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastArmor, lastStam;
+    int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastStam;
 
     void Hurt(Human who, float dmg, Human by)
     {
@@ -172,15 +175,19 @@ public partial class Hud : MonoBehaviour
     {
         var s = p.arms.Cur; bool show = s != null && p.car == null; Ui.Show(gunRow, show); if (!show) return;
         if (gunShown != s.d.name) { gunShown = s.d.name; gunName.text = s.d.name; SetGunPic(gunPic, s.d); }
-        bool gun = !s.d.melee, reloading = p.arms.Reloading; string mode = ""; bool hot = false;
-        if (p.FirstPerson && p.fp && p.fp.Artist)
+        bool gun = !s.d.melee, reloading = p.arms.Reloading; string mode = gun ? s.Mode : ""; bool hot = false;
+        void Warm(float barrelC, float moa, float heat01, bool packOn, float packLeft, int packs)
         {
-            var i = p.fp.Artist.Info(); reloading |= i.reloading; mode = i.mode == "AUTO" ? "Automatic" : i.mode == "SEMI" ? "Semi-automatic" : i.mode == "SINGLE" ? "Single shot" : ""; hot = i.showHeat && i.barrelC > 45f || i.packOn;
-            if (hot)
-            {
-                int c = Mathf.RoundToInt(i.barrelC); if (c != heatC) { heatC = c; heatL.text = "Barrel " + c + " \u00b0C" + (i.groupMoa >= 0.3f ? ", group +" + i.groupMoa.ToString("0.0") + " MOA" : ""); heatFill.style.width = Length.Percent(Mathf.Clamp01(i.barrelC / 800f) * 100f); heatFill.style.backgroundColor = Color.Lerp(Ui.Amber, Ui.Red, i.heat01); }
-                int pk = i.packOn ? Mathf.RoundToInt(i.packLeft01 * 100f) : -1 - i.packs; if (pk != packShown) { packShown = pk; packL.text = i.packOn ? "Ice pack " + pk + "% left, C to remove" : i.sar && i.packs > 0 ? "C: ice pack (" + i.packs + " left)" : ""; }
-            }
+            int c = Mathf.RoundToInt(barrelC); if (c != heatC) { heatC = c; heatL.text = "Barrel " + c + " \u00b0C" + (moa >= 0.3f ? ", group +" + moa.ToString("0.0") + " MOA" : ""); heatFill.style.width = Length.Percent(Mathf.Clamp01(barrelC / 800f) * 100f); heatFill.style.backgroundColor = Color.Lerp(Ui.Amber, Ui.Red, heat01); }
+            int pk = packOn ? Mathf.RoundToInt(packLeft * 100f) : -1 - packs; if (pk != packShown) { packShown = pk; packL.text = packOn ? "Ice pack " + pk + "% left, C to remove" : packs > 0 ? "C: ice pack (" + packs + " left)" : ""; }
+        }
+        if (p.ArtistOn && p.fp && p.fp.Artist)
+        {
+            var i = p.fp.Artist.Info(); reloading |= i.reloading; mode = i.mode == "AUTO" ? "Automatic" : i.mode == "SEMI" ? "Semi-automatic" : i.mode == "SINGLE" ? "Single shot" : ""; hot = i.showHeat && i.barrelC > 45f || i.packOn; if (hot) Warm(i.barrelC, i.groupMoa, i.heat01, i.packOn, i.packLeft01, i.packs);
+        }
+        else if (gun && s.Barrel is BarrelThermal t)
+        {   // every gun has a barrel that gets hot, and an ice pack helps it
+            float c = (float)t.T; hot = c > 45f || t.PackOn; if (hot) Warm(c, (float)(BarrelThermal.Rise(t.T, Atmosphere.AirTempC) * BarrelThermal.GrowthMoaPerK), Mathf.Clamp01(c / 500f), t.PackOn, Mathf.Clamp01((float)t.PackLeft), t.PackStock);
         }
         Ui.Show(heat, hot); mag.Set(gun ? s.inMag : -1); reserve.Set(gun ? s.reserve : -1);
         gunMode.Set(!gun ? "" : reloading ? "Reloading" : s.inMag == 0 && s.reserve == 0 ? "Empty" : mode); gunRow.EnableInClassList("empty", gun && s.inMag <= Mathf.Max(1, s.d.mag / 5));
@@ -205,23 +212,13 @@ public partial class Hud : MonoBehaviour
         p.strokeColor = Ui.Amber; p.lineWidth = 4f; float q = a * Mathf.Deg2Rad; var d = new Vector2(Mathf.Cos(q), Mathf.Sin(q)); p.BeginPath(); p.MoveTo(c + d * (R - 16f)); p.LineTo(c + d * (R + 8f)); p.Stroke();
     }
 
-    void DrawBars(Painter2D p, Rect r)
-    {
-        var pl = Player.I; if (pl == null) return; float h = 9f, y = 3f, w1 = r.width * 0.62f, w2 = r.width - w1 - 8f, hp = Mathf.Clamp01(pl.body.Health / 100f), ar = Mathf.Clamp01(pl.body.Armor / 100f);
-        void Bar(float x, float y0, float w, float hh, float v, Color c) { p.fillColor = Ui.A(Ui.Ink, 0.62f); Draw.Rect(p, x, y0, w, hh); p.Fill(); if (v <= 0f) return; p.fillColor = c; Draw.Rect(p, x, y0, w * v, hh); p.Fill(); }
-        Bar(0f, y, w1, h, hp, hp < 0.3f ? Ui.Red : Ui.Green); Bar(w1 + 8f, y, w2, h, ar, Ui.Blue); if (pl.Stamina < 0.99f) Bar(0f, y + h + 4f, r.width, 4f, pl.Stamina, Ui.Amber);
-    }
-
     void Prompt(Player p, float now)
     {
-        if (Mathf.Abs(p.body.Health - lastHealth) > 0.4f || Mathf.Abs(p.body.Armor - lastArmor) > 0.4f || Mathf.Abs(p.Stamina - lastStam) > 0.004f) { lastHealth = p.body.Health; lastArmor = p.body.Armor; lastStam = p.Stamina; bars.MarkDirtyRepaint(); }
         if (now < promptT) return; promptT = now + 0.12f;
         string key = null, what = null;
         if (p.car == null && !Game.Over && !p.Entering)
         {
-            if (Near(p, City.GunShopDoor)) { key = "B"; what = "Browse the gun store"; }
-            else if (Near(p, City.HospitalDoor)) { key = "B"; what = "Hospital reception"; }
-            else if (Interact.Look(p) is Interact.Spot spot) { key = "E"; what = spot.text(); }
+            if (Interact.Look(p) is Interact.Spot spot) { key = "E"; what = spot.text(); }
             else
             {
                 float best = 9f; Vehicle v = null; foreach (var o in Vehicle.All) if (o && !o.Wrecked) { float d = (o.DoorPoint - p.transform.position).sqrMagnitude; if (d < best) { best = d; v = o; } }
@@ -251,11 +248,12 @@ public partial class Hud : MonoBehaviour
         var d = p.arms.Cur?.d; float a = 0f, g = 6f;
         if (d != null && p.car == null && !Game.Over && GameSettings.Crosshair && !WheelOpen)
         {
-            if (p.FirstPerson && p.fp && p.fp.Artist) { var i = p.fp.Artist.Info(); a = i.melee ? 0.5f : i.crossAlpha; g = i.crossGapPx * 1080f / Mathf.Max(1f, UnityEngine.Screen.height); }
+            if (p.ArtistOn && p.fp && p.fp.Artist) { var i = p.fp.Artist.Info(); a = i.melee ? 0.5f : i.crossAlpha; g = i.crossGapPx * 1080f / Mathf.Max(1f, UnityEngine.Screen.height); }
             else
             {   // the gap in pixels that the real spread covers at the screen's focal length
                 float spread = d.melee ? 0f : (p.Aiming ? 0.004f : 0.03f) + d.spreadRad + p.body.Velocity.magnitude * 0.006f;
-                g = d.melee ? 0f : Mathf.Clamp(spread * 540f / Mathf.Tan(p.cam.fieldOfView * 0.5f * Mathf.Deg2Rad), 3f, 90f); a = p.Aiming ? 0.95f : 0.55f;
+                g = d.melee ? 0f : Mathf.Clamp(spread * 540f / Mathf.Tan(p.cam.fieldOfView * 0.5f * Mathf.Deg2Rad), 3f, 90f); a = BodyView.Ads > 0.6f ? 0f : p.Aiming ? 0.95f : 0.55f;   // over the sights the sights are enough
+
             }
         }
         gap = Mathf.Lerp(gap, g, 1f - Mathf.Exp(-dt * 16f)); gapAlpha = Mathf.MoveTowards(gapAlpha, a, dt * 8f);

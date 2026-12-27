@@ -23,7 +23,10 @@ public class Player : MonoBehaviour
     float yaw, pitch = 10f, vy, camDist = 3.2f, lastMouse, airPeak, enterT, climb, aimCam, dipCam; Vector2 view, viewV; Vector3 follow, followAt; bool followed; float runCam, clearCam = 9f;
     Vector3 moveVel;
     float raisedAt; bool wasUp, triggerHeld;
-    bool aiming; public bool Aiming => FirstPerson ? fp && fp.AimAmount > 0.5f : aiming;
+    bool aiming; public bool Aiming => ArtistOn ? fp && fp.AimAmount > 0.5f : aiming;   // the right mouse button: over the sights. (body.Aiming only says that the gun is up)
+    // first person: the SAR-21 has its own hand-made view, everything else is seen with the body's own eyes (BodyView)
+    public bool ArtistOn => FirstPerson && arms != null && arms.Cur != null && arms.Cur.d.model == "sar21";
+    public float Yaw => yaw; public bool Steady { get; private set; }
     Vehicle entering; public bool Entering => entering != null;
     float qDown = -1f;   // when Q went down: a tap takes the next gun, holding opens the wheel
     KeyControl[] digits; Keyboard digitsOf;
@@ -41,8 +44,8 @@ public class Player : MonoBehaviour
         p.body.Health = 100f; p.body.Armor = 0f;
         p.cc.height = p.body.H; p.cc.radius = 0.28f; p.cc.center = new Vector3(0, p.body.H / 2f, 0); p.cc.stepOffset = 0.35f; p.cc.slopeLimit = 50f; p.cc.skinWidth = 0.03f;
         p.arms = new Arsenal(p.body);
-        p.arms.Give(Guns.Fists, 0); p.arms.Give(Guns.Glock, 17 * 4); p.arms.Give(Guns.SAR21, 30 * 4);
-        p.arms.Select(2);
+        p.arms.Give(Guns.Fists, 0); if (PerfBench.Running || Application.isBatchMode) { p.arms.Give(Guns.Glock, 17 * 4); p.arms.Give(Guns.SAR21, 30 * 4); }   // a newcomer owns no gun: they are found, or bought where nobody looks (tests start armed)
+        p.arms.Select(p.arms.slots.Count > 2 ? 2 : 0);
         p.cam = Camera.main;
         if (p.cam == null) { p.cam = new GameObject("Main Camera").AddComponent<Camera>(); p.cam.tag = "MainCamera"; p.cam.gameObject.AddComponent<AudioListener>(); }
         p.cam.transform.SetParent(null, true);
@@ -56,23 +59,22 @@ public class Player : MonoBehaviour
 
     void OnApplicationFocus(bool f) { if (!f && Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
 
-    static string FpModel(string m) => m == "glock17" ? "pistol" : m == "mp5" || m == "p90" ? "smg" : m == "ak47" ? "ak" : m == "r870" ? "sawn" : string.IsNullOrEmpty(m) ? "knife" : "sar21";
-    public float Zoom => FirstPerson && fp ? fp.Zoom : 1f;   // how much the sight enlarges
+    public float Zoom => ArtistOn && fp ? fp.Zoom : BodyView.Zoom;   // how much the sight enlarges
     public void SetFirstPerson(bool on)
     {
         if (on != FirstPerson) FrameGen.Cut();
-        FirstPerson = on && car == null;
+        FirstPerson = on && car == null; bool artist = ArtistOn;
         var av = cam.GetComponent<ArtistView>();
-        fp.enabled = FirstPerson; if (av) av.enabled = FirstPerson;
-        // everything of the first-person view hangs on the camera: the gun, our own arms and the chest gear (only the gun was hidden: the gloves stayed on screen)
+        fp.enabled = artist; if (av) av.enabled = artist;
+        // everything of the hand-made view hangs on the camera: the gun, our own arms and the chest gear (only the gun was hidden: the gloves stayed on screen)
         foreach (Transform t in cam.transform)
         {
-            if (t.name == "Weapon" || t.name == "OwnArms" || t.name == "waist_gear") t.gameObject.SetActive(FirstPerson);
-            else if (!FirstPerson && t.name == "scope_cam" && t.TryGetComponent<Camera>(out var sc)) sc.enabled = false;
+            if (t.name == "Weapon" || t.name == "OwnArms" || t.name == "waist_gear") t.gameObject.SetActive(artist);
+            else if (!artist && t.name == "scope_cam" && t.TryGetComponent<Camera>(out var sc)) sc.enabled = false;
         }
-        if (FirstPerson) fp.Show(System.Array.FindIndex(WeaponData.All, w => w.id == FpModel(arms.Cur.d.model)));   // the gun in hand, or its nearest first-person model
-        body.SetVisible(!FirstPerson);
-        if (arms.model) arms.model.gameObject.SetActive(!FirstPerson);
+        if (artist) fp.Show(System.Array.FindIndex(WeaponData.All, w => w.id == "sar21"));
+        body.SetVisible(!artist); BodyView.Set(this, FirstPerson && !artist);
+        if (arms.model) arms.model.gameObject.SetActive(!artist);
         if (!FirstPerson) cam.fieldOfView = GameSettings.Fov;
     }
 
@@ -88,13 +90,13 @@ public class Player : MonoBehaviour
         bool locked = Cursor.lockState == CursorLockMode.Locked;
         Vector2 md = locked ? mouse.delta.ReadValue() * 0.08f * GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f) : Vector2.zero;
         if (Hud.WheelOpen) { Hud.WheelMove(md * (6f / (GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f)))); md = Vector2.zero; }   /* the mouse points into the weapon wheel */
-        if (FirstPerson && fp) md *= fp.SensScale;
+        if (FirstPerson) md *= ArtistOn && fp ? fp.SensScale : BodyView.SensScale;
         if (md.sqrMagnitude > 0.0001f) lastMouse = Time.time;
         yaw += md.x; pitch = Mathf.Clamp(pitch + (GameSettings.InvertY ? md.y : -md.y), -70f, 80f);
 
-        if (body.Dead) return;
-        if (body.Ragdolled) { entering = null; cc.enabled = false; return; }
-        if (!cc.enabled && car == null)
+        if (body.Dead) { climbT = -1f; body.Ledge = null; return; }
+        if (body.Ragdolled) { entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; return; }
+        if (!cc.enabled && car == null && climbT < 0f)
         {   // just got up from a knock-down: the controller follows the body
             Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
         }
@@ -110,18 +112,23 @@ public class Player : MonoBehaviour
     void OnFoot(Keyboard kb, Mouse mouse)
     {
         float dt = Time.deltaTime;
+        if (climbT >= 0f) { Climbing(dt); return; }
         if (body.Busy) { moveVel = Vector3.zero; body.Velocity = Vector3.zero; body.Intent = 0f; return; }   // getting up off the ground
         Vector2 inp = new Vector2((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0), (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
         int dm = DbgMove.HasValue ? Mathf.RoundToInt(DbgMove.Value.z) : -1;
         if (dm >= 0) inp = new Vector2(DbgMove.Value.x, DbgMove.Value.y);
         if (inp.sqrMagnitude > 1f) inp.Normalize();
-        aiming = (mouse.rightButton.isPressed && !Hud.WheelOpen || dm == 3) && !FirstPerson && !arms.Cur.d.melee;
-        bool sprint = (kb.leftShiftKey.isPressed || dm == 2) && inp.y > 0.3f && !aiming && Stamina > 0.05f;
+        aiming = (mouse.rightButton.isPressed && !Hud.WheelOpen || dm == 3 || DbgSights) && !ArtistOn && !arms.Cur.d.melee;
+        // sprinting: hold Shift, or tap it once if the settings say so (it then lasts until he stops); in any direction when the body turns the way it goes. Out of breath he has to get a quarter of it back first
+        if (GameSettings.SprintToggle) { if (kb.leftShiftKey.wasPressedThisFrame) sprintOn = !sprintOn; if (inp.sqrMagnitude < 0.1f || aiming) sprintOn = false; } else sprintOn = kb.leftShiftKey.isPressed;
+        if (Stamina <= 0.01f) winded = true; else if (Stamina > 0.25f) winded = false;
+        bool sprint = (sprintOn || dm == 2) && (FirstPerson ? inp.y > 0.3f : inp.sqrMagnitude > 0.1f) && !aiming && !winded && body.IceT < 0f;
+        Steady = BodyView.Ads > 0.8f && kb.leftShiftKey.isPressed && !winded;   // holding the breath
         bool walk = kb.leftCtrlKey.isPressed || dm == 1 || aiming;
-        // speeds: walk 1.6 m/s, jog 3.8 m/s, sprint 6.5 m/s (a fit adult); sprinting draws on stamina (about 12 s), it recovers at rest
-        float target = walk ? 1.6f : sprint ? 6.5f : 3.8f; if (inp.y < -0.3f && !walk && (aiming || FirstPerson)) target = 2.8f;   // nobody runs backwards at full speed
+        // speeds: walk 1.6 m/s, jog 3.8 m/s, sprint 6.5 m/s (a fit adult). A sprint lasts about 18 s; the breath comes back within 7 s standing, 10 s walking and 20 s jogging, starting a moment after he slows down
+        float target = walk ? 1.6f : sprint ? 6.5f * gear.SprintSpeed : 3.8f; if (inp.y < -0.3f && !walk && (aiming || FirstPerson)) target = 2.8f;   // nobody runs backwards at full speed
         target *= Mathf.Lerp(1f, body.Climb > 0f || walk ? 0.64f : 0.78f, Mathf.InverseLerp(0.15f, 0.55f, Mathf.Abs(body.Climb)));   // stairs and steep slopes cost speed
-        Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 12f : inp.sqrMagnitude > 0.1f ? 1f / 25f : 1f / 8f));
+        if (sprint || Steady) spentAt = Time.time; float pace = body.Velocity.magnitude; Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 18f : Steady ? -1f / 14f : Time.time - spentAt < 0.6f ? 0f : pace > 2.2f ? 1f / 20f : pace > 0.4f ? 1f / 10f : 1f / 7f));
         Quaternion camYaw = Quaternion.Euler(0, yaw, 0);
         Vector3 want = camYaw * new Vector3(inp.x, 0, inp.y) * target;
         Vector3 wasVel = moveVel; moveVel = Steer(moveVel, want, dt); body.Intent = want.magnitude;
@@ -129,11 +136,11 @@ public class Player : MonoBehaviour
         {
             if (vy < -7f) { float dmg = (-vy - 7f) * (-vy - 7f) * 3.5f; body.Damage(dmg, null); if (body.Dead) { body.Ragdoll(Vector3.down * 50f, body.Center); return; } }   // a 2.5 m drop starts to hurt, ~10 m is usually fatal
             vy = -1f;
-            // jump: a standing jump lifts the body's centre about 0.45 m: v = sqrt(2 g h) = 3.0 m/s; a running one a little more. Pressed just before landing it still counts.
+            // jump: a fit adult lifts the body's centre 0.5 to 0.6 m from standing: v = sqrt(2 g h) = 3.3 m/s; a run-up adds to it. Pressed just before landing it still counts. In front of a wall, a fence or a car he pulls himself up instead.
             if (kb.spaceKey.wasPressedThisFrame) jumpAsked = Time.time;
-            if (Time.time - jumpAsked < 0.12f && Time.time - jumpedAt > 0.35f) { jumpAsked = -9f; jumpedAt = Time.time; vy = 3.0f + Mathf.Min(moveVel.magnitude, 6.5f) * 0.06f; Stamina = Mathf.Max(0f, Stamina - 0.05f); body.Jump(); }
+            if (Time.time - jumpAsked < 0.12f && Time.time - jumpedAt > 0.35f) { jumpAsked = -9f; jumpedAt = Time.time; if (Climb(want)) return; vy = 3.3f + Mathf.Min(moveVel.magnitude, 6.5f) * 0.08f; Stamina = Mathf.Max(0f, Stamina - 0.04f); body.Jump(); }
         }
-        else if (kb.spaceKey.wasPressedThisFrame) jumpAsked = Time.time;
+        else if (kb.spaceKey.wasPressedThisFrame) { jumpAsked = Time.time; if (Climb(want)) return; }
         float wasVy = vy; vy -= 9.81f * dt;
         if (!cc.enabled) return; bool stood = cc.isGrounded || onStep; RaycastHit below = default;
         cc.Move(((wasVel + moveVel) * 0.5f + Vector3.up * ((wasVy + vy) * 0.5f)) * dt);   // the mean of the old and new speed: the same path at 20 and at 120 frames a second
@@ -146,7 +153,9 @@ public class Player : MonoBehaviour
 
         // weapons
         PickGun(kb, mouse);
-        if (FirstPerson) { arms.Tick(); body.Aiming = Aiming; if (body.Aiming) body.AimPoint = AimPoint(); }   // the first-person view fires and reloads by itself; the world still sees a raised gun
+        if (kb.jKey.wasPressedThisFrame) HideGuns();
+        if (!ArtistOn && kb.xKey.wasPressedThisFrame) arms.NextMode(); if (!ArtistOn && kb.cKey.wasPressedThisFrame) arms.Ice();
+        if (ArtistOn) { arms.Tick(); body.Aiming = Aiming; if (body.Aiming) body.AimPoint = AimPoint(); }   // the first-person view fires and reloads by itself; the world still sees a raised gun
         else
         {
             if (kb.rKey.wasPressedThisFrame) arms.Reload();
@@ -160,26 +169,57 @@ public class Player : MonoBehaviour
             bool wantUp = aiming || (mouse.leftButton.isPressed && !arms.Cur.d.melee && !sprint) || DbgFire;
             if (wantUp && !wasUp) raisedAt = Time.time + (arms.Cur.d.handgun ? 0.17f : 0.23f);
             if (wantUp && mouse.leftButton.isPressed) holdUp = Time.time + 0.7f; if (Time.time < holdUp && !sprint && !arms.Cur.d.melee) wantUp = true;   /* after a shot from the hip the gun stays up a moment */
-            wasUp = wantUp; if (wantUp) body.Aiming = true;
+            if (BodyView.On && !sprint && !arms.Cur.d.melee) wantUp = true;   // seen with his own eyes the gun is carried ready in front of him; it goes down for a sprint
+            wasUp = wantUp; if (wantUp) body.Aiming = true; if (BodyView.On) body.AimPoint = transform.position + Vector3.up * body.H * 0.93f + Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward * 250f;   // the barrel follows the view of this very frame
             bool trig = (mouse.leftButton.isPressed && !Hud.WheelOpen && Cursor.lockState == CursorLockMode.Locked && !sprint) || DbgFire;
             if (trig && (arms.Cur.d.melee || Time.time >= raisedAt && (body.AimWeight > 0.85f || DbgFire)) && (aiming || arms.Cur.d.melee || mouse.leftButton.isPressed || DbgFire))
             {
                 if (!aiming && !arms.Cur.d.melee) { body.Aiming = true; }   // hip fire: the gun comes up as it fires
                 Vector3 muzzle = Muzzle();
                 Vector3 dir = (aimPt - muzzle).normalized;
-                // the shooter's own wobble: aimed fire ~4 mrad, hip fire ~30 mrad, worse on the move
-                float extra = (aiming ? 0.004f : 0.03f) + moveVel.magnitude * 0.006f;
+                // the shooter's own wobble: aimed fire ~4 mrad from over the shoulder, hip fire ~30 mrad, worse on the move. Over the sights the sway is seen and does it all
+                float extra = (BodyView.Ads > 0.85f ? 0f : aiming ? 0.004f : BodyView.On ? 0.016f : 0.03f) + moveVel.magnitude * (BodyView.Ads > 0.85f ? 0.002f : 0.006f);
                 bool held = triggerHeld && !DbgFire;
                 if (arms.Fire(muzzle, dir, held, extra)) Punched(arms.Cur.d);
                 triggerHeld = true;
                 DbgFire = false;
             }
         }
+        if (FirstPerson) transform.rotation = Quaternion.Euler(0f, yaw, 0f);   // before the body is posed: turned later, the arms swam behind the view
         body.Gear(dt);   // last: the pose of this very frame already shows the key that was pressed
     }
 
     // a shot is felt in the view: a jolt that swings back, and a climb that does not
     public void Punched(GunDef d) { float k = d.kickDeg; viewV += new Vector2(k * (d.handgun ? 15f : 21f), Random.Range(-1f, 1f) * Mathf.Sqrt(k) * 9f); climb += k * (d.auto || d.burst ? 0.30f : 0.22f); }
+    // puts away what is in the hand and hides what the shirt or the bag can hide (J); pressed again everything hangs openly
+    void HideGuns()
+    {
+        bool any = false; foreach (var x in arms.slots) any |= !x.d.melee; if (!any) return; gear.gunsHidden = !gear.gunsHidden; if (!gear.gunsHidden) { Hud.Toast("Your guns are in plain sight"); return; }
+        if (!arms.Cur.d.melee) Equip(0); GunDef open = null; foreach (var x in arms.slots) if (!gear.CanHide(x.d)) open = x.d; Hud.Toast(open == null ? "Your guns are hidden" : "The " + open.name + " still shows: it needs a bag it fits in", open == null ? Hud.Note.Good : Hud.Note.Bad);
+    }
+    bool sprintOn, winded; float spentAt; public static bool DbgSights;
+    // ---------- pulling himself up ----------
+    // A wall, a fence, a planter, the bonnet of a parked car: whatever has an edge between knee height and a hand's reach (2.2 m) and room to stand on top.
+    float climbT = -1f, climbLen; Vector3 climbFrom, climbEdge, climbTo; const int WORLD = ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2));
+    bool Climb(Vector3 want)
+    {
+        if (climbT >= 0f) return true; Vector3 dir = want; dir.y = 0f; if (dir.sqrMagnitude < 0.1f) dir = FirstPerson ? Quaternion.Euler(0f, yaw, 0f) * Vector3.forward : transform.forward; dir.Normalize(); Vector3 at = transform.position; float reach = 0.55f + cc.radius + moveVel.magnitude * 0.12f; RaycastHit wall = default; bool any = false;
+        foreach (float h in new[] { 0.45f, 0.95f, 1.45f }) if (Physics.Raycast(at + Vector3.up * h, dir, out var q, reach, WORLD, QueryTriggerInteraction.Ignore) && q.collider != cc && Mathf.Abs(q.normal.y) < 0.5f && (!any || q.distance < wall.distance)) { wall = q; any = true; }
+        if (!any || Vector3.Dot(wall.normal, -dir) < 0.35f || wall.rigidbody && wall.rigidbody.linearVelocity.sqrMagnitude > 1f) return false; Vector3 into = -wall.normal; into.y = 0f; into.Normalize();
+        float top = at.y + 2.25f; Vector3 over = new Vector3(wall.point.x, 0f, wall.point.z) + into * 0.12f; over.y = top + 0.3f; if (Physics.CheckSphere(at + Vector3.up * 2.0f, 0.18f, WORLD, QueryTriggerInteraction.Ignore) || !Physics.Raycast(over, Vector3.down, out var edge, 2.55f, WORLD, QueryTriggerInteraction.Ignore)) return false;
+        float up = edge.point.y - at.y; if (up < 0.42f || up > 2.25f || edge.normal.y < 0.75f || !cc.isGrounded && up > 1.5f) return false;
+        // where he comes to stand: on top, or, over something thin like a fence, on the other side
+        Vector3 to = edge.point + into * 0.32f; if (Physics.Raycast(to + Vector3.up * 0.4f, Vector3.down, out var land, 0.8f, WORLD, QueryTriggerInteraction.Ignore)) to = land.point; else { to = edge.point + into * 0.62f; }   // (he drops down behind it)
+        if (Physics.CheckCapsule(to + Vector3.up * (cc.radius + 0.08f), to + Vector3.up * (body.H - cc.radius), cc.radius * 0.8f, WORLD, QueryTriggerInteraction.Ignore)) return false;
+        climbFrom = at; climbEdge = edge.point; climbTo = to + Vector3.up * 0.03f; climbLen = Mathf.Lerp(0.34f, 0.95f, Mathf.InverseLerp(0.4f, 2.2f, up)) * (moveVel.magnitude > 4f ? 0.8f : 1f); climbT = 0f; cc.enabled = false; vy = 0f; Stamina = Mathf.Max(0f, Stamina - 0.03f - 0.03f * up);
+        transform.rotation = Quaternion.LookRotation(into); if (FirstPerson) yaw = transform.eulerAngles.y; body.Jump(); body.Ledge = climbEdge; body.LedgeDir = into; body.Aiming = false; Synth.At(Synth.Step(), at, 0.5f, 0.8f); return true;
+    }
+    void Climbing(float dt)
+    {
+        climbT = Mathf.Min(1f, climbT + dt / climbLen); float t = climbT, u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.72f)), f = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, t)); Vector3 was = transform.position, p = Vector3.Lerp(climbFrom, new Vector3(climbTo.x, climbFrom.y, climbTo.z), f); float high = Mathf.Max(climbTo.y, climbEdge.y + 0.02f); p.y = Mathf.Lerp(climbFrom.y, high, u);
+        transform.position = p; body.Velocity = (p - was) / Mathf.Max(dt, 1e-4f); body.Grounded = false; body.Intent = 0f; if (t > 0.70f) body.Ledge = null; arms.Tick(); body.Gear(dt); if (t < 1f) return;
+        climbT = -1f; body.Ledge = null; cc.enabled = true; moveVel = transform.forward * 1.6f; vy = -0.5f; body.Velocity = moveVel; body.Grounded = true; Synth.At(Synth.Step(), p, 0.5f);
+    }
     float holdUp = -9f, jumpAsked = -9f, jumpedAt = -9f, turnTo; bool turning;
     // Running on two legs: quick off the mark, slower to gather the last metres per second, and the direction swings round (the faster, the wider) instead of the body sliding sideways; a turn on the heel brakes first.
     Vector3 Steer(Vector3 v, Vector3 want, float dt)
@@ -214,7 +254,7 @@ public class Player : MonoBehaviour
         if (qDown >= 0f && !kb.qKey.isPressed) { qDown = -1f; if (Hud.WheelOpen) Hud.CloseWheel(true); else Equip(arms.cur + 1); }
         if (Hud.WheelOpen) return;
         if (!Hud.Talking) for (int i = 0; i < digits.Length && i < arms.slots.Count; i++) if (digits[i].wasPressedThisFrame) Equip(i);
-        float roll = mouse.scroll.ReadValue().y; if (roll > 0.1f) Equip(arms.cur + 1); else if (roll < -0.1f) Equip(arms.cur - 1);
+        float roll = mouse.scroll.ReadValue().y; if (Mathf.Abs(roll) > 0.1f && BodyView.Turn(roll)) roll = 0f; if (roll > 0.1f) Equip(arms.cur + 1); else if (roll < -0.1f) Equip(arms.cur - 1);
     }
     public void Equip(int i)
     {
@@ -402,13 +442,13 @@ public class Player : MonoBehaviour
     // put down somewhere else, on his feet (a door, a lift, a train)
     public void MoveTo(Vector3 at, float yawDeg)
     {
-        if (car != null) ExitCar(); entering = null; cc.enabled = false; transform.SetParent(Game.Root, true); transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
+        if (car != null) ExitCar(); entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; transform.SetParent(Game.Root, true); transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
     }
 
     // after Wasted/Busted
     public void Respawn(Vector3 at)
     {
-        entering = null; FrameGen.Cut();
+        entering = null; climbT = -1f; FrameGen.Cut();
         if (car != null) { car.PlayerDriving = false; car.SirenOn = car.Siren = false; car.throttle = 0f; car.steer = 0f; car.brake = 1f; car.handbrake = true; car = null; transform.SetParent(Game.Root, true); }   // nobody is on the pedals any more
         var old = body;
         var look = new Human.Look { female = false, height = 1.76f, skin = new Color(0.82f, 0.64f, 0.48f), hair = new Color(0.05f, 0.04f, 0.035f), top = new Color(0.16f, 0.2f, 0.18f), bottom = new Color(0.14f, 0.15f, 0.2f), shoes = new Color(0.1f, 0.1f, 0.1f), player = true };
@@ -418,7 +458,7 @@ public class Player : MonoBehaviour
         transform.position = at; transform.rotation = Quaternion.Euler(0f, yaw, 0f);
         body = Human.Create(transform, at, look, "PlayerBody"); body.transform.localPosition = Vector3.zero;
         var keep = arms; arms = new Arsenal(body);
-        foreach (var s in keep.slots) { var n = arms.Give(s.d, 0); n.inMag = s.inMag; n.reserve = s.reserve; }
+        foreach (var s in keep.slots) { var n = arms.Give(s.d, 0); n.inMag = s.inMag; n.reserve = s.reserve; n.semi = s.semi; }
         arms.Select(0);
         cc.enabled = true; vy = 0; moveVel = Vector3.zero; Stamina = 1f;
         SetFirstPerson(false);

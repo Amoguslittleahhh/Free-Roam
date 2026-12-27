@@ -34,7 +34,14 @@ public static class Guns
 // One gun-carrying person's inventory and trigger.
 public class Arsenal
 {
-    public class Slot { public GunDef d; public int inMag, reserve; }
+    public class Slot
+    {
+        public GunDef d; public int inMag, reserve; public bool semi;   // semi: the selector of an automatic gun stands on single shots
+        BarrelThermal barrel; public BarrelThermal Barrel => d.melee ? null : barrel ??= new BarrelThermal { T = Atmosphere.AirTempC };   // every gun has its own hot barrel, whoever holds it
+        // the heat of one round against a 5.56 in a rifle barrel: more powder heats more, a heavier barrel less
+        public double HeatShare => d.cal switch { "9mm" => d.handgun ? 0.55 : 0.30, "762" => 1.05, "338" => 1.5, "12ga" => 0.9, "57" => 0.45, _ => 1.0 };
+        public string Mode => d.melee ? "" : d.auto ? semi ? "Semi-automatic" : "Automatic" : d.burst ? semi ? "Semi-automatic" : "Three-round burst" : d.bolt ? "Bolt action" : d.tube ? "Pump action" : "Semi-automatic";
+    }
     public readonly List<Slot> slots = new List<Slot>();
     public int cur;
     public Human owner;
@@ -43,7 +50,7 @@ public class Arsenal
     public bool Reloading => Time.time < reloadEnd;
     public Slot Cur => slots.Count > 0 ? slots[Mathf.Clamp(cur, 0, slots.Count - 1)] : null;
     int shotCount; GunDef held, lastLong, lastShort;
-    GunKit.Info info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center;
+    GunKit.Info info; public GunKit.Info Info => info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center;
 
     public Arsenal(Human h) { owner = h; }
     public Slot Give(GunDef d, int rounds)
@@ -87,7 +94,7 @@ public class Arsenal
     bool chain, emptyStart; float reloadLen = 1f;
     public void Tick()
     {
-        var s = Cur; if (s == null) return;
+        var s = Cur; if (s == null) return; if (owner.IsPlayer) Heat(s);
         if (!s.d.melee && !owner.Gun && !owner.Dead && !owner.Ragdolled) Select(cur);   // knocked down, the gun fell out of the hands (shots used to come from where it lay): pick it up again
         owner.SpareRounds = s.reserve; owner.ReloadT = Reloading ? Mathf.Clamp01(1f - (reloadEnd - Time.time) / Mathf.Max(reloadLen, 0.1f)) : -1f;
         if (reloadEnd > 0f && Time.time >= reloadEnd)
@@ -109,16 +116,18 @@ public class Arsenal
         if (d.melee) { if (held) return false; nextShot = Time.time + 60f / d.rpm; Punch(); return true; }
         if (d.tube && Reloading && s.inMag > 0) { reloadEnd = 0f; owner.EndReload(false); }   // a shotgun can be fired between shells
         if (Reloading) return false;
-        if (held && !d.auto && !(d.burst && burstLeft > 0)) return false;
+        if (held && (s.semi || !d.auto && !(d.burst && burstLeft > 0))) return false; if (owner.IceT >= 0f) return false;
+        if (owner.IsPlayer && s.Barrel.PackOn) { s.Barrel.PackRemove(); nextShot = Time.time + 0.35f; return false; }   // the pack comes off first
         if (s.inMag <= 0) { nextShot = Time.time + 0.25f; Synth.At(Synth.Click(), muzzle, 0.5f); Reload(); return false; }
-        if (d.burst) { if (!held) burstLeft = 3; if (burstLeft <= 0) return false; burstLeft--; }
+        if (d.burst && !s.semi) { if (!held) burstLeft = 3; if (burstLeft <= 0) return false; burstLeft--; }
         s.inMag--;
         nextShot = Time.time + 60f / d.rpm + (d.bolt ? 1.2f : 0f);   // cycling a bolt by hand takes about a second
         shotCount++;
+        float hot = 0f; if (owner.IsPlayer) { double rise = BarrelThermal.Rise(s.Barrel.T, Atmosphere.AirTempC); hot = (float)(rise * BarrelThermal.GrowthMoaPerK * 0.5) * 0.000291f; s.Barrel.Shot(s.HeatShare); }   // a hot barrel opens the group (measured on a rifle, see BarrelThermal)
         for (int p = 0; p < d.pellets; p++)
         {
             Vector3 dv = dir;
-            float sp = (d.spreadRad + extraSpread);
+            float sp = d.spreadRad + extraSpread + hot;
             Vector2 r = Random.insideUnitCircle * sp;
             dv = Quaternion.AngleAxis(r.x * Mathf.Rad2Deg, Vector3.up) * Quaternion.AngleAxis(r.y * Mathf.Rad2Deg, Vector3.Cross(dir, Vector3.up).normalized) * dv;
             bool tracer = d.tracerEvery > 0 && shotCount % (int)d.tracerEvery == 0;
@@ -132,6 +141,24 @@ public class Arsenal
         if (s.inMag == 0 && s.reserve > 0) Reload();
         return true;
     }
+
+    // ---------- hot barrels and ice packs, for every gun ----------
+    float heatAt; Transform pack; Slot packOn;
+    void Heat(Slot cur)
+    {
+        float now = Time.time, dt = now - heatAt; if (dt >= 0.1f) { heatAt = now; dt = Mathf.Min(dt, 1f); foreach (var s in slots) { var b = s.Barrel; if (b == null) continue; if (b.T > Atmosphere.AirTempC + 0.5f || b.PackOn) b.Step(dt, Atmosphere.AirTempC, Atmosphere.WindMs, owner.Velocity.magnitude); if (!b.PackOn) continue; b.PackStep(dt); if (b.PackSpent) { b.PackRemove(); if (s == cur) Hud.Toast("The ice pack has melted"); } } }
+        bool on = !cur.d.melee && cur.Barrel.PackOn && model && info != null; if (on && (!pack || packOn != cur || pack.parent != model)) { if (pack) Object.Destroy(pack.gameObject); pack = IcePack.Make(model, info, cur.d); packOn = cur; } else if (!on && pack) { Object.Destroy(pack.gameObject); pack = null; }
+        if (owner.IceT >= 1f) { owner.IceT = -1f; } if (icing != null && owner.IceT >= (iceOff ? 0.35f : 0.62f)) { if (iceOff) icing.PackRemove(); else icing.PackApply(); icing = null; }
+        if (owner.IceT < 0f) icing = null;
+    }
+    BarrelThermal icing; bool iceOff;
+    // wraps a frozen gel pack round the barrel, or takes it off again (key C)
+    public void Ice()
+    {
+        var s = Cur; if (s == null || s.d.melee || Reloading || owner.IceT >= 0f || !model) return; var b = s.Barrel; if (!b.PackOn && b.PackStock <= 0 && (b.PackE <= 0.0 || b.PackSpent)) { Hud.Toast("No ice packs left. Convenience stores sell them."); return; }
+        icing = b; iceOff = b.PackOn; owner.IceLen = iceOff ? 1.3f : 1.9f; owner.IceT = 0f; nextShot = Mathf.Max(nextShot, Time.time + owner.IceLen);
+    }
+    public void NextMode() { var s = Cur; if (s == null || !(s.d.auto || s.d.burst)) return; s.semi = !s.semi; burstLeft = 0; Synth.At(Synth.Click(), owner.Center, 0.4f); Hud.Toast(s.d.name + ": " + s.Mode.ToLowerInvariant()); }
 
     void Punch()
     {
@@ -153,6 +180,26 @@ public class Arsenal
     }
 }
 
+// A flexible gel pack round the bare barrel, held by two straps; it goes where that gun has room for it.
+public static class IcePack
+{
+    static readonly System.Collections.Generic.Dictionary<string, (Mesh gel, Mesh straps)> made = new System.Collections.Generic.Dictionary<string, (Mesh, Mesh)>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { made.Clear(); }
+    // the middle of the pack in the gun's own space: behind the muzzle, but not further out than the hand reaches from the fore-end
+    public static Vector3 Place(GunKit.Info i, GunDef d) => new Vector3(0f, i.muzzle.y - (d.handgun ? 0.006f : 0f), d.handgun ? i.muzzle.z - 0.045f : Mathf.Min(i.muzzle.z - 0.075f, d.fore.z + 0.17f));
+    public static Transform Make(Transform gun, GunKit.Info i, GunDef d)
+    {
+        if (!made.TryGetValue(d.model, out var m) || !m.gel)
+        {
+            float r = d.handgun ? 0.021f : d.model == "r870" ? 0.026f : d.model == "mp5" || d.model == "p90" ? 0.024f : 0.019f, half = d.handgun ? 0.028f : 0.040f; var g = new GameKit.MB(); var s = new GameKit.MB(); const int N = 6;
+            for (int k = 0; k < N; k++) { float a = -half + k * 2f * half / N, b = a + 2f * half / N, bulge = 0.0035f; g.Cylinder(new Vector3(0f, 0f, a), new Vector3(0f, 0f, (a + b) * 0.5f), r, r + bulge, 14); g.Cylinder(new Vector3(0f, 0f, (a + b) * 0.5f), new Vector3(0f, 0f, b), r + bulge, r, 14); }   // quilted: the gel lies in cells
+            foreach (float z in new[] { -half * 0.62f, half * 0.62f }) s.Cylinder(new Vector3(0f, 0f, z - 0.006f), new Vector3(0f, 0f, z + 0.006f), r + 0.0045f, r + 0.0045f, 14); made[d.model] = m = (g.ToMesh("ice pack"), s.ToMesh("ice straps"));
+        }
+        var t = new GameObject("ice pack").transform; t.SetParent(gun, false); t.localPosition = Place(i, d);
+        GameKit.Render(t, "gel", m.gel, GameKit.Mat(new Color(0.62f, 0.80f, 0.88f), 0.62f, key: "icegel")).layer = Human.LAYER; GameKit.Render(t, "straps", m.straps, GameKit.Mat(new Color(0.12f, 0.13f, 0.14f), 0.25f, key: "icestrap")).layer = Human.LAYER; return t;
+    }
+}
+
 public class Projectiles : MonoBehaviour
 {
     class Pull { public bool hit, head; }   // one pull of the trigger: a hit with several pellets is one hit
@@ -161,7 +208,7 @@ public class Projectiles : MonoBehaviour
     readonly List<P> live = new List<P>();
     readonly Stack<P> idle = new Stack<P>(); readonly Stack<LineRenderer> idleTracers = new Stack<LineRenderer>();   // rounds and tracers are used again
     static Material tracerMat; static Pull pull; static int pullFrame = -1;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { inst = null; tracerMat = null; pull = null; pullFrame = -1; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { inst = null; tracerMat = null; pull = null; pullFrame = -1; BarrelThermal.Carried = 3; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     const float SUB = 1f / 240f;
 
     static Projectiles I { get { if (inst == null) inst = new GameObject("Projectiles").AddComponent<Projectiles>(); return inst; } }

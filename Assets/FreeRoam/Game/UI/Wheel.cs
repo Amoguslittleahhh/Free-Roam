@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 // The weapon wheel: hold Q, push the mouse toward a gun, let go. Every gun has its fixed place, so the hand learns the direction; time runs slow meanwhile.
 public partial class Hud
 {
-    VisualElement wheel; PaintEl wheelArt; Label wName, wAmmo, wNote; readonly VisualElement[] wPic = new VisualElement[Guns.All.Length]; readonly Label[] wCount = new Label[Guns.All.Length];
+    VisualElement wheel; PaintEl wheelArt; Label wName, wAmmo, wNote; readonly VisualElement[] wPic = new VisualElement[Guns.All.Length]; readonly Label[] wCount = new Label[Guns.All.Length], wKey = new Label[Guns.All.Length];
     Vector2 stick; int wPick = -1; readonly int[] wSlot = new int[Guns.All.Length]; const float R1 = 372f, R0 = 168f; static float Step => 360f / Guns.All.Length;
 
     void BuildWheel(VisualElement parent)
@@ -14,7 +14,7 @@ public partial class Hud
         {
             float a = (i * Step - 90f) * Mathf.Deg2Rad, r = (R0 + R1) * 0.5f; var o = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
             var cell = Ui.Box(wheel, "wheel-cell"); cell.style.left = 400f + o.x - 80f; cell.style.top = 400f + o.y - 50f;
-            wPic[i] = Ui.Box(cell, "wheel-pic"); if (Guns.All[i].melee) Ui.Label(wPic[i], "Fists", "wheel-fists"); else SetGunPic(wPic[i], Guns.All[i]); wCount[i] = Ui.Label(cell, "", "wheel-count shadow");
+            wPic[i] = Ui.Box(cell, "wheel-pic"); if (Guns.All[i].melee) Ui.Label(wPic[i], "Fists", "wheel-fists"); else SetGunPic(wPic[i], Guns.All[i]); var under = Ui.Box(cell, "row"); wKey[i] = Ui.Label(under, "", "keycap wheel-key"); wCount[i] = Ui.Label(under, "", "wheel-count shadow");
         }
         var mid = Ui.Box(wheel, "wheel-mid"); wName = Ui.Label(mid, "", "wheel-name"); wAmmo = Ui.Label(mid, "", "wheel-ammo"); wNote = Ui.Label(mid, "", "wheel-note"); Ui.Show(wheel, false);
     }
@@ -25,7 +25,7 @@ public partial class Hud
         WheelOpen = true; I.stick = Vector2.zero; I.wPick = -1; if (p.fp) p.fp.WheelOpen = true;
         for (int i = 0; i < Guns.All.Length; i++)
         {
-            int k = p.arms.slots.FindIndex(s => s.d == Guns.All[i]); I.wSlot[i] = k; I.wPic[i].style.opacity = k >= 0 ? 1f : 0.13f;
+            int k = p.arms.slots.FindIndex(s => s.d == Guns.All[i]); I.wSlot[i] = k; I.wPic[i].style.opacity = k >= 0 ? 1f : 0.13f; Ui.Show(I.wKey[i], k >= 0 && k < CELLS); I.wKey[i].text = (k + 1).ToString();
             I.wCount[i].text = k < 0 || Guns.All[i].melee ? "" : (p.arms.slots[k].inMag + p.arms.slots[k].reserve).ToString(); if (k == p.arms.cur) I.Pick(i, p);
         }
         Ui.Show(I.wheel, true); I.wheelArt.MarkDirtyRepaint(); I.SetClock();
@@ -33,7 +33,7 @@ public partial class Hud
     public static void CloseWheel(bool take)
     {
         if (!WheelOpen || I == null) return; WheelOpen = false; Ui.Show(I.wheel, false); var p = Player.I; if (p && p.fp) p.fp.WheelOpen = false;
-        if (take && p && I.wPick >= 0 && I.wSlot[I.wPick] >= 0) p.Equip(I.wSlot[I.wPick]); I.SetClock();
+        if (take) I.WheelUsed(); if (take && p && I.wPick >= 0 && I.wSlot[I.wPick] >= 0) p.Equip(I.wSlot[I.wPick]); I.SetClock();
     }
     public static void WheelMove(Vector2 mouse) { if (I != null) I.stick = Vector2.ClampMagnitude(I.stick + mouse, 160f); }
 

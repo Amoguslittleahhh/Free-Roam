@@ -6,9 +6,9 @@ using UnityEngine.UIElements;
 public static class Nav
 {
     // roads running north-south (counted from the west) and east-west (from the south): shade trees and birds of Singapore, as its street names often are
-    static readonly string[] ns = { "Merbau Road", "Tembusu Avenue", "Angsana Street", "Saga Lane", "Meranti Road", "Rain Tree Way", "Kapok Street", "Cassia Road", "Central Boulevard", "Frangipani Street", "Tamarind Road", "Banyan Avenue", "Casuarina Road", "Nutmeg Lane", "Durian Street", "Keruing Road", "East Rise" };
-    static readonly string[] ew = { "Harbour View", "Kingfisher Road", "Heron Street", "Jalan Murai", "Oriole Road", "Myna Street", "Sunbird Lane", "Hornbill Avenue", "Parliament Way", "Swiftlet Road", "Jalan Helang", "Barbet Street", "Kite Road", "Pelican Lane", "Egret Street", "Bulbul Road", "North Reach" };
-    static readonly string[] districts = { "Dockside", "Harbour Gate", "Lower Quay", "Eastwater", "Westmere", "Old Town", "Downtown", "Arsenal Hill", "Tanglewood", "Civic District", "Market Quarter", "Foundry", "Northgate", "The Terraces", "Highfield", "Airport View" };
+    static readonly string[] ns = { "Canal Road", "Merbau Road", "Angsana Street", "Saga Lane", "Meranti Road", "Tembusu Avenue", "Rain Tree Way", "Kapok Street", "Cassia Road", "Pulai Road", "Frangipani Street", "Central Boulevard", "Tamarind Road", "Banyan Avenue", "Casuarina Road", "Nutmeg Lane", "Durian Street", "Keruing Avenue", "Gelam Road", "Sea Apple Lane", "Trumpet Tree Road", "Pong Pong Street", "Eastern Quay" };
+    static readonly string[] ew = { "Harbour View", "Kingfisher Road", "Heron Street", "Jalan Murai", "Oriole Road", "Hornbill Avenue", "Parliament Way", "Myna Street", "Sunbird Lane", "Swiftlet Road", "Jalan Helang", "Commerce Street", "Barbet Street", "Kite Road", "Pelican Lane", "Egret Street", "Bulbul Road", "Sandpiper Avenue", "Jalan Merbuk", "Tailorbird Street", "Koel Road", "Drongo Lane", "North Reach" };
+    public const int ROADS = City.N + 1;   // in each direction
 
     public static Vector3? Target; public static readonly List<Vector2> Way = new List<Vector2>(); public static float WayLength; static float next;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Target = null; Way.Clear(); WayLength = 0f; next = 0f; }
@@ -19,7 +19,7 @@ public static class Nav
         int i = City.NearestRoad(p.x), j = City.NearestRoad(p.z);
         return Mathf.Abs(p.x - City.Road(i)) < Mathf.Abs(p.z - City.Road(j)) ? ns[i] : ew[j];
     }
-    public static string District(Vector3 p) { int Q(float v) => Mathf.Clamp((int)((v + City.HALF) / (City.HALF * 2f) * 4f), 0, 3); return districts[Q(p.z) * 4 + Q(p.x)]; }
+    public static string District(Vector3 p) => City.AreaAt(p).name;
 
     public static void Set(Vector3? t) { Target = t; next = 0f; if (t == null) { Way.Clear(); WayLength = 0f; } }
 
@@ -57,9 +57,9 @@ public static class Nav
 public class CityMap : VisualElement
 {
     public struct Blip { public Vector3 at; public Ico icon; public Color c; public float size, turn; public bool keep; }   // keep: stays on the rim when it is off the map
-    static readonly Color32 land = new Color32(24, 34, 32, 255), road = new Color32(72, 82, 90, 255), walk = new Color32(30, 38, 43, 255), park = new Color32(36, 66, 50, 255), lot = new Color32(38, 46, 52, 255), plaza = new Color32(46, 52, 54, 255), line = new Color32(128, 136, 138, 255);
-    static Texture2D pic; static float E => City.HALF + City.ROAD;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { pic = null; }
+    static readonly Color32 land = new Color32(24, 34, 32, 255), road = new Color32(72, 82, 90, 255), walk = new Color32(30, 38, 43, 255), park = new Color32(36, 66, 50, 255), lot = new Color32(38, 46, 52, 255), plaza = new Color32(46, 52, 54, 255), yard = new Color32(47, 45, 42, 255), army = new Color32(48, 58, 38, 255), sea = new Color32(20, 44, 62, 255), shore = new Color32(44, 50, 53, 255), line = new Color32(128, 136, 138, 255), rail = new Color32(226, 120, 176, 255);
+    static Texture2D pic; static float E => City.HALF + 46f;   // the painted picture shows a strip of what lies beyond the last roads
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { pic = null; marks.Clear(); marked = -1; }
 
     public Vector2 Center; public float Scale = 2f, Yaw; public bool Vector; public float Rim = 14f;
     public readonly List<Blip> Blips = new List<Blip>(); public float SearchRadius; public Vector3 SearchAt;
@@ -79,18 +79,28 @@ public class CityMap : VisualElement
     public Vector2 ToWorld(Vector2 p) { var r = contentRect; float u = (p.x - r.width * 0.5f) / Scale, v = -(p.y - r.height * 0.5f) / Scale; return new Vector2(Center.x + u * cos + v * sin, Center.y - u * sin + v * cos); }
 
     static Color32 Roof(Bounds b) { byte v = (byte)Mathf.Clamp(62f + b.size.y * 0.75f, 62f, 138f); return new Color32((byte)(v * 0.93f), v, (byte)Mathf.Min(255f, v * 1.06f), 255); }
-    static Color32 Ground(City.Block b) => b.kind == City.Kind.Park ? park : b.kind == City.Kind.Parking ? lot : b.kind == City.Kind.Plaza ? plaza : walk;
+    static Color32 Ground(City.Block b) => b.kind == City.Kind.Park ? park : b.kind == City.Kind.Parking ? lot : b.kind == City.Kind.Plaza ? plaza : b.kind == City.Kind.Yard ? yard : b.kind == City.Kind.Camp ? army : walk;
+
+    // land and water around the city, out to 'far': sea in the south and east, the canal in the west
+    static void Water(System.Action<float, float, float, float, Color32> fill, float far)
+    {
+        float R = City.HALF + City.ROAD * 0.5f; fill(-far, -far, far, far, land); fill(-far, -far, far, -R - 8f, sea); fill(R + 8f, -far, far, far, sea); fill(-R - 23f, -R - 8f, -R - 6f, far, sea); fill(-R - 5f, -R - 8f, R + 8f, -R, shore); fill(R, -R - 8f, R + 8f, R + 4f, shore);
+    }
+    // the elevated line runs in a loop above four roads
+    static void Railway(System.Action<float, float, float, float, Color32> fill, float h)
+    { float a = City.Road(City.METRO_A), b = City.Road(City.METRO_B); fill(a - h, a - h, b + h, a + h, rail); fill(a - h, b - h, b + h, b + h, rail); fill(a - h, a + h, a + h, b - h, rail); fill(b - h, a + h, b + h, b - h, rail); }
 
     public static void Paint()
     {
-        const int n = 1536; float k = n / (2f * E); var px = new Color32[n * n];
+        const int n = 1792; float k = n / (2f * E); var px = new Color32[n * n];
         void Fill(float x0, float z0, float x1, float z1, Color32 c)
         {
             int a = Mathf.Clamp(Mathf.RoundToInt((x0 + E) * k), 0, n), b = Mathf.Clamp(Mathf.RoundToInt((x1 + E) * k), 0, n), l = Mathf.Clamp(Mathf.RoundToInt((z0 + E) * k), 0, n), h = Mathf.Clamp(Mathf.RoundToInt((z1 + E) * k), 0, n);
             for (int y = l; y < h; y++) System.Array.Fill(px, c, y * n + a, Mathf.Max(0, b - a));
         }
-        Fill(-E, -E, E, E, land); float R = City.HALF + City.ROAD * 0.5f; Fill(-R, -R, R, R, road);
+        float R = City.HALF + City.ROAD * 0.5f; Water(Fill, E); Fill(-R, -R, R, R, road);
         foreach (var b in City.Blocks) { Fill(b.x0, b.z0, b.x1, b.z1, Ground(b)); foreach (var bb in b.buildings) Fill(bb.min.x, bb.min.z, bb.max.x, bb.max.z, Roof(bb)); }
+        Railway(Fill, 2.6f);
         pic = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "city map", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 1 };
         pic.SetPixels32(px); pic.Apply(true, true);
     }
@@ -144,12 +154,13 @@ public class CityMap : VisualElement
             var a = ToPanel(x0, z1); var b = ToPanel(x1, z0); float l = Mathf.Max(a.x, 0f), t = Mathf.Max(a.y, 0f), r = Mathf.Min(b.x, view.width), d = Mathf.Min(b.y, view.height);
             if (r > l && d > t) rects.Add((new Vector4(l, t, r, d), c));
         }
-        const float F = 4000f; Add(-F, -F, F, F, land); float R = City.HALF + City.ROAD * 0.5f; Add(-R, -R, R, R, road);
+        float R = City.HALF + City.ROAD * 0.5f; Water(Add, 4000f); Add(-R, -R, R, R, road);
         if (Scale > 1.5f) for (int k = 0; k <= City.N; k++) { float r = City.Road(k), h = 0.6f / Scale; Add(r - h, -R, r + h, R, line); Add(-R, r - h, R, r + h, line); }
         foreach (var b in City.Blocks)
         {
             Add(b.x0, b.z0, b.x1, b.z1, Ground(b)); foreach (var bb in b.buildings) Add(bb.min.x, bb.min.z, bb.max.x, bb.max.z, Roof(bb));
         }
+        Railway(Add, Mathf.Max(2.2f, 2f / Scale));
         float z = Vertex.nearZ;
         for (int s = 0; s < rects.Count; s += 4000)
         {
@@ -164,12 +175,43 @@ public class CityMap : VisualElement
         }
     }
 
+    // The places with an icon, the important ones last (they are drawn on top). from: the zoom of the big map from which on they show; near: also on the radar.
+    struct Mark { public Place p; public Ico icon; public Color c; public float from; public bool near, main; }
+    static readonly List<Mark> marks = new List<Mark>(); static int marked = -1;
+    static void Marks()
+    {
+        if (marked == Places.All.Count) return; marked = Places.All.Count; marks.Clear();
+        foreach (var p in Places.All)
+        {
+            float from; bool near = true;
+            switch (p.kind)
+            {
+                case PlaceKind.Hospital: case PlaceKind.Police: from = p.name.StartsWith("Neighbourhood") || p.name.EndsWith("Post") ? 1.35f : 0f; break;
+                case PlaceKind.GunDealer: from = 0f; break;
+                case PlaceKind.Mall: case PlaceKind.Station: from = 1.05f; break;
+                case PlaceKind.Petrol: case PlaceKind.Depot: case PlaceKind.Hawker: from = 1.6f; break;
+                case PlaceKind.Camp: from = 1.05f; near = false; break;
+                case PlaceKind.Workshop: case PlaceKind.Convenience: case PlaceKind.Clothes: case PlaceKind.Outfitter: case PlaceKind.Bank: from = 2.1f; break;
+                case PlaceKind.FireStation: case PlaceKind.School: case PlaceKind.Library: case PlaceKind.Hotel: case PlaceKind.Temple: case PlaceKind.Gym: from = 2.1f; near = false; break;
+                case PlaceKind.Office: from = 3.2f; near = false; break;
+                default: continue;   // homes: there are hundreds
+            }
+            var (icon, c, _) = Hud.Sign(p.kind); marks.Add(new Mark { p = p, icon = icon, c = c, from = from, near = near, main = from == 0f });
+        }
+        marks.Sort((a, b) => a.from != b.from ? b.from.CompareTo(a.from) : a.p.id.CompareTo(b.p.id));
+    }
+
     // places, police and the player; shared by the radar and the big map
     public void Collect(Player p, bool big)
     {
-        Blips.Clear(); float s = big ? 30f : 22f; bool flash = Mathf.Repeat(Time.unscaledTime, 0.6f) < 0.3f;
-        void Place(Vector3 at, Ico i, Color c) => Blips.Add(new Blip { at = at, icon = i, c = c, size = s });
-        Place(City.HospitalDoor, Ico.Hospital, Ui.Red); Place(City.PoliceDoor, Ico.Police, Ui.Blue); Place(City.GunShopDoor, Ico.Gun, Ui.Amber);
+        Blips.Clear(); float s = big ? 30f : 22f; bool flash = Mathf.Repeat(Time.unscaledTime, 0.6f) < 0.3f; Marks();
+        float reach = (contentRect.width + contentRect.height) * 0.5f / Mathf.Max(Scale, 0.1f);   // what lies farther from the middle is not on this map
+        for (int i = 0; i < marks.Count; i++)
+        {
+            var m = marks[i]; if (!m.p.known || (big ? Scale < m.from : !m.near)) continue; float dx = m.p.door.x - Center.x, dz = m.p.door.z - Center.y; if (Mathf.Abs(dx) > reach || Mathf.Abs(dz) > reach) continue;
+            Blips.Add(new Blip { at = m.p.door, icon = m.icon, c = m.c, size = m.main ? s : big ? Mathf.Lerp(17f, 26f, Mathf.InverseLerp(m.from, m.from + 1.5f, Scale)) : 17f });
+        }
+        if (Homes.Mine.Real) Blips.Add(new Blip { at = Homes.Mine.place.door, icon = Ico.Home, c = Ui.Green, size = s });
         if (Crime.Stars > 0)
         {
             foreach (var c in Crime.Cops) if (c && !c.h.Dead) Blips.Add(new Blip { at = c.transform.position, c = flash ? Ui.Red : Ui.Blue, size = 9f });

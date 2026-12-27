@@ -73,7 +73,7 @@ public class ArtistView : MonoBehaviour
     // ---- barrel heat ---------------------------------------------------------------------------------------------------------------------------------------
     // Only the real-ballistics rifle heats up. Physics, calibration and sources: see BarrelThermal. The shot is thrown off by what the measured hot-barrel test showed:
     // the group opens up and the point of impact walks down and to the left, both in proportion to the temperature rise of the hot section.
-    readonly BarrelThermal barrel = new BarrelThermal { T = Atmosphere.AirTempC };
+    readonly BarrelThermal ownBarrel = new BarrelThermal { T = Atmosphere.AirTempC }; BarrelThermal barrel => Slot?.Barrel ?? ownBarrel;   // in the game the heat belongs to the gun and is the same in both views
     const float GlowC = 525f, TopC = 800f;   // a steel barrel starts to glow dull red at about 525 C (Draper point); the gauge ends at 800 C (burst point 738 C)
     float lastShotT = -10f, crossGap = 8f; Transform sarBasePivot, icePack; float iceT, iceAnimT = -1f; bool iceApplying, iceApplied; Vector3 iceRest;
     float Rise => (float)BarrelThermal.Rise(barrel.T, Atmosphere.AirTempC);
@@ -1608,7 +1608,7 @@ public class ArtistView : MonoBehaviour
         float dt = Time.deltaTime;
         kick = Mathf.MoveTowards(kick, 0f, dt * 9f);
         barrel.Step(Mathf.Min(dt, 0.25f), Atmosphere.AirTempC, Atmosphere.WindMs, hvVel.magnitude);
-        if (barrel.PackOn && (!d.sar || barrel.PackSpent)) barrel.PackRemove();   // a spent pack (all ice melted) or another weapon: the pack comes off
+        if (barrel.PackOn && barrel.PackSpent) barrel.PackRemove();   // a spent pack (all ice melted) or another weapon: the pack comes off
         if (iceT > 0.9f) barrel.PackStep(Mathf.Min(dt, 0.25f));   // it only starts to work once it is wrapped on
         UpdateCasings(dt);
         if (!d.sar || st != St.Idle || aim.AimAmount > 0.3f) StopIce();   // the animation only plays on the idle rifle, not while aiming, firing or reloading

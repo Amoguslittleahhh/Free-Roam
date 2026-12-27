@@ -8,7 +8,7 @@ public static class GameSettings
     public static int RenderScale;            // percent of the screen's resolution, 0 = chosen by the quality level
     public static int FpsCap; public static bool VSync, FrameGen;   // FrameGen: a calculated picture between every two real ones, on screens of 100 Hz and more, with vertical sync
     public static float Fov, Sens, AimSens, Volume, UiScale, MapZoom;
-    public static bool InvertY, RadarTurns, Mph, ShowFps, Crosshair;
+    public static bool SprintToggle, InvertY, RadarTurns, Mph, ShowFps, Crosshair;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Load()
@@ -18,7 +18,7 @@ public static class GameSettings
         Fov = Mathf.Clamp(PlayerPrefs.GetFloat("fr.fov", 60f), 50f, 85f); Sens = Mathf.Clamp(PlayerPrefs.GetFloat("fr.sens", 1f), 0.2f, 3f); AimSens = Mathf.Clamp(PlayerPrefs.GetFloat("fr.aimsens", 0.7f), 0.2f, 1.5f);
         Volume = Mathf.Clamp01(PlayerPrefs.GetFloat("fr.volume", 1f)); UiScale = Mathf.Clamp(PlayerPrefs.GetFloat("fr.ui", 1f), 0.7f, 1.3f); MapZoom = Mathf.Clamp(PlayerPrefs.GetFloat("fr.radar", 1f), 0.6f, 1.6f);
         InvertY = PlayerPrefs.GetInt("fr.invert", 0) == 1; RadarTurns = PlayerPrefs.GetInt("fr.turn", 1) == 1; Mph = PlayerPrefs.GetInt("fr.mph", 0) == 1;
-        ShowFps = PlayerPrefs.GetInt("fr.fps", 1) == 1; Crosshair = PlayerPrefs.GetInt("fr.cross", 1) == 1;
+        SprintToggle = PlayerPrefs.GetInt("fr.sprint", 0) == 1; ShowFps = PlayerPrefs.GetInt("fr.fps", 1) == 1; Crosshair = PlayerPrefs.GetInt("fr.cross", 1) == 1;
     }
 
     public static void Save()
@@ -26,13 +26,13 @@ public static class GameSettings
         void B(string k, bool v) => PlayerPrefs.SetInt(k, v ? 1 : 0);
         PlayerPrefs.SetInt("fr.quality", (int)Graphics); PlayerPrefs.SetInt("fr.scale", RenderScale); PlayerPrefs.SetInt("fr.cap", FpsCap);
         PlayerPrefs.SetFloat("fr.fov", Fov); PlayerPrefs.SetFloat("fr.sens", Sens); PlayerPrefs.SetFloat("fr.aimsens", AimSens); PlayerPrefs.SetFloat("fr.volume", Volume); PlayerPrefs.SetFloat("fr.ui", UiScale); PlayerPrefs.SetFloat("fr.radar", MapZoom);
-        B("fr.vsync", VSync); B("fr.gen", FrameGen); B("fr.invert", InvertY); B("fr.turn", RadarTurns); B("fr.mph", Mph); B("fr.fps", ShowFps); B("fr.cross", Crosshair);
+        B("fr.vsync", VSync); B("fr.sprint", SprintToggle); B("fr.gen", FrameGen); B("fr.invert", InvertY); B("fr.turn", RadarTurns); B("fr.mph", Mph); B("fr.fps", ShowFps); B("fr.cross", Crosshair);
         PlayerPrefs.Save(); Apply();
     }
 
     public static void Reset()
     {
-        foreach (var k in new[] { "quality", "scale", "cap", "vsync", "gen", "fov", "sens", "aimsens", "volume", "ui", "radar", "invert", "turn", "mph", "fps", "cross" }) PlayerPrefs.DeleteKey("fr." + k);
+        foreach (var k in new[] { "quality", "scale", "cap", "vsync", "gen", "fov", "sens", "aimsens", "volume", "ui", "radar", "sprint", "invert", "turn", "mph", "fps", "cross" }) PlayerPrefs.DeleteKey("fr." + k);
         Load(); Save();
     }
 
