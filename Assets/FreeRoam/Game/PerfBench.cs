@@ -22,7 +22,7 @@ public class PerfBench : MonoBehaviour
         (ProfilerCategory.Internal, "PlayerLoop", 1e-6f), (ProfilerCategory.Render, "GPU Frame Time", 1e-6f), (ProfilerCategory.Render, "CPU Render Thread Frame Time", 1e-6f), (ProfilerCategory.Memory, "GC Allocated In Frame", 1f / 1024f),
         (ProfilerCategory.Internal, "Physics.Simulate", 1e-6f), (ProfilerCategory.Internal, "GC.Collect", 1e-6f), (ProfilerCategory.Render, "CPU Main Thread Present Wait Time", 1e-6f), (ProfilerCategory.Internal, "Shader.CreateGPUProgram", 1e-6f),
         (ProfilerCategory.Render, "Draw Calls Count", 1f), (ProfilerCategory.Render, "Triangles Count", 1e-6f),
-        (ProfilerCategory.Render, "DrawOpaqueObjects", 1e-6f), (ProfilerCategory.Render, "DrawDepthNormalPrepass", 1e-6f), (ProfilerCategory.Render, "MainLightShadow", 1e-6f), (ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCameraInternal: eye", 1e-6f), (ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera", 1e-6f) };   // the last five: time on the graphics card (a few frames late)
+        (ProfilerCategory.Render, "DrawObjectsPass", 1e-6f), (ProfilerCategory.Render, "DepthNormalOnlyPass", 1e-6f), (ProfilerCategory.Render, "MainLightShadowCasterPass", 1e-6f), (ProfilerCategory.Render, "SSAO", 1e-6f), (ProfilerCategory.Render, "SmaaPostProcessPass", 1e-6f), (ProfilerCategory.Render, "UberPostProcessPass", 1e-6f), (ProfilerCategory.Render, "BloomPostProcessPass", 1e-6f), (ProfilerCategory.Render, "Fsr1UpscalePostProcessPass", 1e-6f), (ProfilerCategory.Render, "FinalPostProcessPass", 1e-6f), (ProfilerCategory.Render, "DrawSkyboxPass", 1e-6f), (ProfilerCategory.Render, "CopyColorPass", 1e-6f), (ProfilerCategory.Render, "StpPostProcessPass", 1e-6f), (ProfilerCategory.Render, "MotionVectorRenderPass", 1e-6f), (ProfilerCategory.Render, "DrawScreenSpaceUIPass", 1e-6f), (ProfilerCategory.Render, "ColorGradingLutPass", 1e-6f), (ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCameraInternal: eye", 1e-6f), (ProfilerCategory.Render, "UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera", 1e-6f) };   // the last five: time on the graphics card (a few frames late)
     // what the main thread really worked in a frame: without the time Windows gave the processor to somebody else, and without waiting. A long frame with a small 'busy' is not the game's doing.
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern System.IntPtr GetCurrentThread();
@@ -38,9 +38,11 @@ public class PerfBench : MonoBehaviour
     static async void FromCommandLine()
     {
         var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-perfbench"); if (i < 0 || i + 3 >= a.Length || Application.isEditor) return;
+        int z = System.Array.IndexOf(a, "-size"); if (z > 0) { var wh = a[z + 1].Split('x'); canvas = new RenderTexture(int.Parse(wh[0]), int.Parse(wh[1]), 0, UnityEngine.Experimental.Rendering.GraphicsFormat.B8G8R8A8_SRGB); canvas.Create(); }
         while (!Warmup.Done) await Awaitable.NextFrameAsync(); if (System.Array.IndexOf(a, "-novsync") >= 0) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
-        { var ap = RenderSettings.ambientProbe; Debug.Log("light: " + RenderSettings.ambientMode + " probe " + ap[0, 0] + " " + ap[1, 0] + " " + ap[2, 0] + " sky colour " + RenderSettings.ambientSkyColor + " reflection " + RenderSettings.customReflectionTexture + " " + RenderSettings.defaultReflectionMode + " sun " + RenderSettings.sun?.intensity + " gpu " + SystemInfo.graphicsDeviceName + " quality " + QualitySettings.names[QualitySettings.GetQualityLevel()]); }
-        Shots = System.Array.IndexOf(a, "-shots") >= 0; await Awaitable.WaitForSecondsAsync(3f); Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); Application.Quit();
+        Shots = System.Array.IndexOf(a, "-shots") >= 0; await Awaitable.WaitForSecondsAsync(3f); 
+        { var ap = RenderSettings.ambientProbe; Debug.Log("light: " + RenderSettings.ambientMode + " probe " + ap[0, 0] + " " + ap[1, 0] + " " + ap[2, 0] + " sky colour " + RenderSettings.ambientSkyColor + " reflection " + RenderSettings.customReflectionTexture + " " + RenderSettings.defaultReflectionMode + " sun " + RenderSettings.sun?.intensity + " gpu " + SystemInfo.graphicsDeviceName + " desktop " + Screen.currentResolution + " mode " + Screen.fullScreenMode + " screen " + Screen.width + "x" + Screen.height + " camera " + Camera.main.pixelWidth + " quality " + QualitySettings.names[QualitySettings.GetQualityLevel()]); }
+        Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); Application.Quit();
     }
     readonly ProfilerRecorder[] rec = new ProfilerRecorder[what.Length];
 
@@ -54,9 +56,11 @@ public class PerfBench : MonoBehaviour
     void OnDisable() { foreach (var r in rec) r.Dispose(); }
     static void Yaw(float y) => yawF.SetValue(Player.I, y);
 
+    string Name(int i) { string c = cases[i]; int k = c.IndexOfAny(new[] { '@', '#' }); return (k < 0 ? c : c.Substring(0, k)).TrimEnd('!'); }
     void Begin()
     {
-        var p = Player.I; string c = cases[at].TrimEnd('!'); t = -Settle; if (Flip <= 0f) Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
+        if (canvas) Camera.main.targetTexture = canvas;
+        var p = Player.I; string c = Name(at); int h = cases[at].IndexOf('#'); if (h > 0) { string o = cases[at].Substring(h + 1); Flip = 0.6f; Before = old => Tune.Set(old ? "" : o); } else if (Flip == 0.6f) { Flip = 0f; Before = null; }   /* "walk#ssao=0": with and without by turns */ Tune.Set(cases[at].Contains("@") ? cases[at].Substring(cases[at].IndexOf('@') + 1) : ""); t = -Settle; if (Flip <= 0f) Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
         if (p.car && c != "drive") { var old = p.car; old.rb.detectCollisions = true; old.rb.linearVelocity = Vector3.zero; p.ExitCar(); Destroy(old.gameObject); }
         if (c != "drive") { p.cc.enabled = false; p.transform.position = new Vector3(City.Road(8) + 9f, City.KERB + 0.05f, City.Road(8) + 30f); p.cc.enabled = true; Yaw(c == "stand" ? 215f : 0f); if (c != "fight") p.Equip(2); }
         else { lap = 0; car = Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(City.Road(5), 0.05f, City.Road(8) + 10f), 0f); car.rb.detectCollisions = false; p.EnterCar(car); }   // it passes through the others: the same trip every time
@@ -64,7 +68,7 @@ public class PerfBench : MonoBehaviour
     static readonly Vector2Int[] loop = { new Vector2Int(5, 11), new Vector2Int(11, 11), new Vector2Int(11, 5), new Vector2Int(5, 5) };
     void Act()
     {
-        var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = cases[at].TrimEnd('!'); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = 0f;
+        var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = Name(at); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = 0f;
         if (c == "walk" || c == "sprint") { Player.DbgMove = new Vector3(0f, 1f, c == "walk" ? 1f : 2f); }
         else if (c == "turn") Yaw(Mathf.Sin(Mathf.Max(0f, t) * 2.2f) * 200f);   // up to 440 degrees a second
         else if (c == "drive")
@@ -94,17 +98,19 @@ public class PerfBench : MonoBehaviour
         }
         if (Flip > 0f && Time.unscaledTime >= flipAt) { flipAt = Time.unscaledTime + Flip; mode = 1 - mode; flipFrame = 0; Before?.Invoke(mode == 1); }
         flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;
-        if (Shots && at >= 0 && t >= secs * 0.6f && shot != at) { shot = at; ScreenCapture.CaptureScreenshot(Path.ChangeExtension(file, null) + "_" + cases[at] + ".png"); }
+        if (Shots && at >= 0 && t >= secs * 0.6f && shot != at) { shot = at; string to = Path.ChangeExtension(file, null) + "_" + cases[at].Replace('@', '_').Replace('#', '_').Replace(';', '_') + ".png"; if (canvas) SavePng(to); else ScreenCapture.CaptureScreenshot(to); }
         if (at < 0 || t >= secs) { if (++at >= cases.Length) { End(); return; } Begin(); }
         t += Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
     }
+    static RenderTexture canvas;   // the picture at full screen size, whatever the size of the test window
+    static void SavePng(string to) { var o = RenderTexture.active; RenderTexture.active = canvas; var x = new Texture2D(canvas.width, canvas.height, TextureFormat.RGB24, false); x.ReadPixels(new Rect(0, 0, canvas.width, canvas.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(to, x.EncodeToPNG()); Destroy(x); }
     bool full; static bool Shots; int shot = -1;
     void LateUpdate() { if (!full) return; full = false; foreach (var kv in Hitch.Last) if (kv.Value > 0.2f) spans.Add((rows.Count - 1, kv.Key, kv.Value)); }   // (the FPS counter has turned the page in its Update)
     void End()
     {
         Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; Player.DbgFire = false; Crime.Clear();
         Directory.CreateDirectory(Path.GetDirectoryName(file)); 
-        var log = new StringBuilder("case,t,ms,loop,gpu,rt,kb,phys,gcms,present,shader,batches,tris,gopq,gpre,gshd,geye,gmain,steps,gc,busy,old,spans\n"); int sp = 0;
+        var log = new StringBuilder("case,t,ms,loop,gpu,rt,kb,phys,gcms,present,shader,batches,tris,g_DrawObjects,g_DepthNormalOnly,g_MainLightShadowCaster,g_SSAO,g_Smaa,g_Uber,g_Bloom,g_Fsr1Upscale,g_Final,g_DrawSkybox,g_CopyColor,g_Stp,g_MotionVectorRender,g_DrawScreenSpaceUI,g_ColorGradingLut,g_eye,g_MainCamera,steps,gc,busy,old,spans\n"); int sp = 0;
         for (int i = 0; i < rows.Count; i++) { log.Append(cases[rowCase[i]]); foreach (float x in rows[i]) log.Append(',').Append(x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)); log.Append(','); for (; sp < spans.Count && spans[sp].row == i; sp++) log.Append(spans[sp].n).Append('=').Append(spans[sp].ms.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(' '); log.Append('\n'); }
         File.WriteAllText(file, log.ToString()); I = null; Destroy(gameObject);
     }

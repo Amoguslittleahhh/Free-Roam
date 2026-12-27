@@ -200,6 +200,13 @@ public class Vehicle : MonoBehaviour
             r.sharedMaterials = ms;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
+        // the shadow: one plain, coarse mesh for body and wheels (the detailed ones drew two million triangles a frame into the shadow maps)
+        var low = Resources.Load<Mesh>("Cars/" + model.name + "/shadow");
+        if (low)
+        {
+            foreach (var r in inst.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var cast = GameKit.Render(inst.transform, "shadow", low, GameKit.Mat(Color.white, key: "carshadow")); cast.GetComponent<MeshRenderer>().sharedMaterial.SetFloat("_Cull", 0f); cast.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+        }
         // wheels: each one hangs from a pivot that steers and rises with the suspension; the tyre and rim spin inside it
         for (int i = 0; i < 4; i++)
         {

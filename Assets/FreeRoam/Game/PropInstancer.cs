@@ -13,6 +13,7 @@ public class PropInstancer : MonoBehaviour
         public Mesh[] lods; public int[] force; public Material[] mats; public float[] lodDist; public float maxDist, radius;
         public readonly List<Matrix4x4> all = new List<Matrix4x4>(); public readonly List<Vector3> pos = new List<Vector3>();
         public readonly List<Cell> cells = new List<Cell>(); public int filed;   // the copies by 108 m squares, so whole squares out of range or out of view are skipped at once
+        public bool dense; public List<Matrix4x4>[] casts;   // dense: its shadow is thrown by the next coarser level (casts: by that level)
         public List<Matrix4x4>[] bucket, still; public readonly List<Matrix4x4> shadowOnly = new List<Matrix4x4>();   // bucket: in view; still: in view, but their shadows are not; shadowOnly: the other way round
         public readonly List<Bounds> box = new List<Bounds>(); public GameKit.Caster[] caster;   // box: what each copy fills; caster: for the first two detail levels, all solid parts in one mesh for the shadows (null: each part throws its own)
     }
@@ -49,7 +50,7 @@ public class PropInstancer : MonoBehaviour
                 if (m.HasFloat("_Metallic")) m.SetFloat("_Metallic", 0f); if (m.HasFloat("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Min(m.GetFloat("_Smoothness"), 0.25f));
             }
         }
-        k.bucket = new List<Matrix4x4>[k.lods.Length]; k.still = new List<Matrix4x4>[k.lods.Length]; for (int i = 0; i < k.lods.Length; i++) { k.bucket[i] = new List<Matrix4x4>(); k.still[i] = new List<Matrix4x4>(); }
+        k.casts = new List<Matrix4x4>[k.lods.Length]; for (int i = 0; i < k.casts.Length; i++) k.casts[i] = new List<Matrix4x4>(); k.dense = Tris(k, 0) > 8000; k.bucket = new List<Matrix4x4>[k.lods.Length]; k.still = new List<Matrix4x4>[k.lods.Length]; for (int i = 0; i < k.lods.Length; i++) { k.bucket[i] = new List<Matrix4x4>(); k.still[i] = new List<Matrix4x4>(); }
         if (k.mats.Length > 3) { k.caster = new GameKit.Caster[Mathf.Min(2, k.lods.Length)]; for (int i = 0; i < k.caster.Length; i++) k.caster[i] = GameKit.ShadowOf(k.lods[i], k.mats); if (System.Array.IndexOf(k.caster, null) >= 0) k.caster = null; }
         kinds[key] = k;
         return k;
@@ -79,7 +80,7 @@ public class PropInstancer : MonoBehaviour
     Heli heli; float lookAt;
     bool Searchlight() { if (DayNight.Night01 < 0.25f) return false; if (!heli && Time.unscaledTime > lookAt) { lookAt = Time.unscaledTime + 0.5f; heli = FindAnyObjectByType<Heli>(); } return heli; }
 
-    readonly Plane[] planes = new Plane[6];
+    System.Func<Bounds, bool> falls; readonly Plane[] planes = new Plane[6];
     readonly List<Matrix4x4> chunk = new List<Matrix4x4>(1023);
     void LateUpdate()
     {
@@ -90,45 +91,52 @@ public class PropInstancer : MonoBehaviour
         float sd = (GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)?.shadowDistance ?? 70f, shadow2 = sd * sd;
         var light = RenderSettings.sun; eye = cp; reach = sd + 2f; sun = light ? light.transform.forward : Vector3.down;
         all = !light || sun.y > -0.03f || Searchlight();   // (the searchlight of the helicopter throws shadows, too)
+        Occlusion.Look(cp); Occlusion.Apply(sd, falls ??= Falls);
         foreach (var k in kinds.Values)
         {
             if (k == null) continue; bool apart = k.caster != null;
-            foreach (var b in k.bucket) b.Clear(); foreach (var b in k.still) b.Clear(); k.shadowOnly.Clear(); Bounds reachOf = default, seenOf = default; bool any = false, anySeen = false; int off = Mathf.Min(1, k.lods.Length - 1);
+            foreach (var b in k.bucket) b.Clear(); foreach (var b in k.still) b.Clear(); foreach (var b in k.casts) b.Clear(); k.shadowOnly.Clear(); Bounds reachOf = default, seenOf = default; bool any = false, anySeen = false; int off = Mathf.Min(k.dense ? 2 : 1, k.lods.Length - 1);
             float md = k.maxDist * (GraphicsTier.Integrated ? 0.75f : 1f), max2 = md * md;
             if (k.filed != k.pos.Count) File(k);
             foreach (var cell in k.cells)
             {
                 float near2 = cell.b.SqrDistance(cp); if (near2 > max2) continue;
-                bool seen = GeometryUtility.TestPlanesAABB(planes, cell.b); if (!seen && near2 > shadow2) continue;
+                bool seen = GeometryUtility.TestPlanesAABB(planes, cell.b) && !Occlusion.Hidden(cell.b); if (!seen && near2 > shadow2) continue;
                 foreach (int i in cell.at)
                 {
                     Vector3 p = k.pos[i]; float d2 = (p - cp).sqrMagnitude;
                     if (d2 > max2) continue;
-                    if (!seen || !GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * k.radius * 2.4f)))
-                    {   // out of view, but its shadow may fall into view: draw it into the shadow maps only
+                    if (!seen || !GeometryUtility.TestPlanesAABB(planes, new Bounds(p, Vector3.one * k.radius * 2.4f)) || Occlusion.Hidden(k.box[i]))
+                    {   // out of view (or behind a building), but its shadow may fall into view: draw it into the shadow maps only
                         if (d2 >= shadow2 || !Falls(k.box[i])) continue;
-                        if (apart) Cast(k, off, i); else { k.shadowOnly.Add(k.all[i]); if (any) reachOf.Encapsulate(k.box[i]); else { reachOf = k.box[i]; any = true; } }
+                        if (apart) Cast(k, 1, i); else { k.shadowOnly.Add(k.all[i]); if (any) reachOf.Encapsulate(k.box[i]); else { reachOf = k.box[i]; any = true; } }
                         continue;
                     }
                     int L = 0; while (L < k.lodDist.Length && d2 > k.lodDist[L] * k.lodDist[L]) L++;
                     L = Mathf.Min(L, k.lods.Length - 1); bool falls = L < 2 && Falls(k.box[i]); if (apart && falls) { Cast(k, L, i); falls = false; }
+                    if (falls && k.dense) { k.casts[Mathf.Min(L + 1, k.lods.Length - 1)].Add(k.all[i]); if (anySeen) seenOf.Encapsulate(k.box[i]); else { seenOf = k.box[i]; anySeen = true; } falls = false; }
                     if (!falls) { k.still[L].Add(k.all[i]); continue; }
                     k.bucket[L].Add(k.all[i]); if (anySeen) seenOf.Encapsulate(k.box[i]); else { seenOf = k.box[i]; anySeen = true; }
                 }
             }
             var wide = new Bounds(cp, Vector3.one * k.maxDist * 2f); if (all) reachOf = seenOf = wide;
-            for (int L = 0; L < k.lods.Length; L++) { Draw(k, L, k.bucket[L], ShadowCastingMode.On, seenOf); Draw(k, L, k.still[L], ShadowCastingMode.Off, wide); }
+            for (int L = 0; L < k.lods.Length; L++) { Draw(k, L, k.bucket[L], ShadowCastingMode.On, seenOf); Draw(k, L, k.still[L], ShadowCastingMode.Off, wide); Draw(k, L, k.casts[L], ShadowCastingMode.ShadowsOnly, seenOf); }
             Draw(k, off, k.shadowOnly, ShadowCastingMode.ShadowsOnly, reachOf);
         }
     }
+    static long Tris(Kind k, int L) { var m = k.lods[L]; long t = 0; for (int s = 0; s < m.subMeshCount; s++) t += (m.lodCount > 1 ? m.GetLod(s, Mathf.Max(0, Level(k, L))).indexCount : m.GetIndexCount(s)) / 3; return t; }
     static int Level(Kind k, int L) => k.force != null && L < k.force.Length ? k.force[L] : -1;
+    // a building's shadow comes from its next coarser level: 280 000 triangles or 45 000, the outline is the same
     static void Cast(Kind k, int L, int i)
     {
-        var c = k.caster[L]; for (int s = 0; s < c.mats.Length; s++) Graphics.RenderMesh(new RenderParams(c.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = ShadowCastingMode.ShadowsOnly, worldBounds = k.box[i] }, c.mesh, s, k.all[i]);
+        int fine = Mathf.Min(L, k.caster.Length - 1); L = Mathf.Min(L + 1, k.lods.Length - 1); Note(k, L, "cast", 1);
+        var c = k.caster[fine]; for (int s = 0; s < c.mats.Length; s++) Graphics.RenderMesh(new RenderParams(c.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = ShadowCastingMode.ShadowsOnly, worldBounds = k.box[i] }, c.mesh, s, k.all[i]);
     }
+    public static Dictionary<string, long> Count;   // debug: triangles by kind and use
+    static void Note(Kind k, int L, string use, int n) { if (Count == null) return; string key = k.lods[0].name + " " + use + " L" + L; Count.TryGetValue(key, out long t); Count[key] = t + Tris(k, L) * n; }
     void Draw(Kind k, int L, List<Matrix4x4> list, ShadowCastingMode shadows, Bounds bounds)
     {
-        if (list.Count == 0) return; var mesh = k.lods[L];
+        if (list.Count == 0) return; Note(k, L, shadows.ToString(), list.Count); var mesh = k.lods[L];
         for (int s = 0; s < mesh.subMeshCount && s < k.mats.Length; s++)
         {
             var rp = new RenderParams(k.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = shadows, receiveShadows = true, worldBounds = bounds };

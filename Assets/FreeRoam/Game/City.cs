@@ -140,7 +140,7 @@ public static class City
 
         for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) BuildBlock(Blocks[i, j]);
         BuildRoads();
-        MergeDistricts(4);
+        MergeDistricts(1);
         PlayerStart = new Vector3(Blocks[8, 8].x0 + 20f, KERB + 0.05f, Blocks[8, 8].z0 + 20f);
     }
 
@@ -442,6 +442,8 @@ public static class City
         box.gameObject.AddComponent<BulletSurface>().material = Ammo556.Mat.Brick;
         Vector3 w = Quaternion.Euler(0, yaw, 0) * size; w = new Vector3(Mathf.Abs(w.x), size.y, Mathf.Abs(w.z));
         b.buildings.Add(new Bounds(centre + Vector3.up * size.y * 0.5f, w));
+        // what it hides for certain: the core behind the five-foot way or balconies, up to the eaves
+        float top = size.y * 0.72f; Occlusion.Solids.Add(new Bounds(centre + Vector3.up * top * 0.5f, new Vector3(w.x - 5f, top, w.z - 5f)));
     }
     // a terrace of two-storey shophouses (5.6 m wide, 12.4 m deep) along the lot's main street front, five-foot way to the street
     static bool Shophouses(Transform t, Block b, Rect r, float x0, float z0, float x1, float z1)
@@ -592,6 +594,7 @@ public static class City
         }
         GameKit.Solid(t, new Vector3(r.xMin, y0, r.yMin), new Vector3(r.xMax, mx.y, r.yMax), "building").gameObject.AddComponent<BulletSurface>().material = f == GameKit.Facade.Brick ? Ammo556.Mat.Brick : Ammo556.Mat.Concrete;
         b.buildings.Add(new Bounds(new Vector3(r.center.x, mx.y * 0.5f, r.center.y), new Vector3(r.width, mx.y, r.height)));
+        if (f != GameKit.Facade.Housing) Occlusion.Solids.Add(new Bounds(new Vector3(r.center.x, mx.y * 0.5f, r.center.y), new Vector3(r.width - 0.3f, mx.y - 0.1f, r.height - 0.3f)));
     }
 
     // hospital / police station: a wide low building set back behind a forecourt, with its sign over the door
@@ -613,7 +616,7 @@ public static class City
         else c[signMat].Box(new Vector3(r.xMin, KERB + 2.9f, r.yMin - 0.15f), new Vector3(r.xMax, KERB + 3.6f, r.yMin), 1, 1);
         c[concreteM].Flat(x0, z0, x1, r.yMin, KERB + 0.01f, 3f);
         GameKit.Solid(t, new Vector3(r.xMin, KERB, r.yMin), new Vector3(r.xMax, KERB + h, r.yMax), "building");
-        b.buildings.Add(new Bounds(new Vector3(r.center.x, h * 0.5f, r.center.y), new Vector3(r.width, h, r.height)));
+        b.buildings.Add(new Bounds(new Vector3(r.center.x, h * 0.5f, r.center.y), new Vector3(r.width, h, r.height))); Occlusion.Solids.Add(new Bounds(new Vector3(r.center.x, h * 0.5f, r.center.y), new Vector3(r.width - 0.3f, h, r.height - 0.3f)));
         return new Vector3(r.center.x, KERB, r.yMin - 2f);
     }
 
@@ -624,7 +627,7 @@ public static class City
     }
 
     // ---------- road paint ----------
-    // one renderer per material per block meant ~4,700 draw calls; merge them into districts of n x n blocks
+    // one renderer per material and district of n x n blocks (1: single blocks, so that those behind other buildings can be left out, see Occlusion)
     // (each district keeps its own bounds, so the ones behind the camera are still culled)
     static void MergeDistricts(int n)
     {
@@ -645,7 +648,7 @@ public static class City
         {
             var m = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, name = $"d{kv.Key.Item1}_{kv.Key.Item2}_{kv.Key.Item3.name}" };
             m.CombineMeshes(kv.Value.ToArray(), true, true);
-            GameKit.Render(dist, m.name, m, kv.Key.Item3, true, true);
+            Occlusion.Block(GameKit.Render(dist, m.name, m, kv.Key.Item3, true, true).GetComponent<MeshRenderer>());
         }
         // the per-block meshes were made at runtime: free them with their objects (otherwise the city sits in memory twice)
         foreach (var g in dead) { var mf = g.GetComponent<MeshFilter>(); if (mf && mf.sharedMesh) Object.Destroy(mf.sharedMesh); Object.Destroy(g); }

@@ -24,7 +24,7 @@ public static class Builder
     public static string Build(bool dev = false)
     {
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D12 });   // what the Editor uses, too; a second one doubles the shaders
-        var o = new BuildPlayerOptions { scenes = new[] { "Assets/Scenes/SampleScene.unity" }, locationPathName = "Builds/FreeRoam/FreeRoam.exe", target = BuildTarget.StandaloneWindows64, options = dev ? BuildOptions.Development : BuildOptions.None };
+        var o = new BuildPlayerOptions { scenes = new[] { "Assets/Scenes/SampleScene.unity" }, locationPathName = dev ? "Builds/Dev/FreeRoam.exe" : "Builds/FreeRoam/FreeRoam.exe", target = BuildTarget.StandaloneWindows64, options = dev ? BuildOptions.Development : BuildOptions.None };
         var r = BuildPipeline.BuildPlayer(o).summary; return r.result + " " + r.totalErrors + " errors, " + (r.totalSize >> 20) + " MB, " + r.totalTime.TotalMinutes.ToString("F1") + " min";
     }
 }
