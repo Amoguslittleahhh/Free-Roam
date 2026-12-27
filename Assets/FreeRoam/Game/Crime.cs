@@ -257,7 +257,7 @@ public class Cop : MonoBehaviour
         Move(side * 0.4f, 0.8f, dt, to.normalized);
         if (Time.time >= readyAt && Time.time >= nextShot)
         {
-            Vector3 muzzle = arms.model ? arms.model.position + arms.model.forward * (arms.Cur.d.handgun ? 0.11f : 0.4f) : h.Center;
+            Vector3 muzzle = arms.MuzzlePoint; if (Blocked(muzzle, h.AimPoint)) { nextShot = Time.time + 0.15f; strafe = Mathf.Abs(strafe) < 0.5f ? Mathf.Sign(strafe + 0.01f) : strafe; return; }   // somebody stands in the way: no shot, a step aside
             Vector3 dir = (h.AimPoint - muzzle).normalized;
             // real police hit rates in gunfights are low (often 20-30%): a few milliradians of wobble plus stress
             float spread = 0.012f + d * 0.0006f + (p.body.Velocity.magnitude > 2f ? 0.01f : 0f);
@@ -266,10 +266,18 @@ public class Cop : MonoBehaviour
         }
     }
 
+    // a colleague or a passer-by in the line of fire
+    bool Blocked(Vector3 from, Vector3 to)
+    {
+        Vector3 d = to - from; float m = d.magnitude; if (m < 0.5f) return false; d /= m;
+        foreach (var o in Human.All) { if (!o || o == h || o.IsPlayer || o.Dead || o.Seated) continue; Vector3 c = o.Center - from; float t = Vector3.Dot(c, d); if (t < 0.3f || t > m - 0.4f) continue; Vector3 off = c - d * t; if (off.x * off.x + off.z * off.z < 0.45f * 0.45f && Mathf.Abs(off.y) < 0.95f) return true; }
+        return false;
+    }
     Vector3 going;
     void Move(Vector3 dir, float speed, float dt, Vector3? face = null)
     {
         going = Vector3.MoveTowards(going, dir * speed, 8f * dt); Vector3 np = transform.position + going * dt;   // a body needs a moment to start and to stop
+        foreach (var o in Crime.Cops) if (o && o != this && !o.h.Dead) { Vector3 away = transform.position - o.transform.position; away.y = 0f; float m = away.magnitude; if (m < 1.1f) np += (m > 0.05f ? away / m : transform.right) * Mathf.Min(1.1f - m, 0.8f * dt); }   // two officers do not stand in the same spot
         if (City.InsideBuilding(np, 0.35f))
         {
             Vector3 alt = Quaternion.Euler(0, 90f * Mathf.Sign(strafe + 0.01f), 0) * dir;

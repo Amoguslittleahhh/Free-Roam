@@ -39,6 +39,7 @@ public class PerfBench : MonoBehaviour
     {
         var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-perfbench"); if (i < 0 || i + 3 >= a.Length || Application.isEditor) return;
         while (!Warmup.Done) await Awaitable.NextFrameAsync(); if (System.Array.IndexOf(a, "-novsync") >= 0) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
+        { var ap = RenderSettings.ambientProbe; Debug.Log("light: " + RenderSettings.ambientMode + " probe " + ap[0, 0] + " " + ap[1, 0] + " " + ap[2, 0] + " sky colour " + RenderSettings.ambientSkyColor + " reflection " + RenderSettings.customReflectionTexture + " " + RenderSettings.defaultReflectionMode + " sun " + RenderSettings.sun?.intensity + " gpu " + SystemInfo.graphicsDeviceName + " quality " + QualitySettings.names[QualitySettings.GetQualityLevel()]); }
         Shots = System.Array.IndexOf(a, "-shots") >= 0; await Awaitable.WaitForSecondsAsync(3f); Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); Application.Quit();
     }
     readonly ProfilerRecorder[] rec = new ProfilerRecorder[what.Length];

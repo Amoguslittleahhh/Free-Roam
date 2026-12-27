@@ -7,6 +7,7 @@ public class Game : MonoBehaviour
 {
     public static Transform Root;
     public static bool Over; public static float OverAt; public static string OverText;
+    static Light sunLight => RenderSettings.sun;
     ColorAdjustments grade; AudioSource cityHum;
     float overUntil; bool busted; public static bool WasBusted => inst && inst.busted;
     static Game inst;
@@ -45,8 +46,8 @@ public class Game : MonoBehaviour
             bloom.intensity.overrideState = true; bloom.intensity.value = 0.32f; bloom.threshold.overrideState = true; bloom.threshold.value = 1.25f; bloom.scatter.overrideState = true; bloom.scatter.value = 0.62f;
             if (!prof.TryGet<Tonemapping>(out var tm)) tm = prof.Add<Tonemapping>(true);
             tm.mode.overrideState = true; tm.mode.value = TonemappingMode.ACES;
-            // a photographic grade: a little contrast and a soft lens vignette
-            grade.contrast.overrideState = true; grade.contrast.value = 9f;
+            // a photographic grade: the film curve (ACES) brings contrast enough, a soft lens vignette
+            grade.contrast.overrideState = true; grade.contrast.value = -5f;
             if (!prof.TryGet<Vignette>(out var vg)) vg = prof.Add<Vignette>(true);
             vg.intensity.overrideState = true; vg.intensity.value = 0.22f; vg.smoothness.overrideState = true; vg.smoothness.value = 0.45f;
         }
@@ -58,7 +59,10 @@ public class Game : MonoBehaviour
 
     void Update()
     {
-        if (grade != null) grade.postExposure.value = Mathf.Lerp(0.42f, 1.30f, Mathf.SmoothStep(0f, 1f, DayNight.Night01));   // the eye (and any camera) opens up in the dark
+        if (grade != null)
+        {   // the eye (and any camera) opens up as the light goes: a little in the late afternoon, when whole streets lie in the shade, more at night. (0.42 by day left every shadow almost black: it was judged in a test without the film curve)
+            float y = sunLight ? -sunLight.transform.forward.y : 1f, day = y > 0.36f ? Mathf.Lerp(1.95f, 1.2f, Mathf.InverseLerp(0.36f, 0.75f, y)) : Mathf.Lerp(2.7f, 1.95f, Mathf.InverseLerp(0.05f, 0.36f, y)); grade.postExposure.value = Mathf.Lerp(day, 1.9f, Mathf.SmoothStep(0f, 1f, DayNight.Night01));
+        }
         var p = Player.I; if (p == null) return;
         Vector3 pp = p.car ? p.car.transform.position : p.transform.position;
         using (Hitch.Span("traffic")) Traffic.Tick(pp); using (Hitch.Span("people")) Peds.Tick(pp); Pickups.Tick(pp);

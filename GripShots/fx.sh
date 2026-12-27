@@ -12,6 +12,7 @@ step() { python -c "import time;time.sleep(max(0.4,$1*0.02))"; }   # (2026-11-13
 hideu() { :; }   # no hiding any more (2026-11-12): the user keeps the Editor on its own virtual desktop and a hidden window looks like a closed Editor. Never activate or hide the window.
 startplay() {
   unity command editor.playmode stop >/dev/null 2>&1; sleep 2
+  unity command eval 'if (UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path != "Assets/Scenes/SampleScene.unity") UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity"); return 1;' >/dev/null 2>&1   # (2026-12-27) a batch-mode editor starts with an EMPTY scene: no colour grading, no first-person rig
   unity command eval 'UnityEditor.PlayModeWindow.SetPlayModeFocused(false); return 1;' >/dev/null 2>&1   # (2026-11-16) play starts without the Game view taking focus: a focused start activated the Editor and switched the user's virtual desktop to it
   unity command editor.playmode start >/dev/null 2>&1; sleep 4
   unity command eval 'UnityEditor.EditorApplication.isPaused=false; return 1;' >/dev/null 2>&1; sleep ${1:-6}
