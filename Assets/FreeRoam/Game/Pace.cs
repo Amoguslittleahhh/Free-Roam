@@ -12,9 +12,10 @@ public class Pace : MonoBehaviour
     public static float Factor = 1f;            // of the resolution the quality level asks for
     public static float GpuMs { get; private set; } = -1f;   // what the graphics card needed for the last finished picture (Direct3D 12 on Windows; otherwise -1)
     public static bool Hold = true;             // debug: false = leave the resolution alone
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = true; pausedTill = 0f; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = true; }
 
-    const float Step = 0.05f; static float Least => FrameGen.On ? 0.5f : 0.6f;
+    const float Step = 0.05f; static float Least => FrameGen.Doubling ? 0.5f : 0.6f;
+    static bool works;   // is there a graphics clock?
     readonly float[] last = new float[240], sorted = new float[240]; int n, at, seen; float changed; bool begun;
     // Processor and graphics of a laptop chip share one power budget (37 W here): with a helper thread on every core the processor took so much of it that the graphics part ran at half speed.
     static void Helpers() { if (GraphicsTier.Integrated && !System.Environment.CommandLine.Contains("-job-worker-count")) Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = Mathf.Min(Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerMaximumCount, 4); }
@@ -22,16 +23,18 @@ public class Pace : MonoBehaviour
 
     static float Refresh { get { double r = Screen.currentResolution.refreshRateRatio.value; return r > 20 ? (float)r : 60f; } }
     // refreshes per picture: a limit from the settings is never exceeded; without one a shared-memory graphics chip aims at 60 a second, a card of its own at every refresh
+    static bool Capped => GameSettings.FpsCap > 0 && GameSettings.FpsCap < Refresh - 1f;   // (a limit at or above the screen's own rate limits nothing)
     static int Interval()
     {
-        float r = Refresh; if (GameSettings.FpsCap > 0) return Mathf.Clamp(Mathf.CeilToInt(r / GameSettings.FpsCap - 0.1f), 1, 4);
+        float r = Refresh; if (Capped) return Mathf.Max(1, Mathf.CeilToInt(r / GameSettings.FpsCap - 0.1f));
         return GraphicsTier.Integrated ? Mathf.Clamp(Mathf.FloorToInt(r / 60f + 0.05f), 1, 4) : 1;
     }
-    public static float FrameMs => FrameGen.On ? 2000f / Refresh : QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : 1000f / Mathf.Max(60, Application.targetFrameRate);
+    static int Sync { get { if (!GameSettings.VSync) return 0; int n = FrameGen.Doubling ? 1 : Interval(); return n > 4 ? 0 : n; } }   // (Unity holds a picture for at most 4 refreshes: a low limit on a very fast screen is kept by the clock instead)
+    public static float FrameMs => FrameGen.Doubling ? 2000f / Refresh : QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : Application.targetFrameRate > 0 ? 1000f / Application.targetFrameRate : 1000f / 60f;
     public static void Apply()
     {
         QualitySettings.maxQueuedFrames = GameSettings.VSync && GraphicsTier.Integrated ? 3 : 2;   // one finished picture in reserve: a burst of other work on the machine no longer shows (of 840 walking frames 839 came on time instead of 831)
-        QualitySettings.vSyncCount = !GameSettings.VSync ? 0 : FrameGen.On ? 1 : Interval(); Application.targetFrameRate = !GameSettings.VSync && GameSettings.FpsCap > 0 ? GameSettings.FpsCap : -1;
+        int n = Sync; QualitySettings.vSyncCount = n; Application.targetFrameRate = n == 0 && GameSettings.FpsCap > 0 ? GameSettings.FpsCap : -1;
     }
 
     void OnEnable() { RenderPipelineManager.beginContextRendering += Begin; StartCoroutine(Ends()); }
@@ -47,20 +50,27 @@ public class Pace : MonoBehaviour
     }
     float nextLook;
     // (not in the Editor, which shows pictures in its own way)
-    static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && GameSettings.FpsCap == 0 && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders && Time.unscaledTime > pausedTill;
-    // when the chip is throttled (heat, other programs) and even the lowest resolution does not leave time for the extra pictures, they pause: an even 60 is better than an uneven 90
-    static float pausedTill; float late, pause = 20f, tightSince = -1f, genSince;
-    void Relief(float t)
+    static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && !Capped && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders;
+    // When the chip is throttled (heat, other programs) and even the lowest resolution does not leave time for the extra pictures, they rest: an even 60 is better than an uneven 90. They come back as soon as there is room
+    // for them; after a relapse within a minute it takes twice as long until the next try.
+    float late, wait = 3f, tightSince = -1f, restSince, backSince;
+    void Relief()
     {
-        if (!FrameGen.On) { tightSince = -1f; genSince = Time.unscaledTime; return; } if (Time.unscaledTime - genSince > 120f) pause = 20f;
-        bool tight = Factor <= Least + 0.01f && late > 0.12f; if (!tight) { tightSince = -1f; return; } if (tightSince < 0f) tightSince = Time.unscaledTime;
-        if (Time.unscaledTime - tightSince > 2f) { pausedTill = Time.unscaledTime + pause; pause = Mathf.Min(pause * 1.5f, 90f); tightSince = -1f; if (PerfBench.Running) FrameGen.Set(false); late = 0f; }
+        float now = Time.unscaledTime; if (!FrameGen.On) { tightSince = -1f; backSince = now; return; }
+        if (FrameGen.Rest)
+        {
+            if (now - restSince < wait || late > 0.03f || works && (n < 60 || High(60) * 1.12f + 2.6f > FrameMs * Room2 * 0.94f)) return;   // what the extra pictures cost on top
+            FrameGen.Rest = false; backSince = now; late = 0f; n = 0; return;
+        }
+        if (now - backSince > 60f) wait = 3f;
+        bool canGive = works && GameSettings.RenderScale == 0 && Factor > Least + 0.01f; if (canGive || late < 0.12f) { tightSince = -1f; return; } if (tightSince < 0f) tightSince = now;
+        if (now - tightSince > 1.2f) { FrameGen.Rest = true; restSince = now; wait = Mathf.Min(wait * 1.6f, 15f); tightSince = -1f; late = 0f; n = 0; }
     }
     void Update()
     {
-        Watch(); late = Mathf.Lerp(late, slipped ? 1f : 0f, 0.02f);   // share of late pictures over the last second
+        Watch(); if (Hold && Warmup.Done) Relief(); late = Mathf.Lerp(late, slipped ? 1f : 0f, 0.02f);   // share of late pictures over the last second
         if (Warmup.Done && (!PerfBench.Running || PerfBench.Play) && FrameGen.On != WantsGen) FrameGen.Set(WantsGen);
-        if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != (FrameGen.On ? 1 : Interval())) Apply(); }   // the window may have moved to another screen
+        if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != Sync) Apply(); }   // the window may have moved to another screen
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         if (!works) return; int c = GpuClock_Count(); if (c == seen) return; seen = c; GpuMs = GpuClock_Ms();
         last[at] = GpuMs; at = (at + 1) % last.Length; n = Mathf.Min(n + 1, last.Length); if (Warmup.Done) Steer();
@@ -69,14 +79,14 @@ public class Pace : MonoBehaviour
 
     // the time that all but the slowest tenth of the last k pictures stayed under
     float High(int k) { k = Mathf.Min(k, n); for (int i = 0; i < k; i++) sorted[i] = last[(at - 1 - i + last.Length) % last.Length]; System.Array.Sort(sorted, 0, k); return sorted[Mathf.Clamp(k * 9 / 10, 0, k - 1)]; }
-    static float Room => FrameGen.On ? 0.88f : 1f;   // with frame generation two more passes over the whole screen follow after the measured part
+    static float Room => FrameGen.Doubling ? Room2 : 1f; const float Room2 = 0.88f;   // with frame generation two more passes over the whole screen follow after the measured part
     static float Cost(float f) => 0.55f + 0.45f * f * f;   // a good half of the work does not depend on the number of pixels
     void Steer()
     {
         if (!Hold || GameSettings.RenderScale > 0) { Set(1f); return; }
         float t = FrameMs * Room, since = Time.unscaledTime - changed; if (n < 16) return;
-        float now = High(16); Relief(t);
-        float most = FrameGen.On ? 0.88f : 0.80f, aim = FrameGen.On ? 0.80f : 0.68f, calm = FrameGen.On ? 0.74f : 0.62f;   // without extra pictures there is room to spare for bursts of other work
+        float now = High(16);
+        bool two = FrameGen.Doubling; float most = two ? 0.88f : 0.80f, aim = two ? 0.80f : 0.68f, calm = two ? 0.74f : 0.62f;   // without extra pictures there is room to spare for bursts of other work
         if (now > t * most && since > 0.35f && Factor > Least) { float f = Factor; do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * aim); Set(f); }
         else if (n == last.Length && since > 5f && Factor < 0.999f && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * calm) Set(Factor + Step);
     }
@@ -91,7 +101,7 @@ public class Pace : MonoBehaviour
     [DllImport("GpuClock")] static extern int GpuClock_Shown(out uint pictures, out uint refresh);
     // pictures shown so far and the refresh of the screen at which the last one appeared; false = the screen keeps no record
     public static int Shown(out uint pictures, out uint refresh) { pictures = refresh = 0; return works ? GpuClock_Shown(out pictures, out refresh) : 0; }
-    static System.IntPtr mark; static bool works; CommandBuffer start, stop;
+    static System.IntPtr mark; CommandBuffer start, stop;
     // the end of the real work of a frame, when more follows that waits for the screen
     public static void Mark(ScriptableRenderContext c) { if (works && I && I.stop != null) Graphics.ExecuteCommandBuffer(I.stop); }
     void Awake()

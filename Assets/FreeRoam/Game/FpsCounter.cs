@@ -117,10 +117,10 @@ public class FpsCounter : MonoBehaviour
     void Paint()
     {
         if (box == null) return; Ui.Show(box, GameSettings.ShowFps); if (!GameSettings.ShowFps) return;
-        if (gen != FrameGen.On) { gen = FrameGen.On; shNow = shAvg = shLow = -1; }
+        if (gen != FrameGen.Doubling) { gen = FrameGen.Doubling; shNow = shAvg = shLow = -1; }
         int a = Mathf.RoundToInt(nowFps), b = Mathf.RoundToInt(Average), c = Mathf.RoundToInt(Low1);
         if (a != shNow) { shNow = a; nowL.text = a.ToString(); nowL.style.color = a >= 55 ? Ui.Green : a >= 30 ? Ui.Amber : Ui.Red; }
-        if (b != shAvg) { shAvg = b; avgL.text = "avg " + b + (FrameGen.On ? " (" + Mathf.RoundToInt(loopTime > 0 ? (float)(loops / loopTime) : 0f) + " drawn)" : ""); } if (c != shLow) { shLow = c; lowL.text = "1% low " + c; }
+        if (b != shAvg) { shAvg = b; avgL.text = "avg " + b + (FrameGen.Doubling ? " (" + Mathf.RoundToInt(loopTime > 0 ? (float)(loops / loopTime) : 0f) + " drawn)" : ""); } if (c != shLow) { shLow = c; lowL.text = "1% low " + c; }
         graph.MarkDirtyRepaint();
     }
     // the last 75 frame times, newest at the right; full height = 33.3 ms, the line marks 16.7 ms

@@ -60,7 +60,8 @@ public class StreetReflection : MonoBehaviour
         var ao = Occlusion();
         var ur = (GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset)?.scriptableRenderer as UniversalRenderer; var was = ur != null ? ur.depthPrimingMode : DepthPrimingMode.Disabled;   // (this small picture comes out coarser with the depth kept from the first pass)
         if (ao) ao.SetActive(false); if (ur != null) ur.depthPrimingMode = DepthPrimingMode.Disabled;
-        try { cam.Render(); } finally { if (ao) ao.SetActive(true); if (ur != null) ur.depthPrimingMode = was; }
+        bool moved = eye && (eye.position + Vector3.up * 1.5f - at).sqrMagnitude > 4f; if (moved) global::Occlusion.Reveal(true);
+        try { cam.Render(); } finally { if (moved) global::Occlusion.Reveal(false); if (ao) ao.SetActive(true); if (ur != null) ur.depthPrimingMode = was; }
     }
     public static ScreenSpaceAmbientOcclusion Occlusion()
     {

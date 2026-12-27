@@ -20,7 +20,7 @@ public partial class Human : MonoBehaviour
     public string GunId; public float GunSightY, GunButtZ; public Transform GunMag; public Vector3 GunMagRest, GunMagMid;   // the held model: sight line, butt plate, magazine
     public float ReloadT = -1f;          // 0..1 through a reload, -1 when not reloading
     [System.NonSerialized] public System.Action<Human, float, Human> OnHurt;
-    bool sat; bool unseen; public bool Unseen { get => unseen; set { if (unseen == value) return; unseen = value; if (!value && anim && anim.enabled && Seated && anim.cullingMode == AnimatorCullingMode.CullCompletely) anim.Update(0.5f); } }   // drawn at all? (set by the car or the occlusion test); back in view, a driver is sitting already
+    bool sat, rising, unseen; public bool Unseen { get => unseen; set { if (unseen == value) return; unseen = value; if (!value) TakeSeat(); } }   // drawn at all? (set by the car or the occlusion test); back in view, a driver is sitting already
     [System.NonSerialized] public Ped Walker; [System.NonSerialized] public bool Watched; [System.NonSerialized] public float StruckUntil, ScreamAt;   // the script that walks this body, whether the crime system listens to it, the end of the last push by a car, when it may scream again
     public static readonly List<Human> All = new List<Human>();
     // whose body part is this collider? (every shot, car and driver asks: looking it up beats searching up through the parents)
@@ -426,10 +426,9 @@ public partial class Human : MonoBehaviour
         // pedestrian injury risk rises steeply with impact speed: ~10% fatal at 30 km/h, ~50% at 50 km/h, ~90% at 65 km/h (Rosen & Sander 2009)
         float kmh = v * 3.6f;
         float fatal = 1f / (1f + Mathf.Exp(-(kmh - 50f) / 7f));
+        Velocity = kmh < 12f ? carVel : carVel * 0.9f + Vector3.up * v * 0.25f;   // before the damage: those it kills go limp at once, and with this speed
         Damage(kmh * 1.1f + (Random.value < fatal ? 200f : 0f), null);
-        if (kmh < 12f && !Dead) { Velocity = carVel; return; }
-        Vector3 up = Vector3.up * v * 0.25f;
-        Velocity = carVel * 0.9f + up;
+        if (kmh < 12f && !Dead) return;
         if (!Dead) StartCoroutine(GetUpLater(Random.Range(3f, 5f)));
         Ragdoll(Vector3.zero, at);
     }
@@ -457,7 +456,7 @@ public partial class Human : MonoBehaviour
         SetLayer(LAYER); Ragdolled = false; Velocity = Vector3.zero; enabled = true;
         if (anim)
         {
-            anim.enabled = true; anim.Rebind();
+            anim.enabled = true; anim.Rebind(); if (!IsPlayer) { anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms; rising = true; }   // the clip runs on while nobody looks, or they would glide off lying down
             if (mocap)
             {   // start where the actor begins to rise (the clips open with seconds of lying still); busy until standing
                 float from = faceUp ? 0.28f : 0.15f;
@@ -470,6 +469,29 @@ public partial class Human : MonoBehaviour
     public void PunchAnim() { if (mocap && anim) anim.SetTrigger("Punch"); }
 
     // ---------- animation ----------
+    // the seated pose on top of the clip: hips on the cushion, feet on the pedals, hands on the wheel
+    void SeatPose(bool force)
+    {
+        var model = anim.transform;
+        {   // sit the pelvis on the seat cushion (the clip's own hip height differs from the car's seat)
+            Vector3 want = transform.position + transform.up * 0.1f * H / 1.75f + (Wheel != null ? transform.forward * Mathf.Clamp((1.75f - H) * 0.45f, -0.04f, 0.10f) : Vector3.zero);   // short drivers slide the seat forward
+            model.position -= hips.position - want;
+        }
+        if (Wheel != null)
+        {   // feet on the pedals / footwell floor: ~0.75 m ahead of the hip and ~0.3 m below it, knees up
+            float s2 = H / 1.75f;
+            Vector3 fw = transform.forward, up = transform.up, rt = transform.right;
+            Ik(thR, shnR, ftR, hips.position + fw * 0.78f * s2 - up * 0.32f * s2 + rt * 0.12f * s2, hips.position + fw * 0.6f + up * 0.6f);
+            Ik(thL, shnL, ftL, hips.position + fw * 0.74f * s2 - up * 0.32f * s2 - rt * 0.14f * s2, hips.position + fw * 0.6f + up * 0.6f);
+            HoldWheel(force);
+        }
+    }
+    // sits down at once and wholly, seen or not (also somebody shot in the seat before anybody had looked at him)
+    void TakeSeat()
+    {
+        if (!mocap || !anim || !anim.enabled || !Seated) return; var mode = anim.cullingMode; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; if (!Dead) Gear(0.02f); anim.Update(0.5f); anim.Update(0.5f);
+        anim.transform.localPosition = Vector3.zero; anim.transform.localRotation = Quaternion.identity; SeatPose(true); anim.cullingMode = mode;
+    }
     void LateUpdate()
     {
         if (Dead) return;
@@ -478,22 +500,10 @@ public partial class Human : MonoBehaviour
         {
             Vector3 hv = Velocity; hv.y = 0f;
             float dtA = Time.deltaTime; if (dtA <= 0f) return;
-            if (Unseen && Seated && !IsPlayer && sat) return; sat = Seated;   // behind the dark panes of a far car, or behind a building
+            if (!Seated) sat = false; else if (!IsPlayer) { if (!sat) { sat = true; TakeSeat(); return; } if (Unseen) return; }   // behind the dark panes of a far car, or behind a building
             if (geared != Time.frameCount) Gear(dtA);
             var model = anim.transform; Sway(model, hv, dtA);
-            if (Seated)
-            {   // sit the pelvis on the seat cushion (the clip's own hip height differs from the car's seat)
-                Vector3 want = transform.position + transform.up * 0.1f * H / 1.75f + (Wheel != null ? transform.forward * Mathf.Clamp((1.75f - H) * 0.45f, -0.04f, 0.10f) : Vector3.zero);   // short drivers slide the seat forward
-                model.position -= hips.position - want;
-            }
-            if (Seated && Wheel != null)
-            {   // feet on the pedals / footwell floor: ~0.75 m ahead of the hip and ~0.3 m below it, knees up
-                float s2 = H / 1.75f;
-                Vector3 fw = transform.forward, up = transform.up, rt = transform.right;
-                Ik(thR, shnR, ftR, hips.position + fw * 0.78f * s2 - up * 0.32f * s2 + rt * 0.12f * s2, hips.position + fw * 0.6f + up * 0.6f);
-                Ik(thL, shnL, ftL, hips.position + fw * 0.74f * s2 - up * 0.32f * s2 - rt * 0.14f * s2, hips.position + fw * 0.6f + up * 0.6f);
-                HoldWheel();
-            }
+            if (Seated) SeatPose(false);
             if (Seated) { if (Wheel == null && Gun) HoldGun(); Carried(); return; }
             if (Gun && Gun.gameObject.activeSelf == HandsUp) Gun.gameObject.SetActive(!HandsUp);   // the police have it
             if (HandsUp)
@@ -618,9 +628,9 @@ public partial class Human : MonoBehaviour
     // Is this body posed this frame? Off-screen people keep their old pose, so turning joints again would add up frame after frame.
     bool Posed => IsPlayer || skin == null || skin.isVisible;
 
-    void HoldWheel()
+    void HoldWheel(bool force = false)
     {
-        if (!Posed) return;
+        if (!Posed && !force) return;
         if (!wheelRead) { wheelRead = true; wheelL = GripHolds.Get(bodyName, "wheel", true); wheelR = GripHolds.Get(bodyName, "wheel", false); }
         // reach: whatever the arms lack, the driver leans forward from the hips
         for (int k = 0; k < 9; k++)

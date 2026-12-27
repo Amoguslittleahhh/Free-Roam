@@ -15,6 +15,12 @@ public class FrameGen : MonoBehaviour
 {
     public static FrameGen I;
     public static bool On => I && I.enabled;
+    // at rest: everything stays ready, but only the real pictures are drawn and shown, each for twice as long. (Switching off and on again costs a tenth of a second.)
+    public static bool Doubling => On && !I.rest;
+    public static bool Rest { get => On && I.rest; set { if (!On || I.rest == value) return; I.rest = value; I.shown = 0; if (value) I.Unhook(); else I.Hook(); Pace.Apply(); } }
+    bool rest;
+    // the view jumps (another person view, a new start): nothing to work out between these two pictures
+    public static void Cut() { if (I && I.shown > 2) I.shown = 2; }
     public static bool Second => On && I.second;   // now drawing the second of the two pictures
     public static int Mode = 1;                 // debug: 0 = show the older real picture in place of the calculated one, 2 = paint what had to be guessed
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Mode = 1; }
@@ -28,6 +34,7 @@ public class FrameGen : MonoBehaviour
 
     void OnEnable()
     {
+        I = this; rest = false;
         quiet = Application.GetStackTraceLogType(LogType.Warning); Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);   // Unity remarks on the second picture of every frame; finding out where that comes from costs more than the remark
         main = GetComponent<Camera>(); var g = new GameObject("screen"); g.transform.SetParent(transform, false); front = g.AddComponent<Camera>(); front.cullingMask = 0; front.clearFlags = CameraClearFlags.Nothing; front.depth = main.depth + 50; front.allowHDR = false; front.allowMSAA = false; front.useOcclusionCulling = false; front.farClipPlane = 1f;
         var d = front.GetUniversalAdditionalCameraData(); d.renderPostProcessing = false; d.renderShadows = false; d.antialiasing = AntialiasingMode.None; d.requiresColorOption = d.requiresDepthOption = CameraOverrideOption.Off;
@@ -53,9 +60,12 @@ public class FrameGen : MonoBehaviour
         }
         if (hooked) PlayerLoop.SetPlayerLoop(loop);
     }
-    void Unhook() { if (hooked) PlayerLoop.SetPlayerLoop(before); hooked = false; second = false; }
-    void Middle() { second = true; if (main) main.enabled = false; }
-    void Done() { second = false; if (main) main.enabled = true; shown++; }
+    void Unhook() { Wake(); if (hooked) PlayerLoop.SetPlayerLoop(before); hooked = false; second = false; }
+    // every other camera (the sight, the gun shop's) has been drawn already: only the screen is drawn again
+    Camera[] others = new Camera[8]; int asleep;
+    void Middle() { second = true; if (others.Length < Camera.allCamerasCount) others = new Camera[Camera.allCamerasCount + 4]; asleep = Camera.GetAllCameras(others); for (int i = 0; i < asleep; i++) if (others[i] == front) others[i] = null; else others[i].enabled = false; }
+    void Done() { Wake(); second = false; shown++; }
+    void Wake() { for (int i = 0; i < asleep; i++) if (others[i]) others[i].enabled = true; asleep = 0; }
 
     void LateUpdate()
     {
@@ -65,7 +75,7 @@ public class FrameGen : MonoBehaviour
     static RenderTexture Make(string n, int w, int h, GraphicsFormat f, bool write) { var t = new RenderTexture(w, h, 0, f) { name = n, enableRandomWrite = write, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; t.Create(); return t; }
     void Alloc(int w, int h)
     {
-        Free(); int fw = (w + 1) / 2, fh = (h + 1) / 2;
+        Free(); int div = 2; while ((w + div - 1) / div * ((h + div - 1) / div) > 2097151) div++; int fw = (w + div - 1) / div, fh = (h + div - 1) / div;   // (the fields number their points with 21 bits)
         for (int i = 0; i < RING; i++) { color[i] = new RenderTexture(w, h, GraphicsFormat.B8G8R8A8_SRGB, GraphicsFormat.D16_UNorm) { name = "picture " + i, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; color[i].Create(); handle[i] = RTHandles.Alloc(color[i]); move[i] = Make("motion " + i, fw, fh, GraphicsFormat.R16G16B16A16_SFloat, false); moveH[i] = RTHandles.Alloc(move[i]); }
         way = Make("ways", fw, fh, GraphicsFormat.R16G16B16A16_SFloat, true); wayH = RTHandles.Alloc(way); fieldA = Make("field A", fw, fh, GraphicsFormat.R32_UInt, true); fieldB = Make("field B", fw, fh, GraphicsFormat.R32_UInt, true); ahead = Make("ahead", fw, fh, GraphicsFormat.R16G16_SFloat, true); shown = 0;
     }
@@ -97,13 +107,13 @@ public class FrameGen : MonoBehaviour
     {
         if (cam == main)
         {
-            vp[turn] = cam.projectionMatrix * cam.worldToCameraMatrix; world[turn] = cam.cameraToWorldMatrix; lens[turn] = new Vector4(1f / cam.projectionMatrix.m00, 1f / cam.projectionMatrix.m11); cam.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(look); return;
+            vp[turn] = cam.projectionMatrix * cam.worldToCameraMatrix; world[turn] = cam.cameraToWorldMatrix; lens[turn] = new Vector4(1f / cam.projectionMatrix.m00, 1f / cam.projectionMatrix.m11); if (cam.GetUniversalAdditionalCameraData().scriptableRenderer is ScriptableRenderer sr && !rest) sr.EnqueuePass(look); return;
         }
         if (cam != front) return; pipe = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!pipe) return;
         scale = pipe.renderScale; pipe.renderScale = 1f; ao = StreetReflection.Occlusion(); if (ao) ao.SetActive(false);   // the pictures are finished: nothing to scale or shade here
         front.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(pass);
     }
-    void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; pipe.renderScale = scale; if (ao) ao.SetActive(true); ao = null; }
+    void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0 && !rest) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; pipe.renderScale = scale; if (ao) ao.SetActive(true); ao = null; }
 
     static readonly int genA = Shader.PropertyToID("_GenA"), genB = Shader.PropertyToID("_GenB"), genWay = Shader.PropertyToID("_GenWay"), paint = Shader.PropertyToID("_GenPaint");
     class Show : ScriptableRenderPass
@@ -113,7 +123,7 @@ public class FrameGen : MonoBehaviour
         public override void RecordRenderGraph(RenderGraph g, ContextContainer frame)
         {
             var res = frame.Get<UniversalResourceData>(); var now = f.handle[f.turn]; var old = f.handle[(f.turn + RING - 1) % RING]; if (now == null || old == null) return;
-            using var b = g.AddRasterRenderPass<Data>("show", out var data); bool real = f.second || f.shown < 4 || Mode == 0; data.a = g.ImportTexture(f.second || f.shown < 4 ? now : old); b.UseTexture(data.a); b.SetRenderAttachment(res.activeColorTexture, 0); b.AllowPassCulling(false);
+            using var b = g.AddRasterRenderPass<Data>("show", out var data); bool real = f.rest || f.second || f.shown < 4 || Mode == 0; data.a = g.ImportTexture(f.rest || f.second || f.shown < 4 ? now : old); b.UseTexture(data.a); b.SetRenderAttachment(res.activeColorTexture, 0); b.AllowPassCulling(false);
             if (real) { b.SetRenderFunc((Data d, RasterGraphContext x) => Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), 0, false)); return; }
             data.b = g.ImportTexture(now); data.way = g.ImportTexture(f.wayH); b.UseTexture(data.b); b.UseTexture(data.way); data.mat = f.showing; b.AllowGlobalStateModification(true);
             b.SetRenderFunc((Data d, RasterGraphContext x) => { d.mat.SetFloat(paint, Mode); x.cmd.SetGlobalTexture(genA, d.a); x.cmd.SetGlobalTexture(genB, d.b); x.cmd.SetGlobalTexture(genWay, d.way); Blitter.BlitTexture(x.cmd, d.a, new Vector4(1, 1, 0, 0), d.mat, 0); });

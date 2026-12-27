@@ -25,8 +25,17 @@ static bool Make()
     failed = false; return true;
 }
 
+// the screen's own record, read where Unity allows it (on its drawing thread); one number, so that both halves always belong together
+static std::atomic<UINT64> record{ 0 }; static std::atomic<int> recordState{ 0 };
+static void ReadRecord()
+{
+    IDXGISwapChain* s = gfx ? gfx->GetSwapChain() : nullptr; if (!s) { recordState = -1; return; } DXGI_FRAME_STATISTICS t = {}; HRESULT r = s->GetFrameStatistics(&t); if (FAILED(r)) { recordState = (int)r; return; }
+    record = (UINT64)t.PresentCount << 32 | t.PresentRefreshCount; recordState = 1;
+}
+
 static void UNITY_INTERFACE_API OnEvent(int id)
 {
+    if (id == 7301) ReadRecord();
     if (!Make()) return; UnityGraphicsD3D12RecordingState st = {}; if (!gfx->CommandRecordingState(&st) || !st.commandList) return;
     if (id == 7301 && !open_)
     {   // a frame begins; read what has come back meanwhile
@@ -71,7 +80,7 @@ extern "C"
     // the screen's own record: pictures shown so far and the refresh at which the last one appeared (0 = no record)
     UNITY_INTERFACE_EXPORT int UNITY_INTERFACE_API GpuClock_Shown(unsigned* pictures, unsigned* refresh)
     {
-        *pictures = *refresh = 0; IDXGISwapChain* s = gfx ? gfx->GetSwapChain() : nullptr; if (!s) return -1; DXGI_FRAME_STATISTICS t = {}; HRESULT r = s->GetFrameStatistics(&t); if (FAILED(r)) return (int)r; *pictures = t.PresentCount; *refresh = t.PresentRefreshCount; return 1;
+        UINT64 v = record; *pictures = (unsigned)(v >> 32); *refresh = (unsigned)v; return recordState;
     }
     UNITY_INTERFACE_EXPORT int UNITY_INTERFACE_API GpuClock_Count() { return count; }      // frames finished so far
 }

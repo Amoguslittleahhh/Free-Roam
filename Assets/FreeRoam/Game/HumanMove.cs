@@ -59,6 +59,7 @@ public partial class Human
         // standing and going, and the three ways of carrying, are states of their own: the clip taken up starts at the step the legs are in
         if (Seated || !anim.isActiveAndEnabled) return; var st = anim.GetCurrentAnimatorStateInfo(0); bool mix = anim.IsInTransition(0); if (mix) { var nx = anim.GetNextAnimatorStateInfo(0); if (nx.shortNameHash != 0) st = nx; }
         int kind = -1; bool go = false; for (int i = 0; i < 3; i++) { if (st.shortNameHash == aLoco[i]) { kind = i; go = true; } else if (st.shortNameHash == aStand[i]) kind = i; }
+        if (rising && kind >= 0 && !Busy) { rising = false; anim.cullingMode = IsCop ? AnimatorCullingMode.CullUpdateTransforms : AnimatorCullingMode.CullCompletely; }   // on his feet again: asleep when nobody looks
         if (kind < 0 || kind == set && go == moving) return;
         float secs = !moving ? 0.24f : go ? 0.20f : 0.14f, at = st.normalizedTime - Mathf.Floor(st.normalizedTime); if (moving && !go) at = leadFoot > 0 ? 0.40f : 0.90f; else if (!moving) at = 0f;   // setting off: the leading leg is just passing the other one
         if (!anim.HasState(0, aStand[set])) return; snap = mix;   // cutting into a blend that is still going on makes the animator jump: Settle takes that out

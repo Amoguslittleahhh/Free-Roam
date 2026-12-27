@@ -57,8 +57,10 @@ public class Player : MonoBehaviour
     void OnApplicationFocus(bool f) { if (!f && Cursor.lockState == CursorLockMode.Locked) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }
 
     static string FpModel(string m) => m == "glock17" ? "pistol" : m == "mp5" || m == "p90" ? "smg" : m == "ak47" ? "ak" : m == "r870" ? "sawn" : string.IsNullOrEmpty(m) ? "knife" : "sar21";
+    public float Zoom => FirstPerson && fp ? fp.Zoom : 1f;   // how much the sight enlarges
     public void SetFirstPerson(bool on)
     {
+        if (on != FirstPerson) FrameGen.Cut();
         FirstPerson = on && car == null;
         var av = cam.GetComponent<ArtistView>();
         fp.enabled = FirstPerson; if (av) av.enabled = FirstPerson;
@@ -91,13 +93,14 @@ public class Player : MonoBehaviour
         yaw += md.x; pitch = Mathf.Clamp(pitch + (GameSettings.InvertY ? md.y : -md.y), -70f, 80f);
 
         if (body.Dead) return;
-        if (body.Ragdolled) { cc.enabled = false; return; }
+        if (body.Ragdolled) { entering = null; cc.enabled = false; return; }
         if (!cc.enabled && car == null)
         {   // just got up from a knock-down: the controller follows the body
             Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
         }
         if (kb.vKey.wasPressedThisFrame && car == null) SetFirstPerson(!FirstPerson);
         if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { if (car != null) { ExitCar(); return; } else TryEnter(); }   // after leaving a car (perhaps tumbling out at speed) nothing else moves the body this frame
+        if (!entering) entering = null; else if (entering.Wrecked || (entering.DoorPoint - transform.position).sqrMagnitude > 9f) entering = null;   // gone, burnt out, or no longer at this door
         if (entering != null) { if (Time.time >= enterT) EnterCar(entering); return; }
         if (car != null) { Drive(kb); return; }
         OnFoot(kb, mouse);
@@ -285,7 +288,7 @@ public class Player : MonoBehaviour
     {
         if (car == null) return;
         var v = car; float speed = v.rb.linearVelocity.magnitude;
-        v.PlayerDriving = false; v.throttle = 0f; v.steer = 0f; v.brake = speed < 3f ? 1f : 0f; v.handbrake = speed < 3f;
+        v.PlayerDriving = false; v.SirenOn = v.Siren = false; v.throttle = 0f; v.steer = 0f; v.brake = speed < 3f ? 1f : 0f; v.handbrake = speed < 3f;
         car = null;
         transform.SetParent(Game.Root, true);
         Vector3 door = v.DoorPoint; door.y = v.transform.position.y + 0.2f;
@@ -398,7 +401,8 @@ public class Player : MonoBehaviour
     // after Wasted/Busted
     public void Respawn(Vector3 at)
     {
-        if (car != null) { car.PlayerDriving = false; car.throttle = 0f; car.steer = 0f; car.brake = 1f; car.handbrake = true; car = null; transform.SetParent(Game.Root, true); }   // nobody is on the pedals any more
+        entering = null; FrameGen.Cut();
+        if (car != null) { car.PlayerDriving = false; car.SirenOn = car.Siren = false; car.throttle = 0f; car.steer = 0f; car.brake = 1f; car.handbrake = true; car = null; transform.SetParent(Game.Root, true); }   // nobody is on the pedals any more
         var old = body;
         var look = new Human.Look { female = false, height = 1.76f, skin = new Color(0.82f, 0.64f, 0.48f), hair = new Color(0.05f, 0.04f, 0.035f), top = new Color(0.16f, 0.2f, 0.18f), bottom = new Color(0.14f, 0.15f, 0.2f), shoes = new Color(0.1f, 0.1f, 0.1f), player = true };
         old.transform.SetParent(null, true); Destroy(old.gameObject, old.Dead ? 20f : 0f);   // a body that died stays a while where it fell; after an arrest there is no one left behind

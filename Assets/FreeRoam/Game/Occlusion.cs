@@ -89,13 +89,15 @@ public static class Occlusion
         Judge(blockBox, blockHid, B); for (int i = 0; i < B; i++) { bool now = blockHid[i]; if (now == blockWas[i]) continue; blockWas[i] = now; blocks[i].r.forceRenderingOff = now; }   // (their shadows are separate shapes, see City.MergeDistricts)
         Human.Shapes(); int V = Vehicle.All.Count, H = Human.All.Count; if (!thingBox.IsCreated || thingBox.Length < V + H) { if (thingBox.IsCreated) { thingBox.Dispose(); thingHid.Dispose(); } thingBox = new NativeArray<Box>(V + H + 64, Allocator.Persistent); thingHid = new NativeArray<bool>(V + H + 64, Allocator.Persistent); }
         for (int i = 0; i < V; i++) { var v = Vehicle.All[i]; if (v) thingBox[i] = new Box { c = v.transform.position + new Vector3(0f, 1.2f, 0f), e = new float3(2.7f, 1.4f, 2.7f) }; }
-        for (int i = 0; i < H; i++) { var h = Human.All[i]; if (h) thingBox[V + i] = new Box { c = h.transform.position + new Vector3(0f, 1.2f, 0f), e = new float3(0.96f, 1.4f, 0.96f) }; }
-        Judge(thingBox, thingHid, V + H); float3 low = new float3(0f, 1.2f, 0f), at = eye;
-        for (int i = 0; i < V; i++) { var v = Vehicle.All[i]; if (v) v.Show(math.distance(thingBox[i].c - low, at), !v.PlayerDriving && thingHid[i]); }   // (its shadow is a separate shape)
+        for (int i = 0; i < H; i++) { var h = Human.All[i]; if (h) thingBox[V + i] = new Box { c = h.Ragdolled ? h.hips.position + new Vector3(0f, 0.3f, 0f) : h.transform.position + new Vector3(0f, 1.2f, 0f), e = new float3(0.96f, 1.4f, 0.96f) }; }
+        Judge(thingBox, thingHid, V + H); float3 low = new float3(0f, 1.2f, 0f), at = eye; float zoom = Player.I ? Player.I.Zoom : 1f; Vector3 ahead = GameKit.Cam ? GameKit.Cam.transform.forward : Vector3.forward;   // through a sight a car is as near as it looks
+        for (int i = 0; i < V; i++) { var v = Vehicle.All[i]; if (!v) continue; float d = math.distance(thingBox[i].c - low, at); if (zoom > 1.05f && math.dot((float3)ahead, thingBox[i].c - at) > 0.94f * d) d /= zoom; v.Show(d, !v.PlayerDriving && thingHid[i]); }   // (its shadow is a separate shape)
         for (int i = 0; i < H; i++) { var h = Human.All[i]; if (h && !h.IsPlayer && !h.Seated) Set(h, thingHid[V + i] && math.distancesq(thingBox[V + i].c - low, at) > (shadows + 6f) * (shadows + 6f)); }
         if (++sweep > 600) { sweep = 0; gone.Clear(); foreach (var k in things.Keys) if (!k) gone.Add(k); foreach (var k in gone) things.Remove(k); }
     }
     static readonly List<Component> gone = new List<Component>();
+    // the street reflection is drawn from where the eye was a moment ago: from there other blocks can be in view
+    public static void Reveal(bool on) { if (blockWas == null) return; for (int i = 0; i < blockWas.Length && i < blocks.Count; i++) if (blockWas[i] && blocks[i].r) blocks[i].r.forceRenderingOff = !on; }
     static NativeArray<Box> blockBox, thingBox; static NativeArray<bool> blockHid, thingHid;
     static void Judge(NativeArray<Box> b, NativeArray<bool> hid, int n) { if (n > 0) new HiddenJob { h = View, b = b, count = n, hidden = hid }.Run(); }
     static void Set(Component c, bool off)

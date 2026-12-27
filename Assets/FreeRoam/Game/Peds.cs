@@ -237,7 +237,7 @@ public static class Peds
         {
             var h = People[i];
             if (h == null) { People.RemoveAt(i); continue; }
-            if (h.Seated || (h.IsCop && !h.Walker)) continue;   // officers belong to Crime, except one the player threw out of a car: that one walks off like anyone else
+            if (h.Seated || (h.IsCop && h.TryGetComponent<Cop>(out _))) continue;   // officers belong to Crime, except one the player threw out of a car: that one walks off like anyone else
             float d2 = (h.transform.position - player).sqrMagnitude;
             if (d2 > 170f * 170f || (h.Dead && (d2 > 90f * 90f || (h.TryGetComponent<DeadTimer>(out var t) && t.Expired))))
             { People.RemoveAt(i); Object.Destroy(h.gameObject); timer = 0f; return; }   // one per frame
