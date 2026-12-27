@@ -15,6 +15,7 @@ public class PerfBench : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; NoSync = false; Before = null; }
     // Flip > 0: two ways of doing something by turns, that many seconds each, within every scene (Before(true) = the old way; column 'old' of the table; the first frames after a change do not count: old = -1)
     public static bool Running => I || asked; static readonly bool asked = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-perfbench") >= 0;
+    public static readonly bool Play = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-asplayed") >= 0;   // with frame generation coming and going by itself as in play
     public static bool NoSync;   // measuring without vertical sync
     public static float Flip; int mode; float flipAt; int flipFrame;
     string[] cases; float secs, t, fixedAt; int at = -1, gc, lap, frames; string file; Vehicle car; bool shooting;

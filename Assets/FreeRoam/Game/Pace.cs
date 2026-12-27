@@ -12,7 +12,7 @@ public class Pace : MonoBehaviour
     public static float Factor = 1f;            // of the resolution the quality level asks for
     public static float GpuMs { get; private set; } = -1f;   // what the graphics card needed for the last finished picture (Direct3D 12 on Windows; otherwise -1)
     public static bool Hold = true;             // debug: false = leave the resolution alone
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = true; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = true; pausedTill = 0f; }
 
     const float Step = 0.05f; static float Least => FrameGen.On ? 0.5f : 0.6f;
     readonly float[] last = new float[240], sorted = new float[240]; int n, at, seen; float changed; bool begun;
@@ -38,10 +38,18 @@ public class Pace : MonoBehaviour
     void OnDisable() { RenderPipelineManager.beginContextRendering -= Begin; }
     float nextLook;
     // (not in the Editor, which shows pictures in its own way)
-    static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && GameSettings.FpsCap == 0 && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders;
+    static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && GameSettings.FpsCap == 0 && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders && Time.unscaledTime > pausedTill;
+    // when the chip is throttled (heat, other programs) and even the lowest resolution does not leave time for the extra pictures, they pause: an even 60 is better than an uneven 90
+    static float pausedTill; float pause = 20f, tightSince = -1f, genSince;
+    void Relief(float t)
+    {
+        if (!FrameGen.On) { tightSince = -1f; genSince = Time.unscaledTime; return; } if (Time.unscaledTime - genSince > 120f) pause = 20f;
+        bool tight = Factor <= Least + 0.01f && n >= 30 && High(60) > t * 0.98f; if (!tight) { tightSince = -1f; return; } if (tightSince < 0f) tightSince = Time.unscaledTime;
+        if (Time.unscaledTime - tightSince > 1.5f) { pausedTill = Time.unscaledTime + pause; pause = Mathf.Min(pause * 1.5f, 90f); tightSince = -1f; if (PerfBench.Running) FrameGen.Set(false); }
+    }
     void Update()
     {
-        if (Warmup.Done && !PerfBench.Running && FrameGen.On != WantsGen) FrameGen.Set(WantsGen);
+        if (Warmup.Done && (!PerfBench.Running || PerfBench.Play) && FrameGen.On != WantsGen) FrameGen.Set(WantsGen);
         if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != (FrameGen.On ? 1 : Interval())) Apply(); }   // the window may have moved to another screen
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         if (!works) return; int c = GpuClock_Count(); if (c == seen) return; seen = c; GpuMs = GpuClock_Ms();
@@ -57,7 +65,7 @@ public class Pace : MonoBehaviour
     {
         if (!Hold || GameSettings.RenderScale > 0) { Set(1f); return; }
         float t = FrameMs * Room, since = Time.unscaledTime - changed; if (n < 16) return;
-        float now = High(16);
+        float now = High(16); Relief(t);
         if (now > t * 0.88f && since > 0.35f && Factor > Least) { float f = Factor; do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * 0.80f); Set(f); }
         else if (n == last.Length && since > 5f && Factor < 0.999f && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * 0.74f) Set(Factor + Step);
     }
