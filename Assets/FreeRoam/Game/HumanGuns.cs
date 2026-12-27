@@ -48,10 +48,11 @@ public partial class Human
     void HoldFitted(HandHold hr, HandHold hl)
     {
         float s = H / 1.75f, dt = Dt; Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right; bool posed = Posed;
-        Drills(); bool wantAim = Aiming && ReloadT < 0f && drawT >= 0.8f;
+        bool wantAim = Aiming && ReloadT < 0f && drawT >= 0.8f;
         aimW = Mathf.MoveTowards(aimW, wantAim ? 1f : 0f, dt / (wantAim ? (TwoHanded ? 0.24f : 0.18f) : 0.30f)); reloadW = Mathf.MoveTowards(reloadW, ReloadT >= 0f ? 1f : 0f, dt / 0.24f);
         Spring(ref kick, ref kickV, 22f, 0.62f, dt); Spring(ref twist, ref twistV, 20f, 0.55f, dt); cycleT += dt; slideT += dt;
         if (oldGun) { PutAway(dt, s); if (oldGun) return; }   // one thing at a time: the new gun waits in its place
+        Drills();
         if (drawT < 1f) drawT = Mathf.Min(1f, drawT + dt / drawLen);
         float e = Ease(aimW), r = Ease(reloadW);
 
@@ -150,7 +151,7 @@ public partial class Human
         if (r > 0f && ReloadT >= 0f) { Reload(hr, hl, s, handL, handLq, left); return; }
         if (bolting && cycleT > 0f && hBolt != null) Bolt(hr);
         else if (TwoHanded && drawT < Grab + 0.02f) { float to = S(0f, 0.30f, drawT); Fingers(false, Opened(hr, false), hr, S(Grab - 0.10f, Grab + 0.02f, drawT)); Arm(false, Vector3.Lerp(transform.TransformPoint(handP), reach, to), Quaternion.Slerp(transform.rotation * handQ, reachQ, to)); }
-        else if (drawT < 0.32f) { float to = S(0f, 0.32f, drawT); Arm(false, Vector3.Lerp(transform.TransformPoint(handP), pos + rot * hr.p, to), Quaternion.Slerp(transform.rotation * handQ, rot * hr.q, to)); }
+        else if (drawT < 0.40f) { float to = S(0f, 0.30f, drawT); Fingers(false, Opened(hr, false), hr, S(0.30f, 0.40f, drawT)); /* the open hand comes from the outside and closes when the palm touches */ Arm(false, Vector3.Lerp(transform.TransformPoint(handP), pos + rot * (hr.p + Aside * 0.7f * (1f - S(0.24f, 0.36f, drawT))), to), Quaternion.Slerp(transform.rotation * handQ, rot * hr.q, to)); }
         else Arm(false, pos + rot * hr.p, rot * hr.q);
         RestMag(); if (kept && kept.activeSelf && Time.time >= refillAt) kept.SetActive(false); BeltShow(false); if (TwoHanded && r > 0f) hl = Nearer(hl, pos, rot); Vector3 lp = hl.p; if (pump) lp.z += pump.localPosition.z - pumpRest.z;
         Vector3 tp = pos + rot * lp; Quaternion tq = rot * hl.q;
