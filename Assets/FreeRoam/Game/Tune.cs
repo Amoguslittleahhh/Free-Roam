@@ -7,9 +7,10 @@ using UnityEngine.Rendering.Universal;
 // Debug: single picture settings by name, to measure what each costs in the built game ("walk@ssao=0;soft=1" as a scene of PerfBench). An empty string puts the game's own choices back.
 public static class Tune
 {
+    public static float Rain;
     public static string Set(string opts)
     {
-        GraphicsTier.ApplyQuality(); var p = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!p) return "no pipeline";
+        Rain = 0f;         GraphicsTier.ApplyQuality(); var p = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!p) return "no pipeline";
         var ao = Feature(p); if (ao) ao.SetActive(true); if (Object.FindAnyObjectByType<StreetReflection>(FindObjectsInactive.Include) is StreetReflection sr) sr.enabled = true; foreach (var v in Object.FindObjectsByType<Volume>()) v.enabled = true; p.supportsCameraOpaqueTexture = true; p.supportsHDR = true; p.supportsMainLightShadows(true);
         var cam = Camera.main; var d = cam.GetUniversalAdditionalCameraData(); d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.cullingMask = ~0; Occlusion.On = true;
         foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); foreach (var r in castOff) if (r) r.shadowCastingMode = ShadowCastingMode.On; castOff.Clear(); if (props) props.enabled = true;
@@ -45,6 +46,7 @@ public static class Tune
                 case "probe": FrameGen.Probe(System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../probe_" + PerfBench.Case.Split('@')[0] + "_")), x); break;
                 case "genmode": FrameGen.Mode = i; break;
                 case "hour": DayNight.Hours = x; break;
+                case "rain": Rain = x; break;
                 case "vs": QualitySettings.vSyncCount = i; break;
                 case "queue": QualitySettings.maxQueuedFrames = i; break;
                 case "aniso": QualitySettings.anisotropicFiltering = (AnisotropicFiltering)i; break;

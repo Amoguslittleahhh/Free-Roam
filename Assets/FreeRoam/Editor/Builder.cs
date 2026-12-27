@@ -12,14 +12,17 @@ public static class Builder
     const string KEEP = "Assets/Resources/Keep";
     public static string KeepShaders()
     {
-        Directory.CreateDirectory(KEEP); int made = 0, all = 0;
+        Directory.CreateDirectory(KEEP); string dp = KEEP + "/dot.png"; if (!File.Exists(dp)) { var p = new Texture2D(4, 4); File.WriteAllBytes(dp, p.EncodeToPNG()); AssetDatabase.ImportAsset(dp); } var dot = AssetDatabase.LoadAssetAtPath<Texture2D>(dp);   // stands in for every texture
+        int made = 0, all = 0; string lost = "";
         foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
         {
             if (!m || !m.shader || m.shader.name.StartsWith("Hidden/") || m.shader.name.StartsWith("GUI/") || m.name.StartsWith("keep ")) continue; string sp = AssetDatabase.GetAssetPath(m.shader); if (sp.Contains("/Editor/")) continue;
             var k = new List<string>(m.shaderKeywords); k.Sort(); string id = m.shader.name + "|" + string.Join(" ", k), file = KEEP + "/keep " + Hash128.Compute(id).ToString().Substring(0, 12) + ".mat"; all++;
-            if (File.Exists(file)) continue; AssetDatabase.CreateAsset(new Material(m.shader) { shaderKeywords = k.ToArray(), enableInstancing = true, renderQueue = m.renderQueue }, file); made++;
+            if (File.Exists(file)) continue; 
+            var c = new Material(m) { name = "keep", enableInstancing = true }; foreach (int t in c.GetTexturePropertyNameIDs()) if (c.GetTexture(t)) c.SetTexture(t, c.GetTexture(t).dimension == UnityEngine.Rendering.TextureDimension.Tex2D ? dot : null); if (k.Contains("_EMISSION")) { c.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; if (c.HasColor("_EmissionColor")) c.SetColor("_EmissionColor", Color.white); }   // a full copy: the pipeline sets the keywords of a saved material anew from its numbers (a bare one lost "transparent", and smoke came out as white squares)
+            c.shaderKeywords = k.ToArray(); AssetDatabase.CreateAsset(c, file); made++; AssetDatabase.SaveAssetIfDirty(c); AssetDatabase.ImportAsset(file); c = AssetDatabase.LoadAssetAtPath<Material>(file); foreach (var w in k) if (!c.IsKeywordEnabled(w) && !w.Contains("SSR") && !w.Contains("FOG_ON") && !w.EndsWith("_OFF") && !w.StartsWith("ETC1")) lost += "\n" + m.shader.name + " " + m.name + ": " + w;
         }
-        AssetDatabase.SaveAssets(); return made + " new of " + all;
+        AssetDatabase.SaveAssets(); return made + " new of " + all + (lost == "" ? "" : "; LOST:" + lost);
     }
     public static string Build(bool dev = false)
     {

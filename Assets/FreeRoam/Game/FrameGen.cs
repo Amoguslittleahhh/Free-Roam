@@ -28,12 +28,15 @@ public class FrameGen : MonoBehaviour
 
     void OnEnable()
     {
+        quiet = Application.GetStackTraceLogType(LogType.Warning); Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);   // Unity remarks on the second picture of every frame; finding out where that comes from costs more than the remark
         main = GetComponent<Camera>(); var g = new GameObject("screen"); g.transform.SetParent(transform, false); front = g.AddComponent<Camera>(); front.cullingMask = 0; front.clearFlags = CameraClearFlags.Nothing; front.depth = main.depth + 50; front.allowHDR = false; front.allowMSAA = false; front.useOcclusionCulling = false; front.farClipPlane = 1f;
         var d = front.GetUniversalAdditionalCameraData(); d.renderPostProcessing = false; d.renderShadows = false; d.antialiasing = AntialiasingMode.None; d.requiresColorOption = d.requiresDepthOption = CameraOverrideOption.Off;
         pass = new Show(this); look = new Look(this); make = Resources.Load<ComputeShader>("Shaders/FrameGen"); moves = new Material(Shader.Find("FreeRoam/FrameGenMove")); showing = new Material(Shader.Find("FreeRoam/FrameGenShow")); cmd = new CommandBuffer { name = "frame between" }; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; shown = 0; Hook(); Pace.Apply();
     }
+    StackTraceLogType quiet;
     void OnDisable()
     {
+        Application.SetStackTraceLogType(LogType.Warning, quiet);
         Unhook(); RenderPipelineManager.beginCameraRendering -= Begin; RenderPipelineManager.endCameraRendering -= End; if (main) { main.targetTexture = null; main.enabled = true; } if (front) Destroy(front.gameObject);
         Free(); if (moves) Destroy(moves); if (showing) Destroy(showing); cmd?.Dispose(); cmd = null; Pace.Apply();
     }
@@ -63,7 +66,7 @@ public class FrameGen : MonoBehaviour
     void Alloc(int w, int h)
     {
         Free(); int fw = (w + 1) / 2, fh = (h + 1) / 2;
-        for (int i = 0; i < RING; i++) { color[i] = Make("picture " + i, w, h, GraphicsFormat.B8G8R8A8_SRGB, false); handle[i] = RTHandles.Alloc(color[i]); move[i] = Make("motion " + i, fw, fh, GraphicsFormat.R16G16B16A16_SFloat, false); moveH[i] = RTHandles.Alloc(move[i]); }
+        for (int i = 0; i < RING; i++) { color[i] = new RenderTexture(w, h, GraphicsFormat.B8G8R8A8_SRGB, GraphicsFormat.D16_UNorm) { name = "picture " + i, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; color[i].Create(); handle[i] = RTHandles.Alloc(color[i]); move[i] = Make("motion " + i, fw, fh, GraphicsFormat.R16G16B16A16_SFloat, false); moveH[i] = RTHandles.Alloc(move[i]); }
         way = Make("ways", fw, fh, GraphicsFormat.R16G16B16A16_SFloat, true); wayH = RTHandles.Alloc(way); fieldA = Make("field A", fw, fh, GraphicsFormat.R32_UInt, true); fieldB = Make("field B", fw, fh, GraphicsFormat.R32_UInt, true); ahead = Make("ahead", fw, fh, GraphicsFormat.R16G16_SFloat, true); shown = 0;
     }
     void Free()

@@ -40,15 +40,16 @@ public class Pace : MonoBehaviour
     // (not in the Editor, which shows pictures in its own way)
     static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && GameSettings.FpsCap == 0 && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders && Time.unscaledTime > pausedTill;
     // when the chip is throttled (heat, other programs) and even the lowest resolution does not leave time for the extra pictures, they pause: an even 60 is better than an uneven 90
-    static float pausedTill; float pause = 20f, tightSince = -1f, genSince;
+    static float pausedTill; float late, pause = 20f, tightSince = -1f, genSince;
     void Relief(float t)
     {
         if (!FrameGen.On) { tightSince = -1f; genSince = Time.unscaledTime; return; } if (Time.unscaledTime - genSince > 120f) pause = 20f;
-        bool tight = Factor <= Least + 0.01f && n >= 30 && High(60) > t * 0.98f; if (!tight) { tightSince = -1f; return; } if (tightSince < 0f) tightSince = Time.unscaledTime;
-        if (Time.unscaledTime - tightSince > 1.5f) { pausedTill = Time.unscaledTime + pause; pause = Mathf.Min(pause * 1.5f, 90f); tightSince = -1f; if (PerfBench.Running) FrameGen.Set(false); }
+        bool tight = Factor <= Least + 0.01f && late > 0.12f; if (!tight) { tightSince = -1f; return; } if (tightSince < 0f) tightSince = Time.unscaledTime;
+        if (Time.unscaledTime - tightSince > 2f) { pausedTill = Time.unscaledTime + pause; pause = Mathf.Min(pause * 1.5f, 90f); tightSince = -1f; if (PerfBench.Running) FrameGen.Set(false); late = 0f; }
     }
     void Update()
     {
+        late = Mathf.Lerp(late, Time.unscaledDeltaTime * 1000f > FrameMs * 1.3f ? 1f : 0f, 0.02f);   // share of late pictures over the last second
         if (Warmup.Done && (!PerfBench.Running || PerfBench.Play) && FrameGen.On != WantsGen) FrameGen.Set(WantsGen);
         if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != (FrameGen.On ? 1 : Interval())) Apply(); }   // the window may have moved to another screen
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN

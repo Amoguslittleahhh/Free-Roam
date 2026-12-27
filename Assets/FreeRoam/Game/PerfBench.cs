@@ -41,7 +41,7 @@ public class PerfBench : MonoBehaviour
     static async void FromCommandLine()
     {
         var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-perfbench"); if (i < 0 || i + 3 >= a.Length || Application.isEditor) return;
-        int z = System.Array.IndexOf(a, "-size"); if (z > 0) { var wh = a[z + 1].Split('x'); canvas = new RenderTexture(int.Parse(wh[0]), int.Parse(wh[1]), 0, UnityEngine.Experimental.Rendering.GraphicsFormat.B8G8R8A8_SRGB); canvas.Create(); }
+        int z = System.Array.IndexOf(a, "-size"); if (z > 0) { var wh = a[z + 1].Split('x'); canvas = new RenderTexture(int.Parse(wh[0]), int.Parse(wh[1]), UnityEngine.Experimental.Rendering.GraphicsFormat.B8G8R8A8_SRGB, UnityEngine.Experimental.Rendering.GraphicsFormat.D16_UNorm); canvas.Create(); }
         while (!Warmup.Done) await Awaitable.NextFrameAsync(); if (System.Array.IndexOf(a, "-novsync") >= 0) { NoSync = true; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         if (System.Array.IndexOf(a, "-prof") >= 0) { UnityEngine.Profiling.Profiler.logFile = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".raw")); UnityEngine.Profiling.Profiler.enableBinaryLog = true; UnityEngine.Profiling.Profiler.maxUsedMemory = 1 << 29; UnityEngine.Profiling.Profiler.enabled = true; }
         Shots = System.Array.IndexOf(a, "-shots") >= 0; await Awaitable.WaitForSecondsAsync(3f); 
@@ -73,7 +73,7 @@ public class PerfBench : MonoBehaviour
     void Act()
     {
         if (canvas && !FrameGen.On && Camera.main.targetTexture != canvas) Camera.main.targetTexture = canvas;
-        var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = Name(at); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = 0f;
+        var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = Name(at); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = Tune.Rain; if (Tune.Rain > 0f) DayNight.Wetness = 1f;
         if (c == "walk" || c == "sprint") { Player.DbgMove = new Vector3(0f, 1f, c == "walk" ? 1f : 2f); }
         else if (c == "turn") Yaw(Mathf.Sin(Mathf.Max(0f, t) * 2.2f) * 200f);   // up to 440 degrees a second
         else if (c == "drive")
