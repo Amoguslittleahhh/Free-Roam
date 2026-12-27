@@ -39,7 +39,7 @@ public static class GameSettings
     public static void Apply()
     {
         AudioListener.volume = Volume;
-        QualitySettings.vSyncCount = VSync ? 1 : 0; Application.targetFrameRate = FpsCap > 0 ? FpsCap : -1;
+        Pace.Apply();
         GraphicsTier.ApplyQuality();
         Hud.ApplySettings();
     }

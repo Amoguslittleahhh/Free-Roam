@@ -12,8 +12,9 @@ public class PerfBench : MonoBehaviour
 {
     public static PerfBench I; public static bool Busy => I != null; public static float Settle = 3f; public static System.Action<bool> Before;   // a scene named "walk!" is run with Before(true): to compare two ways of doing something in one session
     public static string Case => I && I.at >= 0 && I.at < I.cases.Length ? I.cases[I.at] : "";
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Before = null; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; NoSync = false; Before = null; }
     // Flip > 0: two ways of doing something by turns, that many seconds each, within every scene (Before(true) = the old way; column 'old' of the table; the first frames after a change do not count: old = -1)
+    public static bool NoSync;   // measuring without vertical sync
     public static float Flip; int mode; float flipAt; int flipFrame;
     string[] cases; float secs, t, fixedAt; int at = -1, gc, lap, frames; string file; Vehicle car; bool shooting;
     readonly List<float[]> rows = new List<float[]>(20000); readonly List<int> rowCase = new List<int>(20000); readonly List<(int row, string n, float ms)> spans = new List<(int, string, float)>(200000); int stepsNow, stepsLast, gcNow;   // kept as numbers and written out at the end: the measuring makes next to no garbage
@@ -39,7 +40,7 @@ public class PerfBench : MonoBehaviour
     {
         var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, "-perfbench"); if (i < 0 || i + 3 >= a.Length || Application.isEditor) return;
         int z = System.Array.IndexOf(a, "-size"); if (z > 0) { var wh = a[z + 1].Split('x'); canvas = new RenderTexture(int.Parse(wh[0]), int.Parse(wh[1]), 0, UnityEngine.Experimental.Rendering.GraphicsFormat.B8G8R8A8_SRGB); canvas.Create(); }
-        while (!Warmup.Done) await Awaitable.NextFrameAsync(); if (System.Array.IndexOf(a, "-novsync") >= 0) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
+        while (!Warmup.Done) await Awaitable.NextFrameAsync(); if (System.Array.IndexOf(a, "-novsync") >= 0) { NoSync = true; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
         if (System.Array.IndexOf(a, "-prof") >= 0) { UnityEngine.Profiling.Profiler.logFile = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".raw")); UnityEngine.Profiling.Profiler.enableBinaryLog = true; UnityEngine.Profiling.Profiler.maxUsedMemory = 1 << 29; UnityEngine.Profiling.Profiler.enabled = true; }
         Shots = System.Array.IndexOf(a, "-shots") >= 0; await Awaitable.WaitForSecondsAsync(3f); 
         { var ap = RenderSettings.ambientProbe; Debug.Log("light: " + RenderSettings.ambientMode + " probe " + ap[0, 0] + " " + ap[1, 0] + " " + ap[2, 0] + " sky colour " + RenderSettings.ambientSkyColor + " reflection " + RenderSettings.customReflectionTexture + " " + RenderSettings.defaultReflectionMode + " sun " + RenderSettings.sun?.intensity + " gpu " + SystemInfo.graphicsDeviceName + " desktop " + Screen.currentResolution + " mode " + Screen.fullScreenMode + " screen " + Screen.width + "x" + Screen.height + " camera " + Camera.main.pixelWidth + " quality " + QualitySettings.names[QualitySettings.GetQualityLevel()]); }
@@ -91,11 +92,11 @@ public class PerfBench : MonoBehaviour
     void Update()
     {
         if (!Player.I || Game.Over) { End(); return; }
-        int g = System.GC.CollectionCount(0); gcNow = g - gc; stepsLast = stepsNow; stepsNow = Mathf.RoundToInt((Time.fixedTime - fixedAt) / Time.fixedDeltaTime);
+                int g = System.GC.CollectionCount(0); gcNow = g - gc; stepsLast = stepsNow; stepsNow = Mathf.RoundToInt((Time.fixedTime - fixedAt) / Time.fixedDeltaTime);
         if (at >= 0 && t >= 0f)
         {   // everything here is about the frame that has just ended
             var r = new float[rec.Length + 6]; r[0] = t; r[1] = Time.unscaledDeltaTime * 1000f; for (int i = 0; i < rec.Length; i++) r[2 + i] = rec[i].Valid ? rec[i].LastValue * what[i].k : -1f;
-            r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; r[rec.Length + 4] = (float)((Cycles() - cycles) / perMs); r[rec.Length + 5] = Flip > 0f && flipFrame < 6 ? -1 : mode; rows.Add(r); rowCase.Add(at); full = true;
+            r[3] = Pace.GpuMs; r[8] = Pace.Factor; r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; r[rec.Length + 4] = (float)((Cycles() - cycles) / perMs); r[rec.Length + 5] = Flip > 0f && flipFrame < 6 ? -1 : mode; rows.Add(r); rowCase.Add(at); full = true;
         }
         if (Flip > 0f && Time.unscaledTime >= flipAt) { flipAt = Time.unscaledTime + Flip; mode = 1 - mode; flipFrame = 0; Before?.Invoke(mode == 1); }
         flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;
@@ -111,7 +112,7 @@ public class PerfBench : MonoBehaviour
     {
         Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; Player.DbgFire = false; Crime.Clear();
         Directory.CreateDirectory(Path.GetDirectoryName(file)); 
-        var log = new StringBuilder("case,t,ms,loop,gpu,rt,kb,phys,gcms,present,shader,batches,tris,g_DOpaqueObjects,g_ROpaqueGeometry,g_DDepthNormalPrepass,g_DepthPrepass,g_MainLightShadow,g_DMLS,g_SSAO,g_SMAAEdgeDetection,g_SMAABlendWeight,g_SMAANeighborhoodBlend,g_Bloom,g_UberPostProcess,g_FSRUpscaling,g_FinalPostProcessing,g_DSkybox,g_CopyColor,g_CopyDepth,g_DTransparentObjects,g_ColorGradingLUT,g_AdditionalLightsShadow,g_eye,g_MainCamera,steps,gc,busy,old,spans\n"); int sp = 0;
+        var log = new StringBuilder("case,t,ms,loop,gpu,rt,kb,phys,gcms,factor,shader,batches,tris,g_DOpaqueObjects,g_ROpaqueGeometry,g_DDepthNormalPrepass,g_DepthPrepass,g_MainLightShadow,g_DMLS,g_SSAO,g_SMAAEdgeDetection,g_SMAABlendWeight,g_SMAANeighborhoodBlend,g_Bloom,g_UberPostProcess,g_FSRUpscaling,g_FinalPostProcessing,g_DSkybox,g_CopyColor,g_CopyDepth,g_DTransparentObjects,g_ColorGradingLUT,g_AdditionalLightsShadow,g_eye,g_MainCamera,steps,gc,busy,old,spans\n"); int sp = 0;
         for (int i = 0; i < rows.Count; i++) { log.Append(cases[rowCase[i]]); foreach (float x in rows[i]) log.Append(',').Append(x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)); log.Append(','); for (; sp < spans.Count && spans[sp].row == i; sp++) log.Append(spans[sp].n).Append('=').Append(spans[sp].ms.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(' '); log.Append('\n'); }
         File.WriteAllText(file, log.ToString()); I = null; Destroy(gameObject);
     }

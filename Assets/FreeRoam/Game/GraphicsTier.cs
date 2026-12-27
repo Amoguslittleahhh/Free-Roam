@@ -32,7 +32,7 @@ public class GraphicsTier : MonoBehaviour
         {
             var d = cam.GetUniversalAdditionalCameraData();
             d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-            cam.gameObject.AddComponent<GraphicsTier>(); StreetReflection.Create(cam.transform);
+            cam.gameObject.AddComponent<GraphicsTier>(); Pace.Create(cam.gameObject); StreetReflection.Create(cam.transform);
         }
     }
 
@@ -48,7 +48,7 @@ public class GraphicsTier : MonoBehaviour
         float scale = GameSettings.RenderScale > 0 ? GameSettings.RenderScale / 100f : l.scale;
         if (pipe != null)
         {
-            pipe.renderScale = scale; pipe.upscalingFilter = scale < 0.99f ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto; pipe.fsrOverrideSharpness = true; pipe.fsrSharpness = 0.85f;
+            wanted = scale; ApplyScale(); pipe.fsrOverrideSharpness = true; pipe.fsrSharpness = 0.85f;
             pipe.shadowDistance = l.shadow; pipe.shadowCascadeCount = l.cascades; pipe.mainLightShadowmapResolution = 2048; pipe.msaaSampleCount = 1;
             // the ambient occlusion has every solid thing drawn once for its depth beforehand: with that depth kept, the costly ground and facade shaders run only for what is really seen (same picture, about 1.5 ms less on the Arc 140T)
             if (pipe.scriptableRenderer is UniversalRenderer ur) ur.depthPrimingMode = DepthPrimingMode.Auto;
@@ -56,6 +56,9 @@ public class GraphicsTier : MonoBehaviour
         QualitySettings.meshLodThreshold = l.lod; Traffic.Target = l.cars; Peds.Target = l.people;
         var cam = Camera.main; if (cam) { cam.farClipPlane = l.far; cam.GetUniversalAdditionalCameraData().antialiasingQuality = q < 2 ? AntialiasingQuality.Low : AntialiasingQuality.High; }
     }
+
+    static float wanted = 1f;
+    public static void ApplyScale() { if (pipe == null) return; float s = wanted * Pace.Factor; pipe.renderScale = s; pipe.upscalingFilter = s < 0.99f ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto; }
 
     void OnDestroy() { if (changedPipeline) { QualitySettings.renderPipeline = prevQuality; changedPipeline = false; } }   // back to the project's own asset when play ends
 }

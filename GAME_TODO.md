@@ -80,15 +80,21 @@ Done:
 - Shadows: coarse car shapes (`CarShadows.Make()`), one merged shape per city block. Hidden buildings, cars and people are not drawn (`Occlusion.cs`).
 - Without vsync (dev build, 10 s each): walk 94 fps / 1% low 73, fight 93 / 73, drive 68 / 32 (was 40 / 17), stand 49 / 36 (first scene of the run: the graphics chip was still speeding up, 25 -> 17 ms).
 - With vsync (release build, 20 s each): averages 57-67 fps, 1% lows only 28-39. NOT at the goal.
+Second session the same day (halted by the user again):
+- Even pacing: `Pace.cs`. With vertical sync every picture stays for the same number of refreshes (2 on a 120 Hz screen); a frame limit in the settings now also works with vertical sync. Averages are 59-60 fps in all scenes but driving (55-59).
+- Resolution adapts to the load (0.6-1.0 of the quality level's scale, only while "render scale" is on automatic), steered by the real graphics time from a small plugin of our own (`Tools/gpu_clock`, `build.bat` -> `Assets/Plugins/x86_64/GpuClock.dll`): Unity's FrameTimingManager gives nonsense on this Intel chip. `ScalableBufferManager` was tried and shows a wrongly zoomed picture: do not use.
+- MAIN FINDING: processor and graphics share about 37 W. When the processor is busy the graphics part gets 3 W and is half as fast (walk: 15 ms instead of 7 ms). An idle hidden Unity alone eats 1.3 cores, so `exe.sh`/`exed.sh` now freeze it while measuring (`_work/perf/freeze.ps1`); all earlier numbers were measured with it running and are too low.
+- Best run so far, walking 22 s with vertical sync and nothing else running: 1318 of 1321 frames on time. With `-job-worker-count 4` the game uses 1.4 instead of 1.8 cores, the graphics part gets 10 W instead of 8 and the picture stays at full scale.
+- Full set with Unity frozen, before the change of worker threads (16 s each, Windows Update running for the first part): 1% lows stand 30, walk 28, sprint 32, drive 27, fight 43, turn 30. Still NOT at the goal.
 Next:
-1. Even pacing: `GameSettings.Apply` uses vSyncCount 1, so on the 120 Hz screen frames jump between 8, 17, 25 and 33 ms. Use every second refresh (vSyncCount 2) when 120 cannot be held.
-2. Adaptive render scale from graphics time. Every change of the scale costs a long frame (textures made anew, +15-20 ms): few steps, seldom, or dynamic resolution. A usable graphics time still has to be found: FrameTimingManager needs `enableFrameTimingStats` (test was cut off, setting is back at 0); a scale test must not judge by the first seconds (chip clock).
-3. Driving still draws 5-12 M triangles in shophouse / tree streets (props: 4.7 ms); find which kinds with `_work/perf/tris.sh`.
-4. Single frames of 50-75 ms while driving and sprinting: probably graphics pipelines made at first use; try `GraphicsStateCollection` (trace, warm up while loading) and show the far versions in `Warmup.Show`.
-5. The reflection camera adds 1-4 ms to the frames it draws in.
+1. Measure all scenes with 4 and with 2 worker threads (`exe.sh name scenes 20 -size 2880x1800 -job-worker-count 4`; the run was cut off), then set the better one in the game (`JobsUtility.JobWorkerCount`, only on shared-memory chips). It is not in the game yet.
+2. Less processor work (it buys graphics power): props 1.8 ms, physics, cars; perhaps slower clocks for the worker threads.
+3. Late frames that remain (4 refreshes = 33 ms): find them with `long.py`; single ones of 50-75 ms are probably graphics pipelines made at first use: `GraphicsStateCollection`, and show the far versions in `Warmup.Show`.
+4. Driving still draws 5-12 M triangles in shophouse / tree streets; the reflection camera adds 1-4 ms to the frames it draws in.
+5. The first ~12 s of a run are slower (17 -> 11 ms standing).
 6. Before merging into `master-build`: set `m_UpscalingFilter` in `PC_RPAsset.asset` back to 0 (4 was only for a test), and undo the soft-shadow test change in `Mobile_RPAsset.asset`.
 7. Then frame generation, own implementation: real frames at 60, the frame between two real ones built from colour, depth and motion vectors, interface drawn on top; check against real frames. Not started.
-Tools: `_work/perf/exed.sh`, `exe.sh` (runs), `ab.py`, `med.py`, `long.py` (long frames), `Tune.cs` (options by scene, e.g. `drive#hide=1`).
+Tools: `_work/perf/exed.sh`, `exe.sh` (runs), `ab.py`, `med.py`, `long.py` (long frames), `pace.py` (frames by refreshes, graphics time, scale), `threads.ps1` and `power.ps1` (cores, watts), `Tune.cs` (options by scene, e.g. `drive#hide=1`).
 
 ## To do next
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.

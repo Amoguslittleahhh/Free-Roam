@@ -1,0 +1,77 @@
+using System.Collections;
+using System.Runtime.InteropServices;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// Even frames. With vertical sync a picture can only appear at a refresh of the screen, so on a 120 Hz screen a game that needs 9-15 ms a frame jumps between 8, 17 and 25 ms.
+// Here every picture stays for the same number of refreshes (two on a 120 Hz screen: 60 a second), and when the graphics card is about to need longer than that, a few
+// percent of resolution are given up until it has room again. A resolution chosen by hand in the settings is left alone.
+public class Pace : MonoBehaviour
+{
+    public static Pace I;
+    public static float Factor = 1f;            // of the resolution the quality level asks for
+    public static float GpuMs { get; private set; } = -1f;   // what the graphics card needed for the last finished picture (Direct3D 12 on Windows; otherwise -1)
+    public static bool Hold = true;             // debug: false = leave the resolution alone
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = true; }
+
+    const float Least = 0.6f, Step = 0.05f;
+    readonly float[] last = new float[240], sorted = new float[240]; int n, at, seen; float changed; bool begun;
+    public static void Create(GameObject on) { if (!I) I = on.AddComponent<Pace>(); }
+
+    static float Refresh { get { double r = Screen.currentResolution.refreshRateRatio.value; return r > 20 ? (float)r : 60f; } }
+    // refreshes per picture: a limit from the settings is never exceeded; without one a shared-memory graphics chip aims at 60 a second, a card of its own at every refresh
+    static int Interval()
+    {
+        float r = Refresh; if (GameSettings.FpsCap > 0) return Mathf.Clamp(Mathf.CeilToInt(r / GameSettings.FpsCap - 0.1f), 1, 4);
+        return GraphicsTier.Integrated ? Mathf.Clamp(Mathf.FloorToInt(r / 60f + 0.05f), 1, 4) : 1;
+    }
+    public static float FrameMs => QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : 1000f / Mathf.Max(60, Application.targetFrameRate);
+    public static void Apply()
+    {
+        QualitySettings.vSyncCount = GameSettings.VSync ? Interval() : 0; Application.targetFrameRate = !GameSettings.VSync && GameSettings.FpsCap > 0 ? GameSettings.FpsCap : -1;
+    }
+
+    void OnEnable() { RenderPipelineManager.beginContextRendering += Begin; StartCoroutine(Ends()); }
+    void OnDisable() { RenderPipelineManager.beginContextRendering -= Begin; }
+    float nextLook;
+    void Update()
+    {
+        if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != Interval()) Apply(); }   // the window may have moved to another screen
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        if (!works) return; int c = GpuClock_Count(); if (c == seen) return; seen = c; GpuMs = GpuClock_Ms();
+        last[at] = GpuMs; at = (at + 1) % last.Length; n = Mathf.Min(n + 1, last.Length); if (Warmup.Done) Steer();
+#endif
+    }
+
+    // the time that all but the slowest tenth of the last k pictures stayed under
+    float High(int k) { k = Mathf.Min(k, n); for (int i = 0; i < k; i++) sorted[i] = last[(at - 1 - i + last.Length) % last.Length]; System.Array.Sort(sorted, 0, k); return sorted[Mathf.Clamp(k * 9 / 10, 0, k - 1)]; }
+    static float Cost(float f) => 0.55f + 0.45f * f * f;   // a good half of the work does not depend on the number of pixels
+    void Steer()
+    {
+        if (!Hold || GameSettings.RenderScale > 0) { Set(1f); return; }
+        float t = FrameMs, since = Time.unscaledTime - changed; if (n < 16) return;
+        float now = High(16);
+        if (now > t * 0.88f && since > 0.35f && Factor > Least) { float f = Factor; do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * 0.80f); Set(f); }
+        else if (n == last.Length && since > 5f && Factor < 0.999f && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * 0.74f) Set(Factor + Step);
+    }
+    void Set(float f) { f = Mathf.Clamp(f, Least, 1f); if (Mathf.Abs(f - Factor) < 0.001f) return; Factor = f; changed = Time.unscaledTime; n = 0; GraphicsTier.ApplyScale(); }
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+    [DllImport("GpuClock")] static extern System.IntPtr GpuClock_Event();
+    [DllImport("GpuClock")] static extern float GpuClock_Ms();
+    [DllImport("GpuClock")] static extern int GpuClock_Count();
+    static System.IntPtr mark; static bool works; CommandBuffer start;
+    void Awake()
+    {
+        works = false; if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12) return;
+        try { mark = GpuClock_Event(); works = mark != System.IntPtr.Zero; } catch (System.Exception e) { Debug.LogWarning("no graphics clock: " + e.Message); }
+        if (works) { start = new CommandBuffer { name = "clock" }; start.IssuePluginEvent(mark, 7301); }
+    }
+    void Begin(ScriptableRenderContext c, System.Collections.Generic.List<Camera> cams) { if (!works || begun) return; begun = true; c.ExecuteCommandBuffer(start); }
+    IEnumerator Ends() { var w = new WaitForEndOfFrame(); while (true) { yield return w; if (works && begun) { begun = false; GL.IssuePluginEvent(mark, 7302); } } }
+    void OnDestroy() { start?.Dispose(); }
+#else
+    void Begin(ScriptableRenderContext c, System.Collections.Generic.List<Camera> cams) { }
+    IEnumerator Ends() { yield break; }
+#endif
+}

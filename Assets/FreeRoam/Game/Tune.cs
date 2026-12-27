@@ -13,6 +13,8 @@ public static class Tune
         var ao = Feature(p); if (ao) ao.SetActive(true); if (Object.FindAnyObjectByType<StreetReflection>(FindObjectsInactive.Include) is StreetReflection sr) sr.enabled = true; foreach (var v in Object.FindObjectsByType<Volume>()) v.enabled = true; p.supportsCameraOpaqueTexture = true; p.supportsHDR = true; p.supportsMainLightShadows(true);
         var cam = Camera.main; var d = cam.GetUniversalAdditionalCameraData(); d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.cullingMask = ~0; Occlusion.On = true;
         foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); foreach (var r in castOff) if (r) r.shadowCastingMode = ShadowCastingMode.On; castOff.Clear(); if (props) props.enabled = true;
+        if (cam.allowDynamicResolution) ScalableBufferManager.ResizeBuffers(1f, 1f);
+        Pace.Hold = !PerfBench.NoSync;
         foreach (var o in (opts ?? "").Split(';'))
         {
             var a = o.Split('='); if (a.Length < 2) continue; float x = float.Parse(a[1], CultureInfo.InvariantCulture); int i = Mathf.RoundToInt(x); bool on = i != 0;
@@ -37,6 +39,10 @@ public static class Tune
                 case "hide": Pick(a[1], r => { r.enabled = false; hidden.Add(r); }); if (i == 1) { props = Object.FindAnyObjectByType<PropInstancer>(); if (props) props.enabled = false; } break;   // 1 props, 2 cars, 3 people, 4 the rest of the city
                 case "cast": Pick(a[1], r => { if (r.shadowCastingMode == ShadowCastingMode.On) { r.shadowCastingMode = ShadowCastingMode.Off; castOff.Add(r); } }); break;
                 case "occ": Occlusion.On = on; break;
+                case "drs": cam.allowDynamicResolution = true; ScalableBufferManager.ResizeBuffers(x, x); break;   // resolution without new textures
+                case "hold": Pace.Hold = on; break;
+                case "vs": QualitySettings.vSyncCount = i; break;
+                case "queue": QualitySettings.maxQueuedFrames = i; break;
                 case "aniso": QualitySettings.anisotropicFiltering = (AnisotropicFiltering)i; break;
             }
         }
