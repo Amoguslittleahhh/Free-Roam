@@ -16,7 +16,9 @@ public class Pace : MonoBehaviour
 
     const float Least = 0.6f, Step = 0.05f;
     readonly float[] last = new float[240], sorted = new float[240]; int n, at, seen; float changed; bool begun;
-    public static void Create(GameObject on) { if (!I) I = on.AddComponent<Pace>(); }
+    // Processor and graphics of a laptop chip share one power budget (37 W here): with a helper thread on every core the processor took so much of it that the graphics part ran at half speed.
+    static void Helpers() { if (GraphicsTier.Integrated && !System.Environment.CommandLine.Contains("-job-worker-count")) Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = Mathf.Min(Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerMaximumCount, 4); }
+    public static void Create(GameObject on) { if (!Application.isEditor) Helpers(); if (!I) I = on.AddComponent<Pace>(); }
 
     static float Refresh { get { double r = Screen.currentResolution.refreshRateRatio.value; return r > 20 ? (float)r : 60f; } }
     // refreshes per picture: a limit from the settings is never exceeded; without one a shared-memory graphics chip aims at 60 a second, a card of its own at every refresh
@@ -28,6 +30,7 @@ public class Pace : MonoBehaviour
     public static float FrameMs => QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : 1000f / Mathf.Max(60, Application.targetFrameRate);
     public static void Apply()
     {
+        QualitySettings.maxQueuedFrames = GameSettings.VSync && GraphicsTier.Integrated ? 3 : 2;   // one finished picture in reserve: a burst of other work on the machine no longer shows (of 840 walking frames 839 came on time instead of 831)
         QualitySettings.vSyncCount = GameSettings.VSync ? Interval() : 0; Application.targetFrameRate = !GameSettings.VSync && GameSettings.FpsCap > 0 ? GameSettings.FpsCap : -1;
     }
 

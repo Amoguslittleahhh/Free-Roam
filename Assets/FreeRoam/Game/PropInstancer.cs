@@ -39,7 +39,8 @@ public class PropInstancer : MonoBehaviour
         var pl = pf ? pf.GetComponent<PropLods>() : null;
         if (pl == null) { kinds[key] = null; return null; }
         k = new Kind { lods = pl.lods, force = pl.forceLod, lodDist = pl.lodDistance, maxDist = pl.drawDistance, radius = pl.radius };
-        if (GraphicsTier.Integrated) { k.lodDist = (float[])k.lodDist.Clone(); for (int i = 0; i < k.lodDist.Length; i++) k.lodDist[i] *= k.radius > 6f && pl.materials.Length > 3 ? 0.40f : 0.70f; }   // a house 5.5 m wide with 280 000 triangles 60 m away: several to every pixel
+        if (GraphicsTier.Integrated) { k.lodDist = (float[])k.lodDist.Clone(); for (int i = 0; i < k.lodDist.Length; i++) k.lodDist[i] *= k.radius > 6f && pl.materials.Length > 3 ? 0.40f : 0.70f; }
+        if (GraphicsTier.Integrated && pl.farMesh && k.force != null && k.lods[0].lodCount > 5) { var m = k.lods[0]; k.lods = new[] { m, m, m, m }; k.force = new[] { 0, 2, 4, 5 }; k.lodDist = new[] { 10f, 24f, 45f }; }   // whole rows of houses: a level of its own for every doubling of the distance   // a house 5.5 m wide with 280 000 triangles 60 m away: several to every pixel
         if (pl.farMesh)
         {   // the last level: flat pictures, with a material of their own
             System.Array.Resize(ref k.lods, k.lods.Length + 1); k.lods[k.lods.Length - 1] = pl.farMesh; System.Array.Resize(ref k.lodDist, k.lodDist.Length + 1); k.lodDist[k.lodDist.Length - 1] = pl.farFrom; k.far = new[] { pl.farMaterial };
@@ -119,7 +120,7 @@ public class PropInstancer : MonoBehaviour
                         continue;
                     }
                     int L = 0; while (L < k.lodDist.Length && d2 > k.lodDist[L] * k.lodDist[L]) L++;
-                    L = Mathf.Min(L, k.lods.Length - 1); bool falls = L < 2 && Falls(k.box[i]); if (apart && falls) { Cast(k, L, i); falls = false; }
+                    L = Mathf.Min(L, k.lods.Length - 1); bool falls = (L < 2 || apart && d2 < shadow2) && Falls(k.box[i]); if (apart && falls) { Cast(k, L, i); falls = false; }
                     if (falls && k.dense) { k.casts[Mathf.Min(L + 1, k.lods.Length - 1)].Add(k.all[i]); if (anySeen) seenOf.Encapsulate(k.box[i]); else { seenOf = k.box[i]; anySeen = true; } falls = false; }
                     if (!falls) { k.still[L].Add(k.all[i]); continue; }
                     k.bucket[L].Add(k.all[i]); if (anySeen) seenOf.Encapsulate(k.box[i]); else { seenOf = k.box[i]; anySeen = true; }
@@ -135,7 +136,7 @@ public class PropInstancer : MonoBehaviour
     // a building's shadow comes from its next coarser level: 280 000 triangles or 45 000, the outline is the same
     static void Cast(Kind k, int L, int i)
     {
-        int fine = Mathf.Min(L, k.caster.Length - 1); L = Mathf.Min(Mathf.Max(L, 1) + 1, k.lods.Length - (k.far != null ? 2 : 1)); Note(k, L, "cast", 1);
+        int fine = Mathf.Min(L, k.caster.Length - 1); L = k.lods.Length - (k.far != null ? 2 : 1); Note(k, L, "cast", 1);
         var c = k.caster[fine]; for (int s = 0; s < c.mats.Length; s++) Graphics.RenderMesh(new RenderParams(c.mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = ShadowCastingMode.ShadowsOnly, worldBounds = k.box[i] }, c.mesh, s, k.all[i]);
     }
     public static Dictionary<string, long> Count;   // debug: triangles by kind and use

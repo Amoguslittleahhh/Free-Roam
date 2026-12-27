@@ -36,9 +36,13 @@ public static class GameSettings
         Load(); Save();
     }
 
+    // test runs make no sound (the benchmark, and play in an Editor without a window), unless started with -sound
+    static bool Silent => (Application.isBatchMode || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-perfbench") >= 0) && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-sound") < 0;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)] static void Hush() { if (Silent) AudioListener.volume = 0f; }
+
     public static void Apply()
     {
-        AudioListener.volume = Volume;
+        AudioListener.volume = Silent ? 0f : Volume;
         Pace.Apply();
         GraphicsTier.ApplyQuality();
         Hud.ApplySettings();
