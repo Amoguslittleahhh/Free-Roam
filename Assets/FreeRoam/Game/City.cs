@@ -56,10 +56,10 @@ public static class City
         // pedestrians cross the road that runs along the OTHER axis: they walk while that traffic is held
         bool walkA = b == Sig.Red && SignalTimeLeft(1) > 8f, walkB = a == Sig.Red && SignalTimeLeft(0) > 8f;
         int now = (int)a | (int)b << 2 | (walkA ? 16 : 0) | (walkB ? 32 : 0); if (now == signalsWere || !SignalRedA) return; signalsWere = now;   // the lamps are written only when one changes
-        Color R = new Color(1f, 0.008f, 0.004f), A = new Color(1f, 0.30f, 0.004f), G = new Color(0.01f, 1f, 0.36f);   // pure and not too bright: the film curve turns a glaring red into white
+        Color R = new Color(1f, 0.008f, 0.004f), A = new Color(1f, 0.30f, 0.004f), G = new Color(0.002f, 0.36f, 0.10f), W = new Color(0.002f, 0.36f, 0.06f);   // pure and not too bright: the film curve turns a glaring red into white
         Set(SignalRedA, a == Sig.Red, R); Set(SignalAmberA, a == Sig.Amber, A); Set(SignalGreenA, a == Sig.Green, G);
         Set(SignalRedB, b == Sig.Red, R); Set(SignalAmberB, b == Sig.Amber, A); Set(SignalGreenB, b == Sig.Green, G);
-        Set(WalkA, walkA, new Color(0.2f, 1f, 0.4f)); Set(WalkB, walkB, new Color(0.2f, 1f, 0.4f));
+        Set(WalkA, walkA, W); Set(WalkB, walkB, W);
     }
     // can a pedestrian walk across a road running along 'roadAxis' now?
     public static bool CanCross(int roadAxis) => Signal(roadAxis) == Sig.Red && SignalTimeLeft(roadAxis) > 6f;

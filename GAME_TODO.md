@@ -75,19 +75,20 @@ Original open-world city game in the style of a crime sandbox, built from code a
 
 ## Goal: 60 fps with 1% lows of 55+ everywhere, then 120 fps with frame generation (branch `fps60`, 2026-12-27)
 Judged in the built game at 2880 x 1800 with vertical sync, by what the screen itself records as shown (`_work/perf/shown.py`), not in the Editor.
-State:
-- 60 without frame generation: reached. Clean run of 7 scenes: 1% lows 57.6-60. With a browser working in the background, 8 scenes: 7 of them 54.5-60; driving at night in rain fell to 26 for six seconds (graphics suddenly half as fast, cause not found; the same scene held 60 on screen on average in the run before, 1% low 39).
-- 120 with frame generation: 119.4-120 while the chip has the power (first minute: 0-6 repeated pictures in 1195 frames). After that only when little else runs: the chip falls back to its 38 W limit, generation pauses by itself for 20-90 s and the game stays at 60.
+State: REACHED on the user's laptop (2026-12-27 evening), eight scenes each (walk, sprint, drive, police fight, turning, standing, night, night drive in rain), judged by the screen's own record:
+- 60 without frame generation (18 s each): 60.0 on average in all, 1% lows 60 in seven scenes, 57 in the fight.
+- 120 with frame generation, switching by itself as in play (24 s each, over three minutes in a row): 119.7-120.0, 1% lows 93-120, no pause. The picture is then drawn at about 1000 x 630 and scaled up (at 60: about 1300-1800 wide).
+- Other programs that take a lot of processor time still cost pictures: the chip has about 38 W for everything, in performance mode, too.
 How it works:
 - `Pace.cs`: every picture stays for the same number of refreshes, one in reserve, 4 helper threads, resolution follows the graphics time (own clock: `Tools/gpu_clock`).
 - `FrameGen.cs`, `FrameGen.compute`, `FrameGenMove/Show.shader`: one turn of the loop = one real picture and two shown (a second FinishFrameRendering + PresentAfterDraw in the player loop). The middle picture comes from colour, distance and motion of both neighbours. Setting "Frame generation" (default on, needs 100 Hz or more, vertical sync, no frame limit; never in the Editor). Check against real middle pictures: `_work/perf/fg.sh`, `probe.py`.
 - Built with IL2CPP (`Builder.Build()`; Unity module "Windows Build Support (IL2CPP)" installed); dev builds stay Mono.
 Traps found: `GraphicsTier.Integrated` was false while the city was built, so the short detail distances never applied in the built game; `Builder.KeepShaders()` lost the "transparent" and "emission" switches (white squares for smoke): it now reports what is lost; an idle hidden Unity takes 1.3 cores and with them the graphics power: freeze or close it while measuring (`fair.sh` does, and lists what else ran).
-Next:
-1. Less power per frame, so that 120 lasts: main thread 6 ms, graphics 10-12 ms with generation at the lowest scale. The laptop was in performance mode all along: 38 W is its ceiling.
-2. Driving at night in rain: find the slow spot.
-3. Near tracers, muzzle flashes, rain and shadows carry no motion of their own: in the calculated picture they are a mix of both neighbours.
-4. Merge `fps60` into `master-build`.
+Also part of it: people have exact hit shapes only near the player or in his line of fire (`Human.Shapes`), limp bodies are made when somebody goes down (`Limp`, with anatomical joints), `KeepLight.cs` keeps the full range of light with frame generation, stage-by-stage graphics times with `walk@marks=1` (`PerfMarks.cs`).
+Next, if ever needed:
+1. More room at 120 for a sharper picture: one merged depth mesh per city block, fewer draws for near cars (findings with estimates: `_work/perf/savings.json`).
+2. Near tracers, muzzle flashes, rain and moving shadows carry no motion of their own: in the calculated picture they are a mix of both neighbours.
+3. Merge `fps60` into `master-build`.
 
 ## To do next
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.

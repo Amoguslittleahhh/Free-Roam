@@ -19,7 +19,7 @@ public class Pace : MonoBehaviour
     readonly float[] last = new float[240], sorted = new float[240]; int n, at, seen; float changed; bool begun;
     // Processor and graphics of a laptop chip share one power budget (37 W here): with a helper thread on every core the processor took so much of it that the graphics part ran at half speed.
     static void Helpers() { if (GraphicsTier.Integrated && !System.Environment.CommandLine.Contains("-job-worker-count")) Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = Mathf.Min(Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerMaximumCount, 4); }
-    public static void Create(GameObject on) { if (!Application.isEditor) Helpers(); if (!I) I = on.AddComponent<Pace>(); }
+    public static void Create(GameObject on) { if (GraphicsTier.Integrated) Factor = 0.7f;   /* it finds its level from below */ if (!Application.isEditor) Helpers(); if (!I) I = on.AddComponent<Pace>(); }
 
     static float Refresh { get { double r = Screen.currentResolution.refreshRateRatio.value; return r > 20 ? (float)r : 60f; } }
     // refreshes per picture: a limit from the settings is never exceeded; without one a shared-memory graphics chip aims at 60 a second, a card of its own at every refresh
@@ -87,9 +87,11 @@ public class Pace : MonoBehaviour
         float t = FrameMs * Room, since = Time.unscaledTime - changed; if (n < 16) return;
         float now = High(16);
         bool two = FrameGen.Doubling; float most = two ? 0.88f : 0.80f, aim = two ? 0.80f : 0.68f, calm = two ? 0.74f : 0.62f;   // without extra pictures there is room to spare for bursts of other work
-        if (now > t * most && since > 0.35f && Factor > Least) { float f = Factor; do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * aim); Set(f); }
-        else if (n == last.Length && since > 5f && Factor < 0.999f && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * calm) Set(Factor + Step);
+        if (now > t * most && since > 0.35f && Factor > Least) { float f = Factor; if (Time.unscaledTime - raised < 40f) { ceiling = Factor - Step; ceilingTill = Time.unscaledTime + 180f; } do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * aim); Set(f); }
+        else if (n == last.Length && since > 12f && Factor < 0.999f && (Factor + Step <= ceiling + 0.001f || Time.unscaledTime > ceilingTill) && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * calm) { raised = Time.unscaledTime; Set(Factor + Step); }
     }
+    // every change of the resolution costs one long frame (the textures are made anew), so changes are kept rare: a level that proved too much is not tried again for three minutes
+    float raised = -99f, ceiling = 1f, ceilingTill;
     void Set(float f) { f = Mathf.Clamp(f, Least, 1f); if (Mathf.Abs(f - Factor) < 0.001f) return; Factor = f; changed = Time.unscaledTime; n = 0; GraphicsTier.ApplyScale(); }
 
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
