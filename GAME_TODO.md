@@ -73,6 +73,23 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - Measured in play in the built game (Arc 140T, 1920 x 1200 window, no vsync), old and new way by turns every second, 40 s each: 1% low standing 41 -> 52, walking 45 -> 57, driving 32 -> 34, police fight 44 -> 52 fps; 0.9-1.8 ms per frame saved, same picture. Repeat: `python _work/perf/oldnew.py on`, `bash _work/perf/oldnew.sh`. Absolute numbers move by 20 % with heat and with an Editor open beside it. Driving is the weakest (graphics card, 20 ms at the 95th percentile): look there next.
 - In the Editor long frames come from the Editor itself (EditorLoop 3 -> 12 ms), not from the game: judge smoothness in the build.
 
+## Goal: 60 fps with 1% lows of 55+ everywhere, then 120 fps with frame generation (2026-12-27, branch `fps60`, HALTED by the user half way)
+Judged in the built game at 2880 x 1800 (`-size 2880x1800`), not in the Editor.
+Done:
+- Far versions: cars beyond 34 m are one 12-19k triangle piece (`CarFar.Make()` in the Editor after changing a car -> `Cars/<car>/far.asset`, shader `FreeRoam/CarFar`; nearer cars get a triangle budget in `Vehicle.Show`); shophouse and old block beyond 85/78 m are flat pictures (`PropFar.Bake`).
+- Shadows: coarse car shapes (`CarShadows.Make()`), one merged shape per city block. Hidden buildings, cars and people are not drawn (`Occlusion.cs`).
+- Without vsync (dev build, 10 s each): walk 94 fps / 1% low 73, fight 93 / 73, drive 68 / 32 (was 40 / 17), stand 49 / 36 (first scene of the run: the graphics chip was still speeding up, 25 -> 17 ms).
+- With vsync (release build, 20 s each): averages 57-67 fps, 1% lows only 28-39. NOT at the goal.
+Next:
+1. Even pacing: `GameSettings.Apply` uses vSyncCount 1, so on the 120 Hz screen frames jump between 8, 17, 25 and 33 ms. Use every second refresh (vSyncCount 2) when 120 cannot be held.
+2. Adaptive render scale from graphics time. Every change of the scale costs a long frame (textures made anew, +15-20 ms): few steps, seldom, or dynamic resolution. A usable graphics time still has to be found: FrameTimingManager needs `enableFrameTimingStats` (test was cut off, setting is back at 0); a scale test must not judge by the first seconds (chip clock).
+3. Driving still draws 5-12 M triangles in shophouse / tree streets (props: 4.7 ms); find which kinds with `_work/perf/tris.sh`.
+4. Single frames of 50-75 ms while driving and sprinting: probably graphics pipelines made at first use; try `GraphicsStateCollection` (trace, warm up while loading) and show the far versions in `Warmup.Show`.
+5. The reflection camera adds 1-4 ms to the frames it draws in.
+6. Before merging into `master-build`: set `m_UpscalingFilter` in `PC_RPAsset.asset` back to 0 (4 was only for a test), and undo the soft-shadow test change in `Mobile_RPAsset.asset`.
+7. Then frame generation, own implementation: real frames at 60, the frame between two real ones built from colour, depth and motion vectors, interface drawn on top; check against real frames. Not started.
+Tools: `_work/perf/exed.sh`, `exe.sh` (runs), `ab.py`, `med.py`, `long.py` (long frames), `Tune.cs` (options by scene, e.g. `drive#hide=1`).
+
 ## To do next
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.
 2. Remaining junction scrapes (turning conflicts, ~1 per minute across 34 cars). Crash log: `Vehicle.CrashLog`.
