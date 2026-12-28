@@ -196,20 +196,19 @@ public class Vehicle : MonoBehaviour
         return k;
     }
     public static int LampKind(CarModel cm, Material m) => Kind(cm, m);
-    // how a car is drawn: 0 not at all (behind a building), 1 the far version, 2 and up the real one, as fine as its distance deserves (a scanned body has up to 1.9 million triangles)
+    // how a car is drawn: 0 not at all (behind a building), 1 the far version, 2 and up the real one, as fine as its distance deserves: its detail levels are off by 0.8, 2.5 and 6 mm at the most (Editor/CarNear.cs)
     Material farMat; MeshRenderer farR; readonly List<(MeshRenderer r, int[] tris)> nearParts = new List<(MeshRenderer, int[])>(); int shown = 5; readonly List<Renderer> crew = new List<Renderer>();
     static readonly Dictionary<Mesh, int[]> levels = new Dictionary<Mesh, int[]>();
     static int[] Levels(Mesh m) { if (levels.TryGetValue(m, out var t)) return t; t = new int[Mathf.Max(1, m.lodCount)]; for (int s = 0; s < m.subMeshCount; s++) for (int l = 0; l < t.Length; l++) t[l] += (int)(m.lodCount > 1 ? m.GetLod(s, l).indexCount : m.GetIndexCount(s)) / 3; return levels[m] = t; }
-    static readonly int[] budget = { 0, 0, 40000, 110000, 220000 };
     public void Show(float dist, bool hidden)
     {
-        if (bus) { bus.Show(dist, hidden, driver); return; } if (tank) { tank.Show(dist, hidden); return; } if (heavy) { heavy.Show(dist, hidden, driver); return; } if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f) || PlayerDriving ? 3 : 4;
+        if (bus) { bus.Show(dist, hidden, driver); return; } if (tank) { tank.Show(dist, hidden); return; } if (heavy) { heavy.Show(dist, hidden, driver); return; } if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f)  && !PlayerDriving ? 3 : 4;
         if (driver && !driver.IsPlayer) driver.Unseen = want < 2;
         if (want == 1 && crew.Count == 0 && driver) { foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); } }   // the far version has dark panes
         if (want == shown && (want > 1 || driver)) return; if ((want > 1 || !driver) && crew.Count > 0) { foreach (var r in crew) if (r) r.forceRenderingOff = false; crew.Clear(); }
         if (want == shown) return; if (want == 0 && driver && crew.Count == 0) foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); }
         if (want > 1 && shown < 2) PlaceWheels(); shown = want; farR.enabled = want == 1;
-        foreach (var (r, t) in nearParts) { if (!r) continue; r.forceRenderingOff = want < 2; if (want < 2 || t.Length < 2) continue; int max = r.name.StartsWith("wheel") ? budget[want] / 22 : budget[want], l = 0; while (l < t.Length - 1 && t[l] > max) l++; r.forceMeshLod = (short)l; }
+        foreach (var (r, t) in nearParts) { if (!r) continue; r.forceRenderingOff = want < 2; if (want < 2 || t.Length < 2) continue; r.forceMeshLod = (short)Mathf.Min(4 - want, t.Length - 1); }
     }
     void BuildHeavy(PhysicsMaterial pm)
     {

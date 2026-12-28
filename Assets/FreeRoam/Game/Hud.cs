@@ -106,13 +106,13 @@ public partial class Hud : MonoBehaviour
     }
     int hintNo; public static string Hinted() => string.Join("\t", hinted); public static void SetHinted(string t) { foreach (var s in t.Split('\t')) if (s != "") hinted.Add(s); }
 
-    bool wasWithin;
+    float promptLow = 120f;
     void Update()
     {
         var p = Player.I; var kb = Keyboard.current;
         if (kb != null) Keys(kb, p);
         if (WheelOpen && (p == null || Game.Over || p.car || p.body.Ragdolled)) CloseWheel(false);
-        SetClock(); bool within = Interiors.Inside != null; if (within != wasWithin) { wasWithin = within; hud.EnableInClassList("indoors", within); }
+        SetClock();
         if (p == null) return;
         if (Open == Page.None) using (Hitch.Span("hud")) Live(p);
         else TickPage(p);
@@ -229,7 +229,7 @@ public partial class Hud : MonoBehaviour
         }
         else if (p.car != null && !Game.Over && Interact.Look(p) is Interact.Spot by) { key = "E"; what = by.text(); }
         if (Asking || Fading || RushGame.On) key = null;
-        Ui.Show(prompt, key != null); if (key != null) { promptKey.Set(key); promptText.Set(what); }
+        Ui.Show(prompt, key != null); if (key != null) { promptKey.Set(key); promptText.Set(what); float low = talk.style.display == DisplayStyle.None ? 120f : 74f + Mathf.Max(60f, talk.layout.height); if (low != promptLow) { promptLow = low; prompt.style.bottom = low; } }   // (above what somebody is saying)
     }
 
     void Feed()

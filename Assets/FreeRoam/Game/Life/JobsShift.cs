@@ -71,7 +71,7 @@ public class StallJob : ShiftJob
 
 public class SortJob : ShiftJob
 {
-    protected override PlaceKind[] Kinds => new[] { PlaceKind.Depot, PlaceKind.Mall, PlaceKind.Outfitter }; protected override string Prompt => "Start a shift in the parcel hub"; protected override float Each => 0.7f;
+    protected override PlaceKind[] Kinds => new[] { PlaceKind.Depot, PlaceKind.Mall }; protected override string Prompt => "Start a shift in the parcel hub"; protected override float Each => 0.7f;
     protected override RushGame Make()
     {   // the block number says which estate it is: 401 to 499 is Westmere, and so on, as on the real boards
         var est = new List<City.Area>(); foreach (var a in City.Areas) if (a.look == City.Look.Estate) est.Add(a); while (est.Count > 4) est.RemoveAt(Random.Range(0, est.Count)); est.Sort((a, b) => a.firstNo.CompareTo(b.firstNo)); var keys = new List<string>(); foreach (var a in est) keys.Add("Blk " + a.firstNo / 100 + "xx " + a.name); keys.Add("Fragile"); int lv = kind.Level, last = keys.Count - 1;

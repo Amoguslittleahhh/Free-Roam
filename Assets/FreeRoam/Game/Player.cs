@@ -322,7 +322,7 @@ public class Player : MonoBehaviour
     {
         entering = null; car = v; cc.enabled = false;
         var ai = v.GetComponent<Driver>(); if (ai) Destroy(ai);
-        v.PlayerDriving = true; v.driver = null; v.handbrake = false;
+        v.PlayerDriving = true; v.driver = null; v.handbrake = false; v.brake = 0f;   /* (a parked car stands on its brake: read as "reverse, please") */
         transform.SetParent(v.transform, true);
         transform.position = v.Seat(); transform.rotation = v.transform.rotation;
         body.Seated = true; body.Aiming = false; body.Velocity = Vector3.zero;
