@@ -82,7 +82,7 @@ public class Game : MonoBehaviour
     }
 
     public static void Busted()
-    {
+    { if (PerfBench.Busy) return;   /* (a measurement is not cut short) */
         if (Over) return;
         var p = Player.I;
         Over = true; inst.busted = true; Stats.TimesBusted++; OverAt = Time.unscaledTime; OverText = "BUSTED"; inst.overUntil = Time.unscaledTime + 4f;
