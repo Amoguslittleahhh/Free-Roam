@@ -7,18 +7,17 @@ public static class Trade
 {
     public static bool Sells(PlaceKind k) => k == PlaceKind.GunDealer || k == PlaceKind.Hospital || k == PlaceKind.Convenience || k == PlaceKind.Hawker || k == PlaceKind.Mall || k == PlaceKind.Clothes || k == PlaceKind.Outfitter || k == PlaceKind.Petrol || k == PlaceKind.Workshop || k == PlaceKind.Bank || k == PlaceKind.Hotel;
 
-    static Place near; static float nearT; static Interact.Spot door, boot, safe; static Vehicle bootOf; static int regular;   // regular: dollars spent at dealers so far; they show their better goods to people they know
-    static readonly PlaceKind[] basics = { PlaceKind.Hospital, PlaceKind.GunDealer }; static readonly Place[] stand = new Place[2];
+    static Place near; static float nearT; static Interact.Spot door, boot; static Vehicle bootOf; static int regular;   // regular: dollars spent at dealers so far; they show their better goods to people they know
+    static bool greeted; static readonly PlaceKind[] basics = { PlaceKind.Hospital, PlaceKind.GunDealer }; static readonly Place[] stand = new Place[2];
     public static int Regular { get => regular; set => regular = Mathf.Max(0, value); }
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { near = null; nearT = 0f; door = boot = safe = null; bootOf = null; regular = 0; stand[0] = stand[1] = null; carColour = 0; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Slept = 0; greeted = false; near = null; nearT = 0f; door = boot = null; bootOf = null; regular = 0; stand[0] = stand[1] = null; carColour = 0; }
 
-    // the doors, the boot of his car, the safe at home; called once when the game starts
+    // the doors and the boot of his car; called once when the game starts (his own front door: Household)
     public static void Init()
     {
         door = new Interact.Spot { radius = 2.6f, inCar = true, text = () => near == null ? "" : near.secret && !near.known ? "Knock at the steel door" : near.kind == PlaceKind.GunDealer ? "Go down to " + near.name : near.kind == PlaceKind.Hospital ? near.name + ": reception" : near.kind == PlaceKind.Bank || near.kind == PlaceKind.Hotel ? near.name : "Shop at " + near.name, use = p => { if (near.secret && !near.known) { Synth.Play2D(Synth.Thud(), 0.6f); Hud.Toast("Nobody opens. Ask around first: somebody has to send you.", Hud.Note.Info); } else Open(near); } };
         boot = new Interact.Spot { radius = 1.5f, text = () => "Open the boot, " + (bootOf ? Garage.Plate(bootOf) : ""), use = p => { if (bootOf) OpenStore("Boot", Garage.Plate(bootOf) + ", " + bootOf.Title + ". Lost if the car is lost.", Garage.Boot(bootOf)); } };
-        safe = new Interact.Spot { radius = 2.2f, text = () => "Your safe, " + Homes.Mine, use = p => OpenSafe() };
-        Interact.Finder(FindDoor); Interact.Finder(FindBoot); Interact.Finder(FindSafe);
+        Interact.Finder(FindDoor); Interact.Finder(FindBoot);
     }
     static Interact.Spot FindDoor(Player p)
     {
@@ -28,14 +27,13 @@ public static class Trade
             nearT = Time.unscaledTime + 0.3f; near = null; float bd = 144f; void Try(Place q) { float d = (Counter(q) - at).sqrMagnitude; if (d < bd && !Interiors.CanEnter(q)) { bd = d; near = q; } }
             for (int i = 0; i < Places.All.Count; i++) { var q = Places.All[i]; if (Sells(q.kind)) Try(q); } for (int i = 0; i < 2; i++) if (Places.Nearest(basics[i], at) == null) { stand[i] ??= Care.Nearest(basics[i], at); if (stand[i] != null) Try(stand[i]); }
         }
-        if (near == null || Interiors.Inside != null) return null; if (p.car) { if (near.kind != PlaceKind.Workshop && near.kind != PlaceKind.Petrol || Mathf.Abs(p.car.Kmh) > 6f) return null; door.radius = 11f; } else door.radius = near.open ? 3.6f : 2.6f; door.at = Counter(near); return door;
+        if (near == null || Interiors.Inside != null) return null; if (p.car) { if (near.kind != PlaceKind.Workshop && near.kind != PlaceKind.Petrol || Mathf.Abs(p.car.Kmh) > 6f) return null; door.radius = 11f; } else door.radius = near.open ? 3.6f : 2.6f; door.at = Counter(near); if (!greeted && near.kind != PlaceKind.GunDealer) { greeted = true; Hud.Hint("shop", "E", "Shop here", "", "What you buy to take away goes into your pockets", "I", "Everything you carry"); } return door;
     }
     static Vector3 Counter(Place p) => p.open ? p.counter : p.door;   // an open hall (hawker centre, petrol station) is served where the counter stands
     static Interact.Spot FindBoot(Player p)
     {
         if (p.car) return null; var v = Garage.Near(p, p.transform.position, 6f); if (!v || v.driver || v.rb.linearVelocity.sqrMagnitude > 1f) return null; bootOf = v; boot.at = v.transform.position - v.transform.forward * (v.S.L * 0.5f + 0.35f); boot.at.y = p.transform.position.y; return boot;
     }
-    static Interact.Spot FindSafe(Player p) { var h = Homes.Mine; if (p.car || !h.Real || Interiors.CanEnter(h.place) || (h.place.door - p.transform.position).sqrMagnitude > 9f) return null; safe.at = h.place.door; return safe; }
 
     // ---------- the counters ----------
     public static void Open(Place p, string section = null)
@@ -87,7 +85,7 @@ public static class Trade
         var o = new List<Hud.Offer>(); var g = Player.I.gear; int left = g.FoodRoom - g.FoodCount;
         foreach (var id in menu)
         {
-            var d = Food.Of(id); if (d == null) continue; bool drug = d.sort == Dish.Sort.Medicine, room = !away || g.CanPack(d); int have = g.Count(id); string more = drug ? (have > 0 ? " You have " + have + "." : "") : away ? (room ? " Room for " + left + " more" + (have > 0 ? ", you have " + have + " of these." : ".") : " No room left: eat something, or carry a bag.") : "";
+            var d = Food.Of(id); if (d == null) continue; bool drug = d.sort == Dish.Sort.Medicine, room = away ? g.CanPack(d) : d.fill < 0.1f || g.Room > 0.03f; int have = g.Count(id); string more = drug ? (have > 0 ? " You have " + have + "." : "") : away ? (room ? " Room for " + left + " more" + (have > 0 ? ", you have " + have + " of these." : ".") : " No room left: eat something, or carry a bag.") : room ? "" : " You cannot eat another bite.";
             o.Add(new Hud.Offer { name = d.name, note = d.Effect + ". " + d.story + more, price = Purse.S(d.cents), icon = drug ? Ico.Pill : d.sort == Dish.Sort.Drink ? Ico.Cup : Ico.Food, tint = drug ? Ui.Green : (Color?)null, enabled = room && Purse.Can(d.cents), pick = () => { if (!Pay(d.cents)) return; if (away) { g.Pack(d.id); Hud.Hint("eat", "B", "Eat what you carry", "I", "Everything you carry"); } else { g.Consume(d); if (table) Days.Skip(d.minutes / 60f); } } });
         }
         if (menu == Food.Shelf) { int packs = BarrelThermal.Carried; o.Add(new Hud.Offer { name = "Gel ice pack", note = "For lunch boxes and sprained ankles. Cools a hot barrel, too (C). You have " + packs + " of 6.", price = "$6", icon = Ico.Bag, tint = Ui.Blue, enabled = packs < 6 && Purse.Can(600), pick = () => { if (Pay(600)) BarrelThermal.Carried++; } }); }
@@ -128,7 +126,7 @@ public static class Trade
     static readonly string[] bankTabs = { "Account", "Loan and fines", "Insurance" };
     static void Counter(Place p, int tab)
     {
-        Hud.List(p.kind == PlaceKind.Bank ? p.name : Bank.NAME, tab == 0 ? "What lies here is safe, whatever happens to you. 1% interest every midnight, at most $100" : tab == 1 ? "A loan costs 2% a day. Pay it back whenever you like." : "Pays most of a hospital bill", () => tab == 2 ? InsureOffers() : tab == 1 ? LoanOffers() : AccountOffers()); Hud.Sections(bankTabs, tab, i => Counter(p, i));
+        Hud.List(p.kind == PlaceKind.Bank ? p.name : Bank.NAME, tab == 0 ? "What lies here is safe, whatever happens to you. 1% interest for a day on your feet, at most $100" : tab == 1 ? "A loan costs 2% a day. Pay it back whenever you like." : "Pays most of a hospital bill", () => tab == 2 ? InsureOffers() : tab == 1 ? LoanOffers() : AccountOffers()); Hud.Sections(bankTabs, tab, i => Counter(p, i));
     }
     static List<Hud.Offer> AccountOffers()
     {
@@ -146,11 +144,12 @@ public static class Trade
 
     static void Hotel(Place p) => Hud.List(p.name, "Clean sheets and no questions", () => new List<Hud.Offer>
     {
-        new Hud.Offer { name = "A room for the night", note = "Sleep until seven. Health to 90%, breakfast included.", price = "$120", icon = Ico.Bed, enabled = Purse.Can(12000) && !(Crime.Stars > 0 && Crime.Seen), close = true, pick = () => { if (Pay(12000)) Sleep(Days.Until(7f), 90f, 0.8f); } },
+        new Hud.Offer { name = "A room for the night", note = Days.Tired ? "Sleep until seven. Health to 90%, breakfast included." : "Sleep until seven, breakfast included. You are wide awake: come back later in the day.", price = "$120", icon = Ico.Bed, enabled = Days.Tired && Purse.Can(12000) && !(Crime.Stars > 0 && Crime.Seen), close = true, pick = () => { if (Pay(12000)) Sleep(Days.Until(7f), 90f, 0.8f); } },
         new Hud.Offer { name = "Day room, three hours", note = "A shower and a nap. Health to 60%.", price = "$45", icon = Ico.Bed, enabled = Purse.Can(4500) && !(Crime.Stars > 0 && Crime.Seen), close = true, pick = () => { if (Pay(4500)) Sleep(3f, 60f, 0f); } },
     });
-    // black, the hours go by, awake again: used by hotels and by the bed at home
-    public static void Sleep(float hours, float health, float fed) => Hud.Fade(() => { var p = Player.I; Days.Skip(hours); Crime.Slept(hours); p.body.Health = Mathf.Max(p.body.Health, health); p.Stamina = 1f; if (fed > 0f) p.gear.Feed(fed); else p.gear.hunger = Mathf.Max(0.05f, p.gear.hunger - hours * 0.02f); Hud.Toast(Days.Name(Days.Day) + ", " + DayNight.Clock, Hud.Note.Info); }, 1.2f);
+    // black, the hours go by, awake again: used by hotels and by the bed at home. The game is saved when he gets up
+    public static int Slept;
+    public static void Sleep(float hours, float health, float fed) => Hud.Fade(() => { var p = Player.I; Days.Skip(hours); if (hours >= 3f) Crime.Slept(hours); p.body.Health = Mathf.Max(p.body.Health, health); p.Stamina = 1f; if (fed > 0f) p.gear.Feed(fed); else p.gear.hunger = Mathf.Max(0.05f, p.gear.hunger - hours * 0.02f); Slept++; Hud.Toast(Days.Name(Days.Day) + ", " + DayNight.Clock + (SaveGame.Playing ? ". Game saved" : ""), Hud.Note.Info); SaveGame.Write(); }, 1.2f);
 
     // ---------- cars ----------
     static readonly string[] petrolTabs = { "Kiosk, eat now", "Kiosk, take away", "Your car" }, shopTabs = { "Repair", "Respray", "Used cars" };
@@ -211,6 +210,7 @@ public static class Trade
     {
         (Guns.Glock, 350, 0, "Used, holster wear on the slide, shoots straight."), (Guns.R870, 1400, 0, "Sold as farm equipment. There are no farms here."), (Guns.MP5, 2200, 700, null), (Guns.AK, 3500, 700, null), (Guns.P90, 3800, 2500, null), (Guns.M16, 4000, 2500, null), (Guns.SAR21, 4500, 2500, null), (Guns.AWM, 9000, 8000, null),
     };
+    public static IEnumerable<(GunDef gun, int price, int trust)> Rack() { foreach (var r in rack) yield return (r.d, r.price, r.trust); }   // the cheapest first, for the phone
     public static int GunPrice(GunDef d) { foreach (var r in rack) if (r.d == d) return r.price; return d.price; }
     static void Dealer(Place p, int tab) => Hud.Counter(p.name, dealTabs, i => i switch { 0 => GunWares(), 1 => AmmoWares(), 2 => ArmourWares(false), 3 => BagWares(true), 4 => RepairWares(false), _ => SellWares() }, tab, "No receipts, no returns");
     static void Spend(int d) { bool was = regular >= 700, more = regular >= 2500, all = regular >= 8000; regular += d; if (!was && regular >= 700 || !more && regular >= 2500 || !all && regular >= 8000) Hud.Toast("The dealer trusts you more now: better goods on the rack", Hud.Note.Good); }
@@ -273,6 +273,7 @@ public static class Trade
             var k = b; bool on = g.bag == k.id; var set = GearLook.Set.Of(g); set.bag = k.id; var w = new Hud.Ware { name = k.name, sub = on ? "Carrying it" : "$" + k.price, good = on, icon = Ico.Bag, title = k.name, line = k.longGun ? "Hides any gun" : "Hides a pistol or a submachine gun", story = k.note, wear = set }; w.Fact("Ammunition", "+" + Mathf.RoundToInt(k.ammo * 100f) + "%", k.ammo / 1.5f); w.Fact("Food", "+" + k.food + " things", k.food / 10f);
             if (on) w.deals.Add(new Hud.Deal { label = "You carry it" , can = false }); else w.deals.Add(new Hud.Deal { label = "Buy for $" + k.price, note = g.bag != null ? "Replaces your " + Gear.BagOf(g.bag).name.ToLowerInvariant() + ". What does not fit any more stays with you." : null, cents = k.price * 100, act = () => Buy(k.price, () => { g.Carry(k.id); if (dealer) Spend(k.price); Cloth(); }) }); o.Add(w);
         }
+        if (!dealer) { var w = new Hud.Ware { name = "Fishing rod", sub = g.rod ? "Owned" : "$" + Gear.ROD, good = g.rod, icon = Ico.Fish, title = "Fishing rod", line = "Telescopic, with reel and line", story = "Goes with you folded up. Cast it from the quay in the south or the east of the city; the fishmonger there pays for what bites." }; w.Fact("Line", "holds 12 kg", 0.6f); w.deals.Add(new Hud.Deal { label = g.rod ? "You have one" : "Buy for $" + Gear.ROD, can = !g.rod, cents = Gear.ROD * 100, act = () => Buy(Gear.ROD, () => { g.rod = true; Cloth(); }) }); o.Add(w); }
         if (dealer) { var w = new Hud.Ware { name = "Belt rig", sub = g.rig ? "Wearing it" : "$" + Gear.RIG, good = g.rig, icon = Ico.Ammo, title = "Belt rig", line = "Pouches under the shirt", story = "Twice as much ammunition of every calibre within reach." }; w.Fact("Ammunition", "+100%", 0.7f); w.deals.Add(new Hud.Deal { label = g.rig ? "You wear it" : "Buy for $" + Gear.RIG, can = !g.rig, cents = Gear.RIG * 100, act = () => Buy(Gear.RIG, () => { g.rig = true; Spend(Gear.RIG); Cloth(); }) }); o.Add(w); }
         return o;
     }
@@ -289,7 +290,7 @@ public static class Trade
     }
 
     // ---------- shoes, pads, clothes ----------
-    static readonly string[] sportTabs = { "Protection and shoes", "Bags", "Repairs" };
+    static readonly string[] sportTabs = { "Protection and shoes", "Bags and gear", "Repairs" };
     static void Outfitter(Place p, int tab) => Hud.Counter(p.kind == PlaceKind.Mall ? "Sports and outdoor" : p.name, sportTabs, i => i == 0 ? ArmourWares(true) : i == 1 ? BagWares(false) : RepairWares(true), tab, "Safety gear for work and sport");
     static void Clothes(Place p) => Hud.Counter(p.kind == PlaceKind.Mall ? "Fashion" : p.name, null, _ => OutfitWares(true), 0, "Other clothes: witnesses describe somebody else");
     public static List<Hud.Ware> OutfitWares(bool shop)

@@ -8,25 +8,28 @@ public static class Purse
     public static int Coins { get => coins; set => coins = Mathf.Clamp(value, 0, 99); }
     public static long Have => Player.I ? Player.I.Money * 100L + coins : 0;
     public static bool Can(int cents) => cents <= Have;
-    public static bool Pay(int cents) { if (cents < 0 || !Can(cents)) return false; Set(Have - cents); spentCents += cents; int whole = (int)(spentCents / 100f); Stats.Spent += whole; spentCents -= whole * 100f; return true; }
+    public static bool Pay(int cents) { if (cents < 0 || !Can(cents)) return false; Set(Have - cents); SaveGame.Soon(); spentCents += cents; int whole = (int)(spentCents / 100f); Stats.Spent += whole; spentCents -= whole * 100f; return true; }
     public static void Get(int cents) => Set(Have + cents);
-    static void Set(long all) { Player.I.Money = (int)(all / 100); coins = (int)(all % 100); }
+    static void Set(long all) { if (!Player.I) return; all = System.Math.Max(0L, System.Math.Min(all, int.MaxValue * 100L)); Player.I.Money = (int)(all / 100); coins = (int)(all % 100); }
     public static string S(int cents) => cents % 100 == 0 ? "$" + (cents / 100).ToString("N0") : "$" + (cents / 100).ToString("N0") + "." + (cents % 100).ToString("00");
     // from the pocket first, the rest from the bank card
-    public static int Both => Player.I ? Player.I.Money + Bank.Balance : 0;
-    public static bool PayBoth(int dollars) { if (dollars > Both) return false; int cash = Mathf.Min(dollars, Player.I.Money); Player.I.Money -= cash; Bank.Balance -= dollars - cash; Stats.Spent += dollars; return true; }
+    public static int Both => Player.I ? (int)System.Math.Min(int.MaxValue, (long)Player.I.Money + Bank.Balance) : 0;
+    public static bool PayBoth(int dollars) { if (dollars < 0 || dollars > Both) return false; SaveGame.Soon(); int cash = Mathf.Min(dollars, Player.I.Money); Player.I.Money -= cash; Bank.Balance -= dollars - cash; Stats.Spent += dollars; return true; }
 }
 
 // Days as the game counts them (one lasts 48 minutes), and time that is slept, treated or sat away.
 public static class Days
 {
     public static int Day = 1; static float last = -1f; public static System.Action New;   // New: called once for every midnight
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Day = 1; last = -1f; New = null; }
+    // when he last got up, in hours since the game's first midnight: nobody sleeps twice in a row, however much interest the bank pays for it
+    public static float Up; public static float Now => Day * 24f + DayNight.Hours; public static float Awake => Mathf.Max(0f, Now - Up); public static bool Tired => Awake > 10f || Awake > 5f && (DayNight.Hours > 20.5f || DayNight.Hours < 5f);
+    public static void Set(int day, float hours, float up) { Day = day; DayNight.Hours = last = Mathf.Repeat(hours, 24f); Up = Mathf.Min(up, Now); }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Day = 1; last = -1f; New = null; Up = 31f; }   // (up since seven on the first morning)
     public static void Tick() { float h = DayNight.Hours; if (last >= 0f && h < last - 12f) Next(); last = h; }
     static void Next() { Day++; Bank.Midnight(); Bills.Midnight(); New?.Invoke(); }
     public static void Skip(float hours)
     {
-        if (hours <= 0f) return; float to = DayNight.Hours + hours; int nights = Mathf.FloorToInt(to / 24f); for (int i = 0; i < nights; i++) Next(); DayNight.Hours = last = Mathf.Repeat(to, 24f);
+        if (hours <= 0f) return; float to = DayNight.Hours + hours; int nights = Mathf.FloorToInt(to / 24f); for (int i = 0; i < nights; i++) Next(); DayNight.Hours = last = Mathf.Repeat(to, 24f); if (hours >= 5f) Up = Now;   // a night, wherever it was spent
     }
     public static float Until(float hour) { float d = Mathf.Repeat(hour - DayNight.Hours, 24f); return d < 0.1f ? 24f : d; }
     public static string Name(int d) => new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }[((d % 7) + 7) % 7];
@@ -36,12 +39,13 @@ public static class Days
 public static class Bank
 {
     public const string NAME = "Tembusu Savings"; public const int LOAN_MAX = 3000; public static int Balance, Loan;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Balance = Loan = 0; }
-    public static void Deposit(int d) { var p = Player.I; d = Mathf.Min(d, p.Money); if (d <= 0) return; p.Money -= d; Balance += d; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Balance = Loan = 0; paidAt = 0f; }
+    public static void Deposit(int d) { var p = Player.I; d = Mathf.Min(d, p.Money); if (d <= 0) return; p.Money -= d; Balance += d; SaveGame.Soon(); }
     public static void Withdraw(int d) { var p = Player.I; d = Mathf.Min(d, Balance); if (d <= 0) return; Balance -= d; p.Money += d; Bills.NotIncome(d); }
     public static void Borrow(int d) { d = Mathf.Min(d, LOAN_MAX - Loan); if (d <= 0) return; Loan += d; Player.I.Money += d; Bills.NotIncome(d); }
     public static void Repay(int d) { d = Mathf.Min(d, Loan); if (d <= 0 || !Purse.PayBoth(d)) return; Loan -= d; }
-    public static void Midnight() { Balance += Mathf.Min(100, Mathf.FloorToInt(Balance * 0.01f)); if (Loan > 0) Loan = Mathf.Min(LOAN_MAX * 2, Loan + Mathf.CeilToInt(Loan * 0.02f)); }
+    static float paidAt; public static void Midnight() { float share = Mathf.Clamp01((Stats.PlaySeconds - paidAt) / 1200f); paidAt = Stats.PlaySeconds; Balance = (int)System.Math.Min(2000000000L, (long)Balance + Mathf.Min(100, Mathf.FloorToInt(Balance * 0.01f * share)));   // (a day slept away earns next to nothing: twenty minutes on his feet make a full day)
+        if (Loan > 0) Loan = Mathf.Min(LOAN_MAX * 2, Loan + Mathf.CeilToInt(Loan * 0.02f)); }
 }
 
 // What is owed, and to whom: the hospital, the court. Whoever has agreed to instalments pays a fifth of every dollar he takes in until it is settled; whoever walked out gets calls from a collector.
@@ -61,7 +65,8 @@ public static class Bills
     public static void SettleCourt(int dollars) { int d = Mathf.Min(dollars, Court); if (d <= 0 || !Purse.PayBoth(d)) return; Court -= d; }
     static void Clear() { Hospital = 0; Refused = false; calls = 0; }
 
-    public static void NotIncome(int d) { if (seen >= 0) seen += d; }   // money that was his before: no instalment is taken from it
+    public static void NotIncome(int d) { if (seen >= 0) seen += d; Stats.Earned -= d; SaveGame.Soon(); }   // money that was his before: no instalment is taken from it, and the record does not count it as earned
+    public static void Known() { if (Player.I) seen = Player.I.Money; calls = 0; callT = 300f; }   // a saved game has been read
     public static void Midnight() { if (Plan > 0 && Days.Day == PlanTill + 1) { Hud.Toast(PlanName(Plan) + " has run out", Hud.Note.Info); Plan = 0; } if (Refused && Hospital > 0) Hospital = Mathf.Min(CAP, Hospital + Mathf.CeilToInt(Hospital * 0.03f)); }
 
     public static void Tick(Player p)

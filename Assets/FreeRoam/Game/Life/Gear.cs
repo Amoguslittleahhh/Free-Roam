@@ -38,7 +38,7 @@ public class Gear
         new Bag { id = "guitar",   name = "Guitar case", price = 120, ammo = 0.5f, food = 2,  longGun = true, shortGun = true, note = "A long gun fits where the guitar was. Nobody looks twice at a musician." },
     };
     public static Bag BagOf(string id) { foreach (var b in Bags) if (b.id == id) return b; return null; }
-    public const int RIG = 85, KITS_MAX = 3, POCKET_FOOD = 5;
+    public const int RIG = 85, ROD = 45, KITS_MAX = 3, POCKET_FOOD = 5;
 
     // a set of clothes: colours of top, bottom and shoes, a cap, a jacket or a high-visibility vest over the top. alpha 0: the cloth as it came.
     public class Outfit { public string name, note; public Color top, bottom, shoes, cap, jacket; public bool hiVis, trousers; public int price; }   // trousers: long ones; otherwise shorts
@@ -65,6 +65,9 @@ public class Gear
     public readonly Dictionary<Wear, Armour> worn = new Dictionary<Wear, Armour>(); public readonly List<Armour> spare = new List<Armour>();   // spare: owned, not worn
     public string bag;            // null: none; "backpack", "duffel", "guitar" (see Bags); a long gun fits in, unseen, if BagOf(bag).longGun
     public bool rig;              // a belt with pouches: more ammunition
+    public bool rod;              // a fishing rod
+    public float Room => 1f - hunger - gut;   // what still fits into his stomach
+    public int Meals;             // how often he has eaten (the tutorial looks at it)
     public bool gunsHidden;       // the player has chosen to hide what he carries (key J)
     public int outfit; public readonly HashSet<int> wardrobe = new HashSet<int> { 0 };   // index of the clothes he wears; changing them makes witnesses' descriptions useless. wardrobe: those he owns
     public readonly Dictionary<string, int> food = new Dictionary<string, int>();   // id -> how many (medicine, too)
@@ -126,10 +129,11 @@ public class Gear
         // stamina: weight costs more of it, an empty stomach gives it back slowly (the player's own code fills and empties the bar; this only bends it)
         float d = p.Stamina - lastStam; if (lastStam >= 0f && d != 0f) { float k = d < 0f ? Weight * 0.015f - (HasRun ? 0.12f : 0f) : hunger < 0.3f ? -0.65f : 0f; if (Mathf.Abs(d) < 0.2f) p.Stamina = Mathf.Clamp01(p.Stamina + d * k); } lastStam = p.Stamina;
     }
+    static readonly Wear[] took = { Wear.Body, Wear.Legs, Wear.Head, Wear.Feet };
     bool HasRun => worn.TryGetValue(Wear.Feet, out var f) && f.run > 0f;
     void Took(float points)
     {
-        foreach (var w in new[] { Wear.Body, Wear.Legs, Wear.Head, Wear.Feet }) { if (points <= 0f) return; if (!worn.TryGetValue(w, out var a) || a.left <= 0f) continue; float t = Mathf.Min(points, a.shield * a.left); points -= t; a.left = Mathf.Max(0f, a.left - t / a.shield); if (a.left < 0.02f) { a.left = 0f; Hud.Toast(a.name + " is finished. Have it repaired.", Hud.Note.Bad); } }
+        foreach (var w in took) { if (points <= 0f) return; if (!worn.TryGetValue(w, out var a) || a.left <= 0f) continue; float t = Mathf.Min(points, a.shield * a.left); points -= t; a.left = Mathf.Max(0f, a.left - t / a.shield); if (a.left < 0.02f) { a.left = 0f; Hud.Toast(a.name + " is finished. Have it repaired.", Hud.Note.Bad); } }
     }
 
     // ---------- eating ----------
@@ -138,7 +142,7 @@ public class Gear
     public void Pack(string id, int n = 1) { food[id] = Count(id) + n; if (food[id] <= 0) food.Remove(id); }
     public void Consume(Dish d)
     {
-        if (d == null) return; gut += d.fill; gutHealth += d.health; var p = Player.I; if (d.stamina > 0f && p) { p.Stamina = Mathf.Clamp01(p.Stamina + d.stamina); lastStam = p.Stamina; } Food.Sound(d);
+        if (d == null) return; if (d.fill > 0f) { gut = Mathf.Min(gut + d.fill, 1.1f); if (d.fill > 0.09f) Meals++; } gutHealth += d.health; var p = Player.I; if (d.stamina > 0f && p) { p.Stamina = Mathf.Clamp01(p.Stamina + d.stamina); lastStam = p.Stamina; } Food.Sound(d);
     }
     public bool Use(string id) { if (Count(id) <= 0) return false; Pack(id, -1); Consume(Food.Of(id)); return true; }
     // key B: the thing that suits his hunger best, without waste

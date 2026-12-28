@@ -251,3 +251,39 @@
 .paper { min-height: 38px; }
 .paper > .stat-v { font-size: 19px; }
 .near { flex-grow: 1; flex-shrink: 1; margin-bottom: 14px; }
+
+/* title: the saved game */
+.title-save { font-size: 20px; color: rgba(238, 242, 236, 0.74); margin-top: -4px; margin-bottom: 14px; }
+.title-ask { background-color: rgba(11, 16, 18, 0.92); border-left-width: 4px; border-left-color: #FF5340; padding: 14px 18px 14px 18px; margin-bottom: 10px; width: 520px; }
+
+/* the phone */
+.phone { position: absolute; right: 40px; bottom: 40px; width: 430px; background-color: rgba(13, 19, 22, 0.97); border-radius: 26px; border-width: 5px; border-color: #05080A; padding: 16px 12px 12px 12px; transform-origin: right bottom; }
+.phone-car { right: 310px; }
+.phone-head { padding: 0 10px 10px 10px; border-bottom-width: 2px; border-color: #FFB42E; margin-bottom: 6px; }
+.phone-title { font-size: 26px; }
+.phone-row { flex-direction: row; align-items: center; min-height: 58px; padding: 6px 10px 6px 8px; border-left-width: 4px; border-left-color: rgba(255, 180, 46, 0); }
+.phone-on { background-color: #263237; border-left-color: #FFB42E; }
+.phone-off { opacity: 0.5; }
+.phone-plain { min-height: 30px; padding: 5px 10px 5px 8px; }
+.phone-key { min-width: 26px; height: 26px; padding: 0 4px 0 4px; font-size: 16px; border-bottom-width: 2px; }
+.phone-text { font-size: 20px; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-right { font-size: 17px; color: #FFB42E; margin-left: 10px; flex-shrink: 0; }
+.phone-sub { font-size: 16px; color: rgba(238, 242, 236, 0.70); }
+.phone-plain .phone-sub { font-size: 18px; color: #EEF2EC; }
+.phone-foot { margin-top: 8px; padding: 0 6px 0 10px; min-height: 36px; }
+.phone-foot > .key-row { margin-right: 0; }
+
+/* a shift, the camera, the rod */
+.rush { position: absolute; bottom: 70px; left: 460px; right: 460px; padding: 16px 22px 14px 22px; background-color: rgba(11, 16, 18, 0.92); border-left-width: 4px; border-left-color: #FFB42E; border-radius: 4px; }
+.rush-time { font-size: 24px; color: #FFB42E; }
+.rush-row { margin-top: 10px; align-items: stretch; }
+.rush-card { width: 226px; height: 104px; margin-right: 10px; padding: 9px 12px 10px 12px; background-color: #1D272B; border-width: 2px; border-color: rgba(238, 242, 236, 0); border-radius: 4px; }
+.rush-first { border-color: #FFB42E; }
+.rush-text { font-size: 21px; flex-grow: 1; }
+.rush-track { height: 6px; background-color: #35424A; }
+.rush-fill { height: 100%; background-color: #76DC94; transform-origin: left center; }
+.rush-late { background-color: #FF5340; }
+.rush-keys { margin-top: 12px; flex-wrap: wrap; }
+.finder-text { position: absolute; left: 0; right: 0; bottom: 84px; -unity-text-align: middle-center; font-size: 26px; }
+.flash { background-color: #FFFFFF; }
+.reel { position: absolute; bottom: 170px; align-self: center; width: 420px; height: 64px; border-radius: 4px; }

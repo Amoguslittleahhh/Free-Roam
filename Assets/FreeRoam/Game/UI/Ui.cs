@@ -70,7 +70,7 @@ public static class Ui
     // "F" "Enter Honda e": a key cap and what it does
     public static VisualElement Key(VisualElement parent, string key, string what, string cls = "")
     {
-        var r = Box(parent, "key-row " + cls); foreach (var k in key.Split('+')) Label(r, k, "keycap"); if (!string.IsNullOrEmpty(what)) Label(r, what, "key-what"); return r;
+        var r = Box(parent, "key-row " + cls); foreach (var k in key.Split('+')) if (k != "") Label(r, k, "keycap"); if (!string.IsNullOrEmpty(what)) Label(r, what, "key-what"); return r;
     }
 
     // text that only touches the layout when it changes

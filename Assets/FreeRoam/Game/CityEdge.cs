@@ -19,7 +19,8 @@ public static partial class City
             var b = Blocks[i, j]; float a = b.x0 + 2f, c = b.x1 - 2f, e = b.z0 + 2f, g = b.z1 - 2f; Four(x0, z0, x0, z1, a, g, a, e); Four(x0, z1, x1, z1, c, g, a, g); Four(x1, z1, x1, z0, c, e, c, g); Four(x1, z0, x0, z0, a, e, c, e);
         }
         GameKit.Render(t, "asphalt", ToMesh(road, "asphalt", false), asphaltM, false, true).GetComponent<MeshRenderer>().receiveShadows = true;
-        foreach (var r in Around(Rect.MinMaxRect(-E - BANK - 0.1f, -E - QUAY, E + QUAY, E + VERGE + 0.4f), holes)) GameKit.Solid(t, new Vector3(r.xMin, -2f, r.yMin), new Vector3(r.xMax, 0f, r.yMax), "ground");
+        var deep = new List<Rect>(holes); deep.AddRange(cellars);   // (the dealers' cellars, too: above them lies only the pavement)
+        foreach (var r in Around(Rect.MinMaxRect(-E - BANK - 0.1f, -E - QUAY, E + QUAY, E + VERGE + 0.4f), deep)) GameKit.Solid(t, new Vector3(r.xMin, -2f, r.yMin), new Vector3(r.xMax, 0f, r.yMax), "ground");
         GameKit.Solid(t, new Vector3(-E - 600f, -7f, -E - 600f), new Vector3(E + 600f, -5f, E + 600f), "ground");   // the bed of the sea: whatever goes over the edge does not fall for ever (see Tick)
 
         // the four sides in pieces of about 100 m

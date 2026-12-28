@@ -52,6 +52,21 @@ public static class Garage
     public static int RepairPrice(Vehicle v) => !v || v.Wrecked || v.Health > 985f ? 0 : Mathf.Max(40, Mathf.RoundToInt((1000f - v.Health) * 0.9f));
     public static void Repair(Vehicle v) { if (v && !v.Wrecked) { v.Health = 1000f; v.Burning = false; } }
 
+    // for the saved game: the cars with what lies in their boots. They are put back on the street as soon as he comes near (Tick)
+    public static string Keep()
+    {
+        var s = new System.Text.StringBuilder(); foreach (var c in Mine) { Vector3 at = c.v ? c.v.transform.position : c.at; s.Append(SaveGame.Row((int)c.type, c.name, c.plate, c.paint.r, c.paint.g, c.paint.b, at.x, at.z, c.v ? c.v.transform.eulerAngles.y : c.yaw, c.v ? c.v.Health : c.health)).Append('\n').Append(SaveGame.Slots(c.boot.guns, i => c.boot.ammo[i], 0)).Append("\n\n"); } return s.ToString();
+    }
+    public static void Restore(string t)
+    {
+        foreach (var c in Mine) if (c.v) Object.Destroy(c.v.gameObject); Mine.Clear();
+        foreach (var part in t.Split(new[] { "\n\n" }, System.StringSplitOptions.RemoveEmptyEntries))
+        {
+            int cut = part.IndexOf('\n'); var f = SaveGame.Cells(cut < 0 ? part : part.Substring(0, cut)); int ty = SaveGame.I(f, 0, -1); if (ty < 0 || !System.Enum.IsDefined(typeof(Vehicle.Type), ty) || Mine.Count >= 4) continue;
+            var c = new Car { type = (Vehicle.Type)ty, name = SaveGame.S(f, 1), plate = SaveGame.S(f, 2), paint = new Color(SaveGame.F(f, 3, 0.5f), SaveGame.F(f, 4, 0.5f), SaveGame.F(f, 5, 0.5f)), at = new Vector3(SaveGame.F(f, 6), 0.05f, SaveGame.F(f, 7)), yaw = SaveGame.F(f, 8), health = Mathf.Clamp(SaveGame.F(f, 9, 1000f), 50f, 1000f) }; if (cut >= 0) SaveGame.SetSlots(part.Substring(cut + 1), c.boot.guns, c.boot.ammo); Mine.Add(c);
+        }
+    }
+
     public static void Tick(Player p)
     {
         if (Time.time < next) return; next = Time.time + 0.5f; Vector3 me = p.car ? p.car.transform.position : p.transform.position;

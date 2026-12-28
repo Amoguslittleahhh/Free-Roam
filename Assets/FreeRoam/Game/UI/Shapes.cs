@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 // Everything on screen that is drawn rather than written: icons, stars, gauges, crosshair, weapon wheel, shaded edges. All vector shapes, sharp at any size.
-public enum Ico { None, Heart, Shield, Run, Star, StarEmpty, Hospital, Police, Gun, Pin, Car, Cash, Info, Sun, Moon, Rain, Cloud, Wrench, Arrow, Siren, Check, Food, Cup, Shirt, Shoe, Bag, Pill, Ammo, Helmet, Vest, Legs, Paper, Bed, Eye, EyeOff, Phone, Home, Work, Fuel, Bus, Train, Key, Book, School, Flame, Tree }
+public enum Ico { None, Heart, Shield, Run, Star, StarEmpty, Hospital, Police, Gun, Pin, Car, Cash, Info, Sun, Moon, Rain, Cloud, Wrench, Arrow, Siren, Check, Food, Cup, Shirt, Shoe, Bag, Pill, Ammo, Helmet, Vest, Legs, Paper, Bed, Eye, EyeOff, Phone, Home, Work, Fuel, Bus, Train, Key, Book, School, Flame, Tree, Fish, Camera, Box, Mail }
 
 public static class Draw
 {
@@ -77,6 +77,10 @@ public static class Draw
             case Ico.School: Poly(p, o, s, 0.5f, 0.12f, 1f, 0.36f, 0.5f, 0.60f, 0f, 0.36f); p.Fill(); Poly(p, o, s, 0.20f, 0.52f, 0.5f, 0.67f, 0.80f, 0.52f, 0.80f, 0.74f, 0.5f, 0.88f, 0.20f, 0.74f); p.Fill(); break;
             case Ico.Flame: p.BeginPath(); p.MoveTo(V(0.52f, 0.03f)); p.BezierCurveTo(V(0.58f, 0.30f), V(0.86f, 0.42f), V(0.84f, 0.66f)); p.BezierCurveTo(V(0.82f, 0.88f), V(0.66f, 0.97f), V(0.5f, 0.97f)); p.BezierCurveTo(V(0.32f, 0.97f), V(0.16f, 0.86f), V(0.16f, 0.64f)); p.BezierCurveTo(V(0.16f, 0.46f), V(0.30f, 0.42f), V(0.32f, 0.26f)); p.BezierCurveTo(V(0.42f, 0.34f), V(0.44f, 0.42f), V(0.44f, 0.46f)); p.BezierCurveTo(V(0.54f, 0.34f), V(0.54f, 0.16f), V(0.52f, 0.03f)); p.ClosePath(); p.Fill(); break;
             case Ico.Tree: Dot(p, V(0.5f, 0.34f), s * 0.30f); p.Fill(); Dot(p, V(0.28f, 0.48f), s * 0.19f); p.Fill(); Dot(p, V(0.72f, 0.48f), s * 0.19f); p.Fill(); Rect(p, o.x + s * 0.44f, o.y + s * 0.55f, s * 0.12f, s * 0.40f); p.Fill(); break;
+            case Ico.Fish: p.BeginPath(); p.MoveTo(V(0.04f, 0.5f)); p.BezierCurveTo(V(0.20f, 0.20f), V(0.50f, 0.18f), V(0.72f, 0.46f)); p.LineTo(V(0.96f, 0.24f)); p.LineTo(V(0.90f, 0.5f)); p.LineTo(V(0.96f, 0.76f)); p.LineTo(V(0.72f, 0.54f)); p.BezierCurveTo(V(0.50f, 0.82f), V(0.20f, 0.80f), V(0.04f, 0.5f)); p.ClosePath(); p.Fill(); p.fillColor = Ui.Ink; Dot(p, V(0.22f, 0.45f), s * 0.05f); p.Fill(); break;
+            case Ico.Camera: Rect(p, o.x + s * 0.05f, o.y + s * 0.26f, s * 0.90f, s * 0.58f); p.Fill(); Poly(p, o, s, 0.32f, 0.28f, 0.40f, 0.13f, 0.60f, 0.13f, 0.68f, 0.28f); p.Fill(); p.fillColor = Ui.Ink; Dot(p, V(0.5f, 0.54f), s * 0.20f); p.Fill(); p.fillColor = c; Dot(p, V(0.5f, 0.54f), s * 0.11f); p.Fill(); break;
+            case Ico.Box: Rect(p, o.x + s * 0.10f, o.y + s * 0.30f, s * 0.80f, s * 0.60f); p.Fill(); Rect(p, o.x + s * 0.05f, o.y + s * 0.12f, s * 0.90f, s * 0.15f); p.Fill(); p.fillColor = Ui.Ink; Rect(p, o.x + s * 0.40f, o.y + s * 0.40f, s * 0.20f, s * 0.08f); p.Fill(); break;
+            case Ico.Mail: Rect(p, o.x + s * 0.05f, o.y + s * 0.20f, s * 0.90f, s * 0.62f); p.Fill(); p.strokeColor = Ui.Ink; p.lineWidth = s * 0.08f; Line(0.10f, 0.28f, 0.5f, 0.58f, 0.90f, 0.28f); break;
             case Ico.Check: p.lineWidth = s * 0.15f; Line(0.14f, 0.54f, 0.40f, 0.80f, 0.86f, 0.24f); break;
         }
     }

@@ -17,6 +17,7 @@ public class Driver : MonoBehaviour
     public bool Waiting;           // the car is on the road, the person at the wheel is built in a later frame (both at once made one long frame)
     [System.NonSerialized] public IRoute Route; [System.NonSerialized] public bool KerbLane;   // Route: where to (taxis, buses), null = wherever; KerbLane: keeps to the lane of the bus stops when he can
     public enum Why : byte { Go, Signal, Box, Room, Yield, Queue, Person, LetIn, Halt }   // why he stands
+    [System.NonSerialized] public bool Hold, Escort, Urgent;       // Hold: stands still for the moment; Escort: police or army without a siren; Urgent: ambulance or fire engine on a call (lights and siren, carefully over red)
     [System.NonSerialized] public Why Reason; [System.NonSerialized] public Traffic.Body Leader; [System.NonSerialized] public int Wants = -1;   // Wants: the lane he has to get into and cannot
     [System.NonSerialized] public float Stuck;                      // seconds he has stood without a halt of his own
     public float Blocked, DbgVt, DbgGap;
@@ -120,6 +121,8 @@ public class Driver : MonoBehaviour
         if ((++tick & (Traffic.Far(pos) ? 7 : 3)) == 0) { float step = (Traffic.Far(pos) ? 8f : 4f) * dt; if (direct) Pursue(pos, fw, speed); else Decide(pos, fw, speed, step); }
         if (afoot && near < 30f * 30f && (turn == 0 || u < -E0)) { acc = Mathf.Min(acc, speed > 0.3f ? -6f : -1f); refV = Mathf.Min(refV, Mathf.Max(0f, speed)); }
 
+        if (Hold) { acc = Mathf.Min(acc, speed > 0.3f ? -4.5f : -1f); refV = Mathf.Min(refV, Mathf.Max(0f, speed)); }
+
         // steering: pure pursuit from the rear axle, delta = atan(2 L sin(alpha) / Ld)
         float Ld = turn != 0 && u > -E0 - 6f ? 4f + 0.4f * Mathf.Abs(speed) : 5f + 0.7f * Mathf.Abs(speed); Vector3 aim = direct ? Target : At(x + Ld, out _), to = aim - pos + fw * half, local = new Vector3(to.x * fw.z - to.z * fw.x, 0f, to.x * fw.x + to.z * fw.z);
         float alpha = Mathf.Atan2(local.x, Mathf.Max(local.z, 0.1f)), delta = Mathf.Atan(2f * v.S.wheelbase * Mathf.Sin(alpha) / Mathf.Max(local.magnitude, 1f)) * Mathf.Rad2Deg, steer = Mathf.Clamp(delta / (v.S.maxSteerDeg / (1f + speed * speed / 600f)), -1f, 1f); if (local.z < 0f) steer = Mathf.Sign(local.x);
@@ -138,7 +141,7 @@ public class Driver : MonoBehaviour
             refV = Mathf.Clamp(refV + acc * dt, Mathf.Max(0f, speed - 0.4f), speed + 1.7f); float err = refV - speed, brake = acc < -0.35f ? Mathf.Clamp01(-acc / 9f) : 0f; if (speed < 0.35f && acc <= 0.05f) { brake = Mathf.Max(brake, 0.4f); refV = 0f; }
             v.Pedals(acc > -0.35f ? Mathf.Clamp(err * (Chasing ? 0.8f : 0.35f), 0f, Chasing ? 1f : 0.55f) : 0f, brake, steer, false);
         }
-        if (Police) v.SirenOn = v.Siren = Chasing;
+        if (Urgent) v.SirenOn = v.Siren = !halted; else if (Police && !Escort) v.SirenOn = v.Siren = Chasing;
         if (person != null) person.Wheel = v;
         still = Mathf.Abs(speed) < 0.3f ? still + dt : 0f; Stuck = halted || Mathf.Abs(speed) > 0.6f ? 0f : Stuck + dt; DbgVt = refV; Blocked = blockT;
     }
@@ -182,7 +185,7 @@ public class Driver : MonoBehaviour
             if (fw0) Signals.Coming(ax, J, Mathf.Max(0f, dl) / Mathf.Max(sp, 6f)); if (Reason == Why.Go && Inside(J + nd * City.P) && !halt.HasValue) Signals.Coming(Mathf.Abs(nd.x) > 0.5f ? 0 : 1, J + nd * City.P, (dl + City.P) / Mathf.Max(sp, 6f) + (turn == 0 ? 0f : 1.5f));
             if (fw0 && dl < 45f)
             {
-                var sig = Signals.State(ax, J); Why w = Why.Go; if (sig == City.Sig.Red || sig == City.Sig.Amber && dl > sp * sp / 6f + 0.5f) w = Why.Signal; else if (dl < 14f) { if (Crossed(all, hl, hw)) w = Why.Box; else if (!Room(all, hl)) w = Why.Room; else if (Route != null && !RightLane(lane) && still < 8f) w = Why.LetIn; }
+                var sig = Signals.State(ax, J); Why w = Why.Go; if (Urgent && sig != City.Sig.Green) { v0 = Mathf.Min(v0, 6f); acc = Mathf.Min(acc, Follow(sp, v0, gap, vl)); if (dl < 14f && Crossed(all, hl, hw)) w = Why.Box; } else if (sig == City.Sig.Red || sig == City.Sig.Amber && dl > sp * sp / 6f + 0.5f) w = Why.Signal; else if (dl < 14f) { if (Crossed(all, hl, hw)) w = Why.Box; else if (!Room(all, hl)) w = Why.Room; else if (Route != null && !RightLane(lane) && still < 8f) w = Why.LetIn; }
                 if (w != Why.Go) { acc = Mathf.Min(acc, Follow(sp, v0, Mathf.Max(dl + 0.8f, 0.05f), 0f, 0.8f)); if (sp < 1f) Reason = w; }
                 else if (Route != null && dl < 1f && !RightLane(lane)) { int n = Ways(lane); turn = ways[0]; Curve(); }   // nobody let him over: the way goes on from another street
             }
@@ -223,6 +226,8 @@ public class Driver : MonoBehaviour
         // knots: two who wait for each other, or somebody caught in the middle of the junction. The first by number goes, slowly, if it fits
         boxT = sp < 0.3f && dl < -0.5f && u < end + 5f ? boxT + step : 0f; bool knot = still > 2f && Leader?.d && Leader.d.Leader == me && id < Leader.d.id;
         if ((boxT > 8f || knot) && Reason != Why.Person && !halted) { float g = Ahead(all, 0.04f, 12f, out var L2, out _); if (g < 0f || g > 1f || knot && L2 != Leader) acc = sp < 2f ? 0.9f : 0f; }
+        // bumper to bumper in the middle, nose against nose: neither can go on. The later one by number backs off a little, or after a while whoever has room behind him (without this two cars that had touched stood there for good, and the jam grew behind them: _work/traffic/sim.py, 2 runs of 6)
+        bool locked = still > 5f && Leader?.d && Leader.d.Leader == me && (id > Leader.d.id || still > 9f); if ((locked && gap >= 0f && gap < 1f || boxT > 15f && gap >= 0f && gap < 0.6f) && !halted && !Hold && Reason != Why.Person && Time.time > reverseUntil && Traffic.ClearBehind(this)) reverseUntil = Time.time + 2f;
 
         acc = Mathf.Clamp(acc, -8f, Chasing ? 5f : 2.2f); Horn(pos, sp, gap, him, step);
     }
@@ -439,7 +444,7 @@ public static class Traffic
     public static Vehicle.Type RandomType()
     {
         float r = Random.value;
-        return r < 0.33f ? Vehicle.Type.Sedan : r < 0.53f ? Vehicle.Type.Taxi : r < 0.68f ? Vehicle.Type.Hatch : r < 0.83f ? Vehicle.Type.SUV : r < 0.92f ? Vehicle.Type.Van : Vehicle.Type.Sports;
+        return r < 0.31f ? Vehicle.Type.Sedan : r < 0.50f ? Vehicle.Type.Taxi : r < 0.64f ? Vehicle.Type.Hatch : r < 0.77f ? Vehicle.Type.SUV : r < 0.85f ? Vehicle.Type.Van : r < 0.90f ? Vehicle.Type.Courier : r < 0.94f ? Vehicle.Type.Lorry : Vehicle.Type.Sports;
     }
 
     public static Vehicle SpawnOnRoad(Vector3 near, float minD, float maxD, Vehicle.Type type, bool police, out Driver drv, bool avoidView = true)
@@ -517,7 +522,7 @@ public static class Traffic
             Vector3 p = City.ParkingSpots[i];
             float d2 = (p - player).sqrMagnitude; if (d2 >= 160f * 160f || d2 <= 40f * 40f) continue;
             if (!Budget.Free) { parkTimer = 0f; return; }
-            var v = Vehicle.Create(Root, RandomType(), p + Vector3.up * 0.1f, City.ParkingHeadings[i] + Random.Range(-3f, 3f));
+            var kind = RandomType(); if (kind == Vehicle.Type.Lorry) kind = Vehicle.Type.Sedan;   /* too long for a bay */ var v = Vehicle.Create(Root, kind, p + Vector3.up * 0.1f, City.ParkingHeadings[i] + Random.Range(-3f, 3f));
             v.handbrake = true; v.brake = 1f; parkedSpots.Add(i); spotOf[v] = i; parkNext = i + 1;
             return;
         }

@@ -13,7 +13,7 @@ public static partial class City
         string no = (a.firstNo + a.built++).ToString(), name = "Blk " + no + " " + StreetOf(s); used.Add(name);
         // the homes: body, corridor floors and parapets, end walls
         s.Box(p.wall, -W, G, zw, W, top, D, 0f, true); s.Box(p.band, -W - 0.12f, G, zf - 0.05f, -W + 0.18f, top + 1.1f, D + 0.05f, 0f, true); s.Box(p.band, W - 0.18f, G, zf - 0.05f, W + 0.12f, top + 1.1f, D + 0.05f, 0f, true);
-        for (int f = 0; f < up; f++) { float y = G + f * F; s.Box(PALE, -W, y - 0.18f, zf, W, y, zw, 0f, true); s.Box(f % 4 == 3 ? p.trim : f % 2 == 0 ? p.band : p.wall, -W, y, zf, W, y + 1.05f, zf + 0.12f); }
+        for (int f = 0; f < up; f++) { float y = G + f * F; s.Box(PALE, -W, y - 0.18f, zf, W, y, zw, 0f, true); var rail = f % 4 == 3 ? p.trim : f % 2 == 0 ? p.band : p.wall; s.Box(rail, -W, y, zf, -2.6f, y + 1.05f, zf + 0.12f); s.Box(rail, 2.6f, y, zf, W, y + 1.05f, zf + 0.12f); }   // (open where the lifts are)
         for (int k = 0; k < 6; k++)
         {
             float x = -W + k * U; bool gate = k % 2 == 0; for (int f = 0; f < up; f++) { float y = G + f * F; s.Pane(p.door, 0, x + 0.55f, y, x + 1.5f, y + 2.1f, zw - 0.02f, 0.25f); if (f % 2 == 0 == gate) s.Pane(p.trim, 0, x + 0.42f, y + 2.1f, x + 1.63f, y + 2.3f, zw - 0.02f, 0f, true); }
@@ -27,7 +27,8 @@ public static partial class City
             if (r > 0.95f) { float q = x + (r > 0.975f ? 1.2f : -1.2f); s.Box(cloths[GameKit.Ri(0, cloths.Length)], q - 0.02f, y + 0.35f, D + 0.4f, q + 0.02f, y + 0.92f, D + 1.9f, 0f, true, true); s.Box(STEEL, q - 0.025f, y + 0.92f, D, q + 0.025f, y + 0.97f, D + 2.1f, 0.4f, true, true); }
         }
         // the lift tower, and at its foot the lobby
-        s.Box(p.trim, -2.6f, G, 0f, 2.6f, top + 3.4f, zw, 0f, true); s.Pane(GLASS, 0, -0.35f, G + 0.8f, 0.35f, top + 1f, -0.02f, 0.9f); s.Box(p.band, -2.75f, top + 3.4f, -0.15f, 2.75f, top + 3.8f, zw + 0.1f, 0f, true);
+        // (its back towards the corridors is left open: whoever is up there sees the lift doors that Interiors puts in)
+        s.Box(p.trim, -2.6f, top, 0f, 2.6f, top + 3.4f, zw, 0f, true); s.Pane(p.trim, 0, -2.6f, G, 2.6f, top, 0f); s.Pane(p.trim, 1, 0f, G, zf, top, 2.6f); s.Pane(p.trim, 3, 0f, G, zf, top, -2.6f); s.Flat(p.trim * 0.6f, -2.6f, 0f, 2.6f, zf, G); s.Quad(p.trim * 0.8f, new Vector3(-2.6f, G, zf), new Vector3(-2.6f, G, 0f), new Vector3(2.6f, G, 0f), new Vector3(2.6f, G, zf)); s.Pane(GLASS, 0, -0.35f, G + 0.8f, 0.35f, top + 1f, -0.02f, 0.9f); s.Box(p.band, -2.75f, top + 3.4f, -0.15f, 2.75f, top + 3.8f, zw + 0.1f, 0f, true);
         var core = s.Block(p.wall, -2.6f, 0f, 1.2f, 2.6f, G, 5.2f, Hard.Concrete); foreach (float x in new[] { -1.35f, 1.35f }) { s.Pane(DARK, 0, x - 0.68f, 0f, x + 0.68f, 2.28f, 1.18f, 0.4f); s.Pane(STEEL, 0, x - 0.56f, 0f, x - 0.01f, 2.16f, 1.165f, 0.6f); s.Pane(STEEL, 0, x + 0.01f, 0f, x + 0.56f, 2.16f, 1.165f, 0.6f); }
         s.Pane(STEEL, 0, -0.14f, 0.95f, 0.14f, 1.4f, 1.17f, 0.6f, true); s.Pane(YELLOW, 0, -0.04f, 1.12f, 0.04f, 1.2f, 1.16f, 0.4f, true); s.Write("BLK " + no, p.row, 0, 0f, 2.85f, 1.15f, 0.42f, 3.4f); s.Glow(-1.2f, 0.4f, 1.2f, 0.6f, G - 0.02f);
         // the void deck: floor, pillars, tables to sit and play chess at, letterboxes

@@ -98,7 +98,7 @@ public class Ped : MonoBehaviour
     Mode mode, after; Vector3 goal; bool down;   // Go: to a spot, then on with "after"
     Vector3 crossFrom, crossTo; City.Block crossBlock; float crossS, crossT, crossLen, waitT; int crossAxis;
     float panicUntil, freeUntil; Vector3 threat;
-    float lastCorner = -1f, pace, thinkT, planT, standTill, phoneT, exitT; Vector3? face; Human talkTo; Peds.Seat seat; Place line; Ped lead; Vector3 leadAt; Vehicle block; bool eats; System.Action<Ped> followed; float followTill;   // pace: the speed now; nobody starts or stops within one frame
+    float lastCorner = -1f, pace, thinkT, planT, standTill, phoneT, exitT, chatT; Vector3? face; Human talkTo; Peds.Seat seat; Place line; Ped lead; Vector3 leadAt; Vehicle block; bool eats; System.Action<Ped> followed; float followTill;   // pace: the speed now; nobody starts or stops within one frame
     public Place Dest { get; private set; } public bool Calm => Time.time > panicUntil && mode != Mode.Free && !down; public bool Idle => mode == Mode.Walk && lead == null && Calm; public bool Leaving => mode == Mode.Leave; public bool OnPhone => h.Holding == Human.Thing.Call;
 
     public void Init(City.Block blk, float startS, float offset)
@@ -132,7 +132,7 @@ public class Ped : MonoBehaviour
             Vector3 ahead = Pos(); float s0 = s; s += 2f; Vector3 p1 = Pos(); s = s0;
             dirSign = Vector3.Dot(p1 - ahead, ahead - from) >= 0f ? 1 : -1; if ((ahead - transform.position).sqrMagnitude > 1f) Go(ahead, Mode.Walk); else mode = Mode.Walk;
         }
-        if (Time.time >= h.ScreamAt && Random.value < 0.3f) { h.ScreamAt = Time.time + Random.Range(3f, 7f); Synth.At(Synth.Scream(), h.HeadPos, 0.5f, h.Female ? Random.Range(1f, 1.25f) : Random.Range(0.72f, 0.9f), 3f, 80f); }   // a scream lasts a second: automatic fire used to start a new one with every shot
+        if (Time.time >= h.ScreamAt && Random.value < 0.3f) { h.ScreamAt = Time.time + Random.Range(3f, 7f); float r = Random.value; Voices.Say(h, r < 0.6f ? Voices.Mood.Scared : r < 0.8f ? Voices.Mood.Surprise : Voices.Mood.Gasp); }   // a scream lasts a second: automatic fire used to start a new one with every shot
     }
 
     public void SetFree(Vector3 runFrom, float secs) { Rise(); lead = null; mode = Mode.Free; threat = runFrom; freeUntil = Time.time + secs; panicUntil = Time.time + secs + 10f; h.Panic = 1f; }
@@ -156,7 +156,7 @@ public class Ped : MonoBehaviour
     public void React(Reaction r, Vector3 at, float secs)
     {
         if (!Calm || mode == Mode.Cross || mode == Mode.Leave || OnPhone) return; if (r == Reaction.Run) { Scare(at, secs); return; } if (mode == Mode.Sit) { h.LookAt = at + Vector3.up * 1.4f; return; } lead = null; if (line != null) { Peds.LeaveLine(line, this); line = null; }
-        if (r == Reaction.BackAway) { mode = Mode.Back; standTill = Time.time + secs; threat = at; return; } if (r == Reaction.Film) h.Hold(Human.Thing.Film); Stand(secs, at);
+        if (r == Reaction.BackAway) { if (Random.value < 0.6f) Voices.Say(h, Voices.Mood.Gasp, 0.4f); mode = Mode.Back; standTill = Time.time + secs; threat = at; return; } if (r == Reaction.Film) h.Hold(Human.Thing.Film); Stand(secs, at);
     }
     public bool Sit(Peds.Seat q, float secs, bool eating)
     {
@@ -199,7 +199,7 @@ public class Ped : MonoBehaviour
             foreach (var m in Traffic.Movers())
             {
                 if (m.speed < 2.5f) continue; Vector3 r = p - m.p; r.y = 0f; float dist2 = r.sqrMagnitude; bool mine = m.v && m.v.PlayerDriving; if (dist2 > 18f * 18f || !mine && (!kerb || City.BlockAt(m.p.x, m.p.z) == null)) continue; float t = Vector3.Dot(r, m.vel) / (m.speed * m.speed); if (t < 0f || t > (mine ? 1.4f : 0.9f)) continue;
-                float aside = (r - m.vel * t).magnitude, half = m.v ? m.v.S.W * 0.5f : 1f; if (aside > half + 0.75f) continue; Jump(m.p + m.vel * t, 0.9f); if (Random.value < 0.4f && m.v && m.v.PlayerDriving) { if (Time.time >= h.ScreamAt) { h.ScreamAt = now + 4f; Synth.At(Synth.Scream(), h.HeadPos, 0.4f, h.Female ? 1.15f : 0.8f, 3f, 60f); } } return;
+                float aside = (r - m.vel * t).magnitude, half = m.v ? m.v.S.W * 0.5f : 1f; if (aside > half + 0.75f) continue; Jump(m.p + m.vel * t, 0.9f); if (Random.value < 0.4f && m.v && m.v.PlayerDriving) { if (Time.time >= h.ScreamAt) { h.ScreamAt = now + 4f; Voices.Say(h, Random.value < 0.5f ? Voices.Mood.Surprise : Voices.Mood.Scared); } } return;
             }
         }
         block = h.Seated ? null : Steps.CarAt(p, 0.3f);
@@ -290,7 +290,7 @@ public class Ped : MonoBehaviour
             case Mode.Stand:
             {
                 if (line != null) { Queue(dt, now, prev); return; }
-                Vector3? f = face; if (talkTo) { if (talkTo.Dead || talkTo.Ragdolled || (talkTo.transform.position - prev).sqrMagnitude > 9f) standTill = 0f; f = talkTo.transform.position; h.LookAt = talkTo.HeadPos; } else if (f.HasValue && !OnPhone && h.Holding != Human.Thing.Phone) h.LookAt = f.Value + Vector3.up * 1.4f;
+                Vector3? f = face; if (talkTo) { if (talkTo.Dead || talkTo.Ragdolled || (talkTo.transform.position - prev).sqrMagnitude > 9f) standTill = 0f; f = talkTo.transform.position; h.LookAt = talkTo.HeadPos; if (now > chatT) { float r = Random.value; if (chatT > 0f) Voices.Say(h, r < 0.12f ? Voices.Mood.Laugh : r < 0.24f ? Voices.Mood.Hm : r < 0.5f ? Voices.Mood.Ask : Voices.Mood.Talk, 0.32f); chatT = now + Random.Range(1.8f, 5f); } } else if (f.HasValue && !OnPhone && h.Holding != Human.Thing.Phone) h.LookAt = f.Value + Vector3.up * 1.4f;
                 h.Velocity = Vector3.zero; if (f.HasValue) { Vector3 d = f.Value - prev; d.y = 0f; if (d.sqrMagnitude > 0.04f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), dt * 3.5f); }
                 if (now > standTill) { if (h.Holding == Human.Thing.Film) h.Hold(Human.Thing.None); Resume(); } return;
             }
@@ -484,6 +484,7 @@ public static class Peds
     }
     static void Hurt(Human who, float dmg, Human by)
     {
+        if (dmg > 2f && (!who.Dead || Random.value < 0.5f)) Voices.Say(who, Voices.Mood.Pain, who.Dead ? 0.35f : 0.5f);
         if (by == null || !by.IsPlayer) { if (by != null) Panic(who.transform.position, 25f, 12f); return; }
         if (who.Dead) Stats.Kill(who.IsCop);
         Crime.Report(who.Dead ? (who.IsCop ? Crime.Kind.KillCop : Crime.Kind.Kill) : (who.IsCop ? Crime.Kind.AssaultCop : Crime.Kind.Assault), who.transform.position, by);
@@ -521,7 +522,7 @@ public static class Peds
     // a line at the bottom of the screen, when nobody else is talking and the speaker is near enough to be heard
     public static void Say(Human h, string line)
     {
-        var p = Player.I; if (!h || !p || Hud.Talking || Hud.MenuOpen || Game.Over || (h.transform.position - p.transform.position).sqrMagnitude > 22f * 22f) return; if (Time.time < sayT && !h.IsCop) return; sayT = Time.time + 2.5f;
+        var p = Player.I; if (!h || !p || Hud.MenuOpen || Game.Over) return; float d2 = (h.transform.position - p.transform.position).sqrMagnitude; if (d2 > 40f * 40f || Time.time < sayT && !h.IsCop) return; Voices.Line(h, line); if (Hud.Talking || d2 > 22f * 22f) return; sayT = Time.time + 2.5f;   // heard further than it is understood
         var w = h.Walker ? h.Walker.who : null; Hud.Talk(h.transform, h.IsCop ? "Officer" : w != null && w.met ? w.name : "Passer-by", line);
     }
 
