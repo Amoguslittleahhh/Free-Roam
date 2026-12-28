@@ -40,7 +40,7 @@ public static partial class Interiors
         static bool Seen(Human h) { var c = GameKit.Cam; if (!c) return false; Vector3 v = c.WorldToViewportPoint(h.Center); return v.z > 0f && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f; }
         void Hire(Shell.Post q)
         {
-            var h = Human.Create(go.transform, q.at, LookOf(q.who), "Indoors"); h.transform.SetPositionAndRotation(q.at, Quaternion.Euler(0f, q.yaw, 0f)); if (q.sit) h.Seated = true; if (q.holds != Human.Thing.None) h.Hold(q.holds); if (q.who == Shell.Who.Elder && !q.sit) h.Stoop = Random.Range(5f, 13f); Peds.Watch(h); staff.Add(new Member { post = q, h = h });
+            var h = Human.Create(go.transform, q.at, LookOf(q.who), "Indoors"); h.transform.SetPositionAndRotation(q.at, Quaternion.Euler(0f, q.yaw, 0f)); if (q.sit) { h.SeatDrop = 0.45f; h.Seated = true; } if (q.holds != Human.Thing.None) h.Hold(q.holds); if (q.who == Shell.Who.Elder && !q.sit) h.Stoop = Random.Range(5f, 13f); Peds.Watch(h); staff.Add(new Member { post = q, h = h });
         }
         // what a gun does to a quiet room
         void Fear(Player p, float now)

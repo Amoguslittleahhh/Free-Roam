@@ -334,7 +334,7 @@ public class Ped : MonoBehaviour
     }
     void TakeSeat()
     {
-        if (seat == null) { Rejoin(); return; } transform.SetPositionAndRotation(seat.at, Quaternion.Euler(0f, seat.yaw, 0f)); h.Velocity = Vector3.zero; h.Seated = true; if (h.Holding == Human.Thing.Umbrella || h.Holding == Human.Thing.Bag) h.Hold(Human.Thing.None);
+        if (seat == null) { Rejoin(); return; } transform.SetPositionAndRotation(seat.at, Quaternion.Euler(0f, seat.yaw, 0f)); h.Velocity = Vector3.zero; h.SeatDrop = Mathf.Repeat(seat.at.y - City.KERB, 3f) is > 0.3f and < 0.6f and float up ? up : 0.45f; h.Seated = true; if (h.Holding == Human.Thing.Umbrella || h.Holding == Human.Thing.Bag) h.Hold(Human.Thing.None);
     }
     void Queue(float dt, float now, Vector3 prev)
     {

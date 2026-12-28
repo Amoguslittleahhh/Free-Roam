@@ -171,7 +171,7 @@ public static partial class Interiors
     }
 
     // ---------- light ----------
-    static Material[] mats; static Texture2D inks, glow; static Light[] lamps; static readonly Shell.Lamp[] lit = new Shell.Lamp[3]; static readonly float[] bright = new float[3]; static readonly Shell.Lamp[] best = new Shell.Lamp[3]; static float matteE = -1f, level, lightT; static ParticleSystemRenderer rain; static AudioLowPassFilter rainSoft; static float farWas;
+    static Material[] mats; static Texture2D inks, glow; static Light[] lamps; static readonly Shell.Lamp[] lit = new Shell.Lamp[3]; static readonly float[] bright = new float[3]; static readonly Shell.Lamp[] best = new Shell.Lamp[3]; static float matteE = -1f, level, lightT; static ParticleSystemRenderer rain; static float farWas;
     static int idE; static readonly Vector3[] six = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back }; static readonly Color[] sixC = new Color[6]; static readonly Color warm = new Color(1f, 0.965f, 0.90f);
     static void Mats()
     {
@@ -222,8 +222,8 @@ public static partial class Interiors
     // it does not rain in the living room; one hears it on the roof
     static void Rainy(bool outside)
     {
-        if (!rain) { var d = DayNight.I; var t = d ? d.transform.Find("rain") : null; if (!t) return; rain = t.GetComponent<ParticleSystemRenderer>(); rainSoft = t.gameObject.GetComponent<AudioLowPassFilter>(); if (!rainSoft) { rainSoft = t.gameObject.AddComponent<AudioLowPassFilter>(); rainSoft.cutoffFrequency = 650f; rainSoft.enabled = false; } }
-        if (rain && rain.enabled != outside) { rain.enabled = outside; if (rainSoft) rainSoft.enabled = !outside; }
+        if (!rain) { var d = DayNight.I; var t = d ? d.transform.Find("rain") : null; if (!t) return; rain = t.GetComponent<ParticleSystemRenderer>(); }
+        if (rain && rain.enabled != outside) rain.enabled = outside;
     }
     // rooms without windows: nothing of the city needs to be drawn
     const float BLIND = 62f;

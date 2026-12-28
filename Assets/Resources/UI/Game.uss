@@ -12,7 +12,7 @@
 .good { color: #76DC94; }
 .bad { color: #FF8474; }
 .small { font-size: 17px; }
-.shadow { text-shadow: 1px 2px 3px rgba(0, 0, 0, 1); }
+.shadow { text-shadow: 0 1px 5px rgba(0, 0, 0, 1); -unity-text-outline-width: 0.8px; -unity-text-outline-color: rgba(12, 18, 20, 0.7); }
 .h1 { font-size: 38px; margin-bottom: 4px; white-space: normal; }
 .h2 { font-size: 28px; }
 .h3 { font-size: 20px; color: #FFB42E; margin-bottom: 6px; }

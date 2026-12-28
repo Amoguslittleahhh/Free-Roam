@@ -202,7 +202,7 @@ public static partial class Metro
     static bool Sit(Train t, int car, Human h, Vector3 near)
     {
         var seats = t.cars[car].kind.seats; int best = -1; float bd = float.MaxValue; bool any = near == Vector3.zero; for (int i = 0; i < seats.Count; i++) { if (Taken(t, car, i)) continue; float d = any ? Random.value : (seats[i].at - near).sqrMagnitude + Random.value * 3f; if (d < bd) { bd = d; best = i; } } if (best < 0) return false;
-        var s = seats[best]; h.transform.SetParent(t.cars[car].t, false); h.transform.localPosition = s.at; h.transform.localRotation = Quaternion.Euler(0f, s.yaw, 0f); h.Velocity = Vector3.zero; h.Seated = true; t.riders.Add(new Rider { h = h, car = car, seat = best }); return true;
+        var s = seats[best]; h.transform.SetParent(t.cars[car].t, false); h.transform.localPosition = s.at; h.transform.localRotation = Quaternion.Euler(0f, s.yaw, 0f); h.Velocity = Vector3.zero; h.SeatDrop = 0.44f; h.Seated = true; t.riders.Add(new Rider { h = h, car = car, seat = best }); return true;
     }
     static float DoorNear(float z) { float b = DoorZ[0]; foreach (float d in DoorZ) if (Mathf.Abs(d - z) < Mathf.Abs(b - z)) b = d; return b; }
     static void GetOn(Train t, Waiting w)
