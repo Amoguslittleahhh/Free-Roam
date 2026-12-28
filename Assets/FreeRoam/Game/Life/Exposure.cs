@@ -54,7 +54,7 @@ public static class Exposure
         }
         if (Now < State.Suspicious) return; var w = h.Walker; if (!w || !w.Calm || w.Following || Talk.With == h) return; var who = w.who; if (now - who.gunAt < 24f) return; if (!Crime.CanSee(h, p.transform.position)) return;
         bool again = who.gunAt > 0f; who.gunAt = now; if (Now == State.Suspicious) { if (Random.value < 0.4f) w.React(Ped.Reaction.Stare, p.transform.position, 1.6f); return; } if (who.lead) return;
-        float severe = (Now == State.LongGun ? 1f : 0.8f) * (InHand ? 1f : Now == State.LongGun ? 0.6f : 0.35f), fear = severe * (1.25f - who.nerve) * Mathf.Lerp(1.1f, 0.6f, m / range); bool aims = p.body.Aiming && Vector3.Angle(p.body.AimPoint - p.body.Center, h.Center - p.body.Center) < 25f;
+        float severe = (Now == State.LongGun ? 1f : 0.8f) * (InHand ? 1f : Now == State.LongGun ? 0.6f : 0.35f), fear = severe * (1.25f - who.nerve) * Mathf.Lerp(1.1f, 0.6f, m / range); bool aims = p.Raised && Vector3.Angle(p.body.AimPoint - p.body.Center, h.Center - p.body.Center) < 25f;
         if (aims || fear > 0.72f) w.React(Ped.Reaction.Run, p.transform.position, aims ? 10f : 6f);
         else if (fear > 0.42f) { w.React(Ped.Reaction.BackAway, p.transform.position, Random.Range(2f, 3.5f)); if (m < 7f && Random.value < 0.6f) Peds.Say(h, back[Random.Range(0, back.Length)]); }
         else if (who.nerve > 0.45f && Random.value < 0.25f) w.React(Ped.Reaction.Film, p.transform.position, Random.Range(5f, 9f));

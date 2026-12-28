@@ -343,7 +343,7 @@ public static class Crime
     {
         if (Hud.MenuOpen) return; var kb = Keyboard.current; bool can = Stars > 0 && !p.car && !p.body.Dead && !p.body.Ragdolled && !Game.Over;
         if (can && kb != null && kb.hKey.wasPressedThisFrame) Surrender(!Surrendering);
-        if (!Surrendering) return; if (Time.time > handsT && (!can || p.body.Aiming || p.body.Velocity.sqrMagnitude > 1.4f * 1.4f)) Surrender(false);   // running off again
+        if (!Surrendering) return; if (Time.time > handsT && (!can || p.Raised || p.body.Velocity.sqrMagnitude > 1.4f * 1.4f)) Surrender(false);   // running off again
     }
     public static void Surrender(bool on)
     {
@@ -352,7 +352,7 @@ public static class Crime
     static void Arrest(Player p, float now)
     {
         bool near = false; foreach (var c in Cops) if (c && !c.h.Dead && !c.h.Ragdolled && !c.Out && (c.h.transform.position - p.transform.position).sqrMagnitude < 1.9f * 1.9f) { near = true; break; }
-        bool calm = p.car == null && !p.body.Aiming && (p.body.Ragdolled || p.body.Velocity.sqrMagnitude < 0.7f * 0.7f);
+        bool calm = p.car == null && !p.Raised && (p.body.Ragdolled || p.body.Velocity.sqrMagnitude < 0.7f * 0.7f);
         if (near && calm && !p.body.Dead && !Cop.Speaking && (Stars <= 2 || Surrendering || p.body.Ragdolled && Stars == 3)) { arrestT += Time.deltaTime; if (arrestT > (Surrendering ? 1.2f : 2.2f)) { arrestT = 0f; fine = FineFor(); fineAt = now; Hud.EndTalk(); Game.Busted(); } }
         else arrestT = Mathf.Max(0f, arrestT - Time.deltaTime);
     }
@@ -414,7 +414,7 @@ public class Cop : MonoBehaviour
         if (Out || Crime.Stars == 0 || p.body.Dead) { if (arms.cur != 0) Draw(false); h.Aiming = false; h.LookAt = null; Move(d < 60f ? -dir : Vector3.zero, 1.4f, dt); if (h.Dead) enabled = false; return; }
 
         if (now >= lookAt) { lookAt = now + Random.Range(0.10f, 0.16f); see = d < 110f && Mathf.Abs(dy) < 12f && (!Crime.Disguised || Crime.Seen) && Crime.CanSee(h, pp); seenFor = see ? seenFor + 0.13f : Mathf.Max(0f, seenFor - 0.3f); }
-        bool lethal = Crime.Lethal; if (p.body.Aiming && see && d < 30f && !Crime.Surrendering && Vector3.Angle(p.body.AimPoint - p.body.Center, h.Center - p.body.Center) < 12f) { if (!lethal) Crime.Report(Crime.Kind.ThreatenCop, pp, p.body); }   // he points a gun at the police
+        bool lethal = Crime.Lethal; if (p.Raised && see && d < 30f && !Crime.Surrendering && Vector3.Angle(p.body.AimPoint - p.body.Center, h.Center - p.body.Center) < 12f) { if (!lethal) Crime.Report(Crime.Kind.ThreatenCop, pp, p.body); }   // he points a gun at the police
         Draw(Crime.Stars >= 2 || tactical); h.LookAt = see ? p.body.HeadPos : null;
 
         if (Crime.Siege(out var place, out bool enter) && Surround(place, enter, p, dt)) return;
@@ -441,7 +441,7 @@ public class Cop : MonoBehaviour
         {   // the stun gun, or in the last metre the shoulder
             tasedAt = now; Say(h, "Taser!"); Effects.Sparks(p.body.Center, -dir); Synth.At(Synth.Click(), h.Center, 0.8f, 0.6f); if (Random.value < (d < 1.8f ? 0.9f : 0.65f)) p.body.Fall(2.6f, dir * (d < 1.8f ? 60f : 15f));
         }
-        if (Crime.Stars == 1 && !Crime.Surrendering && d < 2.6f && speed < 1f && !Hud.Talking && now > talkT + 12f && !p.body.Ragdolled && !p.body.Aiming) Ask(p);
+        if (Crime.Stars == 1 && !Crime.Surrendering && d < 2.6f && speed < 1f && !Hud.Talking && now > talkT + 12f && !p.body.Ragdolled && !p.Raised) Ask(p);
         int rank = 0; foreach (var o in Crime.Cops) if (o && o != this && !o.h.Dead && (o.transform.position - pp).sqrMagnitude < d * d) rank++; float keep = rank == 0 ? Speaking ? 1.6f : 1.1f : 2.4f + 0.6f * Mathf.Min(rank, 4);   /* one deals with him, the others stand by */ Move(d > keep ? Steps.Dir(transform.position, pp) : Vector3.zero, pace, dt, d < 3f ? dir : null);
     }
     void Ask(Player p)

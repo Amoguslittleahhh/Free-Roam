@@ -319,7 +319,7 @@ public partial class Human : MonoBehaviour
 
     public void Damage(float dmg, Human attacker)
     {
-        if (Dead) return;
+        if (Dead || IsPlayer && PerfBench.Busy) return;   // (nobody dies in a benchmark)
         Health -= dmg;
         if (Health <= 0f) { Health = 0f; Dead = true; Panic = 0f; Effects.Blood(Center, Vector3.up); if (!Seated) Ragdoll(Vector3.zero, Center); }
         OnHurt?.Invoke(this, dmg, attacker);   // after the death check, so a killing is reported as one

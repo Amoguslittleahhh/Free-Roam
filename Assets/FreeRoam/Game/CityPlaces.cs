@@ -91,7 +91,7 @@ public static partial class City
         float w = s.w * 0.5f, d = s.d; name = Unique(name, s); Color tiles = new[] { new Color(0.56f, 0.22f, 0.16f), new Color(0.15f, 0.36f, 0.40f), new Color(0.24f, 0.40f, 0.24f) }[(s.b.i + s.b.j) % 3]; const float E = 4.4f; float zs = d - 4.2f;
         s.Flat(new Color(0.55f, 0.50f, 0.44f), -w, 0f, w, d, 0.014f, 0.3f); s.Pitched(tiles, WHITE, -w, 0.6f, w, d - 0.6f, E, 2.4f, 0.6f); s.Box(tiles, -w * 0.72f, E + 1.7f, d * 0.5f - 2.2f, w * 0.72f, E + 2.7f, d * 0.5f + 2.2f); s.Pitched(tiles, WHITE, -w * 0.72f, d * 0.5f - 2.2f, w * 0.72f, d * 0.5f + 2.2f, E + 2.7f, 1.2f, 0.7f);
         foreach (float z in new[] { 0.9f, zs - 1.6f }) for (int k = 0; k < 7; k++) { float x = -w + 0.6f + k * (2f * w - 1.2f) / 6f; s.Block(WHITE, x - 0.2f, 0f, z - 0.2f, x + 0.2f, E, z + 0.2f, Hard.Concrete); }
-        s.Box(WHITE, -w, E - 0.35f, 0.55f, w, E, 0.85f, 0f, true); s.Write(name.ToUpperInvariant(), CityArt.RED, 0, 0f, E - 0.1f, 0.5f, 0.78f, 2f * w - 6f);
+        s.Box(WHITE, -w, E - 0.35f, 0.55f, w, E, 0.85f, 0f, true); s.Write(name.ToUpperInvariant(), CityArt.RED, 0, 0f, E - 0.1f, -0.10f, 0.78f, 2f * w - 6f);   // in front of the eaves
         // the stalls: counter, menu board, lit name
         var solid = s.Solid(-w + 0.6f, 0f, zs, w - 0.6f, 3.1f, d - 0.8f, Hard.Concrete); s.Box(PALE, -w + 0.6f, 0f, zs, w - 0.6f, 3.1f, d - 0.8f); int n = Mathf.FloorToInt((2f * w - 1.2f) / 3.15f); float p = (2f * w - 1.2f) / n; int first = s.b.i * 3 + s.b.j;
         for (int k = 0; k < n; k++)

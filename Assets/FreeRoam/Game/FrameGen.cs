@@ -27,8 +27,8 @@ public class FrameGen : MonoBehaviour
 
     public static void Set(bool on) { if (on && !I && GameKit.Cam) I = GameKit.Cam.gameObject.AddComponent<FrameGen>(); if (I && I.enabled != on) I.enabled = on; }
     public static Vector2Int Size;              // debug: of the picture; zero = Share of the screen
-    // The pictures are rebuilt at three quarters of a very fine screen (2160 x 1350 on 2880 x 1800) and enlarged with a sharp filter as they are shown: at 240 dots an inch the eye hardly sees the last quarter, and it costs 4 ms of the 16.
-    static float Share(int height) => GraphicsTier.Integrated && height > 1350 ? Mathf.Max(0.75f, 1350f / height) : 1f;
+    // the pictures have the screen's own size (2880 x 1800 costs 9-12 of the 16 ms, with STP rebuilding them from half the points each way); on still finer screens they stay at 1800 lines and are enlarged with a sharp filter
+    static float Share(int height) => GraphicsTier.Integrated ? Mathf.Min(1f, 1800f / height) : 1f;
 
     Camera main, front; const int RING = 4; readonly RenderTexture[] color = new RenderTexture[RING], move = new RenderTexture[RING]; readonly RTHandle[] handle = new RTHandle[RING], moveH = new RTHandle[RING]; readonly Matrix4x4[] vp = new Matrix4x4[RING], world = new Matrix4x4[RING]; readonly Vector4[] lens = new Vector4[RING];
     RenderTexture way, fieldA, fieldB, ahead; RTHandle wayH; Material showing; ComputeShader make; Material moves; CommandBuffer cmd; int turn; bool second; long shown;

@@ -63,7 +63,7 @@ public class PerfBench : MonoBehaviour
     string Name(int i) { string c = cases[i]; int k = c.IndexOfAny(new[] { '@', '#' }); return (k < 0 ? c : c.Substring(0, k)).TrimEnd('!'); }
     void Begin()
     {
-        if (canvas) { FrameGen.Size = System.Environment.CommandLine.Contains("-own") ? new Vector2Int(canvas.width * 3 / 4, canvas.height * 3 / 4) : new Vector2Int(canvas.width, canvas.height); if (!FrameGen.On) Camera.main.targetTexture = canvas; }
+        if (canvas) { FrameGen.Size = new Vector2Int(canvas.width, canvas.height); if (!FrameGen.On) Camera.main.targetTexture = canvas; }
         var p = Player.I; string c = Name(at); int h = cases[at].IndexOf('#'); if (h > 0) { string o = cases[at].Substring(h + 1); Flip = 0.6f; Before = old => Tune.Set(old ? "" : o); } else if (Flip == 0.6f) { Flip = 0f; Before = null; }   /* "walk#ssao=0": with and without by turns */ Tune.Set(cases[at].Contains("@") ? cases[at].Substring(cases[at].IndexOf('@') + 1) : ""); t = -Settle; if (Flip <= 0f) Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
         if (p.car && c != "drive") { var old = p.car; old.rb.detectCollisions = true; old.rb.linearVelocity = Vector3.zero; p.ExitCar(); Destroy(old.gameObject); }
         if (c != "drive") { p.cc.enabled = false; p.transform.position = new Vector3(City.Road(8) + 9f, City.KERB + 0.05f, City.Road(8) + 30f); p.cc.enabled = true; Yaw(c == "stand" ? 215f : 0f); if (c != "fight") p.Equip(2); }

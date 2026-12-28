@@ -26,6 +26,7 @@ public class Player : MonoBehaviour
     bool aiming; public bool Aiming => ArtistOn ? fp && fp.AimAmount > 0.5f : aiming;   // the right mouse button: over the sights. (body.Aiming only says that the gun is up)
     // first person: the SAR-21 has its own hand-made view, everything else is seen with the body's own eyes (BodyView)
     public bool ArtistOn => FirstPerson && arms != null && arms.Cur != null && arms.Cur.d.model == "sar21";
+    public bool Raised => ArtistOn || BodyView.On ? Aiming : body.Aiming;   // does it look like a threat? (seen with his own eyes a gun in the hand is always held ready; that alone threatens nobody)
     public float Yaw => yaw; public bool Steady { get; private set; }
     Vehicle entering; public bool Entering => entering != null;
     float qDown = -1f;   // when Q went down: a tap takes the next gun, holding opens the wheel
@@ -73,7 +74,7 @@ public class Player : MonoBehaviour
             else if (!artist && t.name == "scope_cam" && t.TryGetComponent<Camera>(out var sc)) sc.enabled = false;
         }
         if (artist) fp.Show(System.Array.FindIndex(WeaponData.All, w => w.id == "sar21"));
-        body.SetVisible(!artist); BodyView.Set(this, FirstPerson && !artist);
+        tucked = false; body.SetVisible(!artist); BodyView.Set(this, FirstPerson && !artist);
         if (arms.model) arms.model.gameObject.SetActive(!artist);
         if (!FirstPerson) cam.fieldOfView = GameSettings.Fov;
     }
@@ -220,6 +221,7 @@ public class Player : MonoBehaviour
         transform.position = p; body.Velocity = (p - was) / Mathf.Max(dt, 1e-4f); body.Grounded = false; body.Intent = 0f; if (t > 0.70f) body.Ledge = null; arms.Tick(); body.Gear(dt); if (t < 1f) return;
         climbT = -1f; body.Ledge = null; cc.enabled = true; moveVel = transform.forward * 1.6f; vy = -0.5f; body.Velocity = moveVel; body.Grounded = true; Synth.At(Synth.Step(), p, 0.5f);
     }
+    bool tucked;
     float holdUp = -9f, jumpAsked = -9f, jumpedAt = -9f, turnTo; bool turning;
     // Running on two legs: quick off the mark, slower to gather the last metres per second, and the direction swings round (the faster, the wider) instead of the body sliding sideways; a turn on the heel brakes first.
     Vector3 Steer(Vector3 v, Vector3 want, float dt)
@@ -434,6 +436,7 @@ public class Player : MonoBehaviour
         }
         clearCam = best < clearCam || len < clearCam ? best : Mathf.Lerp(clearCam, best, 1f - Mathf.Exp(-6f * dt)); best = Mathf.Min(best, clearCam);   // in at once, out again gently: a post or a corner passing by does not make the picture jump twice
         cam.transform.position = pivot + d.normalized * best;
+        bool close = car == null && !body.Dead && !body.Ragdolled && best < (tucked ? 0.62f : 0.52f); if (close != tucked) { tucked = close; body.SetVisible(!close); }   // backed against a wall the picture was all hair
         cam.transform.rotation = rot;
         float fovT = car != null ? GameSettings.Fov + Mathf.Clamp(car.rb.linearVelocity.magnitude - 15f, 0f, 30f) * 0.4f : Mathf.Lerp(GameSettings.Fov + 5f * Mathf.SmoothStep(0f, 1f, runCam), GameSettings.Fov * 0.80f, Mathf.SmoothStep(0f, 1f, aimCam));
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fovT, 1f - Mathf.Exp(-(car != null ? 4f : 12f) * dt));
