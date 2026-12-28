@@ -157,7 +157,7 @@ public static class Phone
     // open: what the message leads to (may be null; it is not kept in the saved game)
     public static void Mail(string from, string text, Action open)
     {
-        if (SaveGame.Quiet || !SaveGame.Playing) return; letters.Insert(0, new Letter { from = from, text = text, when = "Day " + Days.Day + ", " + DayNight.Clock, open = open }); while (letters.Count > 14) letters.RemoveAt(letters.Count - 1); Hud.Toast("Message from " + from, Hud.Note.Info); Synth.Play2D(Synth.Tinkle(), 0.35f); Hud.Hint("mail", "Tab", "Phone: read your messages"); if (Up) Fill();
+        if (SaveGame.Quiet || !SaveGame.Playing) return; letters.Insert(0, new Letter { from = from, text = text, when = "Day " + Days.Day + ", " + DayNight.Clock, open = open }); while (letters.Count > 14) letters.RemoveAt(letters.Count - 1); Hud.Toast("Message from " + from, Hud.Note.Info); Synth.Play2D(Sounds.phone, 0.4f); Hud.Hint("mail", "Tab", "Phone: read your messages"); if (Up) Fill();
     }
     static void Letters(List<Line> l)
     {

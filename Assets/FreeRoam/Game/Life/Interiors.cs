@@ -63,7 +63,7 @@ public static partial class Interiors
         if (Busy || !CanEnter(p)) return; floor = Mathf.Clamp(floor, 0, Mathf.Max(0, p.floors - 1)); fromUnit = cur != null && cur.p == p && cur.floor == floor ? cur.unit : -1; coming = new Rooms(p, floor, unit); comingT = Time.unscaledTime;
         if (stairs) for (int i = 0; i < 5; i++) Synth.Play2D(Synth.Step(), 0.5f, i * 0.17f); else DoorSound(); if (p.kind == PlaceKind.GunDealer) p.known = true; Hud.Fade(Arrive, stairs ? 0.9f : 0.6f);
     }
-    static void DoorSound() { Synth.Play2D(Synth.Click(), 0.5f); Synth.Play2D(Synth.Thud(), 0.35f, 0.16f); }
+    static void DoorSound() => Synth.Play2D(Sounds.roomDoor, 0.55f);
     static void Arrive()
     {
         var r = coming; coming = null; if (r == null) return; var p = Player.I; if (!p || p.car || p.body.Dead || p.body.Ragdolled || Game.Over) { r.Drop(); return; }

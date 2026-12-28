@@ -250,7 +250,7 @@ public static class GameKit
             for (int i = 0; i < seg; i++)
             {
                 int k = start + i * 2;
-                t.Add(k); t.Add(k + 1); t.Add(k + 3); t.Add(k); t.Add(k + 3); t.Add(k + 2);
+                t.Add(k); t.Add(k + 3); t.Add(k + 1); t.Add(k); t.Add(k + 2); t.Add(k + 3);
             }
             if (!caps) return;
             for (int e = 0; e < 2; e++)

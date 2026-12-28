@@ -92,6 +92,7 @@ public class Player : MonoBehaviour
         Vector2 md = locked ? mouse.delta.ReadValue() * 0.08f * GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f) : Vector2.zero;
         if (Hud.WheelOpen) { Hud.WheelMove(md * (6f / (GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f)))); md = Vector2.zero; }   /* the mouse points into the weapon wheel */
         if (FirstPerson) md *= ArtistOn && fp ? fp.SensScale : BodyView.SensScale;
+        if (car && car.tank) md /= Mathf.Max(1f, car.tank.Zoom);
         if (md.sqrMagnitude > 0.0001f) lastMouse = Time.time;
         yaw += md.x + Rides.TakeTurn(); pitch = Mathf.Clamp(pitch + (GameSettings.InvertY ? md.y : -md.y), -70f, 80f);
 
@@ -293,7 +294,7 @@ public class Player : MonoBehaviour
         Vehicle best = null; float bd = 3.5f;
         foreach (var v in Vehicle.All)
         {
-            if (v == null || v.Wrecked) continue;
+            if (v == null || v.Wrecked || v.tank && v.driver) continue;   // (nobody drags the crew out of a tank)
             float d = Vector3.Distance(transform.position, v.DoorPoint); if (d < bd) { bd = d; best = v; }
             d = Vector3.Distance(transform.position, v.transform.position); if (d < bd - 0.5f) { bd = d + 0.5f; best = v; }
         }

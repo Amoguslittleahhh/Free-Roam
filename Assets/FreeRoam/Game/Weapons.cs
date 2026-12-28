@@ -217,6 +217,7 @@ public class Projectiles : MonoBehaviour
     {
         Pull pl = null;
         if (owner != null && owner.IsPlayer) { if (pullFrame != Time.frameCount) { pullFrame = Time.frameCount; pull = new Pull(); } pl = pull; }   // everything the player fires in one frame is one pull
+        if (owner != null && !owner.IsPlayer) Synth.Pass(pos, pos + vel * 0.1f, vel.magnitude, d.bcG7);   // the crack and hiss of rounds that go past the camera
         I.Launch(pos, vel, d, owner, tracer, pl);
     }
     void Launch(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer, Pull pl)

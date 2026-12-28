@@ -54,7 +54,7 @@ public static partial class Metro
         }
         t.drawn = t.open; bool close = d2 < 90f * 90f; if (t.stop >= 0) { var pf = Stations[t.stop].sides[t.track]; pf.open = t.open; pf.fed = Time.frameCount; }
         Vector3 ear = t.cars[1].t.position; if (t.stop != t.was) { if (t.stop >= 0) { t.chimed = t.letOut = false; } if (mine) Tell(t, true); t.was = t.stop; }
-        if (t.stop >= 0 && close && !t.chimed && t.left < 4.6f) { t.chimed = true; foreach (var c in t.cars) { var q = c.t.TransformPoint(-1.4f, 2f, DoorZ[1]); if ((q - eye).sqrMagnitude < 26f * 26f) { Synth.At(Synth.Tinkle(), q, 0.5f, 0.30f, 3f, 40f); Synth.At(Synth.Rack(), q, 0.12f, 0.40f, 3f, 40f); } } }
+        if (t.stop >= 0 && close && !t.chimed && t.left < 4.6f) { t.chimed = true; foreach (var c in t.cars) { var q = c.t.TransformPoint(-1.4f, 2f, DoorZ[1]); if ((q - eye).sqrMagnitude < 26f * 26f) { Synth.Play(Sounds.chime, q, 0.5f, 1f, 3f, 40f); } } }
         Noise(t, ear, eye, mine);
         if (!mine) return;
         // the one the player stands in: carried along; at a platform with open doors he may step out, and nobody is caught between them

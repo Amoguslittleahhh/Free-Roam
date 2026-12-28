@@ -22,7 +22,7 @@ public static class Lifts
     static void Choose() { var p = Interiors.Inside; if (p == null || state != State.Open) return; int at = Interiors.Floor; Interiors.ChooseFloor(p, at, fl => { if (fl != at && state == State.Open && In(Player.I)) Close(fl); }); }
     static void Close(int floor) { to = floor; from = Interiors.Floor; state = State.Closing; voided = true; Slide(); }
     static void Slide() { if (cabin) Synth.At(Synth.Noise("lift door", 0.7f, 0.6f, 900f), cabin.position + Vector3.up, 0.35f, 1f, 1.5f, 25f); }
-    static void Ding() { if (cabin) Synth.At(Synth.Tinkle(), cabin.position + Vector3.up * 2f, 0.5f, 0.42f, 1.5f, 30f); }
+    static void Ding() { if (cabin) Synth.Play(Sounds.liftBell, cabin.position + Vector3.up * 2f, 0.5f, 1f, 1.5f, 30f); }
 
     // from the void deck of a housing block: through a short fade he stands in the closed cabin, which is on its way
     public static void From(Place p, int floor)

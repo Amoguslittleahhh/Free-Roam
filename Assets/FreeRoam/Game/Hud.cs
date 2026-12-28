@@ -222,7 +222,7 @@ public partial class Hud : MonoBehaviour
             if (Interact.Look(p) is Interact.Spot spot) { key = "E"; what = spot.text(); }
             else
             {
-                float best = 9f; Vehicle v = null; foreach (var o in Vehicle.All) if (o && !o.Wrecked) { float d = (o.DoorPoint - p.transform.position).sqrMagnitude; if (d < best) { best = d; v = o; } }
+                float best = 9f; Vehicle v = null; foreach (var o in Vehicle.All) if (o && !o.Wrecked && !(o.tank && o.driver)) { float d = (o.DoorPoint - p.transform.position).sqrMagnitude; if (d < best) { best = d; v = o; } }
                 if (v) { key = "F"; what = (v.driver ? "Take the " : "Get in the ") + v.Title; }
             }
         }

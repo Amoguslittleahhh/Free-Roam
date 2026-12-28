@@ -15,7 +15,7 @@ public class DayNight : MonoBehaviour
     public static int DayOfYear = 321;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Cloud = 0.42f; Hours = 9.5f; Rain01 = Wetness = 0f; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     const float LAT = 1.29f, LON = 103.85f, TZ = 8f;
-    Light sun; Material sky; ParticleSystem rain; Material rainMat; AudioSource rainAudio; int lampState = -1; float winWas = -1f, wetWas = -1f;
+    Light sun; Material sky; ParticleSystem rain; Material rainMat; int lampState = -1; float winWas = -1f, wetWas = -1f;
     readonly List<Light> lampPool = new List<Light>(); readonly List<(float, Vector3)> near = new List<(float, Vector3)>(); static readonly System.Comparison<(float, Vector3)> byDist = (a, b) => a.Item1.CompareTo(b.Item1);
     float lampTimer, rainTarget, rainTimer = 120f, flashT;
     Material asphalt, walk; bool ownSky, rainMatSet;
@@ -67,7 +67,6 @@ public class DayNight : MonoBehaviour
         r.sharedMaterial.SetColor("_BaseColor", new Color(0.8f, 0.85f, 0.9f, 0.35f));
         r.sharedMaterial.SetFloat("_Surface", 1f); r.sharedMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); r.sharedMaterial.renderQueue = 3000;
         r.sharedMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha); r.sharedMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha); r.sharedMaterial.SetInt("_ZWrite", 0);
-        rainAudio = go.AddComponent<AudioSource>(); rainAudio.clip = Synth.Noise("rain", 4f, 0.25f, 3000f); rainAudio.loop = true; rainAudio.volume = 0f; rainAudio.spatialBlend = 0f; rainAudio.Play();
     }
 
     // Solar position: NOAA approximations (declination, equation of time, hour angle). Returns elevation and azimuth (from north, clockwise) in degrees.
@@ -170,7 +169,6 @@ public class DayNight : MonoBehaviour
         var cam = GameKit.Cam;
         if (cam) rain.transform.position = cam.transform.position + cam.transform.forward * 8f;
         var em = rain.emission; em.rateOverTime = Rain01 * 5000f;
-        rainAudio.volume = Rain01 * 0.5f;
         if (Rain01 > 0.01f || !rainMatSet) { float g = Mathf.Lerp(0.62f, 0.10f, Night01); rainMatSet = true; rainMat.SetColor(idBase, new Color(g, g * 1.04f, g * 1.10f, 0.30f)); }   // unlit streaks: they carry the light of the sky
         if (asphalt == null) { asphalt = GameKit.Mat(Color.white, key: "asphalt"); walk = GameKit.Mat(Color.white, key: "walk"); }
         // (these two are only the stand-ins used when the photographed materials are missing; the real ground reads _FRWet)

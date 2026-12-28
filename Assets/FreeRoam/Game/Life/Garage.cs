@@ -18,7 +18,7 @@ public static class Garage
     // the car he has with him: he sits in it, or it is his or his last one and stands near
     public static Vehicle Near(Player p, Vector3 at, float within)
     {
-        if (p.car) return p.car.type == Vehicle.Type.Bus || p.car.type == Vehicle.Type.BusTall ? null : p.car; Vehicle best = null; float bd = within * within; void Try(Vehicle v) { if (!v || v.Wrecked || v.type == Vehicle.Type.Bus || v.type == Vehicle.Type.BusTall) return; float d = (v.transform.position - at).sqrMagnitude; if (d < bd) { bd = d; best = v; } }
+        bool No(Vehicle v) => v.tank || v.type == Vehicle.Type.Bus || v.type == Vehicle.Type.BusTall; if (p.car) return No(p.car) ? null : p.car; Vehicle best = null; float bd = within * within; void Try(Vehicle v) { if (!v || v.Wrecked || No(v)) return; float d = (v.transform.position - at).sqrMagnitude; if (d < bd) { bd = d; best = v; } }
         foreach (var c in Mine) Try(c.v); if (!best) Try(Hud.LastCar); return best;
     }
 

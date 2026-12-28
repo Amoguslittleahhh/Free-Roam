@@ -58,7 +58,7 @@ public static class Crime
     {
         // a gunshot is ~150-165 dB at the muzzle: plainly audible a few hundred metres away
         if (Time.time - panicAt > 0.2f || Time.time < panicAt) { panicAt = Time.time; Peds.Panic(at, Interiors.Inside != null ? 40f : 120f, 18f); }   // (an automatic does not frighten everybody anew with each round)
-        if (shooter == null) return; if (!shooter.IsPlayer) { var g = shooter.GunId; Synth.Pass(at, shooter.AimPoint, g == "glock17" ? 360f : g == "mp5" ? 400f : 930f, g == "glock17" || g == "mp5" ? 0.072f : 0.15f); return; }
+        if (shooter == null) return; if (!shooter.IsPlayer) return;
         violentAt = Time.time; Surrendering = false; Vector3 to = shooter.AimPoint - at; float m = to.magnitude; if (m > 1f) foreach (var c in Cops) if (c && !c.h.Dead) { Vector3 d = c.h.Center - at; float t = Vector3.Dot(d, to / m); if (t > 0f && t < 120f && (d - to / m * t).sqrMagnitude < 2.2f * 2.2f) c.UnderFire(); }   // rounds passing close keep heads down
         Report(Kind.Gunshot, at, shooter);
     }
@@ -167,7 +167,7 @@ public static class Crime
     {
         Vector3 eye = h.HeadPos; Vector3 d = p + Vector3.up * 1.2f - eye;
         float m = d.magnitude; if (m > 120f) return false;
-        return m < 0.6f || !Physics.Raycast(eye, d / m, m - 0.6f, 1 << 0, QueryTriggerInteraction.Ignore);
+        return m < 0.6f || !Physics.Raycast(eye, d / m, m - 0.6f, 1 << 0, QueryTriggerInteraction.Ignore) && !ShellFire.Smoked(eye, p);
     }
 
     // ---------- ways out ----------
@@ -547,6 +547,7 @@ public class Cop : MonoBehaviour
 
     void Move(Vector3 dir, float speed, float dt, Vector3? face = null)
     {
+        if (indoors != null && dir.sqrMagnitude > 0.01f && Player.I && Vector3.Dot(dir, Player.I.transform.position - transform.position) > 0f && Interiors.Path(transform.position, Player.I.transform.position, out var way)) { way -= transform.position; way.y = 0f; if (way.sqrMagnitude > 0.01f) dir = way.normalized; }   // round the shelves and through the doors
         going = Vector3.MoveTowards(going, dir * speed, 8f * dt); Vector3 np = transform.position + going * dt;   // a body needs a moment to start and to stop
         foreach (var o in Crime.Cops) if (o && o != this && !o.h.Dead) { Vector3 away = transform.position - o.transform.position; away.y = 0f; float m = away.magnitude; if (m < 1.1f) np += (m > 0.05f ? away / m : transform.right) * Mathf.Min(1.1f - m, 0.8f * dt); }   // two officers do not stand in the same spot
         if (indoors != null && !indoors.lot.Contains(new Vector2(transform.position.x, transform.position.z)) && (transform.position - indoors.door).sqrMagnitude > 9f) { indoors = null; inside = false; }
