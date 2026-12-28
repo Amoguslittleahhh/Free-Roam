@@ -8,7 +8,7 @@ public static class GunSights
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { steel = white = orange = glass = null; }
     public static void Fit(string id, Transform gun, GunKit.Info i)
     {
-        if (!steel) { steel = GameKit.Mat(new Color(0.028f, 0.028f, 0.03f), 0.32f, 0.6f, key: "sightsteel"); white = GameKit.Glow(new Color(0.85f, 0.88f, 0.82f), new Color(0.75f, 0.85f, 0.70f) * 0.55f); orange = GameKit.Glow(new Color(1f, 0.42f, 0.08f), new Color(1f, 0.32f, 0.05f) * 0.9f); }
+        if (!steel) { steel = GameKit.Mat(new Color(0.045f, 0.045f, 0.048f), 0.30f, 0.35f, key: "sightsteel"); white = GameKit.Glow(new Color(0.85f, 0.88f, 0.82f), new Color(0.75f, 0.85f, 0.70f) * 0.55f); orange = GameKit.Glow(new Color(1f, 0.42f, 0.08f), new Color(1f, 0.32f, 0.05f) * 0.9f); }
         var m = new GameKit.MB(); var dots = new GameKit.MB(); Material mark = white; float y = i.sightY, zr = i.sightZ;
         void Box(float x0, float x1, float y0, float y1, float z0, float z1) => m.Box(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), 1f, 1f, true, true);
         // a ring with its hole along the barrel: what is seen through is round
@@ -17,11 +17,11 @@ public static class GunSights
             const int N = 24; for (int k = 0; k < N; k++)
             {
                 float a = k * 2f * Mathf.PI / N, b = (k + 1) * 2f * Mathf.PI / N; Vector3 P(float r, float q, float z) => new Vector3(Mathf.Cos(q) * r, cy + Mathf.Sin(q) * r, z); Vector2 o = Vector2.zero; Vector3 n = new Vector3(Mathf.Cos((a + b) * 0.5f), Mathf.Sin((a + b) * 0.5f), 0f);
-                m.Quad(P(inner, a, z0), P(outer, a, z0), P(outer, b, z0), P(inner, b, z0), Vector3.back, o, o, o, o); m.Quad(P(inner, b, z1), P(outer, b, z1), P(outer, a, z1), P(inner, a, z1), Vector3.forward, o, o, o, o);
-                m.Quad(P(outer, a, z0), P(outer, a, z1), P(outer, b, z1), P(outer, b, z0), n, o, o, o, o); m.Quad(P(inner, b, z0), P(inner, b, z1), P(inner, a, z1), P(inner, a, z0), -n, o, o, o, o);
+                m.Quad(P(inner, b, z0), P(outer, b, z0), P(outer, a, z0), P(inner, a, z0), Vector3.back, o, o, o, o); m.Quad(P(inner, a, z1), P(outer, a, z1), P(outer, b, z1), P(inner, b, z1), Vector3.forward, o, o, o, o);
+                m.Quad(P(outer, b, z0), P(outer, b, z1), P(outer, a, z1), P(outer, a, z0), n, o, o, o, o); m.Quad(P(inner, a, z0), P(inner, a, z1), P(inner, b, z1), P(inner, b, z0), -n, o, o, o, o);
             }
         }
-        void Dot(float x, float cy, float r, float z) { const int N = 10; for (int k = 0; k < N; k++) { float a = k * 2f * Mathf.PI / N, b = (k + 1) * 2f * Mathf.PI / N; Vector3 c = new Vector3(x, cy, z), p = c + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * r, q = c + new Vector3(Mathf.Cos(b), Mathf.Sin(b)) * r; dots.Quad(c, p, q, c, Vector3.back, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); } }
+        void Dot(float x, float cy, float r, float z) { const int N = 10; for (int k = 0; k < N; k++) { float a = k * 2f * Mathf.PI / N, b = (k + 1) * 2f * Mathf.PI / N; Vector3 c = new Vector3(x, cy, z), p = c + new Vector3(Mathf.Cos(a), Mathf.Sin(a)) * r, q = c + new Vector3(Mathf.Cos(b), Mathf.Sin(b)) * r; dots.Quad(c, q, p, c, Vector3.back, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); } }
         switch (id)
         {
             case "glock17": y = 0.0676f; zr = -0.080f;
