@@ -199,6 +199,8 @@ public partial class Shell
         ceiling = h; WallX(M, L + M, R - M, h, T, c, c, front); WallX(D - M - T, L + M, R - M, h, T, c, c, back); WallZ(L + M, M + T, D - M - T, h, T, c, c, leftSide); WallZ(R - M - T, M + T, D - M - T, h, T, c, c, rightSide);
     }
     public void Ground(float y = 0f) => Hard(L - 0.4f, y - 0.5f, -0.4f, R + 0.4f, y, D + 0.4f, true);   // the floor under everything
+    // and a solid ceiling over it: it keeps the camera and his head in the room
+    public void Lid() { if (walkOut) return; Rect q = p.lot; solids.Add(new Solid { lo = new Vector3(q.xMin, Y + ceiling, q.yMin), hi = new Vector3(q.xMax, Y + ceiling + 0.14f, q.yMax), wall = true }); }
     // The way out at x in the front wall (at depth z, for a door further in): two leaves of glass, clear if the street can be seen through them, otherwise frosted; a solid nobody but the player notices; the spot for leaving
     public void Door(float x, float z, float width, float h, bool clear, Color frame, bool steel = false)
     {
@@ -229,9 +231,9 @@ public partial class Shell
         foreach (float e in new[] { -1f, 1f })
         {
             s.Panel(wood, e * w, -d, e * w, d, 0f, 0.95f, new Vector3(-e, 0f, 0f)); s.Panel(wall, e * w, -d, e * w, d, 0.95f, h, new Vector3(-e, 0f, 0f), GLOSS); s.Rod(Steel, e * (w - 0.06f), 0.95f, -d + 0.12f, e * (w - 0.06f), 0.95f, d - 0.12f, 0.018f, -1f, 8, GLOSS); Vector3 n = new Vector3(0f, 0f, -e); s.Panel(wall, -w, e * d, -door, e * d, 0f, h, n, GLOSS); s.Panel(wall, door, e * d, w, e * d, 0f, h, n, GLOSS); s.Panel(wall, -door, e * d, door, e * d, 2.1f, h, n, GLOSS);
-            s.Panel(wall * 0.8f, -door, e * d, -door, e * (d + 0.09f), 0f, 2.1f, Vector3.right, GLOSS); s.Panel(wall * 0.8f, door, e * d, door, e * (d + 0.09f), 0f, 2.1f, Vector3.left, GLOSS);
+            float z0 = e < 0f ? -d - 0.09f : d, z1 = e < 0f ? -d : d + 0.09f; s.Quad(wall * 0.7f, new Vector3(-door, 2.1f, z1), new Vector3(-door, 2.1f, z0), new Vector3(door, 2.1f, z0), new Vector3(door, 2.1f, z1), GLOSS); s.Panel(wall * 0.8f, -door, e * d, -door, e * (d + 0.09f), 0f, 2.1f, Vector3.right, GLOSS); s.Panel(wall * 0.8f, door, e * d, door, e * (d + 0.09f), 0f, 2.1f, Vector3.left, GLOSS);
             // the panel with its buttons, on the right of each door as one looks at it
-            float m = e * 0.60f, z = e * (d - 0.012f); s.Panel(Dark, m - 0.09f, z, m + 0.09f, z, 0.85f, 1.52f, n, GLOSS); for (int i = 0; i < 12; i++) { float x = m - 0.045f + i % 2 * 0.09f, y = 0.92f + i / 2 * 0.09f, q = e * (d - 0.018f); s.Panel(i == 7 ? new Color(1f, 0.72f, 0.25f) : new Color(0.85f, 0.86f, 0.84f), x - 0.025f, q, x + 0.025f, q, y - 0.025f, y + 0.025f, n, SCREEN); }
+            float m = e * 0.60f, zp = e * (d - 0.012f); s.Panel(Dark, m - 0.09f, zp, m + 0.09f, zp, 0.85f, 1.52f, n, GLOSS); for (int i = 0; i < 12; i++) { float x = m - 0.045f + i % 2 * 0.09f, y = 0.92f + i / 2 * 0.09f, q = e * (d - 0.018f); s.Panel(i == 7 ? new Color(1f, 0.72f, 0.25f) : new Color(0.85f, 0.86f, 0.84f), x - 0.025f, q, x + 0.025f, q, y - 0.025f, y + 0.025f, n, SCREEN); }
         }
         var o = new List<(int, GameKit.MB)>(); for (int i = 0; i < LAYERS; i++) if (s.mb[i].Count > 0) o.Add((i, s.mb[i])); return o;
     }

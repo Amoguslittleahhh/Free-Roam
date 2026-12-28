@@ -16,7 +16,7 @@ public static partial class Interiors
     public static int Unit { get; private set; } = -1; // the flat or hotel room on that storey, -1 = in the corridor or an ordinary room
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {
-        Inside = null; Floor = 0; Unit = -1; cur = coming = null; held.Clear(); inDoor = null; doorAt = null; doorT = lookT = lightT = 0f; mats = null; inks = glow = null; lamps = null; rain = null; farWas = 0f; hold = -1; matteE = -1f; Train = null; Electronics = null; Shell.ResetInks(); ResetPeople(); ResetPaths(); Lifts.Reset();
+        Inside = null; Floor = 0; Unit = -1; cur = coming = null; fromUnit = -1; leftovers = -1; held.Clear(); inDoor = null; doorAt = null; doorT = lookT = lightT = 0f; mats = null; inks = glow = null; lamps = null; rain = null; farWas = 0f; hold = -1; matteE = -1f; Train = null; Electronics = null; Shell.ResetInks(); ResetPeople(); ResetPaths(); Lifts.Reset();
     }
 
     // ---------- where one can go in ----------
@@ -29,7 +29,7 @@ public static partial class Interiors
     public static void Init()
     {
         inDoor = new Interact.Spot { radius = 2.4f, inCar = true, text = DoorText, use = UseDoor }; Interact.Finder(FindDoor);
-        Care.Bed = WardBed; Care.Cell = Cell; Crime.Indoors = (p, floor) => cur != null && cur.done && cur.p == p && cur.floor == floor && !Lifts.Riding ? cur.s.landing : null;
+        Care.Bed = WardBed; Care.Cell = Cell; Crime.Indoors = (p, floor) => cur == null || !cur.done || cur.p != p || Floor != floor || Lifts.Riding ? null : p.kind == PlaceKind.Mall ? cur.s.origin + cur.s.inw * 20.4f + Vector3.up * floor * p.floorH : cur.s.landing;
     }
     static Interact.Spot inDoor; static Place doorAt; static float doorT;
     static Interact.Spot FindDoor(Player p)
@@ -164,6 +164,7 @@ public static partial class Interiors
         if (coming != null) { coming.Step(cur == null && !Lifts.Riding ? 4f : 2.5f); if (coming != null && Time.unscaledTime - comingT > 3f) Arrive(); }
         Lifts.Tick(p); if (cur == null) { if (Inside != null) Light(p); return; }
         if (!cur.done) return; cur.Tick(p); Light(p); if (Lifts.Moving || Hud.Fading || p.car) return; var s = cur.s; Vector3 at = p.body.Ragdolled && p.body.hips ? p.body.hips.position : p.transform.position, d = at - s.origin; float x = Vector3.Dot(d, s.right), z = Vector3.Dot(d, s.inw);
+        if (cur.p.kind == PlaceKind.Mall) Floor = Mathf.Clamp(Mathf.RoundToInt((at.y - s.Y) / cur.p.floorH), 0, 3);
         // over a parapet, out of the foot of the lift, or anywhere else outside: he is in the street again
         bool tower = SlabBlock(cur.p) && Mathf.Abs(x) < 2.8f; if (x < s.L - 0.5f || x > s.R + 0.5f || z > s.D + 0.5f || z < (tower ? s.walkOut ? -0.95f : -1.6f : -0.6f)) { if (!Game.Over && !p.body.Dead || s.walkOut) Leave(); return; }
         if (at.y < s.Y + s.low - 2.5f && !p.body.Dead) p.MoveTo(s.entry + Vector3.up * 0.05f, s.entryYaw);   // through the floor: back to the door
@@ -242,7 +243,7 @@ public static partial class Interiors
         IEnumerator Work()
         {
             var plan = s.Plan(); while (true) { bool more; try { more = plan.MoveNext(); } catch (Exception e) { Debug.LogException(e); break; } if (!more) break; yield return null; }
-            if (s.solids.Count == 0) s.Ground(); go = new GameObject("rooms " + p.name + " " + floor); go.SetActive(false); go.transform.SetParent(Game.Root, false); Ink(); yield return null;
+            if (s.solids.Count == 0) s.Ground(); s.Lid(); go = new GameObject("rooms " + p.name + " " + floor); go.SetActive(false); go.transform.SetParent(Game.Root, false); Ink(); yield return null;
             for (int i = 0; i < Shell.LAYERS; i++)
             {
                 if (s.mb[i].Count == 0) continue; var m = City.ToMesh(s.mb[i], "rooms " + i, false); meshes.Add(m); var r = GameKit.Render(go.transform, "layer " + i, m, mats[i], false).GetComponent<MeshRenderer>(); r.lightProbeUsage = LightProbeUsage.Off; s.mb[i] = null; yield return null;
@@ -281,7 +282,7 @@ public static partial class Interiors
             {
                 var st = b.st; b.at = Mathf.Repeat(b.at + (st.up ? 1f : -1f) * SPEED * dt / b.slope.magnitude, 1f); b.steps.position = b.base0 + b.slope * b.at; Vector3 l = b.base0 + b.slope * b.at; l.y = Mathf.Min(l.y, b.base0.y + st.rise / STEPS * 0.45f); b.last.position = l;   // the last step sinks under the landing
                 if (!stands) continue; Vector3 d = at - st.foot; float t = Vector3.Dot(d, st.dir), side = Mathf.Abs(Vector3.Dot(d, new Vector3(st.dir.z, 0f, -st.dir.x))), line = Mathf.Clamp01(t / st.run) * st.rise; if (side > st.half + 0.05f || t < -0.25f || t > st.run + 0.25f || d.y < line - 0.35f || d.y > line + 0.35f) continue; stands = false;
-                Vector3 go = b.slope.normalized * (st.up ? SPEED : -SPEED) * dt; p.cc.Move(go);
+                Vector3 go = b.slope.normalized * (st.up ? SPEED : -SPEED) * dt; p.cc.Move(go + Vector3.down * 0.02f);   // (pressed onto the step, or he would count as falling)
             }
         }
         public void Tick(Player p) { Belts(p); People(p); }
