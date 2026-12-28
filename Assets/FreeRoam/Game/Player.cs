@@ -96,6 +96,8 @@ public class Player : MonoBehaviour
         yaw += md.x + Rides.TakeTurn(); pitch = Mathf.Clamp(pitch + (GameSettings.InvertY ? md.y : -md.y), -70f, 80f);
 
         if (body.Dead) { climbT = -1f; body.Ledge = null; return; }
+        if (body.Center.y > -7.5f) { if (cc.enabled && cc.isGrounded && Rides.In == null && Time.time > firmT) { firmT = Time.time + 1f; firm = transform.position; } }
+        else { MoveTo(firm + Vector3.up * 0.3f, yaw); return; }   // through a gap in the ground: back to where he last stood firmly
         if (body.Ragdolled) { entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; return; }
         if (!cc.enabled && car == null && climbT < 0f)
         {   // just got up from a knock-down: the controller follows the body
@@ -221,7 +223,7 @@ public class Player : MonoBehaviour
         transform.position = p; body.Velocity = (p - was) / Mathf.Max(dt, 1e-4f); body.Grounded = false; body.Intent = 0f; if (t > 0.70f) body.Ledge = null; arms.Tick(); body.Gear(dt); if (t < 1f) return;
         climbT = -1f; body.Ledge = null; cc.enabled = true; moveVel = transform.forward * 1.6f; vy = -0.5f; body.Velocity = moveVel; body.Grounded = true; Synth.At(Synth.Step(), p, 0.5f);
     }
-    bool tucked;
+    bool tucked; Vector3 firm = new Vector3(30f, 0.3f, 30f); float firmT;
     float holdUp = -9f, jumpAsked = -9f, jumpedAt = -9f, turnTo; bool turning;
     // Running on two legs: quick off the mark, slower to gather the last metres per second, and the direction swings round (the faster, the wider) instead of the body sliding sideways; a turn on the heel brakes first.
     Vector3 Steer(Vector3 v, Vector3 want, float dt)
@@ -445,7 +447,7 @@ public class Player : MonoBehaviour
     // put down somewhere else, on his feet (a door, a lift, a train)
     public void MoveTo(Vector3 at, float yawDeg)
     {
-        if (car != null) ExitCar(); entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; transform.SetParent(Game.Root, true); transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
+        if (car != null) ExitCar(); entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; if (body.Ragdolled) body.Recover(); transform.SetParent(Game.Root, true); body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
     }
 
     // after Wasted/Busted
