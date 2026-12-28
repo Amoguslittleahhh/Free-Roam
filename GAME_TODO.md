@@ -104,6 +104,7 @@ Next, if ever needed:
 3. Merge `fps60` into `master-build`.
 
 ## To do next
+- Simulated play (stopped by the user on 2026-12-28 after about 18 minutes of play, no real fault found): `SimPlayer.Begin(seed, seconds, "mix")` in the hidden Unity plays at random and checks for impossible states; `_work/sim/go.sh "3:900:mix"` runs it. Next: `_work/sim/SimPlayer2.cs` replaces `Assets/FreeRoam/Editor/SimPlayer.cs` (not compiled yet): fewer false alarms, and sweeps `rooms` (every building and storey), `walls` (every pavement and door), `fuzz` (damaged saved games).
 1. Visual quality, next steps: roof details, better street lamps and signals (models), more shop interiors, people's clothes and skin.
 2. Remaining junction scrapes (turning conflicts, ~1 per minute across 34 cars). Crash log: `Vehicle.CrashLog`.
 3. More Sketchfab models: traffic signals/poles/signs (`Assets/Sketchfab/Props/TrafficAssets.glb` is downloaded but needs splitting into parts), concrete barriers/cones for road works, the office tower (`City/Office.glb`, too wide for a lot at real scale), HDB-style housing, a bus and a lorry, a police helicopter livery (`Cars/EC135.glb` is downloaded, not used yet; it says POLITIA).
