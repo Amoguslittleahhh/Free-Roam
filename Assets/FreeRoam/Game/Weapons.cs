@@ -274,7 +274,7 @@ public class Projectiles : MonoBehaviour
                     if (hm != null) lastHm = hm;
                     if (hv != null) lastVeh = hv;
                     if (hm != null && hm == p.owner && !hm.Dead) continue;
-                    if (p.owner != null && p.owner.IsPlayer && hit.collider is CharacterController) continue;   // the shooter's own movement capsule
+                    if (hit.collider is CharacterController) continue;   // the capsule the player walks with is not his body (it stopped nearly every round the police fired at him)
                     stopped = Impact(p, hit, hm, hv, ref nv);
                 }
                 if (stopped) { dead = true; break; }
