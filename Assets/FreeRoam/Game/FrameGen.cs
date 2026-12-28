@@ -23,7 +23,7 @@ public class FrameGen : MonoBehaviour
     public static void Cut() { GraphicsTier.Cut(); if (I && I.shown > 2) I.shown = 2; }
     public static bool Second => On && I.second;   // now drawing the second of the two pictures
     public static int Mode = 1;                 // debug: 0 = show the older real picture in place of the calculated one, 2 = paint what had to be guessed
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Mode = 1; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Mode = 1; Span = 1; Probing = false; }
 
     public static void Set(bool on) { if (on && !I && GameKit.Cam) I = GameKit.Cam.gameObject.AddComponent<FrameGen>(); if (I && I.enabled != on) I.enabled = on; }
     public static Vector2Int Size;              // debug: of the picture; zero = Share of the screen
@@ -151,13 +151,14 @@ public class FrameGen : MonoBehaviour
     }
 
     // debug: the calculated middle picture beside the real one. The game runs at half steps; A, the real middle, B and the calculated middle are saved
+    public static bool Probing;   // no rest while pictures are compared: resting, the motion of old frames would be used with new colours
     public static async void Probe(string to, float at)
     {
-        Span = 2; Time.captureDeltaTime = 1f / 120f; float t = 0f; int k = 0; while (I && k < 4)
+        Probing = true; Rest = false; Span = 2; Time.captureDeltaTime = 1f / 120f; float t = 0f; int k = 0; while (I && k < 4)
         {
             await Awaitable.EndOfFrameAsync(); if (!I) break; t += 1f / 120f; if (t < at * (k + 1)) continue; k++; int n = I.turn; Save(I.color[(n + RING - 2) % RING], to + k + "_a"); Save(I.color[(n + RING - 1) % RING], to + k + "_real"); Save(I.color[n], to + k + "_b"); Shader.SetGlobalTexture(genA, I.color[(n + RING - 2) % RING]); Shader.SetGlobalTexture(genB, I.color[n]); Shader.SetGlobalTexture(genWay, I.way); I.showing.SetFloat(paint, Mode); Save(I.color[n], to + k + "_made", I.showing); Raw(I.move[n], to + k + "_moveb"); Raw(I.move[(n + RING - 2) % RING], to + k + "_movea"); Raw(I.ahead, to + k + "_ahead");
         }
-        Span = 1; Time.captureDeltaTime = 0f;
+        Span = 1; Time.captureDeltaTime = 0f; Probing = false;
     }
     static void Raw(RenderTexture t, string to) { var o = RenderTexture.active; RenderTexture.active = t; var x = new Texture2D(t.width, t.height, TextureFormat.RGBAFloat, false, true); x.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; System.IO.File.WriteAllBytes(to + ".f32", x.GetRawTextureData()); Destroy(x); }
     static void Save(RenderTexture t, string to, Material by = null)

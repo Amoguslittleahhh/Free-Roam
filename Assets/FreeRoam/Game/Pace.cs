@@ -56,7 +56,7 @@ public class Pace : MonoBehaviour
     float late, wait = 3f, tightSince = -1f, restSince, backSince;
     void Relief()
     {
-        float now = Time.unscaledTime; if (!FrameGen.On) { tightSince = -1f; backSince = now; return; }
+        float now = Time.unscaledTime; if (!FrameGen.On || FrameGen.Probing) { tightSince = -1f; backSince = now; return; }
         if (FrameGen.Rest)
         {
             if (now - restSince < wait || late > 0.03f || works && (n < 60 || High(60) * 1.12f + 2.6f > FrameMs * Room2 * 0.94f)) return;   // what the extra pictures cost on top

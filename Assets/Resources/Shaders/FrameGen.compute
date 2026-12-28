@@ -42,12 +42,15 @@ float2 See(float4x4 vp, float3 w) { float4 c = mul(vp, float4(w, 1.0)); return c
 struct Way { float2 m; float z; bool ok; };
 Way LookB(int2 p) { Way w; uint2 s; w.ok = Get(FieldInB[clamp(p, 0, (int2)F.xy - 1)], s); float4 v = MoveB[s]; w.m = v.xy * Span; w.z = v.z; return w; }
 Way LookA(int2 p) { Way w; uint2 s; w.ok = Get(FieldInA[clamp(p, 0, (int2)F.xy - 1)], s); w.m = AheadIn[s]; w.z = MoveA[s].z; return w; }
+static const int steps[9] = { 1, 2, 3, 5, 8, 12, 18, 27, 40 };
 static const int2 around[8] = { int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1), int2(1, 1), int2(-1, 1), int2(1, -1), int2(-1, -1) };
 
-bool Seen(Texture2D<float4> move, float2 uv, float z, float2 m)
-{   // is the thing at this distance, moving this way, what the picture shows there? (any of the four points around; the motion tells a bumper from the road just under it)
-    if (any(uv < 0.0) || any(uv > 1.0)) return false; float4 d = move.GatherBlue(sampler_PointClamp, uv); float2 slack = (2.0 + 0.2 * abs(m * F.xy)) * F.zw;
-    float4 x = abs(move.GatherRed(sampler_PointClamp, uv) * Span - m.x), y = abs(move.GatherGreen(sampler_PointClamp, uv) * Span - m.y); return any((abs(d - z) < z * 0.06 + 0.05) && (x < slack.x) && (y < slack.y));
+// How far what the picture shows there is from the thing at this distance, moving this way (the best of the four points around; below 1 = it is that thing). The motion tells a bumper from the road just under it.
+// While the eye turns, distances measured straight ahead change with the place in the picture: the more it moves, the more they may differ.
+float Miss(Texture2D<float4> move, float2 uv, float z, float2 m)
+{
+    if (any(uv < 0.0) || any(uv > 1.0)) return 1e6; float4 d = move.GatherBlue(sampler_PointClamp, uv); float2 slack = (2.0 + 0.2 * abs(m * F.xy)) * F.zw;
+    float4 x = abs(move.GatherRed(sampler_PointClamp, uv) * Span - m.x), y = abs(move.GatherGreen(sampler_PointClamp, uv) * Span - m.y), e = max(abs(d - z) / (z * (0.06 + 0.9 * length(m)) + 0.05), max(x / slack.x, y / slack.y)); return min(min(e.x, e.y), min(e.z, e.w));
 }
 
 // for every point of the middle picture: how what is seen there moves between A and B (xy), and how much of its colour comes from A (z: 0, 0.5 or 1; 2 more where it is a guess)
@@ -55,12 +58,23 @@ bool Seen(Texture2D<float4> move, float2 uv, float z, float2 m)
 {
     if (any(id >= (uint2)F.xy)) return; float2 uv = (id + 0.5) * F.zw; int2 p = (int2)id; Way b = LookB(p), a; a.m = 0; a.z = 0; a.ok = false; if (!b.ok || (FieldInA[p] >> 21) > (FieldInB[p] >> 21) + 6u) a = LookA(p);
     bool gap = !b.ok && !a.ok, guess = false;
-    if (gap) for (int k = 0; k < 8; k++)
-    {   // nothing arrived here: of what is around, the farthest thing (a gap opens behind something, not in it)
-        Way x = LookB(p + around[k]), y = LookA(p + around[k]); if (x.ok && (!b.ok || x.z > b.z)) b = x; if (y.ok && (!a.ok || y.z > a.z)) a = y;
+    if (gap)
+    {   // nothing arrived here. In each direction the first thing is looked for that did; of those the farthest away counts (a gap opens behind something, not in it), and of about equally far ones the nearest to this point
+        Way best; best.m = 0; best.z = -1.0; best.ok = false; bool fromB = false; int far = 99, dir = 0;
+        for (int k = 0; k < 8; k++) for (int n = 0; n < 9; n++)
+        {
+            int2 q = p + around[k] * steps[n]; if (any(q < 0) || any(q >= (int2)F.xy)) break; Way x = LookB(q), y = LookA(q); if (!x.ok && !y.ok) continue; bool xb = x.ok && (!y.ok || x.z <= y.z * 1.03); if (!xb) x = y;
+            if (!best.ok || x.z > best.z * 1.15 || x.z > best.z * 0.87 && steps[n] < far) { best = x; fromB = xb; far = steps[n]; dir = k; } break;
+        }
+        if (best.ok && far > 2)
+        {   // a wide gap was hidden in both pictures (by a tree in one, by a person in the other): what lies beside it goes on into it, mirrored, or drawn out where the mirror image ends
+            int2 q = p + around[dir] * far, q2 = p + around[dir] * (2 * far); if (all(q2 >= 0) && all(q2 < (int2)F.xy)) { Way x = LookA(q2); if (fromB) x = LookB(q2); if (x.ok && abs(x.z - best.z) < best.z * 0.2) { q = q2; best = x; } }
+            float2 from = (q + 0.5) * F.zw + (fromB ? 0.5 : -0.5) * best.m; Out[id] = float4(fromB ? 2.0 * (from - uv) : 2.0 * (uv - from), fromB ? 2.0 : 3.0, 0.0); return;
+        }
+        if (fromB) b = best; else a = best;
     }
     if (!b.ok && !a.ok) { Out[id] = float4(MoveB[p].xy * Span, 2.0, 0.0); return; }
     bool useB = b.ok && (!a.ok || (gap ? b.z >= a.z * 0.97 : b.z <= a.z * 1.03)); Way w = b; if (!useB) w = a;
-    bool sa = Seen(MoveA, uv - 0.5 * w.m, w.z, w.m), sb = Seen(MoveB, uv + 0.5 * w.m, w.z, w.m); if (!sa && !sb) { guess = true; if (useB) sb = true; else sa = true; }
+    float ea = Miss(MoveA, uv - 0.5 * w.m, w.z, w.m), eb = Miss(MoveB, uv + 0.5 * w.m, w.z, w.m); bool sa = ea < 1.0, sb = eb < 1.0; if (!sa && !sb) { guess = true; if (abs(ea - eb) < 0.2 ? useB : eb < ea) sb = true; else sa = true; }   // (neither fits: the one that is less wrong. Taking just any showed people twice while the view turned)
     Out[id] = float4(w.m, (sa && sb ? 0.5 : sa ? 1.0 : 0.0) + (guess ? 2.0 : 0.0), 0.0);
 }
