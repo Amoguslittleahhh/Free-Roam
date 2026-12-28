@@ -293,6 +293,7 @@ public class Player : MonoBehaviour
     // ---------- cars ----------
     void TryEnter()
     {
+        if (Rides.In) return;   // a passenger does not climb to the wheel, nor through the wall into the next car
         Vehicle best = null; float bd = 3.5f;
         foreach (var v in Vehicle.All)
         {
@@ -301,7 +302,7 @@ public class Player : MonoBehaviour
             d = Vector3.Distance(transform.position, v.transform.position); if (d < bd - 0.5f) { bd = d + 0.5f; best = v; }
         }
         if (best == null) return;
-        if (best.rb.linearVelocity.magnitude > 4f) return;
+        if (best.Velocity.magnitude > 4f) return;   // (a bus on its route is moved without its physics body, whose own speed is zero)
         if (best.driver != null)
         {   // pull the driver out; they run, and it is a crime (carjacking)
             var d = best.driver; best.driver = null;

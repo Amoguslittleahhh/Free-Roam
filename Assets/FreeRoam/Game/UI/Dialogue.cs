@@ -42,6 +42,8 @@ public partial class Hud
         var t = Ui.Box(b, "row between form-total"); Ui.Label(t, p.total, "h2"); Ui.Label(t, "$" + p.sum.ToString("N0"), "h2"); if (!string.IsNullOrEmpty(p.note)) Ui.Label(b, p.note, "dim wrap mb16");
         for (int i = 0; i < p.picks.Count; i++) { int k = i; var c = p.picks[i]; var e = Ui.Button(b, "", "choice", () => Answer(k)); Ui.Label(e, c.label, "choice-name"); if (!string.IsNullOrEmpty(c.note)) Ui.Label(e, c.note, "dim small wrap"); e.SetEnabled(c.enabled); }
     }
+    // the window is closed over an open paper: it counts as answered the way Esc would (or a bill would be gone with the window)
+    public static void Default() { if (I == null || I.paper == null) return; var p = I.paper; I.paper = null; try { p.picks[p.escape].pick?.Invoke(); } catch (Exception e) { Debug.LogException(e); } }
     static void Answer(int i) { if (I == null || I.paper == null) return; var p = I.paper; I.paper = null; I.Show(Page.None); p.picks[i].pick?.Invoke(); }
 
     void FillList()

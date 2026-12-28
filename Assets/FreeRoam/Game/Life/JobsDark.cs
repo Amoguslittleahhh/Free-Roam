@@ -14,7 +14,7 @@ public class StealJob : CarJob
     public override void Tick(Player p, float dt)
     {
         if (over) return; patience -= dt; if (patience < 0f) { Jobs.Stop("\"Forget it. Somebody else was quicker.\""); return; }
-        if (car && car.Wrecked) { car = null; Jobs.Guide(null); Hud.Toast("That one is scrap. Find another", Hud.Note.Bad); } if (Time.time > looked) { looked = Time.time + 0.4f; if (p.car && p.car != car && p.car.type == want && Fair(p.car)) { car = p.car; car.Keep = true; Jobs.Guide(kerb); Hud.Toast("That is the kind they want. To Dockside with it", Hud.Note.Good); } }
+        if (car && car.Wrecked) { car.Keep = false; car = null; Jobs.Guide(null); Hud.Toast("That one is scrap. Find another", Hud.Note.Bad); } if (Time.time > looked) { looked = Time.time + 0.4f; if (p.car && p.car != car && p.car.type == want && Fair(p.car)) { car = p.car; car.Keep = true; Jobs.Guide(kerb); Hud.Toast("That is the kind they want. To Dockside with it", Hud.Note.Good); } }
         if (!car) return; if ((car.transform.position - Jobs.Me(p)).sqrMagnitude > 250f * 250f) { car.Keep = false; car = null; Jobs.Guide(null); return; }
         if (!There(p) || !Standing) return; if (Crime.Stars > 0) { if (Time.time > warned) { warned = Time.time + 12f; Hud.Toast("\"You bring the police along? Lose them first.\"", Hud.Note.Bad); } return; } if (Whole < 0.55f) { if (Time.time > warned) { warned = Time.time + 12f; Hud.Toast("\"I said whole. Take that wreck away.\"", Hud.Note.Bad); } return; }
         Charges.Note("Theft"); Deliver(Whole);

@@ -39,12 +39,12 @@ public static class Days
 public static class Bank
 {
     public const string NAME = "Tembusu Savings"; public const int LOAN_MAX = 3000; public static int Balance, Loan;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Balance = Loan = 0; paidAt = 0f; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Balance = Loan = 0; PaidAt = 0f; }
     public static void Deposit(int d) { var p = Player.I; d = Mathf.Min(d, p.Money); if (d <= 0) return; p.Money -= d; Balance += d; SaveGame.Soon(); }
     public static void Withdraw(int d) { var p = Player.I; d = Mathf.Min(d, Balance); if (d <= 0) return; Balance -= d; p.Money += d; Bills.NotIncome(d); }
     public static void Borrow(int d) { d = Mathf.Min(d, LOAN_MAX - Loan); if (d <= 0) return; Loan += d; Player.I.Money += d; Bills.NotIncome(d); }
     public static void Repay(int d) { d = Mathf.Min(d, Loan); if (d <= 0 || !Purse.PayBoth(d)) return; Loan -= d; }
-    static float paidAt; public static void Midnight() { float share = Mathf.Clamp01((Stats.PlaySeconds - paidAt) / 1200f); paidAt = Stats.PlaySeconds; Balance = (int)System.Math.Min(2000000000L, (long)Balance + Mathf.Min(100, Mathf.FloorToInt(Balance * 0.01f * share)));   // (a day slept away earns next to nothing: twenty minutes on his feet make a full day)
+    public static float PaidAt; public static void Midnight() { float share = Mathf.Clamp01((Stats.PlaySeconds - PaidAt) / 1200f); PaidAt = Stats.PlaySeconds; Balance = (int)System.Math.Min(2000000000L, (long)Balance + Mathf.Min(100, Mathf.FloorToInt(Balance * 0.01f * share)));   // (a day slept away earns next to nothing: twenty minutes on his feet make a full day)
         if (Loan > 0) Loan = Mathf.Min(LOAN_MAX * 2, Loan + Mathf.CeilToInt(Loan * 0.02f)); }
 }
 

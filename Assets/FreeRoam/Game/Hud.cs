@@ -163,7 +163,7 @@ public partial class Hud : MonoBehaviour
         hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
         Aim(p, now, dt);
         if (WheelOpen) TickWheel(p); TickTalk(p, Keyboard.current);
-        if (p.car && p.car != LastCar) LastCar = p.car;
+        if (p.car && !p.car.Rider && p.car != LastCar) LastCar = p.car;   // (not the taxi he was only a passenger in)
     }
     static int clockAt = -1; int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastStam;
 
@@ -223,7 +223,7 @@ public partial class Hud : MonoBehaviour
             if (Interact.Look(p) is Interact.Spot spot) { key = "E"; what = spot.text(); }
             else
             {
-                float best = 9f; Vehicle v = null; foreach (var o in Vehicle.All) if (o && !o.Wrecked && !(o.tank && o.driver)) { float d = (o.DoorPoint - p.transform.position).sqrMagnitude; if (d < best) { best = d; v = o; } }
+                float best = 9f; Vehicle v = null; foreach (var o in Vehicle.All) if (o && !Rides.In && !o.Wrecked && !(o.tank && o.driver)) { float d = (o.DoorPoint - p.transform.position).sqrMagnitude; if (d < best) { best = d; v = o; } }
                 if (v) { key = "F"; what = (v.driver ? "Take the " : "Get in the ") + v.Title; }
             }
         }

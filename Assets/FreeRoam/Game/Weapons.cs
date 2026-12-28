@@ -176,7 +176,7 @@ public class Arsenal
         if (h.Health < 25f && !h.Dead) h.Damage(100f, owner);
         if (h.Dead) h.Ragdoll(fw * 60f, h.HeadPos);
         Synth.At(Synth.Thud(), h.Center, 0.8f);
-        Crime.Report(Crime.Kind.Assault, h.transform.position, owner);
+        if (!h.Watched) Crime.Report(Crime.Kind.Assault, h.transform.position, owner);   // (for everybody else Peds.Hurt has reported the blow, and as what it was)
     }
 }
 

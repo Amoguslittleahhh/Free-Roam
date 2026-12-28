@@ -65,22 +65,22 @@ public static class SaveGame
     }
     static void Settle() { try { writing?.Wait(3000); } catch (Exception) { } writing = null; }
     // the window closes: what is on the way to the disk arrives there first
-    static void Quitting() { if (Playing) Put(true); Settle(); Playing = false; }
+    static void Quitting() { if (Playing) { Hud.Default(); Put(true); } Settle(); Playing = false; }
 
     // ---------- the pieces that belong to no other file ----------
     public static void Init()
     {
-        Add("money", () => Row(Player.I.Money, Purse.Coins, Bank.Balance, Bank.Loan, Bills.Hospital, Bills.Court, Bills.Refused ? 1 : 0, Bills.Plan, Bills.PlanTill, Trade.Regular), t =>
+        Add("money", () => Row(Player.I.Money, Purse.Coins, Bank.Balance, Bank.Loan, Bills.Hospital, Bills.Court, Bills.Refused ? 1 : 0, Bills.Plan, Bills.PlanTill, Trade.Regular, Bank.PaidAt), t =>
         {
-            var f = Cells(t); Player.I.Money = Mathf.Max(0, I(f, 0)); Purse.Coins = I(f, 1); Bank.Balance = Mathf.Max(0, I(f, 2)); Bank.Loan = Mathf.Max(0, I(f, 3)); Bills.Hospital = Mathf.Clamp(I(f, 4), 0, Bills.CAP); Bills.Court = Mathf.Max(0, I(f, 5)); Bills.Refused = I(f, 6) == 1; Bills.Plan = Mathf.Clamp(I(f, 7), 0, 2); Bills.PlanTill = I(f, 8); Trade.Regular = I(f, 9); Bills.Known();
+            var f = Cells(t); Player.I.Money = Mathf.Max(0, I(f, 0)); Purse.Coins = I(f, 1); Bank.Balance = Mathf.Max(0, I(f, 2)); Bank.Loan = Mathf.Max(0, I(f, 3)); Bills.Hospital = Mathf.Clamp(I(f, 4), 0, Bills.CAP); Bills.Court = Mathf.Max(0, I(f, 5)); Bills.Refused = I(f, 6) == 1; Bills.Plan = Mathf.Clamp(I(f, 7), 0, 2); Bills.PlanTill = I(f, 8); Trade.Regular = I(f, 9); Bank.PaidAt = F(f, 10, -1f); Bills.Known();
         });
         Add("clock", () => Row(Days.Day, DayNight.Hours, Days.Up), t => { var f = Cells(t); Days.Set(Mathf.Max(1, I(f, 0, 1)), F(f, 1, 9.5f), F(f, 2, 24f)); });
-        Add("gear", Gears, SetGears); Add("arms", () => Slots(Player.I.arms.slots, i => Ammo.Carried(i), Player.I.arms.cur), t => { var a = Player.I.arms; a.slots.RemoveAll(s => !s.d.melee); a.cur = 0; var n = new int[Ammo.KINDS]; int cur = SetSlots(t, a.slots, n); Ammo.Sync(a); for (int i = 0; i < n.Length; i++) Ammo.Set(i, n[i]); a.Select(Mathf.Clamp(cur, 0, a.slots.Count - 1)); Player.I.SetFirstPerson(Player.I.FirstPerson); });
+        Add("gear", Gears, SetGears); Add("arms", () => Slots(Player.I.arms.slots, i => Ammo.Carried(i), Player.I.arms.cur), t => { var a = Player.I.arms; a.slots.RemoveAll(s => !s.d.melee); a.cur = 0; var n = new int[Ammo.KINDS]; int cur = SetSlots(t, a.slots, n, true); Ammo.Sync(a); for (int i = 0; i < n.Length; i++) Ammo.Set(i, n[i]); a.Select(Mathf.Clamp(cur, 0, a.slots.Count - 1)); Player.I.SetFirstPerson(Player.I.FirstPerson); });
         Add("safe", () => Slots(Store.Safe.guns, i => Store.Safe.ammo[i], Store.Safe.cash), t => Store.Safe.cash = Mathf.Max(0, SetSlots(t, Store.Safe.guns, Store.Safe.ammo)));
         Add("cars", Garage.Keep, Garage.Restore);
         Add("places", () => { var s = new StringBuilder(); foreach (var p in Places.All) if (p.secret && p.known) s.Append(p.name).Append('\n'); return s.ToString(); }, t => { var n = new HashSet<string>(t.Split('\n')); foreach (var p in Places.All) if (p.secret) p.known = n.Contains(p.name); });
         Add("record", () => Row(Stats.Shots, Stats.HitShots, Stats.Headshots, Stats.Kills, Stats.CopKills, Stats.CarsStolen, Stats.Evasions, Stats.MostStars, Stats.Earned, Stats.Spent, Stats.TimesWasted, Stats.TimesBusted, Stats.OnFootM, Stats.DrivenM, Stats.TopKmh, Stats.PlaySeconds), t =>
-        { var f = Cells(t); Stats.Shots = I(f, 0); Stats.HitShots = I(f, 1); Stats.Headshots = I(f, 2); Stats.Kills = I(f, 3); Stats.CopKills = I(f, 4); Stats.CarsStolen = I(f, 5); Stats.Evasions = I(f, 6); Stats.MostStars = I(f, 7); Stats.Earned = I(f, 8); Stats.Spent = I(f, 9); Stats.TimesWasted = I(f, 10); Stats.TimesBusted = I(f, 11); Stats.OnFootM = F(f, 12); Stats.DrivenM = F(f, 13); Stats.TopKmh = F(f, 14); Stats.PlaySeconds = F(f, 15); Charges.Clear(); });
+        { var f = Cells(t); Stats.Shots = I(f, 0); Stats.HitShots = I(f, 1); Stats.Headshots = I(f, 2); Stats.Kills = I(f, 3); Stats.CopKills = I(f, 4); Stats.CarsStolen = I(f, 5); Stats.Evasions = I(f, 6); Stats.MostStars = I(f, 7); Stats.Earned = I(f, 8); Stats.Spent = I(f, 9); Stats.TimesWasted = I(f, 10); Stats.TimesBusted = I(f, 11); Stats.OnFootM = F(f, 12); Stats.DrivenM = F(f, 13); Stats.TopKmh = F(f, 14); Stats.PlaySeconds = F(f, 15); if (Bank.PaidAt < 0f || Bank.PaidAt > Stats.PlaySeconds) Bank.PaidAt = Stats.PlaySeconds; Charges.Clear(); });
         Add("hints", Hud.Hinted, Hud.SetHinted);
         Add("at", Where, SetWhere);   // last: where he is, and how the last evening ended
     }
@@ -110,12 +110,12 @@ public static class SaveGame
     {
         var s = new StringBuilder(); s.Append(more); foreach (var g in guns) if (!g.d.melee) s.Append('\n').Append(Row("gun", g.d.model, g.inMag, g.semi ? 1 : 0)); for (int i = 0; i < Ammo.KINDS; i++) if (ammo(i) > 0) s.Append('\n').Append(Row("ammo", Ammo.All[i].id, ammo(i))); return s.ToString();
     }
-    public static int SetSlots(string t, List<Arsenal.Slot> guns, int[] ammo)
+    public static int SetSlots(string t, List<Arsenal.Slot> guns, int[] ammo, bool carried = false)   // carried: one gun of a kind (a safe or a boot may hold several)
     {
         guns.RemoveAll(g => !g.d.melee); Array.Clear(ammo, 0, ammo.Length); var lines = t.Split('\n');
         for (int i = 1; i < lines.Length; i++)
         {
-            var c = Cells(lines[i]); if (S(c, 0) == "gun") { foreach (var d in Guns.All) if (!d.melee && d.model == S(c, 1) && !guns.Exists(x => x.d == d)) guns.Add(new Arsenal.Slot { d = d, inMag = Mathf.Clamp(I(c, 2), 0, d.mag), semi = I(c, 3) == 1 }); } else if (S(c, 0) == "ammo") { int k = Ammo.Index(S(c, 1)); if (k >= 0) ammo[k] = Mathf.Clamp(I(c, 2), 0, 100000); }
+            var c = Cells(lines[i]); if (S(c, 0) == "gun") { foreach (var d in Guns.All) if (!d.melee && d.model == S(c, 1) && !(carried && guns.Exists(x => x.d == d))) guns.Add(new Arsenal.Slot { d = d, inMag = Mathf.Clamp(I(c, 2), 0, d.mag), semi = I(c, 3) == 1 }); } else if (S(c, 0) == "ammo") { int k = Ammo.Index(S(c, 1)); if (k >= 0) ammo[k] = Mathf.Clamp(I(c, 2), 0, 100000); }
         }
         return I(lines, 0);
     }

@@ -99,7 +99,7 @@ public static class Tanks
     {
         for (int i = column.Count - 1; i >= 0; i--)
         {
-            var v = column[i]; if (!v || v.PlayerDriving) { column.RemoveAt(i); continue; } if (v.tank && Crime.Stars >= 3 && (v.transform.position - me).sqrMagnitude < 120f * 120f && v.LastAttacker && v.LastAttacker.IsPlayer) { v.tank.Hostile = true; if (v.ai) { v.ai.Chasing = true; v.ai.Route = null; v.ai.Cruise = 15f; } column.RemoveAt(i); army.Add(v); continue; }
+            var v = column[i]; if (!v || v.PlayerDriving) { if (v && !v.tank) v.Keep = false; column.RemoveAt(i); continue; } if (v.tank && Crime.Stars >= 3 && (v.transform.position - me).sqrMagnitude < 120f * 120f && v.LastAttacker && v.LastAttacker.IsPlayer) { v.tank.Hostile = true; if (v.ai) { v.ai.Chasing = true; v.ai.Route = null; v.ai.Cruise = 15f; } column.RemoveAt(i); army.Add(v); continue; }
             float d = (v.transform.position - me).magnitude; if (d > 300f || v.Wrecked && d > 120f || v.ai && v.ai.Stuck > 60f && d > 60f && !Traffic.InView(v.transform.position, d, 300f)) { column.RemoveAt(i); Traffic.Remove(v); return; }
         }
         if (columnLeft > 0)
