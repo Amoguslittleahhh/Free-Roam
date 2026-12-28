@@ -27,7 +27,7 @@ public partial class Hud
             var r = I.phoneRows[i]; int k = first + i; bool on = k < lines.Count; Ui.Show(r.box, on); if (!on) continue; var l = lines[k]; bool can = l.pick != null; Ui.Show(r.key, can); Ui.Show(r.icon, l.icon != Ico.None); r.icon.Set(l.icon, l.tint ?? Ui.Amber); Ui.Show(r.text.parent, !string.IsNullOrEmpty(l.text)); r.text.Set(l.text ?? ""); r.right.Set(l.right ?? ""); Ui.Show(r.sub, !string.IsNullOrEmpty(l.sub)); r.sub.Set(l.sub ?? "");
             r.box.EnableInClassList("phone-on", k == at && can); r.box.EnableInClassList("phone-off", l.off); r.box.EnableInClassList("phone-plain", string.IsNullOrEmpty(l.text));
         }
-        int n = I.phoneRows.Length; I.phoneFoot.Set((deep ? "Backspace: back" : "") + (lines.Count > n ? (deep ? ".  " : "") + (first + 1) + " to " + Mathf.Min(lines.Count, first + n) + " of " + lines.Count + ", arrow keys" : "")); PhoneShow(true);
+        int n = I.phoneRows.Length; I.phoneFoot.Set((deep ? "Backspace: back" : "") + (lines.Count > n ? (deep ? ".  " : "") + (first + 1) + " to " + Mathf.Min(lines.Count, first + n) + " of " + lines.Count : "")); PhoneShow(true);
     }
     void PhoneSign() { int n = Phone.Up || Game.Over ? 0 : Phone.Unread; if (n == chipShown) return; chipShown = n; Ui.Show(phoneChip, n > 0); if (n > 0) phoneChipText.Set(n == 1 ? "1 new message" : n + " new messages"); }
 
