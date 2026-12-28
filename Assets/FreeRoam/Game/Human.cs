@@ -522,7 +522,7 @@ public partial class Human : MonoBehaviour
                 Ik(uaR, faR, hdR, head.position + up * 0.22f * s3 + rt * 0.24f * s3 + fw2 * 0.04f, uaR.position + rt * 0.4f - up * 0.2f);
                 return;
             }
-            if (Posed) { feetCost.Begin(); Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); feetCost.End(); TurnHead(dtA); if (!IsPlayer) Manner(dtA); }
+            if (Posed) { feetCost.Begin(); Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); feetCost.End(); TurnHead(dtA); if (!IsPlayer || thing != Thing.None || thingT) Manner(dtA); }
             if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; } Carried();
             Steps(hv);
             return;

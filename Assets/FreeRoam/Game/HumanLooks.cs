@@ -8,7 +8,7 @@ public partial class Human
 {
     public enum Folk { Casual, Office, Student, Builder, Elderly, Cleaner, Rider, Jogger, Tourist, Officer, Tactical }
     public enum Hat { None, Cap, Sun, Helmet, Police }
-    public enum Thing { None, Phone, Call, Film, Umbrella, Bag }
+    public enum Thing { None, Phone, Call, Film, Umbrella, Bag, Parcel }
     [System.NonSerialized] public Folk Role; [System.NonSerialized] public int Clothes;   // which picture: two people in the same one look alike to a witness
 
     // which pictures suit whom (numbers of Looks/Lewis_n and Looks/Jody_n)
@@ -208,6 +208,7 @@ public partial class Human
             const int SEG = 16; mb.Cylinder(new Vector3(0f, -0.12f, 0f), new Vector3(0f, 0.80f, 0f), 0.007f, 0.006f, 6); mb.Cylinder(new Vector3(0f, -0.16f, 0f), new Vector3(0f, -0.04f, 0f), 0.013f, 0.013f, 8);
             for (int side = 0; side < 2; side++) { int sd = side; Sheet(mb, 5, SEG + 1, (j, i) => { float r = j / 4f * 0.50f, a = i * 360f / SEG, sag = i % 2 == 0 ? 0f : 0.020f * j / 4f; Vector3 d = Dir(a); return (d * (r - sag) + Vector3.up * (0.76f - 0.62f * r * r - sd * 0.003f), (sd == 0 ? 1f : -1f) * (Vector3.up + d * 1.2f * r).normalized, new Vector2(i / (float)SEG, j / 4f)); }); }
         }
+        else if (t == Thing.Parcel) { mb.Box(new Vector3(-0.17f, -0.12f, -0.12f), new Vector3(0.17f, 0.12f, 0.12f), 1f, 1f, true, true); mb.Box(new Vector3(-0.025f, -0.1206f, -0.1206f), new Vector3(0.025f, 0.1206f, 0.1206f), 1f, 1f, true, true); }
         else if (t == Thing.Bag) { mb.Box(new Vector3(-0.14f, -0.40f, -0.055f), new Vector3(0.14f, -0.09f, 0.055f), 1f, 1f, true, true); foreach (float z in new[] { -0.03f, 0.03f }) { mb.Box(new Vector3(-0.055f, -0.09f, z - 0.002f), new Vector3(-0.045f, 0f, z + 0.002f)); mb.Box(new Vector3(0.045f, -0.09f, z - 0.002f), new Vector3(0.055f, 0f, z + 0.002f)); mb.Box(new Vector3(-0.055f, -0.006f, z - 0.002f), new Vector3(0.055f, 0.002f, z + 0.002f), 1f, 1f, true, true); } }
         else mb.Box(new Vector3(-0.036f, -0.075f, -0.004f), new Vector3(0.036f, 0.075f, 0.004f), 1f, 1f, true, true);
     });
@@ -223,7 +224,7 @@ public partial class Human
         bool same = thing == shown || IsPhone(thing) && IsPhone(shown); if (!same && thingW <= 0f || shown == Thing.None && thing != Thing.None)
         {
             if (thingT) Destroy(thingT.gameObject); thingT = null; shown = thing; if (shown == Thing.None) return; if (thingHue < 0) thingHue = Random.Range(0, UMBRELLAS.Length);
-            var m = shown == Thing.Umbrella ? GameKit.Mat(UMBRELLAS[thingHue], 0.25f, key: "umbrella" + thingHue) : shown == Thing.Bag ? GameKit.Mat(thingHue % 2 == 0 ? new Color(0.88f, 0.88f, 0.86f) : new Color(0.80f, 0.20f, 0.18f), 0.3f, key: "shopbag" + thingHue % 2) : GameKit.Mat(new Color(0.03f, 0.035f, 0.045f), 0.85f, key: "phone");
+            var m = shown == Thing.Umbrella ? GameKit.Mat(UMBRELLAS[thingHue], 0.25f, key: "umbrella" + thingHue) : shown == Thing.Parcel ? GameKit.Mat(new Color(0.62f, 0.47f, 0.30f), 0.12f, key: "parcel") : shown == Thing.Bag ? GameKit.Mat(thingHue % 2 == 0 ? new Color(0.88f, 0.88f, 0.86f) : new Color(0.80f, 0.20f, 0.18f), 0.3f, key: "shopbag" + thingHue % 2) : GameKit.Mat(new Color(0.03f, 0.035f, 0.045f), 0.85f, key: "phone");
             thingT = GameKit.Render(transform, "thing", ThingMesh(IsPhone(shown) ? Thing.Phone : shown), m, shown != Thing.Phone && shown != Thing.Call && shown != Thing.Film).transform; thingT.gameObject.layer = LAYER; same = true;
         }
         if (same) shown = thing;
@@ -238,6 +239,12 @@ public partial class Human
         if (!thingT) return; bool vis = thingW > 0.02f; if (thingT.gameObject.activeSelf != vis) thingT.gameObject.SetActive(vis); if (!vis) return;
         float w = Ease(thingW);
         if (shown == Thing.Bag) { if (!wheelRead) { wheelRead = true; wheelL = GripHolds.Get(bodyName, "wheel", true); wheelR = GripHolds.Get(bodyName, "wheel", false); } if (wheelR != null) Fingers(false, wheelR, null, 0f, w); Vector3 k = finR[6] ? finR[6].position : hdR.position - up * 0.09f; thingT.SetPositionAndRotation(k - up * 0.012f, transform.rotation * Quaternion.Euler(0f, 90f, 0f)); return; }
+        if (shown == Thing.Parcel)
+        {   // carried in front of the belly, a hand on each side
+            Vector3 mid = chest.position + (fw * 0.33f - up * 0.16f) * s; Quaternion at = transform.rotation; thingT.SetPositionAndRotation(Vector3.Lerp(mid - up * 0.35f, mid, w), at);
+            for (int e = -1; e <= 1; e += 2) { bool R = e > 0; var hd = R ? hdR : hdL; Vector3 to = thingT.position + rt * (e * 0.185f) - up * 0.05f - fw * 0.05f, elbow = (R ? uaR : uaL).position + rt * (e * 0.22f) - up * 0.55f - fw * 0.05f; Ik(R ? uaR : uaL, R ? faR : faL, hd, Vector3.Lerp(hd.position, to, w), elbow); }
+            return;
+        }
         Vector3 goal, pole; switch (shown)
         {
             case Thing.Call: goal = head.position + (rt * 0.105f + up * 0.010f + fw * 0.030f) * s; pole = uaR.position + rt * 0.35f - up * 0.45f + fw * 0.25f; break;

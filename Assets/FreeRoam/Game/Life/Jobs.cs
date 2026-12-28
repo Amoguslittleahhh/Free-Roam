@@ -12,6 +12,7 @@ public abstract class Job
     public abstract bool Begin(Player p);              // false: not possible here and now (it says why itself)
     public abstract void Tick(Player p, float dt);     // every frame, but not while he is dead, under arrest or in a menu
     public abstract string Goal(Player p);             // the line at the top of the screen, asked for four times a second
+    public virtual Human.Thing Carry => Human.Thing.None;   // what he has in his hands for it
     public virtual float Progress => -1f; public virtual void End(bool well) { } public virtual void Arrested(Player p) { }
     protected Interact.Spot Use(Vector3 at, float radius, string text, Action<Player> use, bool inCar = false, Transform on = null) { var s = Interact.Add(at, radius, text, use, null, on); s.inCar = inCar; spots.Add(s); return s; }
     protected Interact.Spot Use(Vector3 at, float radius, Func<string> text, Action<Player> use, Func<bool> when = null, Transform on = null) { var s = Interact.Add(at, radius, text, use, when, on); spots.Add(s); return s; }
@@ -48,8 +49,8 @@ public static class Jobs
     public static Kind Of(string id) { foreach (var k in All) if (k.id == id) return k; return null; }
 
     public static Job Now { get; private set; } public static int Done; public static string Boost; public static int BoostDay;   // Done: tasks finished since the start; Boost: the trade that pays half as much again today
-    static Vector3? goal; static float lostT; static bool wasOver;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Now = null; Done = 0; Boost = null; BoostDay = 0; goal = null; lostT = 0f; wasOver = false; foreach (var k in All) k.points = k.count = 0; RestT = 0f; }
+    static Vector3? goal; static float lostT; static bool wasOver; static Human.Thing brought;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Now = null; Done = 0; Boost = null; BoostDay = 0; goal = null; lostT = 0f; wasOver = false; brought = Human.Thing.None; foreach (var k in All) k.points = k.count = 0; RestT = 0f; }
 
     public static void Init()
     {
@@ -100,6 +101,7 @@ public static class Jobs
 
     public static void Tick(Player p)
     {
+        var bring = Now == null || p.car ? Human.Thing.None : Now.Carry; if (bring != brought) { brought = bring; p.body.Hold(bring); }
         Beacons.Tick(p); GoalLine.Tick(p); if (Hud.MenuOpen) return; if (Now == null) { if (!Game.Over) Remind(p, Time.deltaTime); return; }
         if (Game.Over) { if (!wasOver) { wasOver = true; if (Game.WasBusted) { var j = Now; j.Arrested(p); } } return; }
         if (wasOver) { wasOver = false; if (Now == null) return; Hud.Toast("You still have a job: " + Now.kind.name.ToLowerInvariant(), Hud.Note.Info); if (goal.HasValue) Nav.Set(goal); }

@@ -7,6 +7,7 @@ using UnityEngine;
 public class FoodJob : Job
 {
     class Order { public Address who; public string name, dish; public float par, pay; public bool done; public Interact.Spot lobby, door; }
+    public override Human.Thing Carry => bagged && Due() != null ? Human.Thing.Bag : Human.Thing.None;
     Place from; readonly List<Order> orders = new List<Order>(); bool bagged; float clock, wait, care, idle, knockAt; Interact.Spot counter; Place last;
     static readonly string[] hot = { "chicken rice", "laksa", "nasi lemak", "char kway teow", "hokkien mee", "satay", "fish soup", "mee goreng", "briyani", "carrot cake", "wanton mee" }, cold = { "a bag of groceries", "milk and bread", "bento boxes", "drinks and crisps" };
     public override bool Begin(Player p) => Next(p);
@@ -57,6 +58,7 @@ public class RunnerJob : Job
 {
     static readonly PlaceKind[] desks = { PlaceKind.Office, PlaceKind.Office, PlaceKind.Bank, PlaceKind.Hotel, PlaceKind.Library, PlaceKind.School, PlaceKind.Hospital };
     static readonly string[] papers = { "a contract", "building plans", "exam papers", "a signed offer", "X-ray pictures", "tickets", "blood samples", "a sealed bid" };
+    public override Human.Thing Carry => has ? Human.Thing.Bag : Human.Thing.None;
     Place a, b; string what; bool has; float clock, par, wait, idle, pay; bool rode; Interact.Spot spot;
     public override bool Begin(Player p) => Next(p);
     bool Next(Player p)
@@ -80,6 +82,7 @@ public class RunnerJob : Job
 // A van with parcels: drive up, take one out at the back, carry it to the door.
 public class ParcelJob : Job
 {
+    public override Human.Thing Carry => hand ? Human.Thing.Parcel : Human.Thing.None;
     class Stop { public Address who; public string name; } readonly List<Stop> stops = new List<Stop>(); int at; bool hand; float clock, par, away; Vehicle van; Interact.Spot back, door; float pay; string plate;
     public override bool Begin(Player p)
     {

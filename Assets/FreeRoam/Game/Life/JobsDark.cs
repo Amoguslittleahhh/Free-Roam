@@ -28,6 +28,7 @@ public class StealJob : CarJob
 // From under one bench to another. Officers who come near look at whoever hurries or carries something they cannot place.
 public class PackageJob : Job
 {
+    public override Human.Thing Carry => has ? Human.Thing.Bag : Human.Thing.None;
     Vector3 a, b; string an, bn; bool has; float clock, par, pay, watched, lookT, told; Interact.Spot spot; Transform box; bool eyes;
     static bool Bench(Vector3 from, float lo, float hi, out City.BusStop s) { s = default; int n = 0; foreach (var q in City.BusStops) { float d = Jobs.Grid(from, q.at); if (d > lo && d < hi && Random.Range(0, ++n) == 0) s = q; } return n > 0; }
     static Vector3 Under(City.BusStop s) { Vector3 v = s.at + City.KeepSide(s.travel) * 1.5f; v.y = City.KERB; return v; }

@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-// Who is inside: keepers behind their counters, a few customers, patients, officers. At most six at a time, those nearest to the player; they go when the rooms go. Hurting them is a crime like any other, and whoever sees a gun puts up his hands or crouches, and somebody presses the alarm.
+// Who is inside: keepers behind their counters, a few customers, patients, officers. At most seven at a time (eleven in the largest), those nearest to the player; they go when the rooms go. Hurting them is a crime like any other, and whoever sees a gun puts up his hands or crouches, and somebody presses the alarm.
 // Also here: finding the way between walls and furniture.
 public static partial class Interiors
 {
-    const int CROWD = 6; static void ResetPeople() { armedT = 0f; shotsSeen = 0; } static float armedT; static int shotsSeen; static bool pressed;
+    static int CROWD => Inside != null && (Inside.kind == PlaceKind.Mall || Inside.kind == PlaceKind.Office || Inside.kind == PlaceKind.Hospital) ? 11 : 7; static void ResetPeople() { armedT = 0f; shotsSeen = 0; } static float armedT; static int shotsSeen; static bool pressed;
     static Human.Look LookOf(Shell.Who w)
     {
         if (w == Shell.Who.Officer) return Crime.CopLook(false); var l = Human.RandomLook(); l.folk = w switch { Shell.Who.Suit => Human.Folk.Office, Shell.Who.Elder => Human.Folk.Elderly, Shell.Who.Student => Human.Folk.Student, Shell.Who.Worker => Human.Folk.Builder, Shell.Who.Cleaner => Human.Folk.Cleaner, Shell.Who.Sport => Human.Folk.Jogger, _ => Human.Folk.Casual };
@@ -15,7 +15,7 @@ public static partial class Interiors
     }
     sealed partial class Rooms
     {
-        class Member { public Shell.Post post; public Human h; public float afraid; public bool held; } readonly List<Member> staff = new List<Member>(); float peopleT;
+        class Member { public Shell.Post post; public Human h; public float afraid, rest, pace; public bool held; public List<Vector3> way; } readonly List<Member> staff = new List<Member>(); float peopleT;
         void Enlist() { armedT = 0f; pressed = false; shotsSeen = Stats.Shots; peopleT = 0f; }
         void Dismiss() { foreach (var m in staff) if (m.h) { Peds.Forget(m.h); UnityEngine.Object.Destroy(m.h.gameObject); } staff.Clear(); }
         float Far(Shell.Post q, Vector3 at) { Vector3 d = q.at - at; float up = Mathf.Abs(d.y) > 2f ? 400f : 0f; return d.x * d.x + d.z * d.z + up - (q.keeper ? 60f : 0f); }
@@ -33,7 +33,7 @@ public static partial class Interiors
             }
             float dt = Time.deltaTime; foreach (var m in staff)
             {
-                var h = m.h; if (!h || h.Dead || h.Ragdolled || h.Busy) continue; h.Velocity = Vector3.zero; bool afraid = now < m.afraid; if (h.HandsUp && !afraid) h.HandsUp = false; if (!afraid) h.Panic = Mathf.MoveTowards(h.Panic, 0f, dt); if (h.Seated) continue;
+                var h = m.h; if (!h || h.Dead || h.Ragdolled || h.Busy) continue; h.Velocity = Vector3.zero; bool afraid = now < m.afraid; if (h.HandsUp && !afraid) h.HandsUp = false; if (!afraid) h.Panic = Mathf.MoveTowards(h.Panic, 0f, dt); if (h.Seated || Strolls(m, at, now, dt)) continue;
                 Vector3 to = at - h.transform.position; float dy = Mathf.Abs(to.y); to.y = 0f; float d2 = to.sqrMagnitude; bool turn = dy < 1.5f && d2 > 0.04f && (m.post.keeper ? d2 < 4.5f * 4.5f : d2 < 1.8f * 1.8f); float yaw = turn ? Shell.Yaw(to) : m.post.yaw; if (turn && m.post.keeper) yaw = m.post.yaw + Mathf.Clamp(Mathf.DeltaAngle(m.post.yaw, yaw), -70f, 70f); h.transform.rotation = Quaternion.Slerp(h.transform.rotation, Quaternion.Euler(0f, yaw, 0f), dt * 4f);
             }
         }
@@ -42,6 +42,29 @@ public static partial class Interiors
         {
             var h = Human.Create(go.transform, q.at, LookOf(q.who), "Indoors"); h.transform.SetPositionAndRotation(q.at, Quaternion.Euler(0f, q.yaw, 0f)); if (q.sit) { h.SeatDrop = 0.45f; h.Seated = true; } if (q.holds != Human.Thing.None) h.Hold(q.holds); if (q.who == Shell.Who.Elder && !q.sit) h.Stoop = Random.Range(5f, 13f); Peds.Watch(h); staff.Add(new Member { post = q, h = h });
         }
+        // Customers do not stand still: now and then one goes on to another shelf, looks at it, and goes on again. (One new way a frame at most, and only on the player's storey.)
+        static int wayAt;
+        bool Strolls(Member m, Vector3 me, float now, float dt)
+        {
+            var h = m.h; if (m.post.keeper || h.IsCop || now < m.afraid) { m.way = null; m.pace = 0f; return false; } Vector3 at = h.transform.position; if (m.way == null)
+            {
+                if (m.rest == 0f) m.rest = now + Random.Range(2f, 14f); if (now < m.rest || Mathf.Abs(me.y - at.y) > 1.4f || (me - at).sqrMagnitude < 2.2f * 2.2f || wayAt == Time.frameCount) return false; wayAt = Time.frameCount; m.rest = now + Random.Range(5f, 18f); m.way = Way(m, at); m.pace = 0f; if (m.way == null) return false;
+            }
+            Vector3 d = m.way[0] - at; d.y = 0f; float left = d.magnitude; Vector3 he = me - at; he.y = 0f; bool block = he.sqrMagnitude < 1f && Vector3.Dot(he, d) > 0f; m.pace = Mathf.MoveTowards(m.pace, block ? 0f : 1.05f, 2.4f * dt);
+            if (left <= Mathf.Max(0.04f, m.pace * dt)) { m.way.RemoveAt(0); if (m.way.Count == 0) { m.way = null; m.pace = 0f; m.post.yaw = Shelf(at, h.transform.eulerAngles.y); } return true; }
+            Vector3 v = d / left * m.pace; h.transform.position = at + v * dt; h.Velocity = v; h.transform.rotation = Quaternion.Slerp(h.transform.rotation, Quaternion.LookRotation(d), dt * 7f); return true;
+        }
+        List<Vector3> Way(Member m, Vector3 from)
+        {
+            for (int k = 0; k < 6; k++)
+            {
+                Vector2 o = Random.insideUnitCircle.normalized * Random.Range(2.5f, 8f); Vector3 to = from + new Vector3(o.x, 0f, o.y); if (!Grid(to.y)) return null; int c = CellAt(to); if (c < 0 || shut[c] || !City.InsideBuilding(to)) continue; to = Middle(c, from.y); bool bad = false; foreach (var q in s.posts) bad |= q.keeper && (q.at - to).sqrMagnitude < 1.7f * 1.7f; foreach (var n in staff) bad |= n != m && n.h && (n.h.transform.position - to).sqrMagnitude < 1.1f; if (bad) continue;
+                goalCell = -1; var way = new List<Vector3>(); Vector3 at = from; float len = 0f; for (int i = 0; i < 12; i++) { if (!Path(at, to, out var next)) break; next.y = from.y; len += (next - at).magnitude; way.Add(next); at = next; if ((at - to).sqrMagnitude < 0.02f) { if (len < 16f) return way; break; } }
+            }
+            return null;
+        }
+        // the way to face: towards whatever stands nearest
+        static float Shelf(Vector3 at, float yaw) { int c = CellAt(at); if (c < 0) return yaw; int x = c % gw, z = c / gw; for (int r = 1; r < 5; r++) for (int k = 0; k < 4; k++) { int i = x + (k == 0 ? r : k == 1 ? -r : 0), j = z + (k == 2 ? r : k == 3 ? -r : 0); if (i >= 0 && j >= 0 && i < gw && j < gh && shut[j * gw + i]) return k == 0 ? 90f : k == 1 ? 270f : k == 2 ? 0f : 180f; } return yaw; }
         // what a gun does to a quiet room
         void Fear(Player p, float now)
         {
