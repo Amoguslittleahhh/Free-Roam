@@ -150,7 +150,7 @@ public static class Buses
         var seats = x.m.seats; float sag = x.v.transform.InverseTransformPoint(x.v.DriverSeat()).y - x.v.S.hipY; for (int t = 0; t < 12; t++)
         {
             var s = seats[UnityEngine.Random.Range(0, seats.Count)]; bool used = false; foreach (var o in x.riders) if (o && (o.transform.localPosition - s).sqrMagnitude < 0.3f) used = true; if (used) continue;
-            h.transform.SetParent(x.v.transform, false); h.transform.localPosition = s + Vector3.up * sag; h.transform.localRotation = Quaternion.identity; h.Velocity = Vector3.zero; h.Seated = true; x.riders.Add(h); return true;
+            h.transform.SetParent(x.v.transform, false); h.transform.localPosition = s + Vector3.up * sag; h.transform.localRotation = Quaternion.identity; h.Velocity = Vector3.zero; h.SeatDrop = 0.45f; h.Seated = true; x.riders.Add(h); return true;
         }
         return false;
     }

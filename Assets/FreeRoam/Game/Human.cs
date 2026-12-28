@@ -12,6 +12,7 @@ public partial class Human : MonoBehaviour
     public bool Female, IsPlayer, IsCop, Dead, Ragdolled;
     public float Health = 100f, Armor;   // armour: soft body armour (stops handgun rounds to the torso)
     public Vector3 Velocity;             // world velocity, set by whoever moves this body
+    public float SeatDrop;   // how far the floor is below the cushion he sits on (0: a car)
     public bool Grounded = true, Seated, Aiming, TwoHanded = true, HandsUp;
     public Vector3 AimPoint;
     public Transform Gun;                // a held weapon model (parented to the right hand)
@@ -487,6 +488,11 @@ public partial class Human : MonoBehaviour
             Ik(thR, shnR, ftR, hips.position + fw * 0.78f * s2 - up * 0.32f * s2 + rt * 0.12f * s2, hips.position + fw * 0.6f + up * 0.6f);
             Ik(thL, shnL, ftL, hips.position + fw * 0.74f * s2 - up * 0.32f * s2 - rt * 0.14f * s2, hips.position + fw * 0.6f + up * 0.6f);
             HoldWheel(force);
+        }
+        else if (SeatDrop > 0f)
+        {   // an ordinary seat: both feet flat on the floor in front of it (the clip's own legs hung through the upper deck of a bus)
+            float s2 = H / 1.75f; Vector3 fw = transform.forward, up = transform.up, rt = transform.right, floor = transform.position - up * (SeatDrop - 0.09f * s2);
+            Ik(thR, shnR, ftR, floor + fw * 0.44f * s2 + rt * 0.11f * s2, hips.position + fw * 0.8f + up * 0.4f); Ik(thL, shnL, ftL, floor + fw * 0.41f * s2 - rt * 0.11f * s2, hips.position + fw * 0.8f + up * 0.4f);
         }
     }
     // sits down at once and wholly, seen or not (also somebody shot in the seat before anybody had looked at him)
