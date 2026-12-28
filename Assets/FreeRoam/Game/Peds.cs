@@ -406,6 +406,8 @@ public static class Peds
     public static readonly List<Human> People = new List<Human>();
     static float timer, sayT, beatT, shadyT, meetT, greetT; static int lookAt; static Human shady; static Ped waitsFor; static City.Block waitB; static float waitS, waitOff;
     public static int Target = 46;
+    // how many are about on their own feet (drivers and those who sit in something do not count: with 30 cars around, nobody ever waited for a bus or took a train)
+    static int afoot, afootAt = -1; public static int Afoot { get { if (afootAt == Time.frameCount) return afoot; afootAt = Time.frameCount; afoot = 0; foreach (var h in People) if (h && !h.Seated) afoot++; return afoot; } }
     public const float More = 1.25f, FAR = 135f;   // people keep closer to the player than they did (135 m instead of 170), so that with a quarter more of them the streets around him are twice as full
     public static bool Full { get; private set; }   // as many walkers as there should be
     public class Seat { public Vector3 at; public float yaw; public Ped by; }   // at: the middle of the seat's surface; yaw: where the knees point

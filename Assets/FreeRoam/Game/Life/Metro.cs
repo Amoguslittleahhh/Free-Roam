@@ -147,7 +147,7 @@ public static partial class Metro
     static void Tap(Player p) { var pf = spotOf; if (pf == null || spotUp && !Fare()) return; pf.gateTill = Time.time + 4f; Synth.At(Synth.Tinkle(), pf.gate + Vector3.up, 0.5f, 0.45f, 2f, 25f); }
     static void TakeLift(Player p)
     {
-        var pf = spotOf; bool up = spotUp; if (pf == null || up && !Fare()) return; Synth.At(Synth.Tinkle(), p.transform.position + Vector3.up, 0.4f, 0.4f, 2f, 25f); Hud.Fade(() => { var q = Player.I; if (!q || q.car || q.body.Dead) return; Vector3 o = pf.st.outward * pf.sx; q.MoveTo((up ? pf.liftUp : pf.liftDown) + Vector3.up * 0.05f, Quaternion.LookRotation(up ? -o : o).eulerAngles.y); });
+        var pf = spotOf; bool up = spotUp; if (pf == null || up && !Fare()) return; Synth.At(Synth.Tinkle(), p.transform.position + Vector3.up, 0.4f, 0.4f, 2f, 25f); Hud.Fade(() => { var q = Player.I; if (!q || q.car || q.body.Dead) return; Vector3 o = pf.st.outward * pf.sx; q.MoveTo((up ? pf.liftUp : pf.liftDown) + Vector3.up * 0.05f, Quaternion.LookRotation(up ? -o : pf.st.along).eulerAngles.y); });
     }
     static void Through(Player p)
     {
@@ -182,12 +182,12 @@ public static partial class Metro
         foreach (var t in trains)
         {
             for (int i = t.riders.Count - 1; i >= 0; i--) if (!t.riders[i].h) t.riders.RemoveAt(i); float d2 = (t.cars[1].t.position - me).sqrMagnitude; bool mine = t == ride; if (d2 > 110f * 110f && !mine) { if (t.riders.Count > 0) { Drop(t.riders[0].h); t.riders.RemoveAt(0); return; } continue; }
-            if (d2 < 80f * 80f && t.riders.Count < (mine ? 4 : 3) && Budget.Free && Peds.People.Count < Peds.Target + 18 && !Traffic.Rush && (t.stop < 0 || mine)) { int c = mine ? rideCar : 1; if (t.riders.Count >= 3) c = Random.Range(0, 3); var h = Human.Create(t.cars[c].t, t.cars[c].t.position, Human.RandomLook(), "Passenger"); Peds.Watch(h); if (!Sit(t, c, h, Vector3.zero)) Drop(h); return; }
+            if (d2 < 80f * 80f && t.riders.Count < (mine ? 4 : 3) && Budget.Free && Peds.Afoot < Peds.Target + 24 && !Traffic.Rush && (t.stop < 0 || mine)) { int c = mine ? rideCar : 1; if (t.riders.Count >= 3) c = Random.Range(0, 3); var h = Human.Create(t.cars[c].t, t.cars[c].t.position, Human.RandomLook(), "Passenger"); Peds.Watch(h); if (!Sit(t, c, h, Vector3.zero)) Drop(h); return; }
             if (t.stop < 0 || t.open < 0.9f || !about || Stations[t.stop] != here) continue; var pf = here.sides[t.track];
             if (!t.letOut) { t.letOut = true; int n = Random.Range(0, 3); foreach (var r in t.riders) if (n > 0 && !r.h.Dead && !r.up) { n--; Alight(t, r, pf); } }
             if (t.since > 5f && t.left > 9f) foreach (var w in waiting) if (w.pf == pf && !w.walking && !w.h.Ragdolled) { w.walking = true; GetOn(t, w); break; }
         }
-        if (!about || Traffic.Rush || !Budget.Free || waiting.Count >= 5 || Peds.People.Count > Peds.Target + 14 || Crime.Stars >= 3 || Random.value > 0.2f) return;
+        if (!about || Traffic.Rush || !Budget.Free || waiting.Count >= 5 || Peds.Afoot > Peds.Target + 22 || Crime.Stars >= 3 || Random.value > 0.2f) return;
         // somebody comes to wait: out of the lift if the player can see it
         var side = here.sides[Random.Range(0, 2)]; int k = 0; foreach (var w in waiting) if (w.pf == side) k++; if (k >= 3) return; float dz = DoorZ[Random.Range(0, DoorZ.Length)] + (Random.value < 0.5f ? -1.15f : 1.15f); Vector3 spot = here.Point(side.sx * (EDGE + Random.Range(0.95f, 1.35f)), FLOOR, dz + Random.Range(-1, 2) * PITCH); foreach (var w in waiting) if ((w.spot - spot).sqrMagnitude < 0.8f) return; if ((spot - me).sqrMagnitude < 4f) return;
         bool seen = me.y > 7f && Traffic.InView(spot, (spot - me).magnitude, 90f); if (seen && side.liftOpen > 0f) return; Vector3 from = seen ? side.liftUp + here.outward * (side.sx * 1.7f) : spot; var man = Human.Create(Peds.Root, from, Human.RandomLook(), "Passenger"); Peds.Watch(man); var q = new Waiting { h = man, pf = side, spot = spot }; waiting.Add(q); Vector3 look = -here.outward * side.sx; man.transform.rotation = Quaternion.LookRotation(look);

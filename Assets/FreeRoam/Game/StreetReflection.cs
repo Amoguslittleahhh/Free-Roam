@@ -8,7 +8,7 @@ public class StreetReflection : MonoBehaviour
 {
     static readonly Vector3[] fwd = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
     static readonly Vector3[] up = { Vector3.up, Vector3.up, Vector3.back, Vector3.forward, Vector3.up, Vector3.up };
-    Camera cam; RenderTexture face, flip, work, shown; int side, wait, size; Transform eye; Vector3 at; float nextRound;
+    Material sane; Camera cam; RenderTexture face, flip, work, shown; int side, wait, size; Transform eye; Vector3 at; float nextRound;
     public int Rounds;
 
     public static StreetReflection Create(Transform eye)
@@ -25,7 +25,7 @@ public class StreetReflection : MonoBehaviour
 
     void Start()
     {
-        face = Make(false, 24); flip = Make(false, 0); work = Make(true, 0); shown = Make(true, 0);
+        sane = new Material(Resources.Load<Shader>("Shaders/SaneCopy")); face = Make(false, 24); flip = Make(false, 0); work = Make(true, 0); shown = Make(true, 0);
         var go = new GameObject("eye"); go.transform.SetParent(transform, false); cam = go.AddComponent<Camera>(); cam.enabled = false;
         cam.fieldOfView = 90f; cam.aspect = 1f; cam.nearClipPlane = 0.3f; cam.farClipPlane = 450f; cam.clearFlags = CameraClearFlags.Skybox; cam.allowHDR = true; cam.allowMSAA = false; cam.targetTexture = face;
         cam.cullingMask = ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 1));   // no people, no rain (bright streaks next to the eye lit up the whole street)
@@ -45,7 +45,7 @@ public class StreetReflection : MonoBehaviour
         using (Hitch.Span("reflection"))
         {
             cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(fwd[side], up[side])); Draw();
-            Graphics.Blit(face, flip, new Vector2(1f, -1f), new Vector2(0f, 1f));   // a cube side is stored top row first
+            Graphics.Blit(face, flip, sane);   // a cube side is stored top row first; invalid points are left out
             Graphics.CopyTexture(flip, 0, 0, work, side, 0);
             if (++side < 6) return;
             side = 0; work.GenerateMips(); Graphics.CopyTexture(work, shown);   // shown only when all six sides are new
@@ -69,5 +69,5 @@ public class StreetReflection : MonoBehaviour
         return null;
     }
 
-    void OnDestroy() { if (RenderSettings.customReflectionTexture == shown) RenderSettings.customReflectionTexture = null; foreach (var t in new[] { face, flip, work, shown }) if (t) { t.Release(); Destroy(t); } }
+    void OnDestroy() { if (RenderSettings.customReflectionTexture == shown) RenderSettings.customReflectionTexture = null; if (sane) Destroy(sane); foreach (var t in new[] { face, flip, work, shown }) if (t) { t.Release(); Destroy(t); } }
 }

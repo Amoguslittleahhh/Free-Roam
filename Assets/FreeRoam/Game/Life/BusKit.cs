@@ -25,7 +25,8 @@ public class Kit
     }
     // four corners as somebody in front of it sees them: bottom left, top left, top right, bottom right
     public Kit Face(Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br) { Face(mb, at.MultiplyPoint3x4(bl), at.MultiplyPoint3x4(tl), at.MultiplyPoint3x4(tr), at.MultiplyPoint3x4(br)); return this; }
-    public static void Face(GameKit.MB m, Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br) => m.Quad(bl, tl, tr, br, Vector3.Cross(tl - bl, br - bl).normalized, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+    // (the direction comes from the diagonals: two corners may be the same point, as in the triangles of a roof)
+    public static void Face(GameKit.MB m, Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br) => m.Quad(bl, tl, tr, br, Vector3.Cross(tr - bl, br - tl).normalized, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
     // The skin of a vehicle: an outline seen from above (x, z, with its outward normals), swept up along a profile of (how far in from the outline, height). Rounded wherever both are.
     public Kit Skin(List<Vector4> ring, int a, int b, params Vector2[] prof)
     {
@@ -48,6 +49,7 @@ public class Kit
     public Mesh ToMesh(string name) { Code(); return Plain(mb, name); }
     public static Mesh Plain(GameKit.MB mb, string name)
     {
+        for (int i = 0; i < mb.n.Count; i++) if (!(mb.n[i].sqrMagnitude > 1e-6f)) mb.n[i] = Vector3.up;   // a corner without a direction is drawn as an impossible colour, and that spreads
         var m = new Mesh { name = name }; if (mb.v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; m.SetVertices(mb.v); m.SetNormals(mb.n); m.SetUVs(0, mb.uv); m.SetTriangles(mb.t, 0); m.RecalculateBounds(); return m;
     }
     public MeshRenderer Emit(Transform parent, string name, List<Object> owned, bool shadows = true) { if (Count == 0) return null; var m = ToMesh(name); owned?.Add(m); return GameKit.Render(parent, name, m, CityArt.Paint(), shadows).GetComponent<MeshRenderer>(); }

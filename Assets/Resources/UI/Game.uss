@@ -34,6 +34,12 @@
 .note-in { opacity: 0; translate: -26px 0; }
 .note-text { white-space: normal; flex-shrink: 1; font-size: 19px; }
 .status { position: absolute; right: 40px; top: 32px; align-items: flex-end; transform-origin: right top; }
+.purse { align-items: flex-end; }
+/* indoors, where walls are often white, the display stands on plates */
+.indoors .purse { margin: -10px -14px 0 0; padding: 8px 14px 8px 16px; background-color: rgba(11, 16, 18, 0.72); border-radius: 5px; }
+.indoors .stars { margin-right: -14px; padding: 6px 14px 6px 8px; background-color: rgba(11, 16, 18, 0.72); border-radius: 5px; margin-top: 12px; }
+.indoors .gun-row { margin-right: -14px; padding: 6px 14px 6px 16px; background-color: rgba(11, 16, 18, 0.72); border-radius: 5px; margin-top: 12px; }
+.indoors .where { background-color: rgba(11, 16, 18, 0.72); padding: 6px 12px 6px 12px; border-radius: 5px; }
 .clock { font-size: 30px; }
 .temp { font-size: 22px; margin-right: 16px; color: rgba(238, 242, 236, 0.86); }
 .money { font-size: 42px; color: #A6EDB8; margin-top: 2px; }

@@ -165,7 +165,7 @@ public static class Buses
     static void Queue(Vector3 me)
     {
         for (int i = queue.Count - 1; i >= 0; i--) { var (h, at) = queue[i]; if (!h) { queue.RemoveAt(i); continue; } if (h.Dead || h.Panic > 0.5f || h.Ragdolled) { queue.RemoveAt(i); continue; } if ((h.transform.position - me).sqrMagnitude > 160f * 160f) { queue.RemoveAt(i); Peds.Forget(h); UnityEngine.Object.Destroy(h.gameObject); } }
-        waitT -= 0.25f; if (waitT > 0f || !Budget.Free || queue.Count >= 3 || Peds.People.Count > Peds.Target + 16) return; waitT = 3f; var near = Near(me, 110f); if (near == null) return; int here = 0; foreach (var q in queue) if (q.at == near) here++; if (here >= 2) return;
+        waitT -= 0.25f; if (waitT > 0f || !Budget.Free || queue.Count >= 3 || Peds.Afoot > Peds.Target + 22) return; waitT = 3f; var near = Near(me, 110f); if (near == null) return; int here = 0; foreach (var q in queue) if (q.at == near) here++; if (here >= 2) return;
         Vector3 dir = near.stop.travel, p = near.stop.at + City.KeepSide(dir) * 0.42f + dir * (here == 0 ? 0.55f : -0.6f); p.y = City.KERB; float d = (p - me).magnitude; if (d < 12f || Traffic.InView(p, d, 110f)) return; var man = Human.Create(Peds.Root, p, Human.RandomLook()); man.transform.rotation = Quaternion.LookRotation(Vector3.Slerp(-City.KeepSide(dir), -dir, 0.35f)); Peds.Watch(man); queue.Add((man, near));
     }
     // the board in the shelter near the player: which bus comes when

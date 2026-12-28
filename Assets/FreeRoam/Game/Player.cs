@@ -146,6 +146,7 @@ public class Player : MonoBehaviour
         }
         else if (kb.spaceKey.wasPressedThisFrame) { jumpAsked = Time.time; if (Climb(want)) return; }
         float wasVy = vy; vy -= 9.81f * dt;
+        float step = Interiors.Inside != null ? 0.22f : 0.35f; if (cc.stepOffset != step) cc.stepOffset = step;   // indoors he walks up stairs, not onto chairs and tables
         if (!cc.enabled) return; bool stood = cc.isGrounded || onStep; RaycastHit below = default;
         cc.Move(((wasVel + moveVel) * 0.5f + Vector3.up * ((wasVy + vy) * 0.5f)) * dt);   // the mean of the old and new speed: the same path at 20 and at 120 frames a second
         Vector3 went = cc.velocity; onStep = stood && vy <= 0f && !cc.isGrounded && Physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down, out below, 0.5f, ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2)), QueryTriggerInteraction.Ignore);

@@ -10,7 +10,7 @@ public static partial class City
     struct Vert { public Vector3 p; public uint n; public Vector2 uv; }
     struct VertT { public Vector3 p; public uint n, t; public Vector2 uv; }
     struct VertS { public Vector3 p; public uint n; }
-    static uint Pack(Vector3 v, float w = 0f) { uint S(float f) => (uint)(byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(f, -1f, 1f) * 127f); return S(v.x) | S(v.y) << 8 | S(v.z) << 16 | S(w) << 24; }
+    static uint Pack(Vector3 v, float w = 0f) { if (!(v.sqrMagnitude > 0.01f)) v = Vector3.up; /* no direction: drawn as an impossible colour */ uint S(float f) => (uint)(byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(f, -1f, 1f) * 127f); return S(v.x) | S(v.y) << 8 | S(v.z) << 16 | S(w) << 24; }
     const MeshUpdateFlags QUICK = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers;
     static readonly VertexAttributeDescriptor POS = new VertexAttributeDescriptor(VertexAttribute.Position), NOR = new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), TAN = new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.SNorm8, 4), TEX = new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2);
 

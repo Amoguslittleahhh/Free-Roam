@@ -41,12 +41,12 @@ public partial class Hud : MonoBehaviour
         aim = new PaintEl("fill", DrawAim); hud.Add(aim);
 
         radarBox = Ui.Box(hud, "radar-box"); feed = Ui.Box(radarBox, "feed");
-        street = Ui.Label(radarBox, "", "street shadow"); var under = Ui.Box(radarBox, "row"); district = Ui.Label(under, "", "district shadow"); wayL = Ui.Label(under, "", "way shadow");
+        var where = Ui.Box(radarBox, "where"); street = Ui.Label(where, "", "street shadow"); var under = Ui.Box(where, "row"); district = Ui.Label(under, "", "district shadow"); wayL = Ui.Label(under, "", "way shadow");
         var frame = Ui.Box(radarBox, "radar-frame"); radar = new CityMap("radar") { pickingMode = PickingMode.Ignore }; frame.Add(radar);
         bars = new PaintEl("bars", DrawBars); radarBox.Add(bars);
 
-        status = Ui.Box(hud, "status"); var top = Ui.Box(status, "row end"); weather = new IconEl(Ico.Sun, Ui.Text, "s26 mr8"); top.Add(weather); tempL = Ui.Label(top, "", "temp shadow"); clockL = Ui.Label(top, "", "clock shadow");
-        money = new NumberLabel(Ui.Label(status, "", "money shadow"), v => "$" + v.ToString("N0")); moneyDelta = Ui.Label(status, "", "money-delta shadow");
+        status = Ui.Box(hud, "status"); var purse = Ui.Box(status, "purse"); var top = Ui.Box(purse, "row end"); weather = new IconEl(Ico.Sun, Ui.Text, "s26 mr8"); top.Add(weather); tempL = Ui.Label(top, "", "temp shadow"); clockL = Ui.Label(top, "", "clock shadow");
+        money = new NumberLabel(Ui.Label(purse, "", "money shadow"), v => "$" + v.ToString("N0")); moneyDelta = Ui.Label(status, "", "money-delta shadow");
         starRow = Ui.Box(status, "row end stars"); for (int i = 0; i < 5; i++) { stars[i] = new IconEl(Ico.StarEmpty, Ui.A(Ui.Text, 0.4f), "s34 ml6"); starRow.Add(stars[i]); }
         gunRow = Ui.Box(status, "gun-row"); gunPic = Ui.Box(gunRow, "gun-pic"); var am = Ui.Box(gunRow, "row end base"); mag = new NumberLabel(Ui.Label(am, "", "mag shadow"), v => v < 0 ? "" : v.ToString()); reserve = new NumberLabel(Ui.Label(am, "", "reserve shadow"), v => v < 0 ? "" : "/ " + v);
         gunName = Ui.Label(gunRow, "", "gun-name shadow"); gunMode = Ui.Label(gunRow, "", "gun-mode shadow");
@@ -106,12 +106,13 @@ public partial class Hud : MonoBehaviour
     }
     int hintNo; public static string Hinted() => string.Join("\t", hinted); public static void SetHinted(string t) { foreach (var s in t.Split('\t')) if (s != "") hinted.Add(s); }
 
+    bool wasWithin;
     void Update()
     {
         var p = Player.I; var kb = Keyboard.current;
         if (kb != null) Keys(kb, p);
         if (WheelOpen && (p == null || Game.Over || p.car || p.body.Ragdolled)) CloseWheel(false);
-        SetClock();
+        SetClock(); bool within = Interiors.Inside != null; if (within != wasWithin) { wasWithin = within; hud.EnableInClassList("indoors", within); }
         if (p == null) return;
         if (Open == Page.None) using (Hitch.Span("hud")) Live(p);
         else TickPage(p);
@@ -175,7 +176,7 @@ public partial class Hud : MonoBehaviour
     void Gun(Player p)
     {
         var s = p.arms.Cur; bool show = s != null && p.car == null; Ui.Show(gunRow, show); if (!show) return;
-        if (gunShown != s.d.name) { gunShown = s.d.name; gunName.text = s.d.name; SetGunPic(gunPic, s.d); }
+        if (gunShown != s.d.name) { gunShown = s.d.name; gunName.text = s.d.name; SetGunPic(gunPic, s.d); Ui.Show(gunPic, !s.d.melee); Ui.Show(gunPic.parent.ElementAt(1), !s.d.melee); }
         bool gun = !s.d.melee, reloading = p.arms.Reloading; string mode = gun ? s.Mode : ""; bool hot = false;
         void Warm(float barrelC, float moa, float heat01, bool packOn, float packLeft, int packs)
         {
