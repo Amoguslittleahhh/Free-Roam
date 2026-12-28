@@ -20,16 +20,16 @@ public partial class Hud
     void Carried(Player p, float now)
     {
         bool foot = p.car == null; int n = Mathf.Min(CELLS, p.arms.slots.Count), at = p.arms.cur; if (at != slotAt || n != slotCount) { if (slotAt >= 0) slotsTill = now + 4f; slotAt = at; slotCount = n; }
-        var kb = Keyboard.current; bool show = foot && n > 1 && (now < slotsTill || WheelOpen || kb != null && kb.altKey.isPressed); Ui.Show(slotRow, show);
+        var kb = Keyboard.current; bool show = foot && n > 1 && !Phone.Up && (now < slotsTill || WheelOpen || kb != null && kb.altKey.isPressed); Ui.Show(slotRow, show);
         if (show) for (int i = 0; i < CELLS; i++)
             {
                 Ui.Show(slotCell[i], i < n); if (i >= n) { slotGun[i] = null; continue; } var s = p.arms.slots[i];
                 if (slotGun[i] != s.d) { slotGun[i] = s.d; slotPic[i].Clear(); SetGunPic(slotPic[i], s.d); if (s.d.melee) Ui.Label(slotPic[i], "Fists", "slot-fists"); }
                 slotAmmo[i].Set(s.d.melee ? -1 : s.inMag + s.reserve); slotCell[i].EnableInClassList("slot-on", i == at);
             }
-        Ui.Show(wheelHint, foot && n > 1 && wheelUses < 2 && !WheelOpen); if (now < signT) return; signT = now + 0.2f;
+        Ui.Show(wheelHint, foot && n > 1 && wheelUses < 2 && !WheelOpen && !Phone.Up); if (now < signT) return; signT = now + 0.2f;
         // what others can see of his guns and armour
-        bool any = foot && (Exposure.Now != Exposure.State.None || Exposure.Hidden); Ui.Show(sign, any); if (!any) return; bool seen = Exposure.Now >= Exposure.State.Handgun; signEye.Set(Exposure.Now == Exposure.State.None ? Ico.EyeOff : Ico.Eye, seen ? Ui.Red : Exposure.Now == Exposure.State.None ? Ui.Green : Ui.Amber); signText.Set(Exposure.Text); sign.EnableInClassList("chip-warn", seen); Ui.Show(signKey, seen || Exposure.Hidden);
+        bool any = foot && !Phone.Up && (Exposure.Now != Exposure.State.None || Exposure.Hidden); Ui.Show(sign, any); if (!any) return; bool seen = Exposure.Now >= Exposure.State.Handgun; signEye.Set(Exposure.Now == Exposure.State.None ? Ico.EyeOff : Ico.Eye, seen ? Ui.Red : Exposure.Now == Exposure.State.None ? Ui.Green : Ui.Amber); signText.Set(Exposure.Text); sign.EnableInClassList("chip-warn", seen); Ui.Show(signKey, seen || Exposure.Hidden);
     }
 
     // ---------- bars under the radar ----------

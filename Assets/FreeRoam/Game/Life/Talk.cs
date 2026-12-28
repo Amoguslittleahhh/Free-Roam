@@ -10,9 +10,9 @@ public static class Talk
     public class Request { public string line, accept; public Action<Human> yes; }
     public static readonly List<Func<Human, Request>> Requests = new List<Func<Human, Request>>();
 
-    static Human with, near, led; static Interact.Spot spot; static float lookT, holdT, askT; static Vector3 ledFrom; static Request offer;
+    static Human with, near, led, labelOf; static int labelKind; static string label; static Interact.Spot spot; static float lookT, holdT, askT; static Vector3 ledFrom; static Request offer;
     public static Human With => with && (Hud.Talking || Time.time < holdT) ? with : null;   // the person the player is talking with: stands still and looks at him
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Requests.Clear(); with = near = led = null; spot = null; lookT = holdT = askT = 0f; offer = null; favourFor = null; favourAt = Vector3.zero; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Requests.Clear(); with = near = led = labelOf = null; label = null; labelKind = 0; spot = null; lookT = holdT = askT = 0f; offer = null; favourFor = null; favourAt = Vector3.zero; }
 
     public static void Init()
     {
@@ -29,12 +29,18 @@ public static class Talk
         }
         if (!near || !near.Walker) return null; spot.at = near.transform.position; return spot;
     }
-    static string Label() { if (!near || !near.Walker) return "Talk"; if (Crime.CallOf(near) != null) return "Talk them out of calling the police"; return near.Walker.who.met ? "Talk to " + near.Walker.who.name : near.IsCop ? "Talk to the officer" : "Talk"; }
+    static string Label()
+    {   // (asked every frame: the words are put together once)
+        if (!near || !near.Walker) return "Talk"; int kind = Crime.CallOf(near) != null ? 1 : near.Walker.who.met ? 2 : near.IsCop ? 3 : 4; if (labelOf == near && labelKind == kind) return label; labelOf = near; labelKind = kind; return label = kind == 1 ? "Talk them out of calling the police" : kind == 2 ? "Talk to " + near.Walker.who.name : kind == 3 ? "Talk to the officer" : "Talk";
+    }
+    // the conversation is over, or somebody else has begun one: nobody is left standing with the phone in the hand
+    public static void Leave() { var h = with; with = null; holdT = 0f; Let(h); }
+    static void Let(Human h) { if (!h || h == led) return; if (Crime.CallOf(h) != null) Crime.HoldCall(h, false); if (h.Walker && !h.Walker.OnPhone) h.LookAt = null; }
 
     // called every frame by Peds
     public static void Tick()
     {
-        if (with && With == null) { var h = with; with = null; if (h != led && Crime.CallOf(h) != null) Crime.HoldCall(h, false); if (h && h.Walker && !h.Walker.OnPhone && h != led) h.LookAt = null; }
+        if (with && With == null) Leave();
         if (!led) { led = null; return; }
         if (led.Dead || !led.Walker || Crime.CallOf(led) == null) { led = null; return; }
         if (!led.Walker.Following) { var h = led; led = null; Crime.HoldCall(h, false); if (h.Walker.Calm) h.Walker.PhonePolice(); Peds.Say(h, "No. I'm calling them after all."); return; }
@@ -43,7 +49,7 @@ public static class Talk
 
     // ---------- the pieces of a conversation ----------
     static string Name(Human h) => h.IsCop ? "Officer" : h.Walker && h.Walker.who.met ? h.Walker.who.name : "Passer-by";
-    static void Say(Human h, string line, params (string, Action)[] answers) { if (!h || h.Dead) return; with = h; holdT = Time.time + 1.2f + line.Length * 0.04f; Hud.Talk(h.transform, Name(h), line, answers); }
+    static void Say(Human h, string line, params (string, Action)[] answers) { if (!h || h.Dead) return; if (with && with != h) Leave(); with = h; holdT = Time.time + 1.2f + line.Length * 0.04f; Voices.Line(h, line); Hud.Talk(h.transform, Name(h), line, answers); }
     static bool Here(Human h) => h && !h.Dead && !h.Ragdolled && h.Walker;
     static Player P => Player.I;
 
@@ -71,7 +77,7 @@ public static class Talk
         a.Add(("Goodbye", () => Bye(h))); Say(h, line, a.ToArray());
     }
     static void Bye(Human h) { if (!Here(h)) return; h.Walker.who.met = true; Say(h, TalkLines.Of(TalkLines.bye)); holdT = Time.time + 0.6f; }
-    static void Offer(Human h, Request o) { offer = null; Say(h, o.line, (o.accept ?? "I'll do it", () => { h.Walker.who.met = true; o.yes?.Invoke(h); }), ("Another time", () => Menu(h, "No problem. It was worth asking."))); }
+    static void Offer(Human h, Request o) { offer = null; Say(h, o.line, (o.accept ?? "I'll do it", () => { if (!Here(h)) return; h.Walker.who.met = true; o.yes?.Invoke(h); }), ("Another time", () => Menu(h, "No problem. It was worth asking."))); }
 
     static void Chat(Human h)
     {
@@ -161,6 +167,6 @@ public static class Talk
             ("Put the phone down. Now", () => { if (!Here(h)) return; float k = (gun ? 1.05f : 0.55f) * (1.2f - w.nerve); if (Random.value < k) Won("Okay! Okay. No phone. See? No phone.", true); else Lost("Did you hear that? I am being threatened!", 4f, true); }),
             ("Here's $" + price + ". You saw nothing", () => { if (!Here(h)) return; if (P.Money < price) { Lost("You haven't even got that much.", 0f, false); return; } if (Random.value < (grave ? 0.45f : 1f) - w.civic * 0.45f) { P.Money -= price; Stats.Spent += price; w.paidAt = Time.time; Won("...I was only checking the time.", false); } else Lost("You think you can buy me?", 2f, false); }),
             ("Please. It was a mistake", () => { if (!Here(h)) return; float k = (0.35f + w.chatty * 0.4f - w.civic * 0.25f) * (grave ? 0.2f : 1f) * (gun ? 0.4f : 1f); if (Random.value < k) Won("Haiz. Everybody makes mistakes. Go home.", false); else Lost("Then explain it to them.", 0f, false); }),
-            ("Walk with me, I'll explain", () => { if (!Here(h)) return; if (!gun && !grave && w.civic < 0.92f && Random.value < 0.45f + w.nerve * 0.5f) { h.Hold(Human.Thing.None); led = h; ledFrom = h.transform.position; h.Walker.Follow(50f, null); Say(h, "Fine. But keep your distance, and talk."); Hud.Toast("Lead them away from here, about 20 metres"); } else Lost("I'm not going anywhere with you.", 0f, false); }));
+            ("Walk with me, I'll explain", () => { if (!Here(h)) return; if (!gun && !grave && w.civic < 0.92f && Random.value < 0.45f + w.nerve * 0.5f) { if (led && led != h) { var old = led; led = null; Crime.HoldCall(old, false); if (old.Walker) old.Walker.Follow(0f, null); } h.Hold(Human.Thing.None); led = h; ledFrom = h.transform.position; h.Walker.Follow(50f, null); Say(h, "Fine. But keep your distance, and talk."); Hud.Toast("Lead them away from here, about 20 metres"); } else Lost("I'm not going anywhere with you.", 0f, false); }));
     }
 }

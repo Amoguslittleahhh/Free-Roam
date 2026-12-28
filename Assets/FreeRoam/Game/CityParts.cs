@@ -25,7 +25,7 @@ public static partial class City
     static Bounds Around(List<Vector3> v) { Vector3 lo = v[0], hi = v[0]; for (int i = 1; i < v.Count; i++) { lo = Vector3.Min(lo, v[i]); hi = Vector3.Max(hi, v[i]); } var b = new Bounds(); b.SetMinMax(lo, hi); return b; }
 
     // tangents: only the photographed facades have a relief that needs them
-    static Mesh ToMesh(GameKit.MB q, string name, bool tangents)
+    internal static Mesh ToMesh(GameKit.MB q, string name, bool tangents)
     {
         int n = q.v.Count; var m = new Mesh { name = name };
         if (!tangents)
@@ -142,6 +142,8 @@ public static partial class City
         static void Tint(GameKit.MB q, int from, Color k, float gloss) { var u = CityArt.Code(k, gloss); for (int i = from; i < q.uv.Count; i++) q.uv[i] = u; }
         public void Box(Color k, float x0, float y0, float z0, float x1, float y1, float z1, float gloss = 0f, bool under = false, bool small = false)
         { var q = Q(small); int n = q.uv.Count; q.Box(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), 1f, 1f, true, under, 0f, m); Tint(q, n, k, gloss); }
+        // a band around a building: only its four outer sides, so that nothing of it is seen from the rooms within
+        public void Ring(Color k, float x0, float y0, float z0, float x1, float y1, float z1, float gloss = 0f) { Pane(k, 0, x0, y0, x1, y1, z0, gloss); Pane(k, 1, z0, y0, z1, y1, x1, gloss); Pane(k, 2, x0, y0, x1, y1, z1, gloss); Pane(k, 3, z0, y0, z1, y1, x0, gloss); }
         // a box standing at x, z with the size sx, sy, sz, turned by 'yaw'
         public void Turned(Color k, float x, float y, float z, float sx, float sy, float sz, float yaw, float gloss = 0f, bool small = true, float roll = 0f)
         { var q = Q(small); int n = q.uv.Count; q.Box(new Vector3(-sx * 0.5f, 0f, -sz * 0.5f), new Vector3(sx * 0.5f, sy, sz * 0.5f), 1f, 1f, true, false, 0f, m * Matrix4x4.TRS(new Vector3(x, y, z), Quaternion.Euler(0f, yaw, roll), Vector3.one)); Tint(q, n, k, gloss); }

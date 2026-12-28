@@ -11,7 +11,9 @@ public partial class Hud
     public class Offer { public string name, note, price; public Ico icon = Ico.Info; public Color? tint; public Texture2D pic; public bool enabled = true; public Action pick; public bool close; }
     VisualElement listPage, listBody, listTabs, talk, talkAnswers, goal, form, formBody; Label listTitle, listSub, listMoney, talkName, talkLine, goalText; VisualElement goalFill, goalTrack;
     Func<List<Offer>> listOffers; Action listClosed; (string label, Action pick)[] answers; Action talkClosed; Transform talkWith;
-    public static bool Talking => I != null && I.answers != null;
+    public static bool Asking => I != null && I.answers != null;   // somebody waits for an answer
+    static int heldFrame = -1; public static void HoldKeys() => heldFrame = Time.frameCount;   // the key that gave the last answer or put the phone away does not draw a gun in the same frame
+    public static bool Talking => Asking || Phone.Up || RushGame.On || heldFrame == Time.frameCount;   // the number keys are taken: no gun is drawn with them, and nobody starts a conversation
 
     void BuildDialogue(VisualElement pagesIn, VisualElement hudIn)
     {
@@ -56,17 +58,17 @@ public partial class Hud
     // somebody says something; answers are picked with 1-4. Walking away (4 m) ends it. No answers: the line goes by itself.
     public static void Talk(Transform who, string name, string line, params (string label, Action pick)[] answers)
     {
-        if (I == null) return; I.talkWith = who; I.talkName.text = name ?? ""; I.talkLine.text = line; I.talkAnswers.Clear(); I.answers = answers.Length > 0 ? answers : null; I.talkTill = Time.unscaledTime + 2.5f + line.Length * 0.05f;
+        if (I == null) return; if (answers.Length > 0) Phone.Close(); I.talkWith = who; I.talkName.text = name ?? ""; I.talkLine.text = line; I.talkAnswers.Clear(); I.answers = answers.Length > 0 ? answers : null; I.talkTill = Time.unscaledTime + 2.5f + line.Length * 0.05f;
         for (int i = 0; i < answers.Length; i++) Ui.Key(I.talkAnswers, (i + 1).ToString(), answers[i].label); Ui.Show(I.talk, true);
     }
-    public static void EndTalk() { if (I == null) return; I.answers = null; I.talkWith = null; Ui.Show(I.talk, false); I.talkTill = 0f; }
+    public static void EndTalk() { if (I == null) return; if (I.answers != null) HoldKeys(); I.answers = null; I.talkWith = null; Ui.Show(I.talk, false); I.talkTill = 0f; }
     float talkTill;
     void TickTalk(Player p, Keyboard kb)
     {
         if (talk.style.display == DisplayStyle.None) return; if (Game.Over) { EndTalk(); return; }
         if (answers == null) { if (Time.unscaledTime > talkTill) EndTalk(); return; }
         if (talkWith && (talkWith.position - p.transform.position).sqrMagnitude > 16f) { EndTalk(); return; } if (kb == null) return;
-        var keys = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key }; for (int i = 0; i < answers.Length && i < keys.Length; i++) if (keys[i].wasPressedThisFrame) { var a = answers[i]; EndTalk(); Ui.SndOk(); a.pick?.Invoke(); return; }
+        for (int i = 0; i < answers.Length && i < 6; i++) if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { var a = answers[i]; EndTalk(); Ui.SndOk(); a.pick?.Invoke(); return; }
     }
 
     // what to do next (a job, the tutorial); null takes it away. progress: 0..1, below zero = no bar

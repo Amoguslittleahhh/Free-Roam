@@ -9,7 +9,20 @@ public class Kit
     // what has been added since the last colour gets it (called by itself)
     void Code() { for (int i = from; i < mb.uv.Count; i++) mb.uv[i] = code; from = mb.uv.Count; }
     public Kit Box(float x0, float y0, float z0, float x1, float y1, float z1, bool bottom = true) { mb.Box(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), 1f, 1f, true, bottom, 0f, at); return this; }
-    public Kit Rod(Vector3 a, Vector3 b, float r, int seg = 8, bool caps = true) { mb.Cylinder(at.MultiplyPoint3x4(a), at.MultiplyPoint3x4(b), r, r, seg, caps); return this; }
+    // a round bar or a cone, seen from outside (the one in GameKit.MB shows its inside: its sides are wound the other way round)
+    public Kit Rod(Vector3 a, Vector3 b, float r, int seg = 8, bool caps = true) => Cone(a, b, r, r, seg, caps);
+    public Kit Cone(Vector3 a, Vector3 b, float ra, float rb, int seg = 8, bool caps = true)
+    {
+        a = at.MultiplyPoint3x4(a); b = at.MultiplyPoint3x4(b); Vector3 ax = (b - a).normalized, p = Vector3.Cross(ax, Mathf.Abs(ax.y) < 0.9f ? Vector3.up : Vector3.right).normalized, q = Vector3.Cross(ax, p); float slope = (ra - rb) / Mathf.Max((b - a).magnitude, 1e-4f); int n = mb.v.Count;
+        for (int i = 0; i <= seg; i++) { float t = i / (float)seg * Mathf.PI * 2f; Vector3 d = p * Mathf.Cos(t) + q * Mathf.Sin(t), nr = (d + ax * slope).normalized; mb.v.Add(a + d * ra); mb.n.Add(nr); mb.uv.Add(Vector2.zero); mb.v.Add(b + d * rb); mb.n.Add(nr); mb.uv.Add(Vector2.zero); }
+        for (int i = 0; i < seg; i++) { int k = n + i * 2; mb.t.Add(k); mb.t.Add(k + 3); mb.t.Add(k + 1); mb.t.Add(k); mb.t.Add(k + 2); mb.t.Add(k + 3); }
+        if (!caps) return this; for (int e = 0; e < 2; e++)
+        {
+            float r = e == 0 ? ra : rb; if (r < 1e-4f) continue; Vector3 c = e == 0 ? a : b, nn = e == 0 ? -ax : ax; int m = mb.v.Count; for (int i = 0; i < seg; i++) { float t = i / (float)seg * Mathf.PI * 2f; mb.v.Add(c + (p * Mathf.Cos(t) + q * Mathf.Sin(t)) * r); mb.n.Add(nn); mb.uv.Add(Vector2.zero); }
+            for (int i = 1; i < seg - 1; i++) { mb.t.Add(m); if (e == 0) { mb.t.Add(m + i + 1); mb.t.Add(m + i); } else { mb.t.Add(m + i); mb.t.Add(m + i + 1); } }
+        }
+        return this;
+    }
     // four corners as somebody in front of it sees them: bottom left, top left, top right, bottom right
     public Kit Face(Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br) { Face(mb, at.MultiplyPoint3x4(bl), at.MultiplyPoint3x4(tl), at.MultiplyPoint3x4(tr), at.MultiplyPoint3x4(br)); return this; }
     public static void Face(GameKit.MB m, Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br) => m.Quad(bl, tl, tr, br, Vector3.Cross(tl - bl, br - bl).normalized, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);

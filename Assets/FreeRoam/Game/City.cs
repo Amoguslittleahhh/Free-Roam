@@ -36,7 +36,7 @@ public static partial class City
     static Transform root;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {   // Domain Reload can be off: statics would keep destroyed objects from the last Play
-        BusStops.Clear(); shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); holes.Clear(); edges.Clear(); edge = null; details.Clear(); detailNext = 0; TankSpots.Clear(); BusBays.Clear();
+        BusStops.Clear(); shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); holes.Clear(); cellars.Clear(); edges.Clear(); edge = null; details.Clear(); detailNext = 0; TankSpots.Clear(); BusBays.Clear();
         LampMat = asphaltM = walkM = grassM = paintW = paintY = paintM = waterM = null; slab = drum = null; root = null; HospitalDoor = PoliceDoor = GunShopDoor = PlayerStart = Vector3.zero; wetAt = 0f; ResetPlan();
     }
 
@@ -104,6 +104,7 @@ public static partial class City
             }
         for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) BuildBlock(Blocks[i, j]);
         BuildRoads(); BuildEdge();   // (last: the ground needs to know where steps lead down through it)
+        Metro.Build(root);   // (TRANSPORT: the railway above the roads 5 and 17)
         MergeDistricts(1);
         PlayerStart = new Vector3(Start.x0 + 20f, KERB + 0.05f, Start.z0 + 8f);
     }
@@ -121,7 +122,7 @@ public static partial class City
 
     // ---------- pavements ----------
     // a block's own ground: a raised slab with rounded kerb corners (5 m radius, so turning cars clear them) and a solid of the same shape; steps to a basement leave a hole in it
-    static Mesh slab; static readonly List<Rect> holes = new List<Rect>();
+    static Mesh slab; static readonly List<Rect> holes = new List<Rect>(), cellars = new List<Rect>();   // cellars: rooms under the pavement (the solid ground is left out there)
     static void Pavement(Work o)
     {
         var b = o.b; var outline = Rounded(b.x0, b.z0, b.x1, b.z1, CORNER_R, 6); var top = o.c[walkM]; int n = outline.Count, first = top.Count; bool cut = false; foreach (var h in holes) cut |= h.Overlaps(Rect.MinMaxRect(b.x0, b.z0, b.x1, b.z1));

@@ -10,13 +10,14 @@ public static class Exposure
     public static bool InHand { get; private set; }     // the gun they see is in his hand, not on his body
     public static bool Hidden { get; private set; }     // he is armed, and nobody sees it
     public static string Text { get; private set; } = "";   // for the display: what others can see
-    static float lookT, warnT = -99f, alarmT = -99f, sayT; static int at;
+    static float lookT, warnT = -99f, alarmT = -99f, sayT, gap;   // gap: seconds since the same person looked last
+    static int at;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Now = State.None; InHand = Hidden = false; Text = ""; lookT = sayT = 0f; warnT = alarmT = -99f; at = 0; }
 
     public static void Tick(Player p)
     {
         if (!p) return; if (Time.time >= lookT || Time.time < lookT - 1f) { lookT = Time.time + 0.1f; Look(p); }
-        if (Game.Over || p.body.Dead) return; for (int n = Mathf.Min(3, Peds.People.Count); n > 0; n--) { at = (at + 1) % Peds.People.Count; Eyes(p, Peds.People[at]); }
+        if (Game.Over || p.body.Dead) return; int looks = Mathf.Min(3, Peds.People.Count); gap = looks > 0 ? Mathf.Min(1f, Time.deltaTime * Peds.People.Count / looks) : 0f; for (int n = looks; n > 0; n--) { at = (at + 1) % Peds.People.Count; Eyes(p, Peds.People[at]); }
     }
 
     static void Look(Player p)
@@ -49,7 +50,8 @@ public static class Exposure
         if (m > range || p.car || m > 2f && Vector3.Dot(h.transform.forward, d) < 0.25f * m) return; bool cop = h.IsCop;
         if (cop)
         {
-            if (Crime.Stars > 0 || Time.time < sayT) return; bool sees = Now >= State.Handgun ? Random.value < 0.6f : Hidden && m < 3f && Random.value < 0.035f; if (!sees || !Crime.CanSee(h, p.transform.position)) return;   // a bulge under the shirt, now and then
+            if (Crime.Stars > 0 || Time.time < sayT) return; bool sees = Now >= State.Handgun ? Random.value < gap * 2.5f : Hidden && m < 3f && Random.value < gap * 0.06f;   // (by the second, not by the frame: at 120 frames he was found out twice as often)
+            if (!sees || !Crime.CanSee(h, p.transform.position)) return;   // a bulge under the shirt, now and then
             sayT = now + 3f; Crime.Report(Crime.Kind.GunSeen, p.transform.position, p.body); if (Now < State.Handgun) Peds.Say(h, "Excuse me. What's that under your shirt?"); return;
         }
         if (Now < State.Suspicious) return; var w = h.Walker; if (!w || !w.Calm || w.Following || Talk.With == h) return; var who = w.who; if (now - who.gunAt < 24f) return; if (!Crime.CanSee(h, p.transform.position)) return;

@@ -14,7 +14,7 @@ public partial class Hud : MonoBehaviour
     public static bool MenuOpen => Open != Page.None;
     public static bool WheelOpen { get; private set; }
     public static Vehicle LastCar;   // the car the player left last, marked on the map
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Open = Page.None; WheelOpen = false; LastCar = null; queue.Clear(); hitT = 0f; hinted.Clear(); clock = 1f; fading = false; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Open = Page.None; WheelOpen = false; LastCar = null; queue.Clear(); hitT = 0f; hinted.Clear(); clock = 1f; fading = false; clockAt = heldFrame = -1; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     static readonly Queue<(string, Note)> queue = new Queue<(string, Note)>(); static float hitT; static bool hitHead; static readonly HashSet<string> hinted = new HashSet<string>();
     public static void Toast(string s, Note kind = Note.Info) { queue.Enqueue((s, kind)); }
@@ -61,13 +61,13 @@ public partial class Hud : MonoBehaviour
         BuildWheel(hud);
         big = Ui.Box(Ui.Root, "big"); bigL = Ui.Label(big, "", "big-text"); bigSub = Ui.Label(big, "", "big-sub"); Ui.Show(big, false);
         pages = Ui.Box(Ui.Root, "fill"); fader = Ui.Box(Ui.Root, "fill fader"); fader.style.opacity = 0f;
-        BuildPages(pages); BuildDialogue(pages, hud);
+        BuildPages(pages); BuildDialogue(pages, hud); BuildRush(hud); BuildFinder(hud); BuildReel(hud); BuildPhone(hud, status);
     }
 
     public static void ApplySettings()
     {
         if (I == null || I.radarBox == null) return;
-        var s = new Scale(Vector3.one * GameSettings.UiScale); foreach (var e in new[] { I.radarBox, I.status, I.dash }) e.style.scale = s;
+        var s = new Scale(Vector3.one * GameSettings.UiScale); foreach (var e in new[] { I.radarBox, I.status, I.dash, I.phone }) if (e != null) e.style.scale = s;
         I.unitL.Set(GameSettings.SpeedUnit); I.speed.Refresh();
     }
 
@@ -77,7 +77,7 @@ public partial class Hud : MonoBehaviour
     {
         if (p == Open) return;
         if (Game.Over && p != Page.None) return;   // Wasted and Busted run to their end first
-        if (WheelOpen) CloseWheel(false);
+        if (WheelOpen) CloseWheel(false); if (p != Page.None) Phone.Close();
         var was = Open; Open = p; openedAt = Time.frameCount; LeavePage(was); EnterPage(p);
         bool still = Still(p);
         AudioListener.pause = still; Ui.Show(hud, p == Page.None); Ui.Show(corner, p == Page.None);
@@ -90,8 +90,8 @@ public partial class Hud : MonoBehaviour
         float want = Still(Open) ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
         if (Mathf.Abs(want - clock) > 0.001f) { clock = want; Time.timeScale = want; }   // written only on a change, so tests may set their own speed
     }
-    void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Hands) Show(Page.Pause); }
-    static bool Hands => Application.isBatchMode || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-perfbench") >= 0;   // nobody sits at it: a test   // switching to another program pauses the game
+    void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Hands) Show(Page.Pause); }   // switching to another program pauses the game
+    static bool? hands; static bool Hands => hands ??= Application.isBatchMode || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-perfbench") >= 0;   // nobody sits at it: a test
     void OnDestroy() { AudioListener.pause = false; Time.timeScale = 1f; }
 
     // black for a moment, then the new place: used when the player wakes up somewhere else
@@ -102,8 +102,9 @@ public partial class Hud : MonoBehaviour
     {
         if (I == null || !hinted.Add(id)) return;
         var h = I.hint; h.Clear(); for (int i = 0; i + 1 < keysAndTexts.Length; i += 2) Ui.Key(h, keysAndTexts[i], keysAndTexts[i + 1]);
-        Ui.Show(h, true); h.schedule.Execute(() => Ui.Show(h, false)).ExecuteLater(9000);
+        Ui.Show(h, true); int mine = ++I.hintNo; h.schedule.Execute(() => { if (I && I.hintNo == mine) Ui.Show(h, false); }).ExecuteLater(9000);   // (an older one going does not take the newer one with it)
     }
+    int hintNo; public static string Hinted() => string.Join("\t", hinted); public static void SetHinted(string t) { foreach (var s in t.Split('\t')) if (s != "") hinted.Add(s); }
 
     void Update()
     {
@@ -147,7 +148,7 @@ public partial class Hud : MonoBehaviour
         if (now > homeT) { homeT = now + 0.3f; street.Set(Nav.Street(at)); district.Set(Nav.District(at)); wayL.Set(Nav.Target != null ? GameSettings.Distance(Nav.WayLength) : ""); bars.MarkDirtyRepaint(); }
 
         // time, weather, money
-        clockL.Set(DayNight.Clock); int deg = Mathf.RoundToInt(Atmosphere.AirTempC); if (deg != lastDeg) { lastDeg = deg; tempL.text = deg + "\u00b0"; }
+        int min = (int)(DayNight.Hours * 60f); if (min != clockAt) { clockAt = min; clockL.text = DayNight.Clock; } int deg = Mathf.RoundToInt(Atmosphere.AirTempC); if (deg != lastDeg) { lastDeg = deg; tempL.text = deg + "\u00b0"; }
         weather.Set(DayNight.Rain01 > 0.2f ? Ico.Rain : DayNight.Cloud > 0.62f ? Ico.Cloud : DayNight.Night01 > 0.6f ? Ico.Moon : Ico.Sun, Ui.Text);
         if (shownMoney < 0f) { shownMoney = p.Money; lastMoney = p.Money; }
         if (p.Money != lastMoney) { delta = (deltaT > now ? delta : 0) + p.Money - lastMoney; if (p.Money > lastMoney) Stats.Earned += p.Money - lastMoney; lastMoney = p.Money; deltaT = now + 2.5f; moneyDelta.text = (delta < 0 ? "-$" : "+$") + Mathf.Abs(delta).ToString("N0"); moneyDelta.style.color = delta < 0 ? Ui.Red : Ui.Green; }
@@ -157,13 +158,13 @@ public partial class Hud : MonoBehaviour
         bool blink = Crime.Stars > 0 && !Crime.Seen && Mathf.Repeat(now, Mathf.Lerp(0.35f, 0.9f, Crime.SearchLeft01)) < Mathf.Lerp(0.17f, 0.45f, Crime.SearchLeft01);
         Ui.Show(starRow, Crime.Stars > 0); for (int i = 0; i < 5; i++) { bool on = i < Crime.Stars; stars[i].Set(on ? Ico.Star : Ico.StarEmpty, on ? (blink ? Ui.A(Ui.Text, 0.35f) : Ui.Amber) : Ui.A(Ui.Text, 0.4f)); }
 
-        Gun(p); Carried(p, now); Bars(p, now); Dash(p); Prompt(p, now); Feed();
+        Gun(p); Carried(p, now); Bars(p, now); Dash(p); Prompt(p, now); Feed(); Instruments(dt);
         hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
         Aim(p, now, dt);
         if (WheelOpen) TickWheel(p); TickTalk(p, Keyboard.current);
         if (p.car && p.car != LastCar) LastCar = p.car;
     }
-    int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastStam;
+    static int clockAt = -1; int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastStam;
 
     void Hurt(Human who, float dmg, Human by)
     {
@@ -226,7 +227,7 @@ public partial class Hud : MonoBehaviour
             }
         }
         else if (p.car != null && !Game.Over && Interact.Look(p) is Interact.Spot by) { key = "E"; what = by.text(); }
-        if (Talking || Fading) key = null;
+        if (Asking || Fading || RushGame.On) key = null;
         Ui.Show(prompt, key != null); if (key != null) { promptKey.Set(key); promptText.Set(what); }
     }
 

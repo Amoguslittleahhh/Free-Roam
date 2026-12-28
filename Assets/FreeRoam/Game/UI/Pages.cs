@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 public partial class Hud
 {
     static readonly string[] tabNames = { "Map", "Inventory", "Weapons", "Record", "Settings", "Controls" }; const int MAP = 0, INVENTORY = 1, WEAPONS = 2, RECORD = 3, SETTINGS = 4, CONTROLS = 5, TABS = 6;
-    VisualElement title, pause, body, tabRow, loadFill, loadRow; readonly Button[] tabs = new Button[TABS]; Button playBtn, quitBtn; Label pageClock, pageMoney, loadL; VisualElement footer;
+    VisualElement title, pause, body, tabRow, loadFill, loadRow; readonly Button[] tabs = new Button[TABS]; Button playBtn, quitBtn; VisualElement askNew; Label pageClock, pageMoney, loadL; VisualElement footer;
     int tab; bool titleOptions, quitAsked;
     CityMap map; Label mapPlace, mapDest; readonly List<Label> roadNames = new List<Label>(), areaNames = new List<Label>(); Button clearBtn; Vector2 dragAt, downAt; bool dragging;
 
@@ -21,11 +21,11 @@ public partial class Hud
     void EnterPage(Page p)
     {
         Ui.Show(title, p == Page.Title); Ui.Show(pause, p == Page.Pause); Ui.Show(shopPage, p == Page.Guns); Ui.Show(listPage, p == Page.List); Ui.Show(form, p == Page.Form);
-        if (p == Page.Title) { titleOptions = false; playBtn.Focus(); titleT = 0f; }
+        if (p == Page.Title) { titleOptions = false; Ui.Show(askNew, false); playBtn.Focus(); titleT = 0f; }
         if (p == Page.Pause) { OpenPause(false); }
         if (p == Page.Guns) OpenShop();
     }
-    void LeavePage(Page p) { if (p == Page.List) LeaveList(); if (p == Page.Form && paper != null) { var q = paper; paper = null; q.picks[q.escape].pick?.Invoke(); } Ui.Root.panel?.focusController?.focusedElement?.Blur(); if (stage) stage.gameObject.SetActive(false); if (p == Page.Pause || p == Page.Title) GameSettings.Save(); quitAsked = false; }
+    void LeavePage(Page p) { if (p == Page.List) LeaveList(); if (p == Page.Form && paper != null) { var q = paper; paper = null; q.picks[q.escape].pick?.Invoke(); } Ui.Root.panel?.focusController?.focusedElement?.Blur(); if (stage) stage.gameObject.SetActive(false); if (p == Page.Pause || p == Page.Title) GameSettings.Save(); if (p == Page.List || p == Page.Guns || p == Page.Form) SaveGame.Soon(); quitAsked = false; }
 
     void TickPage(Player p)
     {
@@ -56,10 +56,17 @@ public partial class Hud
     {
         title = Ui.Box(parent, "fill title"); title.Add(new Shade(Shade.From.Left, Ui.A(Ui.Ink, 0.86f), "title-shade")); title.Add(new Shade(Shade.From.Bottom, Ui.A(Ui.Ink, 0.6f), "title-floor"));
         var col = Ui.Box(title, "title-col"); Ui.Label(col, "Free Roam", "title-name"); col.Add(Lane("title-lane"));
-        playBtn = Ui.Button(col, "Play", "title-btn title-play", () => { Cut(); Show(Page.None); Toast("Welcome to " + Nav.District(Player.I.transform.position), Note.Info); Hint("walk", "W+A+S+D", "Walk", "Shift", "Sprint", "E", "Use, talk, open", "I", "Inventory", "M", "Map", "Esc", "Pause and settings"); });
+        bool saved = SaveGame.Exists; playBtn = Ui.Button(col, saved ? "Continue" : "New game", "title-btn title-play", saved ? Continue : NewGame);
+        if (saved)
+        {   // starting over is asked twice: the old game goes with it
+            Ui.Label(col, SaveGame.Line, "title-save wrap"); Ui.Button(col, "New game", "title-btn", () => Ui.Show(askNew, askNew.style.display == DisplayStyle.None)); askNew = Ui.Box(col, "title-ask"); Ui.Label(askNew, "Start over? The game you have saved is replaced.", "wrap mb8"); var yn = Ui.Box(askNew, "row"); Ui.Button(yn, "Start over", "danger mr10", NewGame); Ui.Button(yn, "Keep it", "", () => { Ui.Show(askNew, false); playBtn.Focus(); });
+        }
+        else askNew = Ui.Box(col, "title-ask"); Ui.Show(askNew, false);
         Ui.Button(col, "Settings", "title-btn", () => { tab = SETTINGS; TitleOptions(true); }); Ui.Button(col, "Controls", "title-btn", () => { tab = CONTROLS; TitleOptions(true); }); Ui.Button(col, "Quit", "title-btn", Quit);
         loadRow = Ui.Box(title, "load-row"); loadL = Ui.Label(loadRow, "", "load-text"); loadFill = Ui.Box(Ui.Box(loadRow, "load-track"), "load-fill");
     }
+    void NewGame() { SaveGame.Begin(); Homes.Give(); Tutorial.Begin(); Cut(); Show(Page.None); Toast("Welcome to " + Nav.District(Player.I.transform.position), Note.Info); }
+    void Continue() { if (!SaveGame.Read()) { NewGame(); return; } shownMoney = -1f; Cut(); Show(Page.None); Toast("Welcome back. " + Days.Name(Days.Day) + ", " + DayNight.Clock, Note.Info); }
     static VisualElement Lane(string cls) => new PaintEl("lane " + cls, (p, r) => { p.fillColor = Ui.Amber; for (float x = 0f; x + 44f <= r.width; x += 74f) { Draw.Rect(p, x, 0f, 44f, r.height); p.Fill(); } });   // road lane marking: the dashes and gaps in proportion
     void TitleOptions(bool on) { titleOptions = on; Ui.Show(title, !on); Ui.Show(pause, on); if (on) OpenPause(true); else { GameSettings.Save(); playBtn.Focus(); } }
     static void Quit()
@@ -98,7 +105,7 @@ public partial class Hud
     {
         for (int i = 0; i < SETTINGS; i++) Ui.Show(tabs[i], !fromTitle); if (fromTitle && tab < SETTINGS) tab = SETTINGS;
         footer.Clear(); var keys = Ui.Box(footer, "row"); if (fromTitle) Ui.Key(keys, "Esc", "Back"); else { Ui.Key(keys, "Esc", "Resume"); Ui.Key(keys, "Q", ""); Ui.Key(keys, "E", "Change page"); }
-        var act = Ui.Box(footer, "row"); if (fromTitle) Ui.Button(act, "Back", "main", () => TitleOptions(false)); else { quitBtn = Ui.Button(act, "Quit game", "quiet", () => { if (quitAsked) Quit(); else { quitAsked = true; quitBtn.text = "Quit without saving?"; quitBtn.AddToClassList("danger"); } }); quitAsked = false; Ui.Button(act, "Resume", "main", () => Show(Page.None)); }
+        var act = Ui.Box(footer, "row"); if (fromTitle) Ui.Button(act, "Back", "main", () => TitleOptions(false)); else { quitBtn = Ui.Button(act, SaveGame.Allowed ? "Save and quit" : "Quit", "quiet", () => { if (quitAsked || Crime.Stars == 0) Quit(); else { quitAsked = true; quitBtn.text = "Quit with the police after you? The court will write"; quitBtn.AddToClassList("danger"); } }); quitAsked = false; Ui.Button(act, "Resume", "main", () => Show(Page.None)); }
         SetTab(tab);
     }
     void SetTab(int i)
@@ -153,7 +160,7 @@ public partial class Hud
         var a = Col("Getting around"); var t = TimeSpan.FromSeconds(Stats.PlaySeconds); Row(a, "Time played", (int)t.TotalHours + " h " + t.Minutes + " min"); Row(a, "On foot", GameSettings.Distance(Stats.OnFootM)); Row(a, "Driven", GameSettings.Distance(Stats.DrivenM)); Row(a, "Top speed", GameSettings.Speed(Stats.TopKmh).ToString("0") + " " + GameSettings.SpeedUnit); Row(a, "Cars taken", Stats.CarsStolen.ToString());
         var b = Col("Shooting"); Row(b, "Shots fired", Stats.Shots.ToString("N0")); Row(b, "Accuracy", (Stats.Accuracy * 100f).ToString("0") + "%"); Row(b, "Head shots", Stats.Headshots.ToString()); Row(b, "People killed", Stats.Kills.ToString()); Row(b, "Officers killed", Stats.CopKills.ToString());
         var c2 = Col("The law"); Row(c2, "Highest wanted level", Stats.MostStars + " of 5"); Row(c2, "Escapes", Stats.Evasions.ToString()); Row(c2, "Arrests", Stats.TimesBusted.ToString()); Row(c2, "Hospital visits", Stats.TimesWasted.ToString());
-        var d = Col("You"); Row(d, "Health", p.body.Health.ToString("0") + "%"); Row(d, "Shield", p.body.Armor.ToString("0") + " of " + p.gear.ShieldMax.ToString("0")); Row(d, "Money", "$" + p.Money.ToString("N0")); Row(d, "Earned", "$" + Stats.Earned.ToString("N0")); Row(d, "Spent", "$" + Stats.Spent.ToString("N0"));
+        var d = Col("You"); Row(d, "Health", p.body.Health.ToString("0") + "%"); Row(d, "Shield", p.body.Armor.ToString("0") + " of " + p.gear.ShieldMax.ToString("0")); Row(d, "Money", "$" + p.Money.ToString("N0")); Row(d, "Earned", "$" + Mathf.Max(0, Stats.Earned).ToString("N0")); Row(d, "Jobs done", Jobs.Done.ToString()); Row(d, "Spent", "$" + Stats.Spent.ToString("N0"));
     }
 
     // ---------- controls ----------
@@ -162,9 +169,9 @@ public partial class Hud
         var cols = Ui.Box(body, "cols");
         VisualElement Col(string h, params string[] kv) { var c = Ui.Box(cols, "col card"); Ui.Label(c, h, "h2 mb16"); for (int i = 0; i < kv.Length; i += 2) { var r = Ui.Box(c, "stat"); Ui.Label(r, kv[i], "stat-k"); Ui.Key(r, kv[i + 1], ""); } return c; }
         Col("On foot", "Move", "W+A+S+D", "Sprint", "Shift", "Walk slowly", "Ctrl", "Jump", "Space", "Use, talk, open, buy", "E", "Get in or take a car", "F", "Eat what you carry", "B", "Hands up", "H", "First or third person", "V");
-        Col("Weapons", "Fire", "Left mouse", "Aim", "Right mouse", "Reload", "R", "Weapon wheel", "Hold Q", "Next weapon", "Q", "Choose directly", "1+to+9", "Show the numbers", "Alt", "Hide or show your guns", "J", "Fire mode, first person", "X", "Strike, first person", "T", "Barrel ice pack, SAR-21", "C");
+        Col("Weapons", "Fire", "Left mouse", "Aim", "Right mouse", "Reload", "R", "Weapon wheel", "Hold Q", "Next weapon", "Q", "Choose directly", "1+to+9", "Show the numbers", "Alt", "Hide or show your guns", "J", "Fire mode", "X", "Strike, first person", "T", "Barrel ice pack", "C");
         Col("Driving", "Accelerate", "W", "Brake and reverse", "S", "Steer", "A+D", "Handbrake", "Space", "Horn", "H", "Siren, police car", "G", "Get out", "F");
-        var last = Col("Screens", "Inventory", "I", "Phone", "Tab", "Map", "M", "Pause", "Esc", "Change page", "Q+E", "Frame rate", "F3", "Reset frame rate", "Shift+F3");
+        var last = Col("Screens", "Inventory", "I", "Phone", "Tab", "On the phone", "1+to+7", "Back, on the phone", "Backspace", "Next tutorial step", "N", "Map", "M", "Pause", "Esc", "Change page", "Q+E", "Frame rate", "F3", "Reset frame rate", "Shift+F3");
         Ui.Box(last, "grow"); Ui.Label(last, "Credits", "h3"); Ui.Label(last, "First-person weapons and animations: Molten Aim 25 by goblimos (MIT). Models from Sketchfab, people and movement from Mixamo, surfaces from ambientCG; authors are listed in CREDITS.md.", "dim small wrap");
     }
 

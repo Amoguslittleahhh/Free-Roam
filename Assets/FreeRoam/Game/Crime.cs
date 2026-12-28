@@ -14,17 +14,17 @@ public static class Crime
     public static Transform Root;
 
     // somebody telling the police what they saw. starts: when the phone is at the ear; ends: when the police know
-    public class Call { public Human who; public int level; public Vector3 where; public string what; public float starts, ends; public int outfit; public Vehicle car; public bool speaking, held; public Transform mark; public Transform bar; public float Left => Mathf.Max(0f, ends - Time.time); public float Done01 => Mathf.Clamp01((Time.time - starts) / Mathf.Max(0.1f, ends - starts)); }
+    public class Call { public Human who; public int level; public Vector3 where; public string what; public float starts, ends; public int outfit; public Vehicle car; public float talkT; public bool speaking, held; public Transform mark; public Transform bar; public float Left => Mathf.Max(0f, ends - Time.time); public float Done01 => Mathf.Clamp01((Time.time - starts) / Mathf.Max(0.1f, ends - starts)); }
     static readonly List<Call> calls = new List<Call>(); public static IReadOnlyList<Call> Calls => calls;
 
     static readonly List<Driver> units = new List<Driver>(); static Heli heli;
     class Crew { public Vehicle v; public int n; public bool tactical; public float side = -1f; } static readonly List<Crew> crews = new List<Crew>();   // officers still to get out of a car
     static readonly List<Vehicle> left = new List<Vehicle>(), blocks = new List<Vehicle>();
-    static float sightT, respondT, dispatchT, reinforceT, arrestT, notice, lost, raisedAt, violentAt = -999f, blockT, vanT, insideT, armyT, handsT, callT; static int toSend, reinforced, seenOutfit, had; static Vehicle seenCar; static bool changed, insideKnown; static Place wasInside; static int fine; static float fineAt = -999f;
+    static float sightT, respondT, dispatchT, reinforceT, arrestT, notice, lost, raisedAt, violentAt = -999f, blockT, vanT, insideT, armyT, handsT, callT; static int toSend, reinforced, seenOutfit, had; static Vehicle seenCar; static bool changed, insideKnown; static Place wasInside; static int fine; static float fineAt = -999f, heatAt = -99f, heliT, panicAt = -99f; static int heatOf, toldAt = -1; static bool heliUp; static Kind toldOf; static Vector3 toldWhere;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {   // Domain Reload can be off: statics would keep destroyed objects from the last Play
         Stars = 0; Heat = 0f; LastSeen = -999f; Seen = false; calls.Clear(); Cops.Clear(); units.Clear(); heli = null; crews.Clear(); left.Clear(); blocks.Clear(); LastKnown = Vector3.zero; Root = null; Heli.Forget(); Cop.Forget();
-        sightT = respondT = dispatchT = reinforceT = arrestT = notice = lost = raisedAt = blockT = vanT = insideT = armyT = handsT = callT = alarmAt = liftT = 0f; violentAt = -999f; toSend = reinforced = seenOutfit = had = 0; seenCar = null; changed = insideKnown = false; wasInside = null; fine = 0; fineAt = -999f; Surrendering = false; Army = null; Indoors = null; phoneMesh = null; barMesh = null; desk = null; plan.Clear();
+        sightT = respondT = dispatchT = reinforceT = arrestT = notice = lost = raisedAt = blockT = vanT = insideT = armyT = handsT = callT = alarmAt = liftT = 0f; violentAt = -999f; toSend = reinforced = seenOutfit = had = 0; seenCar = null; changed = insideKnown = false; wasInside = null; fine = 0; fineAt = -999f; heatAt = panicAt = -99f; heliT = 0f; heatOf = 0; toldAt = -1; heliUp = false; Surrendering = false; Army = null; Indoors = null; phoneMesh = null; barMesh = null; desk = null; plan.Clear();
     }
 
     public static void Init(Transform parent) { Root = new GameObject("Police").transform; Root.SetParent(parent, false); Interact.Finder(Desk); }
@@ -57,30 +57,31 @@ public static class Crime
     public static void Gunshot(Vector3 at, Human shooter)
     {
         // a gunshot is ~150-165 dB at the muzzle: plainly audible a few hundred metres away
-        Peds.Panic(at, 120f, 18f); if (shooter == null || !shooter.IsPlayer) return;
+        if (Time.time - panicAt > 0.2f || Time.time < panicAt) { panicAt = Time.time; Peds.Panic(at, Interiors.Inside != null ? 40f : 120f, 18f); }   // (an automatic does not frighten everybody anew with each round)
+        if (shooter == null) return; if (!shooter.IsPlayer) { var g = shooter.GunId; Synth.Pass(at, shooter.AimPoint, g == "glock17" ? 360f : g == "mp5" ? 400f : 930f, g == "glock17" || g == "mp5" ? 0.072f : 0.15f); return; }
         violentAt = Time.time; Surrendering = false; Vector3 to = shooter.AimPoint - at; float m = to.magnitude; if (m > 1f) foreach (var c in Cops) if (c && !c.h.Dead) { Vector3 d = c.h.Center - at; float t = Vector3.Dot(d, to / m); if (t > 0f && t < 120f && (d - to / m * t).sqrMagnitude < 2.2f * 2.2f) c.UnderFire(); }   // rounds passing close keep heads down
         Report(Kind.Gunshot, at, shooter);
     }
 
     public static void Report(Kind k, Vector3 at, Human perp)
     {
-        if (perp == null || !perp.IsPlayer || Game.Over) return;
+        if (perp == null || !perp.IsPlayer || Game.Over) return; if (toldAt == Time.frameCount && toldOf == k && (toldWhere - at).sqrMagnitude < 4f) return; toldAt = Time.frameCount; toldOf = k; toldWhere = at;   // (a blow is reported by the fist and by the one who got it)
         int lvl = Level(k); if (lvl == 0) return; Charges.Note(k);
         if (lvl >= 2) { violentAt = Time.time; Surrendering = false; perp.HandsUp = false; }
-        bool heard = k == Kind.Gunshot || k == Kind.Explosion; float now = Time.time;
-        // police: sight within 60 m (30 m at night), or hearing gunfire within 250 m. An officer who is attacked knows it anyway.
+        bool heard = k == Kind.Gunshot || k == Kind.Explosion; float now = Time.time, far = Interiors.Inside != null ? 0.28f : 1f;
+        // police: sight within 60 m (30 m at night), or hearing gunfire within 250 m (through the walls of a house: 70). An officer who is attacked knows it anyway.
         if (k == Kind.AssaultCop || k == Kind.KillCop || k == Kind.ThreatenCop) { Raise(lvl, at, true); return; }
         float sight = DayNight.Night01 > 0.5f ? 30f : 60f;
         foreach (var h in Peds.People)
         {
             if (h == null || !h.IsCop || h.Dead || h.Ragdolled) continue; float d = Vector3.Distance(h.transform.position, at);
-            if (heard && d < 250f || d < sight && CanSee(h, at)) { Raise(lvl, at, true); return; }
+            if (heard && d < 250f * far || d < sight && CanSee(h, at)) { Raise(lvl, at, true); return; }
         }
         // everybody else: up to two of those who saw it phone it in. People close to it run first and call when they feel safe.
         int asked = 0; var p = Player.I;
         for (int n = Peds.People.Count, i0 = n > 0 ? Random.Range(0, n) : 0, i = 0; i < n && asked < 2; i++)
         {
-            var h = Peds.People[(i0 + i) % n]; if (h == null || h.Dead || h.IsPlayer || h.IsCop) continue; float d = Vector3.Distance(h.transform.position, at); if (!(heard && d < 150f || d < 40f && CanSee(h, at))) continue;
+            var h = Peds.People[(i0 + i) % n]; if (h == null || h.Dead || h.IsPlayer || h.IsCop) continue; float d = Vector3.Distance(h.transform.position, at); if (!(heard && d < 150f * far || d < 40f && CanSee(h, at))) continue;
             Call c = CallOf(h); if (c != null) { if (lvl > c.level) { c.level = lvl; c.what = What(k); } c.where = at; asked++; continue; }   // one call per witness, about the worst they saw
             if (calls.Count >= 4) return; var w = h.Walker ? h.Walker.who : null; if (lvl < 3 && w != null && Random.value > w.civic) continue;   // not everybody gets involved over a small thing
             Begin(h, lvl, at, What(k), h.Panic > 0.5f || heard ? Random.Range(5f, 10f) : Random.Range(2f, 4.5f)); asked++;
@@ -106,10 +107,10 @@ public static class Crime
         float now = Time.time, dt = Time.deltaTime; if (alarmAt > 0f && now > alarmAt) { alarmAt = 0f; Raise(alarmLevel, alarmPos, false); Hud.Toast("The alarm has reached the police", Hud.Note.Police); }
         for (int i = calls.Count - 1; i >= 0; i--)
         {
-            var c = calls[i]; if (!c.who || c.who.Dead) { Drop(i); continue; }   // a dead witness makes no call
-            if (c.held || c.who.Ragdolled) { c.starts += dt; c.ends += dt; Mark(c); continue; }
-            if (!c.speaking && now >= c.starts) { c.speaking = true; if (c.who.Walker) c.who.Walker.PhonePolice(); if (now - callT > 25f) { callT = now; Hud.Toast("Somebody is calling the police", Hud.Note.Police); } if (Vector3.Distance(c.who.transform.position, LastPlayer) < 9f) Peds.Say(c.who, "Hello, police? " + char.ToUpper(c.what[0]) + c.what.Substring(1) + "."); }
-            Mark(c);
+            var c = calls[i]; if (c.who && c.who.Dead) { Drop(i); continue; }   // a dead witness makes no call; one who is only out of reach (gone round the corner, in at a door) makes it all the same: driving off quickly used to undo it
+            if (c.who && (c.held || c.who.Ragdolled)) { c.starts += dt; c.ends += dt; Mark(c); continue; }
+            if (!c.speaking && now >= c.starts) { c.speaking = true; if (c.who && c.who.Walker) c.who.Walker.PhonePolice(); if (now - callT > 25f) { callT = now; Hud.Toast("Somebody is calling the police", Hud.Note.Police); } if (c.who && Vector3.Distance(c.who.transform.position, LastPlayer) < 9f) Peds.Say(c.who, "Hello, police? " + char.ToUpper(c.what[0]) + c.what.Substring(1) + "."); }
+            Mark(c); if (c.speaking && c.who && now > c.talkT) { c.talkT = now + Random.Range(1.6f, 3.2f); Voices.Say(c.who, Random.value < 0.2f ? Voices.Mood.Ask : Voices.Mood.Talk, 0.42f); }
             if (now >= c.ends)
             {
                 bool first = Stars == 0; seenOutfit = c.outfit; seenCar = c.car; Raise(c.level, c.where, false); if (first && Stars > 0) Hud.Toast("The police know: " + c.what, Hud.Note.Police); Drop(i);
@@ -122,7 +123,7 @@ public static class Crime
     static Mesh phoneMesh, barMesh;
     static void Mark(Call c)
     {
-        var cam = GameKit.Cam; bool on = c.speaking && cam && (c.who.transform.position - cam.transform.position).sqrMagnitude < 60f * 60f; if (!on) { if (c.mark && c.mark.gameObject.activeSelf) c.mark.gameObject.SetActive(false); return; }
+        var cam = GameKit.Cam; bool on = c.speaking && cam && c.who && (c.who.transform.position - cam.transform.position).sqrMagnitude < 60f * 60f; if (!on) { if (c.mark && c.mark.gameObject.activeSelf) c.mark.gameObject.SetActive(false); return; }
         if (!c.mark)
         {
             if (!phoneMesh)
@@ -142,7 +143,8 @@ public static class Crime
     static void Raise(int lvl, Vector3 at, bool seen)
     {
         int before = Stars; float now = Time.time; bool more = Stars >= lvl && lvl >= 3 && now - raisedAt > 6f;
-        Stars = Mathf.Clamp(Mathf.Max(Stars, lvl) + (more ? 1 : 0), 0, 5); Heat += lvl; LastKnown = at; if (seen) { LastSeen = now; lost = 0f; Look(); }
+        Stars = Mathf.Clamp(Mathf.Max(Stars, lvl) + (more ? 1 : 0), 0, 5); if (now - heatAt > 1.5f || now < heatAt || lvl > heatOf) { heatAt = now; heatOf = lvl; Heat = Mathf.Min(Heat + lvl, 60f); } LastKnown = at;   // (every round of a magazine used to add to the fine)
+        if (seen) { LastSeen = now; lost = 0f; Look(); }
         if (Stars > before)
         {
             raisedAt = now; Hud.Toast(Stars == 1 ? "The police are looking for you" : "Wanted level " + Stars, Hud.Note.Police); 
@@ -203,7 +205,7 @@ public static class Crime
 
     public static void Clear()
     {
-        Stars = 0; Heat = 0f; Seen = false; Surrendering = false; toSend = 0; insideKnown = false; for (int i = calls.Count - 1; i >= 0; i--) Drop(i); crews.Clear(); plan.Clear();
+        Stars = 0; Heat = 0f; Seen = false; Surrendering = false; toSend = 0; insideKnown = false; alarmAt = 0f; heliUp = false; for (int i = calls.Count - 1; i >= 0; i--) Drop(i); crews.Clear(); plan.Clear();
         var p = Player.I; if (p && p.body && !Game.Over) p.body.HandsUp = false;
         foreach (var u in units) if (u) u.StandDown();
         foreach (var v in left) if (v && !v.PlayerDriving) v.SirenOn = v.Siren = false;   // the cars left at the scene wailed on for ever
@@ -282,7 +284,8 @@ public static class Crime
             if (d2 < r * r && (stopped || !known) && u.v.rb.linearVelocity.sqrMagnitude < 16f && u.person) { units.RemoveAt(i); Deploy(u); break; }   // one car per frame
         }
         Roadblock(p, now);
-        if (Stars >= 4 && heli == null && Budget.Free && now - raisedAt > 8f) heli = Heli.Create(Root, pp + new Vector3(300f, 120f, 300f)); else if (Stars >= 4 && heli != null) heli.Resume();   // a helicopter that was leaving turns back
+        if (heliUp && heli == null) { heliUp = false; if (Stars >= 4) heliT = now + 90f; }   // shot down: the next one has a long way
+        if (Stars >= 4 && heli == null && Budget.Free && now - raisedAt > 8f && now > heliT) { heli = Heli.Create(Root, pp + new Vector3(300f, 120f, 300f)); heliUp = true; } else if (Stars >= 4 && heli != null) heli.Resume();   // a helicopter that was leaving turns back
         if (Stars >= 5) { armyT += Time.deltaTime; if (armyT > 60f && armyT < 1e6f) { armyT = 1e7f; Army?.Invoke(LastKnown); } }
     }
 
@@ -313,7 +316,8 @@ public static class Crime
     static void MakeCop(Human h)
     {
         bool tac = h.Role == Human.Folk.Tactical; if (h.Walker) { h.Walker.enabled = false; Object.Destroy(h.Walker); h.Walker = null; }
-        h.Hold(Human.Thing.None); h.LookAt = null; h.Panic = 0f; h.Armor = tac ? 90f : Stars >= 3 ? 50f : 0f; if (!h.TryGetComponent<Cop>(out var c)) { c = h.gameObject.AddComponent<Cop>(); Cops.Add(c); }
+        h.Hold(Human.Thing.None); h.LookAt = null; h.Panic = 0f; h.Armor = tac ? 90f : Stars >= 3 ? 50f : 0f; if (!h.TryGetComponent<Cop>(out var c) || c.Out) { c = h.gameObject.AddComponent<Cop>(); Cops.Add(c); }   // (one who was sent home in this very frame still carries his old orders)
+       
         c.Init(tac ? Random.value < 0.5f ? Cop.Rifle : Cop.Smg : Stars >= 3 && Random.value < 0.3f ? Cop.Smg : Cop.Pistol, tac);
     }
 
@@ -384,9 +388,9 @@ public class Cop : MonoBehaviour
     // The rounds fly like the real ones but do a third of the harm: the player has one health bar, not one life
     static GunDef Soft(GunDef d, float k) => new GunDef { name = d.name, model = d.model, cal = d.cal, bulletKg = d.bulletKg * k, v0 = d.v0, bcG7 = d.bcG7, pellets = d.pellets, spreadRad = d.spreadRad, rpm = d.rpm, auto = d.auto, burst = d.burst, handgun = d.handgun, tube = d.tube, bolt = d.bolt, mag = d.mag, reload = d.reload, kickDeg = d.kickDeg, grip = d.grip, fore = d.fore, price = d.price, tracerEvery = d.tracerEvery };
     public static readonly GunDef Pistol = Soft(Guns.Glock, 0.32f), Smg = Soft(Guns.MP5, 0.24f), Rifle = Soft(Guns.SAR21, 0.22f);
-    static float tokenT, sayT, talkT, tasedAt; static readonly List<Cop> firing = new List<Cop>(); static int asked;
+    static float tokenT, sayT, talkT, tasedAt, askT; static readonly List<Cop> firing = new List<Cop>(); static int asked;
     public static bool Speaking => Time.time < talkT && Hud.Talking;   // an officer is waiting for an answer
-    public static void Forget() { tokenT = sayT = talkT = 0f; tasedAt = -99f; firing.Clear(); asked = 0; }
+    public static void Forget() { tokenT = sayT = talkT = askT = 0f; tasedAt = -99f; firing.Clear(); asked = 0; }
 
     public Human h; Arsenal arms; GunDef gun; bool tactical, see, retreat, inside; [System.NonSerialized] public float DiedAt; public bool Out { get; private set; }   // Out: no longer part of the hunt
     float readyAt, nextShot, lookAt, side, seenFor, supp, coverT, peekT, helpUntil, chaseT, dragT, searchT, breath = 1f, stuckT; bool peek; int burst; Vector3? cover, corner; Vector3 search, going; Vehicle block; float blockT;
@@ -399,7 +403,7 @@ public class Cop : MonoBehaviour
     void Draw(bool on) { int want = on ? 1 : 0; if (arms.cur != want && arms.slots.Count > 1) { arms.Select(want); if (on) readyAt = Mathf.Max(readyAt, Time.time + 0.9f); } h.Holstered(h.Gun == null || gun != Pistol); }
     public void StandDown()
     {
-        Out = true; h.Aiming = false; firing.Remove(this); if (h.Dead) return;
+        Out = true; h.Aiming = false; firing.Remove(this); if (h.Dead) return; if (indoors != null) Outside();   // (nobody is left behind in rooms that are taken down)
         if (tactical || h.Ragdolled) return;
         arms.Select(0); h.Holstered(true); Crime.Cops.Remove(this); if (h.Gun) { Destroy(h.Gun.gameObject); h.Gun = null; } Destroy(this); enabled = false; Peds.Beat(h);   // an ordinary officer walks his beat again
     }
@@ -415,7 +419,7 @@ public class Cop : MonoBehaviour
 
         if (now >= lookAt) { lookAt = now + Random.Range(0.10f, 0.16f); see = d < 110f && Mathf.Abs(dy) < 12f && (!Crime.Disguised || Crime.Seen) && Crime.CanSee(h, pp); seenFor = see ? seenFor + 0.13f : Mathf.Max(0f, seenFor - 0.3f); }
         bool lethal = Crime.Lethal; if (p.body.Aiming && see && d < 30f && !Crime.Surrendering && Vector3.Angle(p.body.AimPoint - p.body.Center, h.Center - p.body.Center) < 12f) { if (!lethal) Crime.Report(Crime.Kind.ThreatenCop, pp, p.body); }   // he points a gun at the police
-        Draw(Crime.Stars >= 2 || tactical); h.LookAt = see ? p.body.HeadPos : null;
+        Draw(Crime.Stars >= 2 || tactical); h.LookAt = see ? p.body.HeadPos : null; if (indoors != null && Interiors.Inside != indoors) Outside();
 
         if (Crime.Siege(out var place, out bool enter) && Surround(place, enter, p, dt)) return;
         if (!retreat && h.Health < 40f && lethal && !tactical) { retreat = true; Help(); Say(h, "I'm hit! Falling back!"); }
@@ -439,14 +443,15 @@ public class Cop : MonoBehaviour
         chaseT = runs && d < 14f ? chaseT + dt : 0f;
         if (runs && !Crime.Surrendering && d < 3.6f && chaseT > 1.8f && now - tasedAt > 9f && Mathf.Abs(pp.y - transform.position.y) < 1.2f)
         {   // the stun gun, or in the last metre the shoulder
-            tasedAt = now; Say(h, "Taser!"); Effects.Sparks(p.body.Center, -dir); Synth.At(Synth.Click(), h.Center, 0.8f, 0.6f); if (Random.value < (d < 1.8f ? 0.9f : 0.65f)) p.body.Fall(2.6f, dir * (d < 1.8f ? 60f : 15f));
+            tasedAt = now; Say(h, "Taser!"); Effects.Sparks(p.body.Center, -dir, false); Synth.Play(Sounds.taser, p.body.Center, 0.5f, 1f, 3f, 60f, p.transform); if (Random.value < (d < 1.8f ? 0.9f : 0.65f)) p.body.Fall(2.6f, dir * (d < 1.8f ? 60f : 15f));
         }
-        if (Crime.Stars == 1 && !Crime.Surrendering && d < 2.6f && speed < 1f && !Hud.Talking && now > talkT + 12f && !p.body.Ragdolled && !p.body.Aiming) Ask(p);
+        if (Crime.Stars == 1 && !Crime.Surrendering && d < 2.6f && speed < 1f && !Hud.Talking && now > askT && !p.body.Ragdolled && !p.body.Aiming) Ask(p);
         int rank = 0; foreach (var o in Crime.Cops) if (o && o != this && !o.h.Dead && (o.transform.position - pp).sqrMagnitude < d * d) rank++; float keep = rank == 0 ? Speaking ? 1.6f : 1.1f : 2.4f + 0.6f * Mathf.Min(rank, 4);   /* one deals with him, the others stand by */ Move(d > keep ? Steps.Dir(transform.position, pp) : Vector3.zero, pace, dt, d < 3f ? dir : null);
     }
     void Ask(Player p)
     {
-        talkT = Time.time + 14f; asked++; int price = Crime.PayOffPrice(1); bool armed = Exposure.Now >= Exposure.State.Handgun;
+        Talk.Leave(); talkT = Time.time + 14f; askT = Time.time + 45f; asked++;   // one talk, one answer: asked again at once he could be talked round without end
+        int price = Crime.PayOffPrice(1); bool armed = Exposure.Now >= Exposure.State.Handgun;
         string line = armed ? "You can't walk around with that. Put your hands where I can see them." : asked % 3 == 0 ? "We had a call about you. What happened here?" : asked % 3 == 1 ? "Good " + (DayNight.Hours < 12f ? "morning" : DayNight.Hours < 18f ? "afternoon" : "evening") + ". Somebody says you caused trouble. Your side of it?" : "Hold on. You fit a description we were given.";
         Hud.Talk(transform, "Officer", line, ("Raise your hands", () => { talkT = 0f; Crime.Surrender(true); }), ("Explain yourself", () => { talkT = 0f; Explain(armed); }), ("Pay the fine on the spot, $" + price.ToString("N0"), () => { talkT = 0f; if (!armed) { if (!Crime.PayOff(1, "Fined and let go")) Peds.Say(h, "Then you come with me."); } else Peds.Say(h, "Not with a gun on you. Hands up."); }), ("Walk away", () => { talkT = 0f; }));
     }
@@ -477,7 +482,7 @@ public class Cop : MonoBehaviour
         else Move((Vector3.Cross(Vector3.up, dir) * side * (hide ? 1f : 0.35f) + (d < 7f ? -dir : Vector3.zero)).normalized, ducks ? 2.6f : d < 7f ? 1.8f : 0.9f, dt, dir);
         if (!see || hide && !(cover.HasValue && !corner.HasValue && !ducks) || arms.Reloading || empty || !h.Gun || now < readyAt || now < nextShot || !firing.Contains(this) || far || h.AimWeight < 0.85f) return;
 
-        Vector3 muzzle = arms.MuzzlePoint; if (Blocked(muzzle, h.AimPoint)) { nextShot = now + 0.2f; side = Mathf.Sign(side); peekT = Mathf.Min(peekT, now + 0.3f); return; }   // somebody stands in the way: no shot
+        Vector3 muzzle = arms.MuzzlePoint; if (!Clear(ref muzzle, h.AimPoint) || Blocked(muzzle, h.AimPoint)) { nextShot = now + 0.2f; side = Mathf.Sign(side); peekT = Mathf.Min(peekT, now + 0.3f); return; }   // somebody stands in the way: no shot
         // how likely this shot is to hit: police hit rates in gunfights are 20-30 %, less at a distance, at somebody who moves, in the dark and right after bringing the gun up
         float speed = p.car ? p.car.rb.linearVelocity.magnitude : p.body.Velocity.magnitude, hit = (tactical ? 0.40f : 0.30f) * Mathf.Lerp(1.15f, 0.40f, d / range) * (speed > 4f ? 0.42f : speed > 1.5f ? 0.68f : 1f) * Mathf.Lerp(0.35f, 1f, seenFor / 3f) * (p.car ? 0.7f : 1f) * Mathf.Lerp(1f, 0.75f, DayNight.Night01) * (now < helpUntil ? 0.7f : 1f);
         Vector3 aim = h.AimPoint, right = Vector3.Cross(Vector3.up, dir); if (Random.value < hit) aim += Random.insideUnitSphere * 0.10f; else aim += right * (Random.value < 0.5f ? -1f : 1f) * Random.Range(0.55f, 1.3f) + Vector3.up * Random.Range(-0.35f, 0.75f);
@@ -500,6 +505,11 @@ public class Cop : MonoBehaviour
                 float x = i % 2 == 0 ? b.min.x : b.max.x, z = i < 2 ? b.min.z : b.max.z, ox = i % 2 == 0 ? -1f : 1f, oz = i < 2 ? -1f : 1f; if ((new Vector2(x - me.x, z - me.z)).sqrMagnitude > 15f * 15f) continue; var edge = new Vector3(x + ox * 0.55f, me.y, z + oz * 0.55f);
                 for (int k = 0; k < 2; k++) { var q = k == 0 ? new Vector3(x - ox * 0.7f, me.y, z + oz * 0.55f) : new Vector3(x + ox * 0.55f, me.y, z - oz * 0.7f); Vector3 a = pp - q; if (b.IntersectRay(new Ray(q + Vector3.up, a.normalized), out float at) && at < a.magnitude) Try(q, edge); }
             }
+    }
+    // no wall and no car between the muzzle and him? Behind a car he brings the gun up over the roof
+    bool Clear(ref Vector3 from, Vector3 to)
+    {
+        for (int k = 0; ; k++) { Vector3 d = to - from; float m = d.magnitude; if (m < 1f || !Physics.Raycast(from, d / m, out var hit, m - 0.6f, 1 << 0, QueryTriggerInteraction.Ignore)) return true; var v = Vehicle.Of(hit.collider); if (v && Player.I && v == Player.I.car) return true; if (k > 0) return false; from.y = Mathf.Max(from.y, h.HeadPos.y + 0.05f); }
     }
     // a colleague or a passer-by in the line of fire
     bool Blocked(Vector3 from, Vector3 to)
@@ -532,6 +542,8 @@ public class Cop : MonoBehaviour
         if (here) Say(h, "Police! Come out with your hands up!"); Move(here ? Vector3.zero : to.magnitude > 4f ? Steps.Dir(transform.position, post) : to.normalized, to.magnitude > 6f ? 4.4f : 2f, dt, here ? -q.outward : null); return true;
     }
     Place indoors;
+    // the player has left the house and its rooms are gone: whoever was in there comes out at the door
+    void Outside() { var q = indoors; indoors = null; inside = false; going = Vector3.zero; search = Vector3.zero; transform.position = Peds.Flat(q.door + q.outward * Random.Range(1f, 2.6f) + Vector3.Cross(Vector3.up, q.outward) * Random.Range(-1.6f, 1.6f)); }
 
     void Move(Vector3 dir, float speed, float dt, Vector3? face = null)
     {
@@ -566,7 +578,7 @@ public class Heli : MonoBehaviour
     static Mesh Canopy() => Part(3, gl => gl.Sphere(new Vector3(0, 0.25f, 1.8f), new Vector3(0.95f, 0.75f, 1.0f), 12));
     static Mesh Blades() => Part(4, bl => { for (int i = 0; i < 4; i++) bl.Box(new Vector3(-0.15f, 0, 0.3f), new Vector3(0.15f, 0.04f, 5.2f), 1, 1, true, true, 0f, Matrix4x4.Rotate(Quaternion.Euler(0, i * 90f, 0))); });
     static Mesh TailBlades() => Part(5, tb => tb.Box(new Vector3(0, -0.6f, -0.05f), new Vector3(0.03f, 0.6f, 0.05f)));
-    Vector3 vel; float orbit, nextShot, hp = 2500f; bool leaving, falling; Transform rotor, tailRotor; Light spot; AudioSource snd; Arsenal arms; Human gunner;
+    Vector3 vel; float orbit, nextShot, hp = 2500f; bool leaving, falling; Transform rotor, tailRotor; Light spot; AudioSource snd; AudioLowPassFilter air; float hearT; Arsenal arms; Human gunner;
     public static Heli Create(Transform parent, Vector3 p)
     {
         var go = new GameObject("PoliceHeli"); go.transform.SetParent(parent, false); go.transform.position = p;
@@ -586,9 +598,10 @@ public class Heli : MonoBehaviour
         rb = gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;   // moved by this script (a moving collider without a body is a fixed one to the physics engine, rebuilt every frame)
         spot = new GameObject("searchlight").AddComponent<Light>(); spot.transform.SetParent(transform, false); spot.transform.localPosition = new Vector3(0, -1.2f, 1.6f);
         spot.type = LightType.Spot; spot.spotAngle = 12f; spot.range = 220f; spot.intensity = 0f; spot.color = Mathf.CorrelatedColorTemperatureToRGB(6000f).gamma; spot.shadows = LightShadows.Hard;
-        snd = Synth.Loop(gameObject, Synth.Rotor(), 1f, 25f, 900f);
+        snd = Synth.Loop(gameObject, Synth.Rotor(), 0f, 25f, 1200f); snd.priority = 40; air = gameObject.AddComponent<AudioLowPassFilter>(); air.cutoffFrequency = 900f;
         orbit = Random.Range(0f, 6.28f);
     }
+    float cutTo = 900f, volTo = 0.6f, accel;
     // the marksman climbs in a frame or more after the helicopter was built
     void Crew()
     {
@@ -618,17 +631,20 @@ public class Heli : MonoBehaviour
         float dt = Time.deltaTime;
         rotor.Rotate(0, 2400f * dt, 0, Space.Self);     // ~400 rpm main rotor
         tailRotor.Rotate(2400f * 4.5f * dt, 0, 0, Space.Self);
+        // far away only the slap of the blades comes through; behind a building even less. It strains when it accelerates, and howls when it falls
+        if (Time.time > hearT) { hearT = Time.time + 0.25f; bool wall = Synth.Hidden(transform.position, 4f); cutTo = Mathf.Max(420f, Mathf.Min(wall ? 1500f : 22000f, Synth.Clear(Vector3.Distance(Synth.Ear, transform.position) * 0.8f))); volTo = wall ? 0.5f : 0.75f; }
+        air.cutoffFrequency = Mathf.Lerp(air.cutoffFrequency, cutTo, 1f - Mathf.Exp(-3f * dt)); snd.volume = Mathf.MoveTowards(snd.volume, volTo, dt * 0.6f); snd.pitch = Mathf.MoveTowards(snd.pitch, falling ? 1.35f : 1f + 0.04f * Mathf.Clamp01(accel / 4.5f), dt * 0.3f);
         if (falling) return;
         if (arms == null) { if (!Budget.Free) return; Crew(); }
         var p = Player.I; if (p == null) return;
-        Vector3 tgt = p.car ? p.car.transform.position : p.transform.position;
+        Vector3 tgt = p.car ? p.car.transform.position : p.transform.position; bool lostHim = Crime.Stars > 0 && !Crime.Seen; if (lostHim) tgt = Crime.LastKnown + new Vector3(Mathf.Sin(Time.time * 0.21f), 0f, Mathf.Cos(Time.time * 0.13f)) * Crime.SearchRadius * 0.6f;   // it searches where he was last seen (it used to follow him over the roofs whether it saw him or not)
         orbit += dt * 0.15f;
         Vector3 want = leaving ? transform.position + (transform.position - tgt).normalized * 100f + Vector3.up * 30f : tgt + new Vector3(Mathf.Cos(orbit) * 70f, 65f, Mathf.Sin(orbit) * 70f);
         if (leaving && Vector3.Distance(transform.position, tgt) > 600f) { Destroy(gameObject); return; }
         // a simple flight controller: accelerate toward a point with ~4 m/s^2 at most, top speed ~60 m/s
         Vector3 desiredV = Vector3.ClampMagnitude((want - transform.position) * 0.6f, 55f);
         Vector3 acc = Vector3.ClampMagnitude((desiredV - vel) * 1.2f, 4.5f);
-        vel += acc * dt; transform.position += vel * dt;
+        vel += acc * dt; transform.position += vel * dt; accel = acc.magnitude;
         Vector3 look = tgt - transform.position; look.y = 0;
         Quaternion yaw = look.sqrMagnitude > 1f ? Quaternion.LookRotation(look) : transform.rotation;
         Vector3 la = Quaternion.Inverse(yaw) * acc;
@@ -636,12 +652,12 @@ public class Heli : MonoBehaviour
         spot.intensity = DayNight.Night01 > 0.3f ? 60f : 0f;
         spot.transform.rotation = Quaternion.LookRotation(tgt - spot.transform.position);
         arms.Tick();
-        if (Crime.Stars >= 5 && Crime.Lethal && !leaving && Sees(tgt) && Time.time > nextShot && gunner && !gunner.Dead)
+        if (Crime.Stars >= 5 && Crime.Lethal && !leaving && !lostHim && Sees(tgt) && Time.time > nextShot && gunner && !gunner.Dead)
         {
             nextShot = Time.time + Random.Range(2.2f, 4.5f);   // from a swaying door at 80 m: few shots, fewer hits
             Vector3 m = gunner.Center + transform.right * 0.6f;
             Vector3 aim = (p.car ? tgt + Vector3.up : p.body.Center) - m;
-            arms.Fire(m, aim.normalized, false, p.body.Velocity.sqrMagnitude > 4f || p.car ? 0.016f : 0.009f);
+            gunner.AimPoint = m + aim; arms.Fire(m, aim.normalized, false, p.body.Velocity.sqrMagnitude > 4f || p.car ? 0.016f : 0.009f);
         }
     }
 }

@@ -30,7 +30,8 @@ public class Game : MonoBehaviour
         p.Money = 400;   // a newcomer's savings: enough for a used pistol or a week of chicken rice, not both
         // a car waiting at the kerb next to the player
         Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(start.x0 + 14f, 0.05f, start.z0 - City.ROAD * 0.5f + City.LANE * 1.5f), 90f);
-        inst.Setup(); Trade.Init();
+        inst.Setup(); Trade.Init(); Household.Init(); Jobs.Init(); Phone.Init(); Tutorial.Init(); SaveGame.Init();   // (MONEY; the saved game last: it sets down where he is after everything else has been read)
+        Interiors.Init();   // (WORLD: doors, lifts, where one wakes up)
         Hud.Create(Root);   // last: it applies the saved settings to everything above
         inst.StartCoroutine(Warmup.Run());
     }
@@ -55,7 +56,7 @@ public class Game : MonoBehaviour
         var cam = Camera.main;
         if (cam) { var data = cam.GetUniversalAdditionalCameraData(); data.renderPostProcessing = true; }
         GraphicsTier.Apply();
-        cityHum = Synth.Loop(gameObject, Synth.City(), 0.12f); cityHum.spatialBlend = 0f;
+        cityHum = SoundScape.Init(gameObject);   // (PEOPLE: everything one hears round about, Life/SoundScape)
     }
 
     void Update()
@@ -68,9 +69,9 @@ public class Game : MonoBehaviour
         Vector3 pp = p.car ? p.car.transform.position : p.transform.position;
         using (Hitch.Span("traffic")) Traffic.Tick(pp); using (Hitch.Span("people")) Peds.Tick(pp); Pickups.Tick(pp); City.Tick(p);   // (WORLD)
         using (Hitch.Span("people")) Exposure.Tick(p);   // (PEOPLE: who can see his guns)
-        using (Hitch.Span("traffic")) { Buses.Tick(p); Taxis.Tick(p); }
+        using (Hitch.Span("traffic")) { Buses.Tick(p); Taxis.Tick(p); Metro.Tick(p); Tanks.Tick(p); Rescue.Tick(p); }
         if (!Over) using (Hitch.Span("police")) Crime.Tick(p);
-        using (Hitch.Span("life")) { Days.Tick(); p.gear.Tick(p); GearLook.Tick(p); Bills.Tick(p); Charges.Tick(); Garage.Tick(p); Interiors.Tick(p); }
+        using (Hitch.Span("life")) { Days.Tick(); p.gear.Tick(p); GearLook.Tick(p); Bills.Tick(p); Charges.Tick(); Garage.Tick(p); Interiors.Tick(p); Jobs.Tick(p); Phone.Tick(p); Tutorial.Tick(p); SaveGame.Tick(); }
         if (!Over && p.body.Dead) { Over = true; busted = false; OverAt = Time.unscaledTime; OverText = "WASTED"; overUntil = Time.unscaledTime + 5f; Stats.TimesWasted++; Care.Died(p); Crime.Clear(); }   // (Hud slows the clock while this lasts)
         if (Over)
         {

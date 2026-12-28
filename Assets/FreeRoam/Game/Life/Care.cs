@@ -51,6 +51,13 @@ public static class Care
         });
     }
 
+    // the game was closed in the ambulance or in handcuffs: the bill or the summons lies in the letterbox
+    public static void Afterwards(bool dead)
+    {
+        var p = Player.I; if (!p) return; if (dead) { p.body.Health = 100f; p.gear.Feed(0.5f); int lose = Mathf.Min(500, Mathf.FloorToInt(Mathf.Max(0, p.Money - 100) * 0.15f)); p.Money -= lose; Bills.Owe(Bills.Insured ? 160 : 640, false); Hud.Toast("Discharged from hospital. The bill goes on your account", Hud.Note.Info); return; }
+        p.arms.slots.RemoveAll(s => !s.d.melee); p.arms.cur = 0; p.arms.Select(0); Ammo.Empty(); p.gear.gunsHidden = false; Bills.Court = Mathf.Min(8000, Bills.Court + 700); Hud.Toast("Released. You owe the court $" + Bills.Court.ToString("N0"), Hud.Note.Info);
+    }
+
     static void Lay(Player p, Place where, Func<Place, (Vector3 at, float yaw)?> room, Vector3 door)
     {
         (Vector3 at, float yaw)? spot = null; try { if (where != null && room != null) spot = room(where); } catch (Exception e) { Debug.LogException(e); }
@@ -88,7 +95,11 @@ public static class Charges
     public static void Tick() { int s = Crime.Stars; if (was > 0 && s == 0 && !Game.Over) Clear(); was = s; }
     const float DAY = 2880f;   // seconds of play
 
-    public static void Note(Crime.Kind k) { told = true; string s = k.ToString(); deeds.TryGetValue(s, out var d); if (d.n > 0 && Time.time - d.last < 2f && (s == "Gunshot" || s == "ThreatenCop" || s == "Vandalism")) { deeds[s] = (d.n, Time.time); return; } deeds[s] = (d.n + 1, Time.time); }   // a burst of fire is one deed
+    public static void Note(Crime.Kind k) { told = true; Note(k.ToString()); }
+    public static void Note(string s)   // (also deeds that are nobody's business but the grey jobs': "Smuggling", "Theft")
+    {
+         deeds.TryGetValue(s, out var d); if (d.n > 0 && Time.time - d.last < 2f && (s == "Gunshot" || s == "ThreatenCop" || s == "Vandalism")) { deeds[s] = (d.n, Time.time); return; } deeds[s] = (d.n + 1, Time.time);   // a burst of fire is one deed
+    }
     static (string text, int fine) Of(string k) => k switch
     {
         "Gunshot" => ("Firing a gun in public", 400), "Assault" => ("Assault", 250), "AssaultCop" => ("Assaulting an officer", 600), "Kill" => ("Killing", 1500), "KillCop" => ("Killing an officer", 2500), "Carjack" => ("Taking a car by force", 400), "RunOver" => ("Running somebody over", 500),

@@ -58,7 +58,7 @@ public static class Roadworks
     {
         if (!looked) { looked = true; cone = Resources.Load<GameObject>("Props/Cone/Cone"); } var g = new GameObject("cone"); g.transform.SetParent(parent, false); g.transform.SetPositionAndRotation(p + Vector3.up * 0.02f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f)); g.layer = Human.RAGDOLL;
         if (cone) { var m = Object.Instantiate(cone, g.transform, false); m.name = "model"; foreach (var t in m.GetComponentsInChildren<Transform>()) t.gameObject.layer = Human.RAGDOLL; foreach (var c in m.GetComponentsInChildren<Collider>()) Object.Destroy(c); }
-        else { var k = new Kit(); k.Of(Kit.Dark).Box(-0.18f, 0f, -0.18f, 0.18f, 0.04f, 0.18f); k.Of(new Color(0.95f, 0.30f, 0.05f)); k.mb.Cylinder(new Vector3(0f, 0.04f, 0f), new Vector3(0f, 0.70f, 0f), 0.135f, 0.03f, 12); k.Of(Kit.White); k.mb.Cylinder(new Vector3(0f, 0.34f, 0f), new Vector3(0f, 0.48f, 0f), 0.094f, 0.072f, 12); k.Emit(g.transform, "cone", null).gameObject.layer = Human.RAGDOLL; }
+        else { var k = new Kit(); k.Of(Kit.Dark).Box(-0.18f, 0f, -0.18f, 0.18f, 0.04f, 0.18f); k.Of(new Color(0.95f, 0.30f, 0.05f)); k.Cone(new Vector3(0f, 0.04f, 0f), new Vector3(0f, 0.70f, 0f), 0.135f, 0.03f, 12); k.Of(Kit.White); k.Cone(new Vector3(0f, 0.34f, 0f), new Vector3(0f, 0.48f, 0f), 0.094f, 0.072f, 12); k.Emit(g.transform, "cone", null).gameObject.layer = Human.RAGDOLL; }
         var rb = g.AddComponent<Rigidbody>(); rb.mass = 3.2f; rb.centerOfMass = Vector3.up * 0.12f; var b = g.AddComponent<BoxCollider>(); b.center = Vector3.up * 0.34f; b.size = new Vector3(0.26f, 0.68f, 0.26f); rb.Sleep();
     }
     static void Barrier(Transform parent, Vector3 p, float yaw)

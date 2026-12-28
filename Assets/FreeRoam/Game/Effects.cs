@@ -79,9 +79,14 @@ public static class Effects
     }
     public static void Tick() { if (flashLight && flashLight.enabled && Time.time > flashUntil) { flashLight.intensity = 0f; flashLight.enabled = false; } }
 
-    public static void Blood(Vector3 p, Vector3 n) { Ensure(); Emit(blood, p, n * 1.5f, 0.04f, new Color(0.35f, 0.02f, 0.02f), 0.6f, 12, 1.4f); }
-    public static void Dust(Vector3 p, Vector3 n, float k) { Ensure(); Emit(dust, p + n * 0.02f, n * 1.2f, 0.12f * k, new Color(0.62f, 0.6f, 0.56f, 0.7f), 1.0f, 6, 0.8f); Emit(debris, p, n * 2.5f, 0.02f, new Color(0.5f, 0.5f, 0.48f), 1f, 4, 2f); }
-    public static void Sparks(Vector3 p, Vector3 n) { Ensure(); Emit(sparks, p, n * 3f, 0.02f, new Color(1f, 0.8f, 0.4f), 0.3f, 10, 4f); }
+    // what is hit is heard, too (Synth.Impact)
+    public static void Blood(Vector3 p, Vector3 n) { Ensure(); Synth.Impact(Synth.On.Body, p); Emit(blood, p, n * 1.5f, 0.04f, new Color(0.35f, 0.02f, 0.02f), 0.6f, 12, 1.4f); }
+    public static void Dust(Vector3 p, Vector3 n, float k) { Ensure(); Synth.Impact(k < 0.75f && Random.value < 0.6f ? Synth.On.Ricochet : Synth.Ground(p, n), p); Emit(dust, p + n * 0.02f, n * 1.2f, 0.12f * k, new Color(0.62f, 0.6f, 0.56f, 0.7f), 1.0f, 6, 0.8f); Emit(debris, p, n * 2.5f, 0.02f, new Color(0.5f, 0.5f, 0.48f), 1f, 4, 2f); }
+    public static void Sparks(Vector3 p, Vector3 n, bool sound = true)
+    {
+        Ensure(); var v = sound ? Synth.VehicleAt(p, 7f) : null; if (sound) Synth.Impact(v && v.S.L < 8f && v.S.mass < 5000f && v.transform.InverseTransformPoint(p).y > v.S.H * 0.68f ? Synth.On.Glass : Synth.On.Metal, p);   // above the belt line of a car: its windows
+        Emit(sparks, p, n * 3f, 0.02f, new Color(1f, 0.8f, 0.4f), 0.3f, 10, 4f);
+    }
     public static void Smoke(Vector3 p, Vector3 v, float k, Color c) { Ensure(); Emit(smoke, p, v + Vector3.up * 1.2f, 0.6f * k, c, 3f, 1, 0.4f); }
     public static void Fire(Vector3 p, float k) { Ensure(); Emit(fire, p, Vector3.up * 2f, 0.7f * k, new Color(1f, 0.55f, 0.15f), 0.6f, 1, 0.6f); }
     public static void Explosion(Vector3 p)
