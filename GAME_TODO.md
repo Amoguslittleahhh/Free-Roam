@@ -74,6 +74,12 @@ Original open-world city game in the style of a crime sandbox, built from code a
 - In the Editor long frames come from the Editor itself (EditorLoop 3 -> 12 ms), not from the game: judge smoothness in the build.
 
 ## City life: the 31 wishes (branch `city-life`, started 2026-12-27, HALTED by the user half way)
+
+**State on 28 Dec 2026 (branch `city-life`, not pushed):** part 2 is merged and compiles: interiors with lifts and homes, MRT trains, tanks and rescue vehicles, 14 jobs, phone, saving, tutorial, new sounds. **None of part 2 has run in Unity yet.** Next: start the hidden Unity (`_work/startunity.sh`, wait until it is up), `_work/begin.sh 45`, then test interiors, MRT/tanks, jobs/phone/saving/tutorial, sounds; measure 60/120 fps with everything in; build to `Builds/FreeRoam`.
+Checked in play: traffic, buses (board, ring, get off), taxi (call to fare), shops, police talk and gunfight, death and arrest, sights of 7 guns, climbing, jump 0.55 m, sprint 18 s, arms clear of holstered guns. Still open: ice pack, hiding guns (J), witness calls, SAR-21 in first person.
+The picture enlarger is now Unity's STP; the XeSS bridge was removed (it hung the graphics driver).
+Part 1 of the new city measured in `Builds/Next` with frame generation: walk and sprint 120.0 avg, 1 % low 120; drive 118 avg, 1 % low 50; fight and turn 118 avg, 1 % low 58.
+
 The user's list: 1 better picture (with frame generation everything must look like the original object), 2 a way to get guns and bullets, 3 first person and per-gun sights, 4 movement glitches and jump height, 5 buildings one can enter, 6 hospital and bills, 7 money without killing, 8 hiding guns, 9 reasonable police, uniforms, lowering the wanted level, 10 sound, 11 no invisible walls, 12 hidden gun dealers, 13 hands through holstered guns, 14 more people and dialogue, 15 fitting interiors with lifts and flats, 16 tutorial, 17 which key takes which gun, 18 sprint, 19 food, 20 honking, 21 cars not going on green, 22 jams, 23 buses, taxis, MRT, 24 malls, 25 Singaporean tanks, 26 ice pack for every gun, 27 variety of special buildings, 28 bigger map, 29 armour pieces, 30 ammunition packs, 31 a home for everybody.
 How the work is split: shared rules and file ownership in `_work/citylife/brief.md`, the eight tasks in `_work/citylife/lanes.js`, finished reports in `_work/citylife/report_*.md` (they list lines still needed in other files).
 **The code of the new city has never been run in the game.** State of each part:
