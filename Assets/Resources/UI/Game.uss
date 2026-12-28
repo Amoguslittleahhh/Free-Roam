@@ -62,7 +62,10 @@
 .gear { position: absolute; left: 103px; width: 44px; bottom: 24px; height: 40px; -unity-text-align: middle-center; font-size: 28px; color: #0B1012; background-color: #FFB42E; border-radius: 4px; }
 .car-name { position: absolute; left: -100px; right: 0; bottom: -34px; -unity-text-align: middle-right; font-size: 21px; }
 .damage { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; }
-.prompt { position: absolute; bottom: 120px; align-self: center; flex-direction: row; align-items: center; background-color: rgba(11, 16, 18, 0.90); padding: 9px 20px 9px 10px; border-radius: 5px; }
+/* at the bottom in the middle: what somebody says, and above it what a key would do now */
+.low { position: absolute; bottom: 60px; left: 560px; right: 560px; align-items: center; }
+.talk-slot { align-self: stretch; min-height: 46px; justify-content: flex-end; }
+.prompt { margin-bottom: 14px; flex-direction: row; align-items: center; background-color: rgba(11, 16, 18, 0.90); padding: 9px 20px 9px 10px; border-radius: 5px; }
 .prompt-text { font-size: 22px; }
 .keycap { min-width: 34px; height: 34px; padding: 0 9px 0 9px; margin-right: 8px; -unity-text-align: middle-center; font-size: 19px; color: #0B1012; background-color: #EEF2EC; border-radius: 5px; border-bottom-width: 3px; border-color: #A9B2AD; }
 .key-row { flex-direction: row; align-items: center; margin-right: 18px; }
@@ -200,7 +203,7 @@
 .offer-text > Label { -unity-text-align: upper-left; }
 .offer-name { font-size: 22px; color: rgb(238, 242, 236); }
 .offer-price { font-size: 22px; color: rgb(255, 180, 46); margin-left: 12px; }
-.talk { position: absolute; bottom: 60px; left: 560px; right: 560px; padding: 18px 26px; background-color: rgba(11, 16, 18, 0.86); border-left-width: 4px; border-left-color: rgb(255, 180, 46); }
+.talk { padding: 18px 26px; background-color: rgba(11, 16, 18, 0.86); border-left-width: 4px; border-left-color: rgb(255, 180, 46); }
 .talk-name { font-size: 18px; color: rgb(255, 180, 46); }
 .talk-line { font-size: 24px; color: rgb(238, 242, 236); margin-top: 4px; }
 .talk-answers { margin-top: 12px; flex-direction: row; flex-wrap: wrap; }

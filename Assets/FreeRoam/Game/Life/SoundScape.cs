@@ -47,25 +47,12 @@ public class SoundScape : MonoBehaviour
     {
         if (!ready)
         {   // not before the loading is done: nothing here is worth waiting for a clip
-            if (!Warmup.Done) { Prepare(); return; } ready = true; if (DayNight.I) { var old = DayNight.I.GetComponentInChildren<AudioSource>(); if (old) old.Stop(); }   // (the weather's own rain: it knows no roofs)
+            if (!Warmup.Done) return; ready = true; if (DayNight.I) { var old = DayNight.I.GetComponentInChildren<AudioSource>(); if (old) old.Stop(); }   // (the weather's own rain: it knows no roofs)
             var ears = FindAnyObjectByType<AudioListener>(); if (ears && !ears.TryGetComponent<SoundLimiter>(out _)) ears.gameObject.AddComponent<SoundLimiter>();
         }
         float dt = Time.deltaTime; if (dt <= 0f) return; var p = Player.I; if (!p) return; duck = Mathf.MoveTowards(duck, 0f, dt * 0.9f); Feel(p); Synth.Follow(); EngineVoice.Tick(p, dt);
         float quiet = 1f - 0.7f * Mathf.SmoothStep(0f, 1f, duck); foreach (var l in layers) l.Tick(dt, l.outside ? quiet * Mathf.Lerp(0.30f, 1f, Outside) : quiet); Calls(p); Body(p, dt); Others(p, dt);
     }
-
-    // while the loading screen is up: have these methods compiled a few a frame (the first look at the streets paid for all of them at once)
-    static void Prepare()
-    {
-#if !ENABLE_IL2CPP
-        const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
-        if (methods == null) { methods = new List<System.RuntimeMethodHandle>(); var types = new List<System.Type> { typeof(SoundScape), typeof(EngineVoice), typeof(Voices), typeof(SoundLimiter), typeof(Exposure), typeof(Talk) }; for (int i = 0; i < types.Count; i++) types.AddRange(types[i].GetNestedTypes(F)); foreach (var t in types) if (!t.ContainsGenericParameters && !t.IsInterface) foreach (var m in t.GetMethods(F)) if (!m.IsAbstract && !m.ContainsGenericParameters) methods.Add(m.MethodHandle); }
-        for (int n = 4; n > 0 && methods.Count > 0; n--) { var h = methods[methods.Count - 1]; methods.RemoveAt(methods.Count - 1); try { h.GetFunctionPointer(); } catch (System.Exception) { } }
-#endif
-    }
-#if !ENABLE_IL2CPP
-    static List<System.RuntimeMethodHandle> methods; [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetMethods() { methods = null; }
-#endif
 
     // ---------- where the listener is ----------
     readonly float[] wall = new float[8]; int ray, turn; float lookT, green, cars, sea01, near01, inside01; int people; Place food, mall; float placeT;

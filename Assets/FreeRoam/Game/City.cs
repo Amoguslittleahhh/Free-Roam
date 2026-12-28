@@ -26,13 +26,6 @@ public static partial class City
     public static readonly List<BusStop> BusStops = new List<BusStop>();
     // the elevated railway runs above these roads: a loop along the roads 5 and 17 in both directions, between those two
     public const int METRO_A = 5, METRO_B = 17;
-    public static bool UnderMetro(int road, bool alongZ) => road == METRO_A || road == METRO_B;
-    // is this point on (or beside) a stretch of road that has the railway above it?
-    public static bool UnderMetro(Vector3 p)
-    {
-        float lo = Road(METRO_A) - ROAD, hi = Road(METRO_B) + ROAD; if (p.x < lo || p.x > hi || p.z < lo || p.z > hi) return false; float r = ROAD * 0.5f + WALK;
-        return Mathf.Abs(p.x - Road(METRO_A)) < r || Mathf.Abs(p.x - Road(METRO_B)) < r || Mathf.Abs(p.z - Road(METRO_A)) < r || Mathf.Abs(p.z - Road(METRO_B)) < r;
-    }
     static Transform root;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {   // Domain Reload can be off: statics would keep destroyed objects from the last Play
@@ -114,7 +107,7 @@ public static partial class City
     public static void Tick(Player p)
     {
         var cam = GameKit.Cam; if (cam) ShowDetails(cam.transform.position, p ? p.Zoom : 1f);
-        if (!p || Time.time < wetAt) return; wetAt = Time.time + 0.25f; Vector3 at = p.car ? p.car.transform.position : p.transform.position; float E = HALF + ROAD * 0.5f;
+        if (!p || Time.time < wetAt) return; wetAt = Time.time + 0.25f; Vector3 at = p.Where; float E = HALF + ROAD * 0.5f;
         if (at.y > -0.9f || Mathf.Abs(at.x) < E && Mathf.Abs(at.z) < E || Game.Over) return;
         wetAt = Time.time + 2f; float lim = E + 2.5f; Vector3 dry = new Vector3(Mathf.Clamp(at.x, -lim, lim), 0.1f, Mathf.Clamp(at.z, -lim, lim));
         p.MoveTo(dry, Mathf.Atan2(-dry.x, -dry.z) * Mathf.Rad2Deg); Hud.Toast("You climbed back up to the road", Hud.Note.Info);
@@ -232,7 +225,6 @@ public static partial class City
             default: return new Vector3(b.x0 + off, KERB, b.z1 - s);
         }
     }
-    static bool NearCorner(Block b, Vector3 p) => (Mathf.Min(p.x - b.x0, b.x1 - p.x) < 6.5f) && (Mathf.Min(p.z - b.z0, b.z1 - p.z) < 6.5f);
 
     // ---------- 3D-scanned / modelled props (Resources/Props, prepared by PropPrep) ----------
     static readonly Dictionary<string, GameObject> propPf = new Dictionary<string, GameObject>();
@@ -319,7 +311,7 @@ public static partial class City
         Solid(new Vector3(-1.65f, 0f, 0.47f), new Vector3(1.65f, 2.45f, 0.56f)); Solid(new Vector3(-1.2f, 0f, 0.12f), new Vector3(1.2f, 0.47f, 0.46f));
         // named after what stands on the block, or else after the two streets
         bool ns = side % 2 == 1; int road = side == 0 ? b.j : side == 1 ? b.i + 1 : side == 2 ? b.j + 1 : b.i, cross = ns ? b.j : b.i; string name = null;
-        for (int i = firstPlace; i < Places.All.Count; i++) { var pl = Places.All[i]; if (!pl.secret && pl.kind != PlaceKind.Flats && pl.kind != PlaceKind.Condo) { name = pl.name; break; } }
+        for (int i = firstPlace; i < Places.All.Count; i++) { var pl = Places.All[i]; if (!pl.secret && !pl.Home) { name = pl.name; break; } }
         if (name == null) name = Nav.Road(road, ns) + " by " + Nav.Road(cross, !ns); foreach (var s in BusStops) if (s.name == name) { name = Nav.Road(road, ns) + " by " + Nav.Road(cross, !ns); break; }
         BusStops.Add(new BusStop { at = Edge(b, side, STOP, 0.3f), travel = new Vector3(inw.z, 0f, -inw.x), name = name, block = b });
     }
@@ -436,6 +428,10 @@ public static partial class City
     }
 
     // ---------- queries for people and traffic ----------
+    // the block this point belongs to, also when it lies on the road
+    public static Block BlockNear(Vector3 p) => BlockAt(p.x, p.z) ?? Blocks[Mathf.Clamp(Mathf.FloorToInt((p.x + HALF) / P), 0, N - 1), Mathf.Clamp(Mathf.FloorToInt((p.z + HALF) / P), 0, N - 1)];
+    // metres along side 0 (south), 1 (east), 2 (north), 3 (west): the other way round of SidewalkEdge
+    public static float AlongSide(Block b, int side, Vector3 p) => side == 0 ? p.x - b.x0 : side == 1 ? p.z - b.z0 : side == 2 ? b.x1 - p.x : b.z1 - p.z;
     public static Block BlockAt(float x, float z)
     {
         int i = Mathf.FloorToInt((x + HALF - ROAD * 0.5f) / P), j = Mathf.FloorToInt((z + HALF - ROAD * 0.5f) / P);

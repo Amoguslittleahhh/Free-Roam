@@ -41,14 +41,13 @@ public class WayTo : IRoute
 public static class Taxis
 {
     public const int FLAG = 440, STEP = 26; public const float STEP_M = 400f, FLAG_M = 1000f;   // cents: $4.40 for the first kilometre, 26 cents for every 400 m after that
-    public const int CALL_FEE = 230;
-    enum State { None, Coming, Waiting, Riding, Arrived } static State state; static Vehicle cab; static Driver drv; static WayTo way; static Vector3 spot, spotDir; static float t, driven, paidFor, timer, skipAt; static Vector3 last; static bool called, asked; static string where; static Interact.Spot hail, door, skip; static Vehicle near; static int nearFrame = -99; static float hailT; static Vehicle hailed;
+    enum State { None, Coming, Waiting, Riding, Arrived } static State state; static Vehicle cab; static Driver drv; static WayTo way; static Vector3 spot; static float t, driven, paidFor, timer, skipAt; static Vector3 last; static bool called, asked; static string where; static Interact.Spot hail, door, skip; static Vehicle near; static int nearFrame = -99; static float hailT; static Vehicle hailed;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { state = State.None; cab = hailed = null; drv = null; way = null; t = driven = timer = skipAt = hailT = 0f; called = asked = false; where = null; hail = door = skip = null; near = null; nearFrame = -99; ready = false; TaxiJob.Reset(); }
     static bool ready;
     public static bool Busy => state != State.None; public static bool Riding => state == State.Riding; public static Vehicle Cab => cab;
     public static int Fare(float metres) => FLAG + (metres > FLAG_M ? Mathf.CeilToInt((metres - FLAG_M) / STEP_M) * STEP : 0);
     // what a ride from a to b costs, in cents (the grid way)
-    public static int Quote(Vector3 a, Vector3 b) => Fare(Mathf.Abs(a.x - b.x) + Mathf.Abs(a.z - b.z));
+    public static int Quote(Vector3 a, Vector3 b) => Fare(Jobs.Grid(a, b));
     // one line for the phone or the display
     public static string Status => state == State.Coming ? "Your taxi is " + Mathf.Max(10, Mathf.RoundToInt(Away / 10f) * 10) + " m away" : state == State.Waiting ? "Your taxi is waiting" : state == State.Riding ? "Taxi to " + where + ": " + Purse.S(Fare(driven)) : "";
     static float Away => cab ? drv && drv.enabled && way != null ? way.Left(drv.Junction, drv.Heading, drv.ToJunction) : (cab.transform.position - spot).magnitude : 0f;
@@ -62,7 +61,7 @@ public static class Taxis
     }
     public static void Cancel() { if (state == State.Riding) return; Release(); }
     static bool Free(Vehicle v) => v && v.type == Vehicle.Type.Taxi && !v.Wrecked && !v.Keep && !v.PlayerDriving && !v.Stalled && v.ai && v.ai.enabled && !v.ai.Chasing && v.ai.Route == null && v.Health > 500f;
-    static void Engage(Vehicle v, WayTo w) { cab = v; drv = v.ai; cab.Keep = true; cab.Sign(false); way = w; drv.Route = w; drv.StopAt(w.at); drv.Replan(); spot = w.at; spotDir = w.dir; state = State.Coming; t = 0f; called = false; asked = false; }
+    static void Engage(Vehicle v, WayTo w) { cab = v; drv = v.ai; cab.Keep = true; cab.Sign(false); way = w; drv.Route = w; drv.StopAt(w.at); drv.Replan(); spot = w.at; state = State.Coming; t = 0f; called = false; asked = false; }
     static void Release()
     {
         if (cab) { cab.Rider = false; cab.Keep = false; cab.Hazard = false; cab.Sign(true); if (drv) { drv.Route = null; drv.GoOn(); drv.Replan(); drv.Cruise = UnityEngine.Random.Range(12.5f, 15f); } } cab = null; drv = null; way = null; state = State.None;
@@ -72,7 +71,7 @@ public static class Taxis
     {
         if (!ready) { ready = true; Interact.Finder(Offer); hail = new Interact.Spot { radius = 30f, text = () => "Hail the taxi", use = Hail }; door = new Interact.Spot { radius = 2.6f, text = () => "Get in the back", use = GetIn }; skip = new Interact.Spot { radius = 9f, inCar = true, text = () => "Skip the ride to " + where + ", " + Purse.S(Fare(driven + Away)), use = Skip }; }
         TaxiJob.Tick(p); if (hailT > 0f) Wave(p); if (state == State.None) return; float dt = Time.deltaTime; t += dt;
-        if (!cab || cab.Wrecked || !drv || !drv.enabled || cab.PlayerDriving) { if (state == State.Riding) { if (cab && p.car == cab) Out(p, true); Hud.Toast("The ride is over", Hud.Note.Bad); } var c = cab; cab = null; if (c) { c.Rider = c.Keep = false; } drv = null; way = null; state = State.None; return; }
+        if (!cab || cab.Wrecked || !drv || !drv.enabled || cab.PlayerDriving) { if (state == State.Riding) { if (cab && p.car == cab) Out(p); Hud.Toast("The ride is over", Hud.Note.Bad); } var c = cab; cab = null; if (c) { c.Rider = c.Keep = false; } drv = null; way = null; state = State.None; return; }
         Vector3 me = p.transform.position;
         switch (state)
         {
@@ -86,7 +85,7 @@ public static class Taxis
             case State.Riding:
                 if (p.car != cab) { bool far = driven > 60f; int due = Fare(driven); if (far && !Purse.Pay(due)) { Purse.Pay((int)Math.Min(Purse.Have, due)); } if (far) Hud.Toast("You got out early. Fare: " + Purse.S(due), Hud.Note.Money); Release(); return; }   // got out on the way (or jumped)
                 if (!asked) { if (Hud.Open == Hud.Page.None && t > 0.4f) { asked = true; Ask(p); } return; }
-                if (way == null) { if (Hud.Open == Hud.Page.None) { Out(p, false); Hud.Toast("Tell the next driver where to", Hud.Note.Info); Release(); } return; }
+                if (way == null) { if (Hud.Open == Hud.Page.None) { Out(p); Hud.Toast("Tell the next driver where to", Hud.Note.Info); Release(); } return; }
                 Vector3 at = cab.transform.position; driven += Mathf.Min(3f, (at - last).magnitude); last = at; timer -= dt; if (timer <= 0f) { timer = 0.5f; Hud.Goal("Taxi to " + where + "  " + Purse.S(Fare(driven)), Mathf.Clamp01(1f - Away / Mathf.Max(1f, paidFor))); }
                 if (drv.Halted) Arrive(p); else if (drv.Stuck > 45f) { Hud.Toast("The driver is stuck. You get out here"); Arrive(p); }
                 break;
@@ -104,7 +103,7 @@ public static class Taxis
         }
         if (!near || !Free(near)) return null; return Here(hail, p);
     }
-    static Interact.Spot Here(Interact.Spot s, Player p) { s.at = p.car ? p.car.transform.position : p.transform.position; if (s == hail) { Vector3 d = near.transform.position - s.at; d.y = 0f; s.at += d.normalized * 28f; } return s; }   // (28 of 30 m: anything else within reach, a door or a shop, goes first)
+    static Interact.Spot Here(Interact.Spot s, Player p) { s.at = p.Where; if (s == hail) { Vector3 d = near.transform.position - s.at; d.y = 0f; s.at += d.normalized * 28f; } return s; }   // (28 of 30 m: anything else within reach, a door or a shop, goes first)
     static bool NearKerb(Vector3 me) { float x = Mathf.Abs(me.x - City.Road(City.NearestRoad(me.x))), z = Mathf.Abs(me.z - City.Road(City.NearestRoad(me.z))), m = Mathf.Min(x, z); return m > 3.4f && m < City.ROAD * 0.5f + 3.2f; }
     static void Hail(Player p)
     {
@@ -133,7 +132,7 @@ public static class Taxis
         var names = new string[groups.Length + 1]; names[0] = "Mine"; for (int i = 0; i < groups.Length; i++) names[i + 1] = groups[i].name; Vector3 me = p.transform.position;
         Hud.List("Where to?", "Flag-down " + Purse.S(FLAG) + " for the first kilometre, then " + Purse.S(STEP) + " for every 400 m.", () =>
         {
-            var l = new List<Hud.Offer>(); void Add(string name, string note, Vector3 to, Ico ic) { float d = Mathf.Abs(to.x - me.x) + Mathf.Abs(to.z - me.z); if (d < 70f) return; int f = Fare(d); l.Add(new Hud.Offer { name = name, note = note + ", " + GameSettings.Distance(d), price = "about " + Purse.S(f), icon = ic, enabled = Purse.Can(FLAG), pick = () => SetOff(name, to), close = true }); }
+            var l = new List<Hud.Offer>(); void Add(string name, string note, Vector3 to, Ico ic) { float d = Jobs.Grid(to, me); if (d < 70f) return; int f = Fare(d); l.Add(new Hud.Offer { name = name, note = note + ", " + GameSettings.Distance(d), price = "about " + Purse.S(f), icon = ic, enabled = Purse.Can(FLAG), pick = () => SetOff(name, to), close = true }); }
             if (section == 0)
             {
                 if (Nav.Target.HasValue) Add("The marked place", Nav.Street(Nav.Target.Value), Nav.Target.Value, Ico.Pin); if (Homes.Mine.Real) Add("Home", Homes.Mine.ToString(), Homes.Mine.place.door, Ico.Home); foreach (var k in new[] { PlaceKind.Hospital, PlaceKind.Station, PlaceKind.Hawker, PlaceKind.Mall, PlaceKind.Bank }) { var q = Places.Nearest(k, me, true); if (q != null) Add(q.name, "Nearest", q.door, Icon(k)); }
@@ -151,9 +150,9 @@ public static class Taxis
     static void Skip(Player p) { if (state != State.Riding || way == null || Time.time < skipAt) return; skipAt = Time.time + 2f; float rest = Away; var c = cab; Hud.Fade(() => { if (cab != c || !c || state != State.Riding || way == null) return; driven += rest; DayNight.Hours = Mathf.Repeat(DayNight.Hours + rest / 11f / 3600f * DayNight.TimeScale, 24f); c.PutAt(new Vector3(way.at.x, c.transform.position.y, way.at.z) - City.KeepSide(way.dir) * (c.S.W * 0.5f + 0.35f), Quaternion.LookRotation(way.dir).eulerAngles.y); Traffic.MakeRoom(c); last = c.transform.position; Arrive(p); }); }
     static void Arrive(Player p)
     {
-        int due = Fare(driven); bool ok = Purse.Pay(due); if (!ok) Purse.Pay((int)Math.Min(Purse.Have, due)); Out(p, false); Hud.Goal(null); Hud.Toast(ok ? "You have arrived. Fare: " + Purse.S(due) : "The driver takes what you have: it was " + Purse.S(due), ok ? Hud.Note.Money : Hud.Note.Bad); if (Nav.Target.HasValue && (Nav.Target.Value - p.transform.position).sqrMagnitude < 60f * 60f) Nav.Set(null); Release();
+        int due = Fare(driven); bool ok = Purse.Pay(due); if (!ok) Purse.Pay((int)Math.Min(Purse.Have, due)); Out(p); Hud.Goal(null); Hud.Toast(ok ? "You have arrived. Fare: " + Purse.S(due) : "The driver takes what you have: it was " + Purse.S(due), ok ? Hud.Note.Money : Hud.Note.Bad); if (Nav.Target.HasValue && (Nav.Target.Value - p.transform.position).sqrMagnitude < 60f * 60f) Nav.Set(null); Release();
     }
-    static void Out(Player p, bool thrown) { Hud.Goal(null); if (!cab || p.car != cab) return; Vector3 at = cab.RearDoor(false) - cab.transform.right * 0.35f; at.y = (City.BlockAt(at.x, at.z) != null ? City.KERB : 0f) + 0.05f; float yaw = cab.transform.eulerAngles.y - 90f; cab.Rider = false; p.car = null; p.body.Seated = false; p.body.Wheel = null; if (p.arms.model) p.arms.model.gameObject.SetActive(true); p.MoveTo(at, yaw); Synth.At(Synth.Thud(), at, 0.7f, 1.3f); }
+    static void Out(Player p) { Hud.Goal(null); if (!cab || p.car != cab) return; Vector3 at = cab.RearDoor(false) - cab.transform.right * 0.35f; at = Peds.Flat(at) + Vector3.up * 0.05f; float yaw = cab.transform.eulerAngles.y - 90f; cab.Rider = false; p.car = null; p.body.Seated = false; p.body.Wheel = null; if (p.arms.model) p.arms.model.gameObject.SetActive(true); p.MoveTo(at, yaw); Synth.At(Synth.Thud(), at, 0.7f, 1.3f); }
 }
 
 // The player as a passenger does not hold the wheel.
@@ -184,20 +183,21 @@ public static class TaxiJob
 {
     public static bool Active { get; private set; } public static string Status { get; private set; } = ""; public static float Progress { get; private set; } = -1f; public static int Earned { get; private set; } public static int Rides { get; private set; } public static Vehicle Cab { get; private set; } public static Action<int> Finished;   // Earned: whole dollars; Finished: called with them at the end
     enum Step { Look, Come, In, Drive, Out } static Step step; static Human fare; static Vector3 from, to; static string name; static float timer, par, rough, lost, metres, lastV, sayT, spawnT; static Vector3 last; static int cents, crashes;
-    public static void Reset() { Active = false; Status = ""; Progress = -1f; Earned = Rides = 0; Cab = null; Finished = null; fare = null; step = Step.Look; cents = 0; }
+    public static void Reset() { Active = false; Status = ""; Progress = -1f; Earned = Rides = 0; Cab = null; Finished = null; fare = null; step = Step.Look; cents = 0; fareWas = -1; }
+    static int fareWas = -1; static string fareText;   // the line is made anew when the fare goes up, not every frame
 
     // starts the job in the taxi he sits in, or in one put at the kerb near him. False when there is no room for one
     public static bool Start()
     {
         var p = Player.I; if (Active || !p || Taxis.Busy) return false; Vehicle v = p.car && p.car.type == Vehicle.Type.Taxi && !p.car.Rider ? p.car : null;
-        if (!v) { Vector3 me = p.car ? p.car.transform.position : p.transform.position; if (!Garage.Kerb(me, out var at, out float yaw)) return false; v = Vehicle.Create(Traffic.Root, Vehicle.Type.Taxi, at, yaw); v.handbrake = true; v.brake = 1f; }
+        if (!v) { Vector3 me = p.Where; if (!Garage.Kerb(me, out var at, out float yaw)) return false; v = Vehicle.Create(Traffic.Root, Vehicle.Type.Taxi, at, yaw); v.Park(); }
         Cab = v; v.Keep = true; v.Sign(true); Active = true; Earned = Rides = cents = 0; step = Step.Look; fare = null; lost = 0f; spawnT = 0f; Hud.Hint("taxijob", "F", "Get in the taxi", "H", "Horn"); return true;
     }
     public static void Stop()
     {
         if (!Active) return; Active = false; Status = ""; Progress = -1f; Nav.Set(null); if (fare) { HailPose.Hold(fare, false); if (step == Step.Drive || step == Step.In) LetOut(); else Errand.Stroll(fare); } fare = null; if (Cab) { Cab.Keep = false; Cab.Sign(true); } Cab = null; int pay = Earned; Finished?.Invoke(pay);
     }
-    static void LetOut() { if (!fare || !Cab) return; fare.Seated = false; fare.transform.SetParent(Peds.Root, true); Vector3 at = Cab.RearDoor(false); at.y = City.BlockAt(at.x, at.z) != null ? City.KERB : 0f; fare.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-Cab.transform.right)); Errand.Stroll(fare); Synth.At(Synth.Thud(), at, 0.6f, 1.3f); }
+    static void LetOut() { if (!fare || !Cab) return; fare.Seated = false; fare.transform.SetParent(Peds.Root, true); Vector3 at = Peds.Flat(Cab.RearDoor(false)); fare.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-Cab.transform.right)); Errand.Stroll(fare); Synth.At(Synth.Thud(), at, 0.6f, 1.3f); }
     static void Say(string s) { if (fare) Hud.Talk(null, "Passenger", s); }
 
     public static void Tick(Player p)
@@ -210,14 +210,14 @@ public static class TaxiJob
         switch (step)
         {
             case Step.Look:
-                Progress = -1f; Status = "Look for somebody waving at the kerb"; if (fare) { if (step == Step.Look && (at - fare.transform.position).sqrMagnitude < 9f * 9f) { if (v < 1f) { step = Step.Come; HailPose.Hold(fare, false); var h = fare; Errand.Go(h, DoorSpot(), () => GetIn(h), 2.2f, null); timer = 14f; } else Status = "Stop beside the passenger"; } else if ((at - fare.transform.position).sqrMagnitude > 260f * 260f) { Peds.Forget(fare); UnityEngine.Object.Destroy(fare.gameObject); fare = null; } return; }
+                Progress = -1f; Status = "Look for somebody waving at the kerb"; if (fare) { if (step == Step.Look && (at - fare.transform.position).sqrMagnitude < 9f * 9f) { if (v < 1f) { step = Step.Come; HailPose.Hold(fare, false); var h = fare; Errand.Go(h, DoorSpot(), () => GetIn(h), 2.2f, null); timer = 14f; } else Status = "Stop beside the passenger"; } else if ((at - fare.transform.position).sqrMagnitude > 260f * 260f) { Peds.Drop(fare); fare = null; } return; }
                 spawnT -= dt; if (spawnT > 0f || !Budget.Free) return; spawnT = 0.4f; Find(at); break;
             case Step.Come: Status = "The passenger is getting in"; timer -= dt; if (v > 2.5f || timer < 0f) { if (fare) { HailPose.Hold(fare, true); fare.GetComponent<Errand>().enabled = false; fare.Velocity = Vector3.zero; } step = Step.Look; } break;
             case Step.Drive:
                 timer += dt; metres += Mathf.Min(3f, (at - last).magnitude); last = at; float acc = Mathf.Abs(v - lastV) * 6f; lastV = Mathf.Lerp(lastV, v, 1f - Mathf.Exp(-6f * dt)); if (acc > 6.5f || Mathf.Abs(Cab.rb.angularVelocity.y) * v > 6.5f) rough += dt; sayT -= dt;
                 if (Time.time - Cab.LastHit < 0.3f && Cab.LastBlow > 5f && sayT < 0f) { crashes++; sayT = 3f; Say(crashes == 1 ? "Hey! Watch the road, please!" : crashes == 2 ? "Are you sure you have a licence?" : "I am getting out. Stop the car!"); if (crashes >= 4) { Hud.Toast("The passenger has had enough and pays nothing", Hud.Note.Bad); crashes = 0; if (v < 6f) { LetOut(); fare = null; step = Step.Look; Cab.Sign(true); Nav.Set(null); } return; } }
                 else if (rough > 5f && sayT < 0f) { rough = 2f; sayT = 12f; Say("Could you drive a little more gently?"); } else if (sayT < 0f && v > 26f) { sayT = 20f; Say("There are speed cameras here, you know."); }
-                float left = (at - to).magnitude; Progress = Mathf.Clamp01(1f - left / Mathf.Max(1f, par)); Status = name + ", " + Purse.S(Taxis.Fare(metres)); if (Nav.Target == null && left > 20f) Nav.Set(to);
+                float left = (at - to).magnitude; Progress = Mathf.Clamp01(1f - left / Mathf.Max(1f, par)); int f = Taxis.Fare(metres); if (f != fareWas) { fareWas = f; fareText = name + ", " + Purse.S(f); } Status = fareText; if (Nav.Target == null && left > 20f) Nav.Set(to);
                 if (left < 16f) { Status = "Stop here at the kerb"; if (v < 0.6f) Arrive(); } break;
         }
     }
@@ -237,11 +237,11 @@ public static class TaxiJob
         // where to: a known place some way off
         Place best = null; for (int i = 0; i < 40; i++) { if (Places.All.Count == 0) break; var q = Places.All[UnityEngine.Random.Range(0, Places.All.Count)]; if (q.secret) continue; float d = (q.door - from).magnitude; if (d > 220f && d < 900f) { best = q; break; } }
         if (best != null) { WayTo.Kerb(best.door, out to, out _, out _); name = best.name; } else { WayTo.Kerb(new Vector3(UnityEngine.Random.Range(-City.HALF, City.HALF), 0f, UnityEngine.Random.Range(-City.HALF, City.HALF)), out to, out _, out _); name = Nav.Street(to); }
-        step = Step.Drive; timer = metres = rough = 0f; crashes = 0; sayT = 6f; last = Cab.transform.position; par = Mathf.Max(100f, (to - last).magnitude); Nav.Set(to); Say(UnityEngine.Random.value < 0.5f ? name + ", please." : "Hello! To " + name + ", please. No hurry, but not too slow either.");
+        step = Step.Drive; fareWas = -1; timer = metres = rough = 0f; crashes = 0; sayT = 6f; last = Cab.transform.position; par = Mathf.Max(100f, (to - last).magnitude); Nav.Set(to); Say(UnityEngine.Random.value < 0.5f ? name + ", please." : "Hello! To " + name + ", please. No hurry, but not too slow either.");
     }
     static void Arrive()
     {
-        float grid = Mathf.Abs(to.x - from.x) + Mathf.Abs(to.z - from.z), good = grid / 9f + 20f; int f = Taxis.Fare(Mathf.Min(metres, grid * 1.4f + 200f)), tip = crashes > 0 || rough > 6f ? 0 : timer < good ? 400 : timer < good * 1.5f ? 200 : 0; cents += f + tip; Purse.Get(f + tip); Earned = cents / 100; Rides++; Say(crashes > 1 ? "That was the last time I take this company." : tip >= 400 ? "That was quick. Keep the change!" : tip > 0 ? "Thank you, nice ride." : "Here you are. Goodbye."); Hud.Toast("Fare " + Purse.S(f) + (tip > 0 ? ", tip " + Purse.S(tip) : ""), Hud.Note.Money);
+        float grid = Jobs.Grid(to, from), good = grid / 9f + 20f; int f = Taxis.Fare(Mathf.Min(metres, grid * 1.4f + 200f)), tip = crashes > 0 || rough > 6f ? 0 : timer < good ? 400 : timer < good * 1.5f ? 200 : 0; cents += f + tip; Purse.Get(f + tip); Earned = cents / 100; Rides++; Say(crashes > 1 ? "That was the last time I take this company." : tip >= 400 ? "That was quick. Keep the change!" : tip > 0 ? "Thank you, nice ride." : "Here you are. Goodbye."); Hud.Toast("Fare " + Purse.S(f) + (tip > 0 ? ", tip " + Purse.S(tip) : ""), Hud.Note.Money);
         LetOut(); fare = null; step = Step.Look; spawnT = 3f; Cab.Sign(true); Nav.Set(null);
     }
 }

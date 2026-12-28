@@ -68,12 +68,8 @@ public class GraphicsTier : MonoBehaviour
     public static void ApplyScale()
     {
         if (pipe == null) return; float s = wanted * Pace.Factor; pipe.renderScale = s;
-#if ENABLE_UPSCALER_FRAMEWORK
         string u = Upscaler != "" ? Upscaler : "Spatial-Temporal Post-Processing"; if (pipe.upscalerName != u) { pipe.upscalerName = u; Cut(); }
         if (!hooked) { hooked = true; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; }
-#else
-        pipe.upscalingFilter = s < 0.99f ? UpscalingFilterSelection.STP : UpscalingFilterSelection.Auto;
-#endif
     }
     // the view jumps: what earlier frames saw is worthless
     public static void Cut() { var c = Camera.main; if (c) c.GetUniversalAdditionalCameraData().resetHistory = true; }

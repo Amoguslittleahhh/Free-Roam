@@ -63,7 +63,7 @@ float Miss(Texture2D<float4> move, float2 uv, float z, float2 m)
         Way best; best.m = 0; best.z = -1.0; best.ok = false; bool fromB = false; int far = 99, dir = 0;
         for (int k = 0; k < 8; k++) for (int n = 0; n < 9; n++)
         {
-            int2 q = p + around[k] * steps[n]; if (any(q < 0) || any(q >= (int2)F.xy)) break; Way x = LookB(q), y = LookA(q); if (!x.ok && !y.ok) continue; bool xb = x.ok && (!y.ok || x.z <= y.z * 1.03); if (!xb) x = y;
+            int2 q = p + around[k] * steps[n]; if (any(q < 0) || any(q >= (int2)F.xy)) break; if ((FieldInB[q] | FieldInA[q]) == 0u) continue; Way x = LookB(q), y = LookA(q); if (!x.ok && !y.ok) continue; bool xb = x.ok && (!y.ok || x.z <= y.z * 1.03); if (!xb) x = y;
             if (!best.ok || x.z > best.z * 1.15 || x.z > best.z * 0.87 && steps[n] < far) { best = x; fromB = xb; far = steps[n]; dir = k; } break;
         }
         if (best.ok && far > 2)

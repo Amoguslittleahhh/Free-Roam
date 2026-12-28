@@ -14,7 +14,7 @@ public static class Homes
     static readonly List<Place> blocks = new List<Place>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Mine = default; blocks.Clear(); }
     public const int PerFloor = 6;       // flats on a floor
-    static void Look() { if (blocks.Count == 0) foreach (var p in Places.All) if ((p.kind == PlaceKind.Flats || p.kind == PlaceKind.Condo) && !p.secret) blocks.Add(p); }
+    static void Look() { if (blocks.Count == 0) foreach (var p in Places.All) if (p.Home && !p.secret) blocks.Add(p); }
 
     public static void Init()
     {

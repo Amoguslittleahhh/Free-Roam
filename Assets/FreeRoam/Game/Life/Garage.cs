@@ -38,7 +38,7 @@ public static class Garage
 
     public static Car Buy(Vehicle.Type t, Color paint, string name, Vector3 near)
     {
-        if (!Kerb(near, out var at, out float yaw)) return null; var v = Vehicle.Create(Traffic.Root, t, at, yaw, paint); v.Keep = true; v.handbrake = true; v.brake = 1f; var c = new Car { v = v, type = t, paint = paint, plate = NewPlate(), name = name, at = at, yaw = yaw }; Mine.Add(c); Hud.LastCar = v; return c;
+        if (!Kerb(near, out var at, out float yaw)) return null; var v = Vehicle.Create(Traffic.Root, t, at, yaw, paint); v.Keep = true; v.Park(); var c = new Car { v = v, type = t, paint = paint, plate = NewPlate(), name = name, at = at, yaw = yaw }; Mine.Add(c); Hud.LastCar = v; return c;
     }
     public static void Respray(Vehicle v, Color c)
     {
@@ -69,13 +69,13 @@ public static class Garage
 
     public static void Tick(Player p)
     {
-        if (Time.time < next) return; next = Time.time + 0.5f; Vector3 me = p.car ? p.car.transform.position : p.transform.position;
+        if (Time.time < next) return; next = Time.time + 0.5f; Vector3 me = p.Where;
         for (int i = Mine.Count - 1; i >= 0; i--)
         {
             var c = Mine[i];
             if (c.v) { if (c.v.Wrecked) { Hud.Toast("Your " + c.name + " is a write-off", Hud.Note.Bad); Mine.RemoveAt(i); continue; } c.at = c.v.transform.position; c.yaw = c.v.transform.eulerAngles.y; c.health = c.v.Health; continue; }
             if (!Budget.Free || (c.at - me).sqrMagnitude > 120f * 120f) continue; Vector3 at = c.at; float yaw = c.yaw; at.y = Mathf.Max(0.05f, at.y); if (!Free(at, yaw) && !Kerb(at, out at, out yaw)) continue;
-            c.v = Vehicle.Create(Traffic.Root, c.type, at + Vector3.up * 0.05f, yaw, c.paint); c.v.Keep = true; c.v.Health = c.health; c.v.handbrake = true; c.v.brake = 1f; if (!Hud.LastCar) Hud.LastCar = c.v;
+            c.v = Vehicle.Create(Traffic.Root, c.type, at + Vector3.up * 0.05f, yaw, c.paint); c.v.Keep = true; c.v.Health = c.health; c.v.Park(); if (!Hud.LastCar) Hud.LastCar = c.v;
         }
     }
 }

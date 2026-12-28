@@ -16,6 +16,9 @@ public class Place
     public bool open;                   // an open hall (hawker centre, petrol station, camp yard): nothing to go into, used where it stands
     public Vector3 counter;             // where one is served in an open hall; elsewhere the same as door
     public float LevelOf(int storey) => storey <= 1 ? baseY : baseY + groundH + (storey - 2) * floorH;   // height of a storey's floor (1 = ground)
+    public bool Home => kind == PlaceKind.Flats || kind == PlaceKind.Condo;     // people live here
+    public bool Tower => Home || kind == PlaceKind.Hotel;                       // a lobby, and corridors above it
+    public int Crowd => kind == PlaceKind.Mall || kind == PlaceKind.Office || kind == PlaceKind.Hospital ? 11 : 7;   // people inside at a time
     public Vector3 Centre => new Vector3(lot.center.x, baseY, lot.center.y);
 }
 
@@ -32,5 +35,6 @@ public static class Places
         Place best = null; float bd = float.MaxValue; foreach (var p in All) { if (p.kind != kind || knownOnly && !p.known) continue; float d = (p.door - to).sqrMagnitude; if (d < bd) { bd = d; best = p; } }
         return best;
     }
+    public static Place Nearest(Vector3 to, System.Func<Place, bool> fits) { Place best = null; float bd = float.MaxValue; foreach (var p in All) { if (!fits(p)) continue; float d = (p.door - to).sqrMagnitude; if (d < bd) { bd = d; best = p; } } return best; }
     public static Place Any(PlaceKind kind) { int n = 0; Place r = null; foreach (var p in All) if (p.kind == kind && Random.Range(0, ++n) == 0) r = p; return r; }
 }

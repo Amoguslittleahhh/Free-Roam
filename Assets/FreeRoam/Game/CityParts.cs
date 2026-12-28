@@ -10,7 +10,7 @@ public static partial class City
     struct Vert { public Vector3 p; public uint n; public Vector2 uv; }
     struct VertT { public Vector3 p; public uint n, t; public Vector2 uv; }
     struct VertS { public Vector3 p; public uint n; }
-    static uint Pack(Vector3 v, float w = 0f) { if (!(v.sqrMagnitude > 0.01f)) v = Vector3.up; /* no direction: drawn as an impossible colour */ uint S(float f) => (uint)(byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(f, -1f, 1f) * 127f); return S(v.x) | S(v.y) << 8 | S(v.z) << 16 | S(w) << 24; }
+    static uint Pack(Vector3 v, float w = 0f) { uint S(float f) => (uint)(byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(f, -1f, 1f) * 127f); return S(v.x) | S(v.y) << 8 | S(v.z) << 16 | S(w) << 24; }
     const MeshUpdateFlags QUICK = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers;
     static readonly VertexAttributeDescriptor POS = new VertexAttributeDescriptor(VertexAttribute.Position), NOR = new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), TAN = new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.SNorm8, 4), TEX = new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2);
 
@@ -27,19 +27,19 @@ public static partial class City
     // tangents: only the photographed facades have a relief that needs them
     internal static Mesh ToMesh(GameKit.MB q, string name, bool tangents)
     {
-        int n = q.v.Count; var m = new Mesh { name = name };
+        int n = q.v.Count; var nor = q.Normals; var m = new Mesh { name = name };
         if (!tangents)
         {
-            var a = new NativeArray<Vert>(n, Allocator.Temp, NativeArrayOptions.UninitializedMemory); for (int i = 0; i < n; i++) a[i] = new Vert { p = q.v[i], n = Pack(q.n[i]), uv = q.uv[i] };
+            var a = new NativeArray<Vert>(n, Allocator.Temp, NativeArrayOptions.UninitializedMemory); for (int i = 0; i < n; i++) a[i] = new Vert { p = q.v[i], n = Pack(nor[i]), uv = q.uv[i] };
             m.SetVertexBufferParams(n, POS, NOR, TEX); m.SetVertexBufferData(a, 0, 0, n, 0, QUICK); a.Dispose();
         }
         else
         {
-            var a = new NativeArray<VertT>(n, Allocator.Temp, NativeArrayOptions.UninitializedMemory); for (int i = 0; i < n; i++) a[i] = new VertT { p = q.v[i], n = Pack(q.n[i]), t = Pack(Vector3.right, 1f), uv = q.uv[i] };
+            var a = new NativeArray<VertT>(n, Allocator.Temp, NativeArrayOptions.UninitializedMemory); for (int i = 0; i < n; i++) a[i] = new VertT { p = q.v[i], n = Pack(nor[i]), t = Pack(Vector3.right, 1f), uv = q.uv[i] };
             for (int k = 0; k + 2 < q.t.Count; k += 3)
             {
                 int i0 = q.t[k], i1 = q.t[k + 1], i2 = q.t[k + 2]; Vector3 e1 = q.v[i1] - q.v[i0], e2 = q.v[i2] - q.v[i0]; Vector2 d1 = q.uv[i1] - q.uv[i0], d2 = q.uv[i2] - q.uv[i0]; float det = d1.x * d2.y - d2.x * d1.y; if (Mathf.Abs(det) < 1e-12f) continue;
-                Vector3 T = ((e1 * d2.y - e2 * d1.y) / det).normalized, B = (e2 * d1.x - e1 * d2.x) / det, nn = q.n[i0]; uint t = Pack(T, Vector3.Dot(Vector3.Cross(nn, T), B) < 0f ? -1f : 1f);
+                Vector3 T = ((e1 * d2.y - e2 * d1.y) / det).normalized, B = (e2 * d1.x - e1 * d2.x) / det, nn = nor[i0]; if (T == Vector3.zero) continue; uint t = Pack(T, Vector3.Dot(Vector3.Cross(nn, T), B) < 0f ? -1f : 1f);
                 var x = a[i0]; x.t = t; a[i0] = x; x = a[i1]; x.t = t; a[i1] = x; x = a[i2]; x.t = t; a[i2] = x;
             }
             m.SetVertexBufferParams(n, POS, NOR, TAN, TEX); m.SetVertexBufferData(a, 0, 0, n, 0, QUICK); a.Dispose();
@@ -295,7 +295,7 @@ public static partial class City
     // ---------- colours (as the eye sees them) ----------
     static readonly Color CONCRETE = new Color(0.57f, 0.565f, 0.54f), PALE = new Color(0.74f, 0.73f, 0.70f), KERBSTONE = new Color(0.47f, 0.465f, 0.45f), ROOF = new Color(0.34f, 0.335f, 0.33f), SOIL = new Color(0.38f, 0.29f, 0.21f), STEEL = new Color(0.55f, 0.57f, 0.59f), POLE = new Color(0.33f, 0.345f, 0.355f),
         DARK = new Color(0.075f, 0.078f, 0.085f), GLASS = new Color(0.09f, 0.13f, 0.155f), PAINT = new Color(0.86f, 0.86f, 0.83f), HEDGE = new Color(0.17f, 0.29f, 0.10f), WHITE = new Color(0.89f, 0.89f, 0.87f), CREAM = new Color(0.89f, 0.85f, 0.74f), RED = new Color(0.70f, 0.11f, 0.09f), BLUE = new Color(0.10f, 0.23f, 0.52f),
-        JADE = new Color(0.10f, 0.40f, 0.26f), GOLD = new Color(0.80f, 0.60f, 0.18f), WOOD = new Color(0.45f, 0.30f, 0.18f), TERRACOTTA = new Color(0.60f, 0.27f, 0.17f), OLIVE = new Color(0.27f, 0.30f, 0.18f), WATER = new Color(0.10f, 0.36f, 0.44f), YELLOW = new Color(0.90f, 0.66f, 0.10f), LAWN = new Color(0.25f, 0.42f, 0.13f);
+        JADE = new Color(0.10f, 0.40f, 0.26f), GOLD = new Color(0.80f, 0.60f, 0.18f), WOOD = new Color(0.45f, 0.30f, 0.18f), TERRACOTTA = new Color(0.60f, 0.27f, 0.17f), OLIVE = new Color(0.27f, 0.30f, 0.18f), WATER = new Color(0.10f, 0.36f, 0.44f), YELLOW = new Color(0.90f, 0.66f, 0.10f);
     static Material paintM; static Mesh drum;
     // the photographed wall whose windows are used one by one: its texture repeats every 18 x 19.2 m
     static readonly Vector2 PANE_UV = new Vector2(GameKit.BAY * 8f / 18f, GameKit.FLOOR * 8f / 19.2f);

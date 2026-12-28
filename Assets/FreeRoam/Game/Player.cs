@@ -14,6 +14,7 @@ public class Player : MonoBehaviour
     public Camera cam;
     public WeaponAim fp;
     public bool FirstPerson;
+    public Vector3 Where => car ? car.transform.position : transform.position;   // his car's place while he sits in it
     public int Money = 2500; public readonly Gear gear = new Gear();
     public float Stamina = 1f;
     public static float DbgThrottle = -1f, DbgSteer, DbgBrake; public static bool DbgFire; public static Vector3? DbgAim;
@@ -322,7 +323,7 @@ public class Player : MonoBehaviour
     {
         entering = null; car = v; cc.enabled = false;
         var ai = v.GetComponent<Driver>(); if (ai) Destroy(ai);
-        v.PlayerDriving = true; v.driver = null; v.handbrake = false; v.brake = 0f;   /* (a parked car stands on its brake: read as "reverse, please") */
+        v.PlayerDriving = true; v.driver = null; v.Park(false);
         transform.SetParent(v.transform, true);
         transform.position = v.Seat(); transform.rotation = v.transform.rotation;
         body.Seated = true; body.Aiming = false; body.Velocity = Vector3.zero;
@@ -335,7 +336,7 @@ public class Player : MonoBehaviour
     {
         if (car == null) return;
         var v = car; float speed = v.rb.linearVelocity.magnitude;
-        v.PlayerDriving = false; v.SirenOn = v.Siren = false; v.throttle = 0f; v.steer = 0f; v.brake = speed < 3f ? 1f : 0f; v.handbrake = speed < 3f;
+        v.PlayerDriving = false; v.SirenOn = v.Siren = false; v.throttle = 0f; v.steer = 0f; v.Park(speed < 3f);
         car = null;
         transform.SetParent(Game.Root, true);
         Vector3 door = v.DoorPoint; door.y = v.transform.position.y + 0.2f;
@@ -456,7 +457,7 @@ public class Player : MonoBehaviour
     public void Respawn(Vector3 at)
     {
         entering = null; climbT = -1f; FrameGen.Cut();
-        if (car != null) { car.PlayerDriving = false; car.SirenOn = car.Siren = false; car.throttle = 0f; car.steer = 0f; car.brake = 1f; car.handbrake = true; car = null; transform.SetParent(Game.Root, true); }   // nobody is on the pedals any more
+        if (car != null) { car.PlayerDriving = false; car.SirenOn = car.Siren = false; car.throttle = 0f; car.steer = 0f; car.Park(); car = null; transform.SetParent(Game.Root, true); }   // nobody is on the pedals any more
         var old = body;
         var look = new Human.Look { female = false, height = 1.76f, skin = new Color(0.82f, 0.64f, 0.48f), hair = new Color(0.05f, 0.04f, 0.035f), top = new Color(0.16f, 0.2f, 0.18f), bottom = new Color(0.14f, 0.15f, 0.2f), shoes = new Color(0.1f, 0.1f, 0.1f), player = true };
         old.transform.SetParent(null, true); Destroy(old.gameObject, old.Dead ? 20f : 0f);   // a body that died stays a while where it fell; after an arrest there is no one left behind

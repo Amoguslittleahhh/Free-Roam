@@ -10,7 +10,7 @@ Shader "FreeRoam/FrameGenShow"
             #pragma vertex Vert
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
-            TEXTURE2D(_GenA); TEXTURE2D(_GenB); TEXTURE2D(_GenWay); float4 _GenA_TexelSize, _GenWay_TexelSize; float _GenPaint;
+            TEXTURE2D(_GenA); TEXTURE2D(_GenB); TEXTURE2D(_GenWay); float4 _GenA_TexelSize; float _GenPaint;
             // Catmull-Rom in five samples (the corners, which hardly count, are left out), kept within what lies around: no bright or dark rims
             half3 Sharp(TEXTURE2D_PARAM(t, s), float2 uv, float4 size)
             {

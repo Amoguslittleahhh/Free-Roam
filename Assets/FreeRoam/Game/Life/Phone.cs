@@ -66,7 +66,7 @@ public static class Phone
     // ---------- taxi ----------
     static void Taxi(List<Line> l)
     {
-        Vector3 me = who.car ? who.car.transform.position : who.transform.position; if (Taxis.Busy) { l.Add(new Line { text = Taxis.Status, sub = Taxis.Riding ? "Press E to skip the ride" : "Wait at the kerb and get in with E", icon = Ico.Car, tint = Ui.Amber }); if (!Taxis.Riding) l.Add(new Line { text = "Cancel the taxi", icon = Ico.Info, pick = () => { Taxis.Cancel(); Hud.Toast("Taxi cancelled"); } }); return; }
+        Vector3 me = who.Where; if (Taxis.Busy) { l.Add(new Line { text = Taxis.Status, sub = Taxis.Riding ? "Press E to skip the ride" : "Wait at the kerb and get in with E", icon = Ico.Car, tint = Ui.Amber }); if (!Taxis.Riding) l.Add(new Line { text = "Cancel the taxi", icon = Ico.Info, pick = () => { Taxis.Cancel(); Hud.Toast("Taxi cancelled"); } }); return; }
         bool can = !who.car && Interiors.Inside == null && Rides.In == null && !TaxiJob.Active && Crime.Stars < 2; l.Add(new Line { text = "Call a taxi to me", sub = can ? "It stops at " + Nav.Street(me) : who.car ? "You are in a car" : Crime.Stars >= 2 ? "No driver comes with the police about" : TaxiJob.Active ? "You are driving one yourself" : "Go out to the street first", icon = Ico.Car, off = !can, pick = () => { if (!Taxis.Call(who.transform.position)) Hud.Toast("No taxi free near you just now. Try again in a minute", Hud.Note.Bad); else Close(); } });
         void Quote(string n, Vector3 to, Ico i) { l.Add(new Line { text = n, right = "about " + Purse.S(Taxis.Quote(me, to)), sub = "Tell the driver when you are in", icon = i }); }
         if (Nav.Target.HasValue) Quote("The marked place", Nav.Target.Value, Ico.Pin); if (Homes.Mine.Real) Quote("Home", Homes.Mine.place.door, Ico.Home); l.Add(new Line { text = "Flag-down " + Purse.S(Taxis.FLAG), sub = "The first kilometre, then " + Purse.S(Taxis.STEP) + " for every 400 m. You can also wave at one with a lit sign: E at the kerb", icon = Ico.Info });
@@ -83,7 +83,7 @@ public static class Phone
         Vector3 me = Here; if (Homes.Mine.Real) l.Add(Spot("Home", Homes.Mine.place.door, me, Ico.Home, Homes.Mine.ToString())); foreach (var s in sorts) { var k = s; l.Add(new Line { text = k.name, sub = Nearest(k.kinds, me), icon = k.icon, pick = () => Go(k.name, o => Some(o, k.kinds)) }); }
         if (Nav.Target.HasValue) l.Add(new Line { text = "Clear the destination", icon = Ico.Info, pick = () => Nav.Set(null) });
     }
-    static Vector3 Here => who ? who.car ? who.car.transform.position : who.transform.position : Vector3.zero;
+    static Vector3 Here => who ? who.Where : Vector3.zero;
     static string Nearest(PlaceKind[] kinds, Vector3 me) { Place best = null; float bd = float.MaxValue; foreach (var k in kinds) { var q = Places.Nearest(k, me, true); if (q == null) continue; float d = (q.door - me).sqrMagnitude; if (d < bd) { bd = d; best = q; } } return best != null ? best.name + ", " + GameSettings.Distance(Mathf.Sqrt(bd)) : "None in this city"; }
     static readonly List<Place> hits = new List<Place>();
     static void Some(List<Line> l, PlaceKind[] kinds)
@@ -99,7 +99,7 @@ public static class Phone
         void Pay(string n, string sub, int d, Action a) => l.Add(new Line { text = n, right = "$" + d.ToString("N0"), sub = both < d ? "You have $" + both.ToString("N0") + " in all" : sub, icon = Ico.Paper, tint = Ui.Red, off = both < d, pick = () => { a(); Hud.Toast("Paid", Hud.Note.Money); } });
         if (Bills.Hospital > 0) { int h = Bills.Hospital; Pay("Hospital bill", Bills.Refused ? "Overdue" : "Or a fifth of what you earn", h, () => Bills.Settle(h)); if (h > 100) Pay("Part of the hospital bill", "$" + (h - 100).ToString("N0") + " would be left", 100, () => Bills.Settle(100)); } if (Bills.Court > 0) { int c = Bills.Court; Pay("Court fines", "Or a fifth of what you earn", c, () => Bills.SettleCourt(c)); }
         if (Household.Owed > 0) Pay("Rent", "Owed to the landlord", Household.Owed, Household.Settle); if (Bank.Loan > 0) { int k = Bank.Loan; Pay("Pay back the loan", "It costs 2% a day", k, () => Bank.Repay(k)); if (k > 200) Pay("Part of the loan", "$" + (k - 200).ToString("N0") + " would be left", 200, () => Bank.Repay(200)); }
-        for (int i = 1; i <= 2; i++) { int k = i, d = Bills.PlanPrice(k); bool on = Bills.Insured && Bills.Plan == k; l.Add(new Line { text = Bills.PlanName(k), right = "$" + d, sub = on ? "Runs until day " + Bills.PlanTill + ". Paying again adds 7 days" : "Pays " + (k == 2 ? 90 : 60) + "% of a hospital bill, 7 days", icon = Ico.Shield, tint = on ? Ui.Green : Ui.Blue, off = both < d, pick = () => { if (Purse.PayBoth(d)) { Bills.Insure(k); Hud.Toast("Insured until day " + Bills.PlanTill, Hud.Note.Good); } } }); }
+        for (int i = 1; i <= 2; i++) { int k = i, d = Bills.PlanPrice(k); bool on = Bills.Insured && Bills.Plan == k; l.Add(new Line { text = Bills.PlanName(k), right = "$" + d, sub = on ? "Runs until day " + Bills.PlanTill + ". Paying again adds 7 days" : "Pays " + Bills.Percent(k) + "% of a hospital bill, 7 days", icon = Ico.Shield, tint = on ? Ui.Green : Ui.Blue, off = both < d, pick = () => { if (Purse.PayBoth(d)) Bills.Insure(k); } }); }
     }
 
     // ---------- contacts ----------

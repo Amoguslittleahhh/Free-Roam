@@ -65,7 +65,7 @@ public static class Care
     }
 
     // ---------- arrest ----------
-    public static void Arrested(Player p) { gaveUp = Crime.Surrendering; station = Nearest(PlaceKind.Police, p.car ? p.car.transform.position : p.transform.position); Hud.EndTalk(); }
+    public static void Arrested(Player p) { gaveUp = Crime.Surrendering; station = Nearest(PlaceKind.Police, p.Where); Hud.EndTalk(); }
 
     public static void Book(Player p)
     {

@@ -16,7 +16,7 @@ public static class GearLook
     // ---------- the measured body ----------
     class Part { public Vector3[] v, n; public int[] t; public float[][] w; }
     static readonly Dictionary<string, Part> parts = new Dictionary<string, Part>(); static string[] bones; static Matrix4x4[] bind; static bool read;
-    static Vector3 jHips, jSpine, jChest, jNeck, jHead, jSh, jKnee, jAnkle, jHip; static float jWrist; static int iChest, iHead, iSpine;
+    static Vector3 jHips, jChest, jNeck, jSh, jKnee, jAnkle, jHip; static float jWrist; static int iChest, iHead, iSpine;
     static float chin, crown, hem, cuff, sleeve;   // the lowest point of the face, the top of the skull, the lower edge of the top, of the shorts, and how far out the sleeves reach
     static Vector3[] hairV, hairN; static Vector2[] hairUV; static int[] hairT; static float[][] hairW; static Material hairM;   // the hair with its texture, to be pressed flat under a helmet
     class Built { public Mesh mesh; public Material[] mats; }
@@ -39,7 +39,7 @@ public static class GearLook
             if (!g.TryGetComponent<Animator>(out var an) || !an.isHuman) return false; var b = new List<Transform>(); foreach (var h in wanted) { var t = an.GetBoneTransform(h); if (t && !b.Contains(t)) b.Add(t); } if (b.Count < 14) return false;
             Scale(root, an); int B = b.Count; bones = new string[B]; bind = new Matrix4x4[B]; var toRoot = Matrix4x4.Translate(-root.position); for (int i = 0; i < B; i++) { bones[i] = b[i].name; bind[i] = b[i].worldToLocalMatrix * toRoot.inverse; }   // measured in metres from the feet, at the player's height
             Vector3 J(HumanBodyBones h) { var t = an.GetBoneTransform(h); return t ? toRoot.MultiplyPoint3x4(t.position) : Vector3.zero; } int I(HumanBodyBones h) { var t = an.GetBoneTransform(h); return t ? b.IndexOf(t) : 0; }
-            jHips = J(HumanBodyBones.Hips); jSpine = J(HumanBodyBones.Spine); jChest = J(HumanBodyBones.Chest); jNeck = J(HumanBodyBones.Neck); jHead = J(HumanBodyBones.Head); jSh = J(HumanBodyBones.RightUpperArm); jSh.x = Mathf.Abs(jSh.x); jHip = J(HumanBodyBones.RightUpperLeg); jHip.x = Mathf.Abs(jHip.x); jKnee = J(HumanBodyBones.RightLowerLeg); jKnee.x = Mathf.Abs(jKnee.x); jAnkle = J(HumanBodyBones.RightFoot); jAnkle.x = Mathf.Abs(jAnkle.x); jWrist = Mathf.Abs(J(HumanBodyBones.RightHand).x);
+            jHips = J(HumanBodyBones.Hips); jChest = J(HumanBodyBones.Chest); jNeck = J(HumanBodyBones.Neck); jSh = J(HumanBodyBones.RightUpperArm); jSh.x = Mathf.Abs(jSh.x); jHip = J(HumanBodyBones.RightUpperLeg); jHip.x = Mathf.Abs(jHip.x); jKnee = J(HumanBodyBones.RightLowerLeg); jKnee.x = Mathf.Abs(jKnee.x); jAnkle = J(HumanBodyBones.RightFoot); jAnkle.x = Mathf.Abs(jAnkle.x); jWrist = Mathf.Abs(J(HumanBodyBones.RightHand).x);
             iChest = I(HumanBodyBones.UpperChest); if (iChest <= 0) iChest = I(HumanBodyBones.Chest); iHead = I(HumanBodyBones.Head); iSpine = I(HumanBodyBones.Spine); an.enabled = false;
             var up = new int[B]; for (int i = 0; i < B; i++) { up[i] = -1; for (var t = b[i].parent; t && up[i] < 0; t = t.parent) up[i] = b.IndexOf(t); }   // the next bone above
             foreach (var r in g.GetComponentsInChildren<SkinnedMeshRenderer>())

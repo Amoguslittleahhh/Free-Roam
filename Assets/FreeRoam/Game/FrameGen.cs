@@ -104,7 +104,7 @@ public class FrameGen : MonoBehaviour
         Graphics.ExecuteCommandBuffer(cmd);
     }
 
-    ScreenSpaceAmbientOcclusion ao; float scale; UniversalRenderPipelineAsset pipe;
+    ScreenSpaceAmbientOcclusion ao; UniversalRenderPipelineAsset pipe;
     void Begin(ScriptableRenderContext c, Camera cam)
     {
         if (cam == main)
@@ -112,13 +112,10 @@ public class FrameGen : MonoBehaviour
             vp[turn] = cam.projectionMatrix * cam.worldToCameraMatrix; world[turn] = cam.cameraToWorldMatrix; lens[turn] = new Vector4(1f / cam.projectionMatrix.m00, 1f / cam.projectionMatrix.m11); if (cam.GetUniversalAdditionalCameraData().scriptableRenderer is ScriptableRenderer sr && !rest) sr.EnqueuePass(look); return;
         }
         if (cam != front) return; pipe = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!pipe) return;
-        #if !ENABLE_UPSCALER_FRAMEWORK
-        scale = pipe.renderScale; pipe.renderScale = 1f;
-#endif
         ao = StreetReflection.Occlusion(); if (ao) ao.SetActive(false);   // the pictures are finished: nothing to scale or shade here
         front.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(pass);
     }
-    void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0 && !rest) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; if (scale > 0f) pipe.renderScale = scale; if (ao) ao.SetActive(true); ao = null; }
+    void End(ScriptableRenderContext c, Camera cam) { if (cam == main && Mode > 0 && !rest) Between2(c); if (cam == main) Pace.Mark(c); if (cam != front || !pipe) return; if (ao) ao.SetActive(true); ao = null; }
 
     static readonly int genA = Shader.PropertyToID("_GenA"), genB = Shader.PropertyToID("_GenB"), genWay = Shader.PropertyToID("_GenWay"), paint = Shader.PropertyToID("_GenPaint");
     class Show : ScriptableRenderPass

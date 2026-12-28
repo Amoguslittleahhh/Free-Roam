@@ -75,7 +75,7 @@ public static class SaveGame
             var f = Cells(t); Player.I.Money = Mathf.Max(0, I(f, 0)); Purse.Coins = I(f, 1); Bank.Balance = Mathf.Max(0, I(f, 2)); Bank.Loan = Mathf.Max(0, I(f, 3)); Bills.Hospital = Mathf.Clamp(I(f, 4), 0, Bills.CAP); Bills.Court = Mathf.Max(0, I(f, 5)); Bills.Refused = I(f, 6) == 1; Bills.Plan = Mathf.Clamp(I(f, 7), 0, 2); Bills.PlanTill = I(f, 8); Trade.Regular = I(f, 9); Bills.Known();
         });
         Add("clock", () => Row(Days.Day, DayNight.Hours, Days.Up), t => { var f = Cells(t); Days.Set(Mathf.Max(1, I(f, 0, 1)), F(f, 1, 9.5f), F(f, 2, 24f)); });
-        Add("gear", Gears, SetGears); Add("arms", () => { Ammo.Sync(Player.I.arms); return Slots(Player.I.arms.slots, i => Ammo.Carried(i), Player.I.arms.cur); }, t => { var a = Player.I.arms; a.slots.RemoveAll(s => !s.d.melee); a.cur = 0; var n = new int[Ammo.KINDS]; int cur = SetSlots(t, a.slots, n); Ammo.Sync(a); for (int i = 0; i < n.Length; i++) Ammo.Set(i, n[i]); a.Select(Mathf.Clamp(cur, 0, a.slots.Count - 1)); Player.I.SetFirstPerson(Player.I.FirstPerson); });
+        Add("gear", Gears, SetGears); Add("arms", () => Slots(Player.I.arms.slots, i => Ammo.Carried(i), Player.I.arms.cur), t => { var a = Player.I.arms; a.slots.RemoveAll(s => !s.d.melee); a.cur = 0; var n = new int[Ammo.KINDS]; int cur = SetSlots(t, a.slots, n); Ammo.Sync(a); for (int i = 0; i < n.Length; i++) Ammo.Set(i, n[i]); a.Select(Mathf.Clamp(cur, 0, a.slots.Count - 1)); Player.I.SetFirstPerson(Player.I.FirstPerson); });
         Add("safe", () => Slots(Store.Safe.guns, i => Store.Safe.ammo[i], Store.Safe.cash), t => Store.Safe.cash = Mathf.Max(0, SetSlots(t, Store.Safe.guns, Store.Safe.ammo)));
         Add("cars", Garage.Keep, Garage.Restore);
         Add("places", () => { var s = new StringBuilder(); foreach (var p in Places.All) if (p.secret && p.known) s.Append(p.name).Append('\n'); return s.ToString(); }, t => { var n = new HashSet<string>(t.Split('\n')); foreach (var p in Places.All) if (p.secret) p.known = n.Contains(p.name); });
@@ -135,9 +135,9 @@ public static class SaveGame
     public static Vector3 Ground(Vector3 at)
     {
         float E = City.HALF + City.ROAD * 0.5f + 4f; if (float.IsNaN(at.x) || float.IsNaN(at.z)) at = City.PlayerStart; at.x = Mathf.Clamp(at.x, -E, E); at.z = Mathf.Clamp(at.z, -E, E);
-        if (City.OnRoad(at.x, at.z)) { int i = Mathf.Clamp(Mathf.FloorToInt((at.x + City.HALF) / City.P), 0, City.N - 1), j = Mathf.Clamp(Mathf.FloorToInt((at.z + City.HALF) / City.P), 0, City.N - 1); var b = City.Blocks[i, j]; at.x = Mathf.Clamp(at.x, b.x0 + 1.2f, b.x1 - 1.2f); at.z = Mathf.Clamp(at.z, b.z0 + 1.2f, b.z1 - 1.2f); }
+        if (City.OnRoad(at.x, at.z)) { var b = City.BlockNear(at); at.x = Mathf.Clamp(at.x, b.x0 + 1.2f, b.x1 - 1.2f); at.z = Mathf.Clamp(at.z, b.z0 + 1.2f, b.z1 - 1.2f); }
         var on = City.BlockAt(at.x, at.z); at.y = (on != null ? City.KERB : 0f) + 0.05f; bool shut = City.InsideBuilding(at, 0.5f) || on != null && (on.kind == City.Kind.Camp || on.kind == City.Kind.Yard); if (!shut && on != null) shut = Physics.CheckCapsule(at + Vector3.up * 0.45f, at + Vector3.up * 1.4f, 0.25f, 1 << 0, QueryTriggerInteraction.Ignore);
-        if (!shut) return at; Place best = null; float bd = float.MaxValue; foreach (var q in Places.All) { if (q.secret || q.kind == PlaceKind.Camp) continue; float d = (q.door - at).sqrMagnitude; if (d < bd) { bd = d; best = q; } } return best != null ? best.door + Vector3.up * 0.05f : City.PlayerStart;
+        if (!shut) return at; var best = Places.Nearest(at, q => !q.secret && q.kind != PlaceKind.Camp); return best != null ? best.door + Vector3.up * 0.05f : City.PlayerStart;
     }
 
     // ---------- text in rows of cells: numbers as every country's computer reads them ----------

@@ -77,7 +77,7 @@ public static class Food
     // the sound of it: three bites, or two swallows
     public static void Sound(Dish d)
     {
-        if (d.sort == Dish.Sort.Medicine) { Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), 0.35f); return; }
+        if (d.sort == Dish.Sort.Medicine) { Trade.Cloth(0.35f); return; }
         if (d.sort == Dish.Sort.Drink) { var gulp = Synth.Noise("gulp", 0.13f, 1f, 420f); Synth.Play2D(gulp, 0.6f); Synth.Play2D(gulp, 0.55f, 0.42f); return; }
         var bite = Synth.Noise("bite", 0.09f, 1f, 2600f); for (int i = 0; i < 3; i++) Synth.Play2D(bite, 0.32f - i * 0.05f, i * 0.34f);
     }

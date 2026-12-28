@@ -9,8 +9,6 @@ public static class Roadworks
     static readonly Spot[] spots = new Spot[2]; static readonly float[] next = new float[2]; static GameObject cone; static bool looked; static Mesh barrier;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { spots[0] = spots[1] = null; next[0] = 25f; next[1] = 70f; cone = null; looked = false; barrier = null; timer = 0f; }
     static float timer;
-    // where one is now, for the radio, the map or a job (null: none)
-    public static Vector3? Breakdown => spots[0] != null ? spots[0].at : null; public static Vector3? Works => spots[1] != null ? spots[1].at : null;
 
     public static void Tick(Vector3 player)
     {
@@ -39,7 +37,7 @@ public static class Roadworks
         var s = new Spot { at = at, until = now + Random.Range(300f, 540f), go = new GameObject(kind == 0 ? "Breakdown" : "Road works") }; s.go.transform.SetParent(Traffic.Root, false); float yaw = Quaternion.LookRotation(dir).eulerAngles.y;
         if (kind == 0)
         {
-            var type = Random.value < 0.4f ? Vehicle.Type.Sedan : Random.value < 0.5f ? Vehicle.Type.Hatch : Vehicle.Type.Van; s.car = Vehicle.Create(Traffic.Root, type, at + Vector3.up * 0.05f, yaw + Random.Range(-3f, 3f)); s.car.Stalled = s.car.Keep = true; s.car.handbrake = true; s.car.brake = 1f;
+            var type = Random.value < 0.4f ? Vehicle.Type.Sedan : Random.value < 0.5f ? Vehicle.Type.Hatch : Vehicle.Type.Van; s.car = Vehicle.Create(Traffic.Root, type, at + Vector3.up * 0.05f, yaw + Random.Range(-3f, 3f)); s.car.Stalled = s.car.Keep = true; s.car.Park();
             float back = s.car.S.L * 0.5f; Cone(s.go.transform, at - dir * (back + 5.5f) + S * 0.9f); Cone(s.go.transform, at - dir * (back + 7.5f)); Cone(s.go.transform, at - dir * (back + 9.5f) - S * 0.9f);
         }
         else

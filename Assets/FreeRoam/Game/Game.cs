@@ -8,7 +8,7 @@ public class Game : MonoBehaviour
     public static Transform Root;
     public static bool Over; public static float OverAt; public static string OverText;
     static Light sunLight => RenderSettings.sun;
-    ColorAdjustments grade; AudioSource cityHum;
+    ColorAdjustments grade;
     float overUntil; bool busted; public static bool WasBusted => inst && inst.busted;
     static Game inst;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; Over = false; OverAt = 0f; OverText = null; inst = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
@@ -56,7 +56,7 @@ public class Game : MonoBehaviour
         var cam = Camera.main;
         if (cam) { var data = cam.GetUniversalAdditionalCameraData(); data.renderPostProcessing = true; }
         GraphicsTier.Apply();
-        cityHum = SoundScape.Init(gameObject);   // (PEOPLE: everything one hears round about, Life/SoundScape)
+        SoundScape.Init(gameObject);   // (PEOPLE: everything one hears round about, Life/SoundScape)
     }
 
     void Update()
@@ -66,7 +66,7 @@ public class Game : MonoBehaviour
             float y = sunLight ? -sunLight.transform.forward.y : 1f, day = y > 0.36f ? Mathf.Lerp(1.95f, 1.2f, Mathf.InverseLerp(0.36f, 0.75f, y)) : Mathf.Lerp(2.7f, 1.95f, Mathf.InverseLerp(0.05f, 0.36f, y)); grade.postExposure.value = Mathf.Lerp(day, 1.9f, Mathf.SmoothStep(0f, 1f, DayNight.Night01));
         }
         var p = Player.I; if (p == null) return;
-        Vector3 pp = p.car ? p.car.transform.position : p.transform.position;
+        Vector3 pp = p.Where;
         using (Hitch.Span("traffic")) Traffic.Tick(pp); using (Hitch.Span("people")) Peds.Tick(pp); Pickups.Tick(pp); City.Tick(p);   // (WORLD)
         using (Hitch.Span("people")) Exposure.Tick(p);   // (PEOPLE: who can see his guns)
         using (Hitch.Span("traffic")) { Buses.Tick(p); Taxis.Tick(p); Metro.Tick(p); Tanks.Tick(p); Rescue.Tick(p); }

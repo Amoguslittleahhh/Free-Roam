@@ -15,10 +15,10 @@ public partial class Human
     static readonly int[][] men = { new[] { 14, 15, 16, 17, 18 }, new[] { 0, 1, 2, 18 }, new[] { 3, 4 }, new[] { 5, 6 }, new[] { 7, 8 }, new[] { 9 }, new[] { 10 }, new[] { 11, 12 }, new[] { 13 } };
     static readonly int[][] women = { new[] { 12, 13, 14, 15, 16 }, new[] { 0, 1, 2, 16 }, new[] { 3, 4 }, new[] { 12 }, new[] { 5, 6 }, new[] { 7 }, new[] { 8 }, new[] { 9, 10 }, new[] { 11 } };
     static readonly Dictionary<string, ResourceRequest> looks = new Dictionary<string, ResourceRequest>(); static readonly Dictionary<string, Material> worn = new Dictionary<string, Material>(); static readonly Dictionary<string, Mesh> partMeshes = new Dictionary<string, Mesh>();
-    static readonly Dictionary<string, HandHold> officerHolds = new Dictionary<string, HandHold>(); static bool holdsRead;
+    static Dictionary<string, HandHold> officerHolds;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetLooks()
     {
-        looks.Clear(); foreach (var m in worn.Values) if (m) Destroy(m); worn.Clear(); foreach (var m in partMeshes.Values) if (m) Destroy(m); partMeshes.Clear(); officerHolds.Clear(); holdsRead = false;
+        looks.Clear(); foreach (var m in worn.Values) if (m) Destroy(m); worn.Clear(); foreach (var m in partMeshes.Values) if (m) Destroy(m); partMeshes.Clear(); officerHolds = null;
     }
     // read in the background while the loading screen is up; whoever is made before his picture is there waits for it
     public static void PreloadLooks()
@@ -92,17 +92,7 @@ public partial class Human
     public void Holstered(bool on) { if (sidearm && !bitsOff && sidearm.enabled != on) sidearm.enabled = on; }
 
     // Pistol and submachine gun for the officers' bodies: the holds fitted on the first body, moved to these hands and fitted again on the guns' real metal (_work/people/fitholds.py)
-    static HandHold OfficerHold(string body, string what, bool left)
-    {
-        if (!holdsRead)
-        {
-            holdsRead = true; var ta = Resources.Load<TextAsset>("People/Looks/OfficerHolds"); var t = ta ? JsonUtility.FromJson<HoldTable>(ta.text) : null;
-            if (t != null && t.e != null) foreach (var e in t.e) { var h = new HandHold { p = new Vector3(e.p[0], e.p[1], e.p[2]), q = new Quaternion(e.q[0], e.q[1], e.q[2], e.q[3]), s = e.s }; for (int i = 0; i < 15; i++) h.f[i] = new Quaternion(e.f[4 * i], e.f[4 * i + 1], e.f[4 * i + 2], e.f[4 * i + 3]); officerHolds[e.k] = h; }
-        }
-        return body != null && officerHolds.TryGetValue(body + "/" + what + (left ? "/L" : "/R"), out var r) ? r : null;
-    }
-    [System.Serializable] class HoldEntry { public string k; public float s; public float[] p, q, f; }
-    [System.Serializable] class HoldTable { public HoldEntry[] e; }
+    static HandHold OfficerHold(string body, string what, bool left) => GripHolds.Find(officerHolds ??= GripHolds.Read("People/Looks/OfficerHolds"), body, what, left);
     static HandHold HoldOf(string body, string what, bool left) => GripHolds.Get(body, what, left) ?? OfficerHold(body, what, left);
     // the same for the holds of a reload (HumanGuns.Drills looks only among the fitted ones and would find none for these bodies)
     void OfficerDrills()

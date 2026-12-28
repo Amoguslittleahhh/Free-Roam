@@ -108,7 +108,7 @@ public static class Talk
     // ---------- rumours ----------
     static readonly string[] nothing = { "They say the mall is getting a second food court. That's the news.", "Somebody won the lottery in the next block. Everybody is suddenly very friendly.", "The lift in block D stopped for an hour. Three people inside, now they're best friends.", "They want to cut down two rain trees. There's a petition. I signed twice.", "The satay uncle is retiring. We're all in mourning.", "Nothing happens here. That's why I like it." };
     static readonly string[] hints = { "Things you can't buy in a shop? Bus drivers and bartenders hear everything. Not me.", "At night, after nine, there's sometimes somebody standing about in a dark cap. I walk faster.", "My neighbour says there's a door in one of the back lanes that only opens if you know somebody. I don't know somebody." };
-    static Place Dealer(Vector3 at) { Place best = null; float bd = float.MaxValue; foreach (var q in Places.All) if (q.secret && !q.known) { float d = (q.door - at).sqrMagnitude; if (d < bd) { bd = d; best = q; } } return best; }
+    static Place Dealer(Vector3 at) => Places.Nearest(at, q => q.secret && !q.known);
     static void Rumour(Human h)
     {
         if (!Here(h)) return; var w = h.Walker.who; var q = Dealer(h.transform.position);

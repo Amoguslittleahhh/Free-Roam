@@ -245,7 +245,7 @@ public class Ped : MonoBehaviour
         if (mode == Mode.Wait || mode == Mode.Stand || mode == Mode.Sit) pace = 0f; else if (mode == Mode.Go && (after == Mode.Wait || after == Mode.Sit || after == Mode.Stand)) v = Mathf.Min(v, 0.2f + Mathf.Sqrt(3f * Vector3.Distance(new Vector3(goal.x, transform.position.y, goal.z), transform.position)));   // slowing down to the kerb
         v = pace = Mathf.MoveTowards(pace, v, (panic ? 8f : 3.5f) * dt);
         Vector3 prev = transform.position;
-        if (lead) { if (Beside(dt, now)) return; }
+        if (lead) { if (Beside(dt)) return; }
         switch (mode)
         {
             case Mode.Free:
@@ -324,7 +324,7 @@ public class Ped : MonoBehaviour
     }
 
     // beside the one he is out with; true: this frame is done
-    bool Beside(float dt, float now)
+    bool Beside(float dt)
     {
         if (!lead || lead.h.Dead || lead.h.Ragdolled || !lead.Calm || !Calm || lead.mode == Mode.Sit || (lead.transform.position - transform.position).sqrMagnitude > 144f) { lead = null; Rejoin(); return true; }
         if (lead.Leaving) { goalPlace = lead.goalPlace; lead = null; Go(goalPlace.door, Mode.Leave); return true; }
@@ -366,13 +366,7 @@ public class Ped : MonoBehaviour
     void Rejoin()
     {
         var p = transform.position;
-        var nb = City.BlockAt(p.x, p.z);
-        if (nb == null)
-        {
-            int i = Mathf.Clamp(Mathf.FloorToInt((p.x + City.HALF) / City.P), 0, City.N - 1), j = Mathf.Clamp(Mathf.FloorToInt((p.z + City.HALF) / City.P), 0, City.N - 1);
-            nb = City.Blocks[i, j];
-        }
-        b = nb;
+        b = City.BlockNear(p);
         s = Along(p); dodge = dodgeTo = 0f; lastCorner = -1f;
         Go(Pos(), Mode.Walk); if (Dest != null && Dest.block == b) Head();
     }
@@ -425,10 +419,6 @@ public static class Peds
     // a park bench as City.Bench places it: feet of the bench at p, the back rest behind
     public static void Bench(Vector3 p, float yaw) { var q = Quaternion.Euler(0f, yaw, 0f); AddSeat(p + q * new Vector3(-0.42f, 0.46f, 0.04f), yaw); AddSeat(p + q * new Vector3(0.42f, 0.46f, 0.04f), yaw); }
     public static Seat FreeSeat(Vector3 near, float r) { Seat best = null; float bd = r * r; foreach (var q in seats) { if (q.by != null) { if (!q.by) q.by = null; else continue; } float d = (q.at - near).sqrMagnitude; if (d < bd && (best == null || Random.value < 0.7f)) { bd = d; best = q; } } return best; }
-    // who stands at a bus stop and could get in; taking one along (he disappears into the bus); somebody getting off
-    public static void Waiting(Vector3 stop, float r, List<Human> into) { into.Clear(); foreach (var h in People) if (h && h.Walker && h.Walker.Calm && !h.IsCop && (h.transform.position - stop).sqrMagnitude < r * r) into.Add(h); }
-    public static void Board(Human h) { if (h && h.Walker) Gone(h.Walker); }
-    public static Human Alight(Vector3 at) { if (!Budget.Free) return null; var b = City.BlockAt(at.x, at.z); if (b == null) return null; var h = New(at, Look()); var p = h.gameObject.AddComponent<Ped>(); p.Init(b, 0f, Random.Range(1.7f, 2.7f)); p.Here(Flat(at)); Watch(h); return h; }
 
     public static Vector3 Flat(Vector3 p) { p.y = City.BlockAt(p.x, p.z) != null ? City.KERB : 0f; return p; }
 
@@ -456,7 +446,7 @@ public static class Peds
     {
         var p = City.SidewalkPoint(near, minD, maxD, out var blk, out int side);
         if (blk == null || (avoidView && Traffic.InView(p, Vector3.Distance(p, near), 110f))) return null;   // nobody appears out of thin air close by; the next try is soon
-        float local = side == 0 ? p.x - blk.x0 : side == 1 ? p.z - blk.z0 : side == 2 ? blk.x1 - p.x : blk.z1 - p.z;   // the perimeter coordinate of p on its side
+        float local = City.AlongSide(blk, side, p);   // the perimeter coordinate of p on its side
         return At(p, blk, side * City.BLOCK + local, Random.Range(1.7f, 2.7f), Look());
     }
     static Human At(Vector3 p, City.Block blk, float s, float off, Human.Look l)
@@ -471,7 +461,7 @@ public static class Peds
         if (Places.All.Count == 0) return null; float hr = DayNight.Hours;
         for (int t = 0; t < 12; t++)
         {
-            var q = Places.All[Random.Range(0, Places.All.Count)]; if (q.secret || q.open || q.block == null) continue; float d = (q.door - near).sqrMagnitude; if (d < 14f * 14f || d > 110f * 110f) continue; bool flats = q.kind == PlaceKind.Flats || q.kind == PlaceKind.Condo || q.kind == PlaceKind.Hotel; if (!flats && (hr < 7f || hr > 22f)) continue; if (Interiors.Inside == q) continue;
+            var q = Places.All[Random.Range(0, Places.All.Count)]; if (q.secret || q.open || q.block == null) continue; float d = (q.door - near).sqrMagnitude; if (d < 14f * 14f || d > 110f * 110f) continue; bool flats = q.Tower; if (!flats && (hr < 7f || hr > 22f)) continue; if (Interiors.Inside == q) continue;
             var h = New(q.door, Look()); var ped = h.gameObject.AddComponent<Ped>(); ped.Init(q.block, 0f, Random.Range(1.7f, 2.7f)); ped.From(q); Watch(h); return h;
         }
         return null;
@@ -494,6 +484,7 @@ public static class Peds
         if (who.Dead && !who.IsCop && Random.value < 0.7f) Pickups.Cash(who.transform.position + Vector3.up * 0.3f, Random.Range(5, 120));
     }
     public static void Forget(Human h) { People.Remove(h); }
+    public static void Drop(Human h) { if (!h) return; Forget(h); Object.Destroy(h.gameObject); }   // out of the world
 
     public static void Adopt(Human h, bool panic, Vector3 from)
     {
@@ -575,7 +566,7 @@ public static class Peds
             if (!h.Dead) { if (h.IsCop) beat++; else alive++; }
         }
         // a pair on the beat now and then, while nothing is going on
-        if (Time.time > beatT && !Traffic.Rush && Budget.Free) { if (beat == 0 && Crime.Stars == 0) { var p = City.SidewalkPoint(player, 60f, 120f, out var blk, out int side); if (blk != null && !Traffic.InView(p, Vector3.Distance(p, player), 120f)) { float local = side == 0 ? p.x - blk.x0 : side == 1 ? p.z - blk.z0 : side == 2 ? blk.x1 - p.x : blk.z1 - p.z; waitsFor = null; At(p, blk, side * City.BLOCK + local, 1.9f, Crime.CopLook(false)); beatT = Time.time + Random.Range(100f, 220f); return; } beatT = Time.time + 2f; } else beatT = Time.time + 40f; }
+        if (Time.time > beatT && !Traffic.Rush && Budget.Free) { if (beat == 0 && Crime.Stars == 0) { var p = City.SidewalkPoint(player, 60f, 120f, out var blk, out int side); if (blk != null && !Traffic.InView(p, Vector3.Distance(p, player), 120f)) { float local = City.AlongSide(blk, side, p); waitsFor = null; At(p, blk, side * City.BLOCK + local, 1.9f, Crime.CopLook(false)); beatT = Time.time + Random.Range(100f, 220f); return; } beatT = Time.time + 2f; } else beatT = Time.time + 40f; }
         float hr = DayNight.Hours; Shady(player, hr);
         float density = hr > 23.5f || hr < 5.5f ? 0.25f : hr < 7f || hr > 21f ? 0.6f : hr > 11.5f && hr < 14f || hr > 17f && hr < 20f ? 1.1f : 1f;
         Full = alive >= Target * More * density * (DayNight.Rain01 > 0.5f ? 0.6f : 1f); if (Full) return;

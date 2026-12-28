@@ -22,7 +22,7 @@ public static class Ammo
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { System.Array.Clear(carried, 0, KINDS); seen.Clear(); of = null; }
 
     public static int Index(string cal) { for (int i = 0; i < KINDS; i++) if (All[i].id == cal) return i; return -1; }
-    public static int Carried(int i) => i < 0 ? 0 : carried[i];
+    public static int Carried(int i) { if (i < 0) return 0; Sync(of); return carried[i]; }
     public static int Carried(string cal) => Carried(Index(cal));
     // pockets, times what the belt rig and the bag add
     public static int Limit(int i) => i < 0 ? 0 : Mathf.RoundToInt(All[i].pocket * (Player.I ? Player.I.gear.AmmoRoom : 1f));

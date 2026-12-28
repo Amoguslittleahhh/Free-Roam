@@ -48,15 +48,16 @@ public class ValetJob : CarJob
     {
         Vector3 me = Jobs.Me(p); Place a = null; Vector3 at = default; float yaw = 0f; for (int i = 0; i < 6 && a == null; i++) { var q = Jobs.Pick(me, 0f, 260f + i * 60f, null, left); if (q != null && Garage.Kerb(q.door, out at, out yaw)) a = q; } if (a == null) { Hud.Toast("No car to fetch near you", Hud.Note.Bad); return false; }
         var b = Jobs.Pick(a.door, 260f, 800f, a, PlaceKind.Workshop); if (b == null) return false; int lv = kind.Level; var t = lv >= 3 && Random.value < 0.4f ? Vehicle.Type.Sports : new[] { Vehicle.Type.Hatch, Vehicle.Type.Sedan, Vehicle.Type.SUV, Vehicle.Type.Van }[Random.Range(0, 4)];
-        car = Vehicle.Create(Traffic.Root, t, at, yaw); car.Keep = true; car.handbrake = true; car.brake = 1f; plate = Garage.Plate(car); from = a.name; Aim(b.counter, b.name); float g = Jobs.Grid(at, kerb); par = 45f + g / 8.5f; pay = 24f + 0.045f * g + (t == Vehicle.Type.Sports ? 25f : 0f); Jobs.Guide(at); return true;
+        car = Vehicle.Create(Traffic.Root, t, at, yaw); car.Keep = true; car.Park(); plate = Garage.Plate(car); from = a.name; Aim(b.counter, b.name); float g = Jobs.Grid(at, kerb); par = 45f + g / 8.5f; pay = 24f + 0.045f * g + (t == Vehicle.Type.Sports ? 25f : 0f); Jobs.Guide(at); return true;
     }
     public override void Tick(Player p, float dt)
     {
         if (over) return; if (!car || car.Wrecked) { Jobs.Blame(kind, 3); int due = Mathf.Min(400, Mathf.Max(0, p.Money)); p.Money -= due; Stats.Spent += due; Jobs.Stop("The car is a wreck. Your share of the damage: $" + due); return; }
         if (p.car == car) { away = 0f; if (!sat) { sat = true; Jobs.Guide(kerb); Hud.Hint("valet", "", "Every scratch costs you part of the pay"); } if (car.Health < last - 25f) Hud.Toast("That will show. Condition " + Mathf.RoundToInt(Whole * 100f) + "%", Hud.Note.Bad); last = Mathf.Min(last, car.Health); }
         if (sat) { clock += dt; if (p.car != car) { away += dt; if (away > 150f) { Jobs.Blame(kind, 2); Crime.Report(Crime.Kind.Theft, Jobs.Me(p), p.body); Jobs.Stop("The customer has reported the car stolen"); return; } } } if (clock > par * 5f) { Jobs.Blame(kind, 2); Jobs.Stop("The customer has fetched the car"); return; }
-        if (!There(p) || !Standing) return; float time = 1f - clock / par, whole = Whole; HandOver(() => { float k = Mathf.Clamp01((whole - 0.5f) / 0.5f); Jobs.Pay(kind, pay * k * (time > 0f ? 1f + time * 0.6f : 0.75f), whole > 0.97f ? 1f : whole > 0.7f ? 0.5f : 0.1f, whole > 0.97f ? "Not a scratch" : "Condition " + Mathf.RoundToInt(whole * 100f) + "%"); Jobs.Stop(); });
+        if (!There(p) || !Standing) return; Deliver(1f - clock / par, Whole);
     }
+    void Deliver(float time, float whole) => HandOver(() => { float k = Mathf.Clamp01((whole - 0.5f) / 0.5f); Jobs.Pay(kind, pay * k * (time > 0f ? 1f + time * 0.6f : 0.75f), whole > 0.97f ? 1f : whole > 0.7f ? 0.5f : 0.1f, whole > 0.97f ? "Not a scratch" : "Condition " + Mathf.RoundToInt(whole * 100f) + "%"); Jobs.Stop(); });
     public override string Goal(Player p) => over || !car ? null : p.car != car ? sat ? "Get back into the customer's car, " + plate : "Fetch the " + car.Title + ", " + plate + ", outside " + from : There(p) ? "Stop here" : "Bring the car to " + where + ", " + Nav.Street(kerb) + ". " + (clock < par ? Jobs.Clock(par - clock) : "Late");
     public override float Progress => sat ? Mathf.Clamp01(1f - clock / par) : -1f; public override void End(bool well) { if (car && !over) car.Keep = false; }
 }

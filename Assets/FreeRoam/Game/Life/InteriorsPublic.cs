@@ -11,7 +11,7 @@ public partial class Shell
     // what is inside this building on this storey, in steps, so that putting it up can be spread over several frames
     public IEnumerator Plan()
     {
-        if (unit >= 0) return Flat(); bool tower = p.kind == PlaceKind.Flats || p.kind == PlaceKind.Condo || p.kind == PlaceKind.Hotel; if (tower) return floor == 0 ? Lobby() : Corridor(); if (p.kind == PlaceKind.Office && p.floors > 4) return floor == 0 ? Lobby() : OfficeFloor();
+        if (unit >= 0) return Flat(); if (p.Tower) return floor == 0 ? Lobby() : Corridor(); if (p.kind == PlaceKind.Office && p.floors > 4) return floor == 0 ? Lobby() : OfficeFloor();
         switch (p.kind)
         {
             case PlaceKind.Hospital: return Hospital(); case PlaceKind.Police: return R - L > 20f ? Headquarters() : NeighbourhoodPost(); case PlaceKind.Bank: return Bank(); case PlaceKind.Mall: return Mall(); case PlaceKind.Convenience: case PlaceKind.Petrol: return Convenience(); case PlaceKind.Clothes: return ClothesShop(); case PlaceKind.Outfitter: return Outfitter();

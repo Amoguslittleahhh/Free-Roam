@@ -19,19 +19,17 @@ public static class GripHolds
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { map = null; }
 
     // what: a gun id ("m16a4"), a gun's magazine ("m16a4.mag") or "wheel"; null when there is no fitted hold
-    public static HandHold Get(string body, string what, bool left)
+    public static HandHold Get(string body, string what, bool left) => Find(map ??= Read("GripHolds"), body, what, left);
+    internal static HandHold Find(Dictionary<string, HandHold> from, string body, string what, bool left) => body != null && from.TryGetValue(body + "/" + what + (left ? "/L" : "/R"), out var r) ? r : null;
+    internal static Dictionary<string, HandHold> Read(string file)
     {
-        if (map == null)
+        var o = new Dictionary<string, HandHold>(); var ta = Resources.Load<TextAsset>(file); var t = ta ? JsonUtility.FromJson<Table>(ta.text) : null;
+        if (t != null && t.e != null) foreach (var e in t.e)
         {
-            map = new Dictionary<string, HandHold>();
-            var ta = Resources.Load<TextAsset>("GripHolds"); var t = ta ? JsonUtility.FromJson<Table>(ta.text) : null;
-            if (t != null && t.e != null) foreach (var e in t.e)
-            {
-                var h = new HandHold { p = new Vector3(e.p[0], e.p[1], e.p[2]), q = new Quaternion(e.q[0], e.q[1], e.q[2], e.q[3]), s = e.s };
-                for (int i = 0; i < 15; i++) h.f[i] = new Quaternion(e.f[4 * i], e.f[4 * i + 1], e.f[4 * i + 2], e.f[4 * i + 3]);
-                map[e.k] = h;
-            }
+            var h = new HandHold { p = new Vector3(e.p[0], e.p[1], e.p[2]), q = new Quaternion(e.q[0], e.q[1], e.q[2], e.q[3]), s = e.s };
+            for (int i = 0; i < 15; i++) h.f[i] = new Quaternion(e.f[4 * i], e.f[4 * i + 1], e.f[4 * i + 2], e.f[4 * i + 3]);
+            o[e.k] = h;
         }
-        return body != null && map.TryGetValue(body + "/" + what + (left ? "/L" : "/R"), out var r) ? r : null;
+        return o;
     }
 }

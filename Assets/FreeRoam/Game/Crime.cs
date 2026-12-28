@@ -226,7 +226,7 @@ public static class Crime
             toSend = Mathf.Clamp(toSend + CARS[Stars] - CARS[had], 1, 6); reinforced = 0; reinforceT = now + Random.Range(25f, 40f); dispatchT = had == 0 ? now + Random.Range(4f, 9f) : Mathf.Min(dispatchT, now + 1.5f); armyT = 0f;
         }
         had = Stars; if (Stars == 0) { Cleanup(p); return; }
-        Vector3 pp = p.car ? p.car.transform.position : p.transform.position; bool still = now - LastSeen < 0.4f && LastSeen > 0f;   // (tests hold the search open by writing LastSeen)
+        Vector3 pp = p.Where; bool still = now - LastSeen < 0.4f && LastSeen > 0f;   // (tests hold the search open by writing LastSeen)
         // inside a building: they know where he is only if somebody saw him go in
         var ins = Interiors.Inside; if (ins != wasInside) { if (ins != null) { insideKnown = now - LastSeen < 3f; insideT = now; if (insideKnown) LastKnown = ins.door; else if (Stars > 0) Hud.Toast("Nobody saw you go in", Hud.Note.Good); } else insideKnown = false; wasInside = ins; }
 
@@ -293,21 +293,20 @@ public static class Crime
     static void Deploy(Driver u)
     {
         var v = u.v; var d = u.person; bool van = v.type == Vehicle.Type.Van;
-        u.enabled = false; Object.Destroy(u); v.throttle = 0f; v.brake = 1f; v.handbrake = true; v.SirenOn = true; v.Siren = false;   // the lights stay on, the noise stops
+        u.enabled = false; Object.Destroy(u); v.throttle = 0f; v.Park(); v.SirenOn = true; v.Siren = false;   // the lights stay on, the noise stops
         if (van) crews.Add(new Crew { v = v, n = 4, tactical = true });   // (the driver of the tactical van stays at the wheel)
         else
         {
-            v.driver = null; d.Seated = false; d.Wheel = null; d.transform.SetParent(Root, true); d.transform.SetPositionAndRotation(Ground(v.DoorPoint), Quaternion.Euler(0f, v.transform.eulerAngles.y, 0f)); MakeCop(d);
+            v.driver = null; d.Seated = false; d.Wheel = null; d.transform.SetParent(Root, true); d.transform.SetPositionAndRotation(Peds.Flat(v.DoorPoint), Quaternion.Euler(0f, v.transform.eulerAngles.y, 0f)); MakeCop(d);
             crews.Add(new Crew { v = v, n = 1, side = -Mathf.Sign(v.transform.InverseTransformPoint(v.DoorPoint).x) });
         }
         left.Add(v);
     }
-    static Vector3 Ground(Vector3 p) { p.y = City.BlockAt(p.x, p.z) != null ? City.KERB : 0f; return p; }
     static void Crews()
     {
         if (crews.Count == 0 || !Budget.Free) return; var c = crews[0]; if (!c.v || c.n <= 0) { crews.RemoveAt(0); return; } c.n--;
         var at = c.tactical ? new Vector3((c.n % 2 == 0 ? -0.5f : 0.5f), 0f, -(c.v.S.L * 0.5f + 0.8f + c.n / 2 * 0.7f)) : new Vector3(c.side * (c.v.S.W * 0.5f + 0.6f), 0f, 0f);
-        var h = Human.Create(Root, Ground(c.v.transform.TransformPoint(at)), CopLook(c.tactical), c.tactical ? "Tactical officer" : "Officer"); h.transform.rotation = Quaternion.Euler(0f, c.v.transform.eulerAngles.y, 0f); Peds.Watch(h); MakeCop(h);
+        var h = Human.Create(Root, Peds.Flat(c.v.transform.TransformPoint(at)), CopLook(c.tactical), c.tactical ? "Tactical officer" : "Officer"); h.transform.rotation = Quaternion.Euler(0f, c.v.transform.eulerAngles.y, 0f); Peds.Watch(h); MakeCop(h);
     }
     public static Human.Look CopLook(bool tactical)
     {
@@ -327,9 +326,9 @@ public static class Crime
     {
         if (plan.Count > 0)
         {
-            if (!Budget.Free) return; var q = plan[0]; plan.RemoveAt(0); if ((q.at - (p.car ? p.car.transform.position : p.transform.position)).sqrMagnitude < 45f * 45f) { plan.Clear(); return; }   // too late: he is there already
-            if (q.crewOf < 0) { foreach (var o in Vehicle.All) if (o && (o.transform.position - q.at).sqrMagnitude < 5f * 5f) return; var v = Vehicle.Create(Traffic.Root, Vehicle.Type.Police, q.at + Vector3.up * 0.05f, q.yaw); v.handbrake = true; v.brake = 1f; v.SirenOn = true; blocks.Add(v); }
-            else { var h = Human.Create(Root, Ground(q.at), CopLook(false), "Officer"); h.transform.rotation = Quaternion.Euler(0f, q.yaw, 0f); Peds.Watch(h); MakeCop(h); }
+            if (!Budget.Free) return; var q = plan[0]; plan.RemoveAt(0); if ((q.at - (p.Where)).sqrMagnitude < 45f * 45f) { plan.Clear(); return; }   // too late: he is there already
+            if (q.crewOf < 0) { foreach (var o in Vehicle.All) if (o && (o.transform.position - q.at).sqrMagnitude < 5f * 5f) return; var v = Vehicle.Create(Traffic.Root, Vehicle.Type.Police, q.at + Vector3.up * 0.05f, q.yaw); v.Park(); v.SirenOn = true; blocks.Add(v); }
+            else { var h = Human.Create(Root, Peds.Flat(q.at), CopLook(false), "Officer"); h.transform.rotation = Quaternion.Euler(0f, q.yaw, 0f); Peds.Watch(h); MakeCop(h); }
             return;
         }
         for (int i = blocks.Count - 1; i >= 0; i--) if (!blocks[i]) blocks.RemoveAt(i);
@@ -414,7 +413,7 @@ public class Cop : MonoBehaviour
         if (h.Dead) { h.Holstered(false); firing.Remove(this); enabled = false; return; }
         if (h.Ragdolled) return; if (h.Busy) { h.Velocity = going = Vector3.zero; return; }   // still getting up
         var p = Player.I; if (p == null) return; float dt = Time.deltaTime, now = Time.time; if (dt <= 0f) return; arms.Tick();
-        Vector3 pp = p.car ? p.car.transform.position : p.transform.position, to = pp - transform.position; float dy = to.y; to.y = 0f; float d = to.magnitude; Vector3 dir = d > 0.01f ? to / d : transform.forward;
+        Vector3 pp = p.Where, to = pp - transform.position; float dy = to.y; to.y = 0f; float d = to.magnitude; Vector3 dir = d > 0.01f ? to / d : transform.forward;
         if (Out || Crime.Stars == 0 || p.body.Dead) { if (arms.cur != 0) Draw(false); h.Aiming = false; h.LookAt = null; Move(d < 60f ? -dir : Vector3.zero, 1.4f, dt); if (h.Dead) enabled = false; return; }
 
         if (now >= lookAt) { lookAt = now + Random.Range(0.10f, 0.16f); see = d < 110f && Mathf.Abs(dy) < 12f && (!Crime.Disguised || Crime.Seen) && Crime.CanSee(h, pp); seenFor = see ? seenFor + 0.13f : Mathf.Max(0f, seenFor - 0.3f); }
@@ -638,7 +637,7 @@ public class Heli : MonoBehaviour
         if (falling) return;
         if (arms == null) { if (!Budget.Free) return; Crew(); }
         var p = Player.I; if (p == null) return;
-        Vector3 tgt = p.car ? p.car.transform.position : p.transform.position; bool lostHim = Crime.Stars > 0 && !Crime.Seen; if (lostHim) tgt = Crime.LastKnown + new Vector3(Mathf.Sin(Time.time * 0.21f), 0f, Mathf.Cos(Time.time * 0.13f)) * Crime.SearchRadius * 0.6f;   // it searches where he was last seen (it used to follow him over the roofs whether it saw him or not)
+        Vector3 tgt = p.Where; bool lostHim = Crime.Stars > 0 && !Crime.Seen; if (lostHim) tgt = Crime.LastKnown + new Vector3(Mathf.Sin(Time.time * 0.21f), 0f, Mathf.Cos(Time.time * 0.13f)) * Crime.SearchRadius * 0.6f;   // it searches where he was last seen (it used to follow him over the roofs whether it saw him or not)
         orbit += dt * 0.15f;
         Vector3 want = leaving ? transform.position + (transform.position - tgt).normalized * 100f + Vector3.up * 30f : tgt + new Vector3(Mathf.Cos(orbit) * 70f, 65f, Mathf.Sin(orbit) * 70f);
         if (leaving && Vector3.Distance(transform.position, tgt) > 600f) { Destroy(gameObject); return; }

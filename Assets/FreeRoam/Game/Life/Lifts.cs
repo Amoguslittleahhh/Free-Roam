@@ -72,7 +72,7 @@ public static class Lifts
     static void Show(int floor)
     {
         if (floor == shown || !display) return; shown = floor; mb.v.Clear(); mb.n.Clear(); mb.uv.Clear(); mb.t.Clear(); string s = floor == 0 ? "G" : (floor + 1).ToString(); CityArt.Write(mb, s, CityArt.YELLOW, new Vector3(-0.58f, 1.62f, -D + 0.012f), Vector3.left, Vector3.forward, 0.09f, 0.3f, 0.2f); CityArt.Write(mb, s, CityArt.YELLOW, new Vector3(0.58f, 1.62f, D - 0.012f), Vector3.right, Vector3.back, 0.09f, 0.3f, 0.2f);
-        digits.Clear(); digits.SetVertices(mb.v); digits.SetNormals(mb.n); digits.SetUVs(0, mb.uv); digits.SetTriangles(mb.t, 0); digits.RecalculateBounds();
+        digits.Clear(); digits.SetVertices(mb.v); digits.SetNormals(mb.Normals); digits.SetUVs(0, mb.uv); digits.SetTriangles(mb.t, 0); digits.RecalculateBounds();
     }
     static void Make()
     {

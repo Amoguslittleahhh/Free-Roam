@@ -220,7 +220,7 @@ public class CityMap : VisualElement
         bool hiding = Crime.Stars > 0 && !Crime.Seen; SearchRadius = hiding ? 40f + Crime.Stars * 25f : 0f; SearchAt = Crime.LastKnown;
         if (Nav.Target != null) Blips.Add(new Blip { at = Nav.Target.Value, icon = Ico.Pin, c = Ui.Amber, size = big ? 38f : 28f, keep = true });
         if (Hud.LastCar && Hud.LastCar != p.car && !Hud.LastCar.Wrecked) Blips.Add(new Blip { at = Hud.LastCar.transform.position, icon = Ico.Car, c = Ui.Text, size = s });
-        Vector3 at0 = p.car ? p.car.transform.position : p.transform.position; float head = p.car ? p.car.transform.eulerAngles.y : p.FirstPerson && Camera.main ? Camera.main.transform.eulerAngles.y : p.transform.eulerAngles.y;
+        Vector3 at0 = p.Where; float head = p.car ? p.car.transform.eulerAngles.y : p.FirstPerson && Camera.main ? Camera.main.transform.eulerAngles.y : p.transform.eulerAngles.y;
         Blips.Add(new Blip { at = at0, icon = Ico.Arrow, c = Ui.Text, size = big ? 30f : 24f, turn = head - Yaw, keep = true });
     }
 }

@@ -118,7 +118,7 @@ public partial class Hud
     // ---------- map ----------
     void BuildMap()
     {
-        var p = Player.I; Vector3 at = p.car ? p.car.transform.position : p.transform.position;
+        var p = Player.I; Vector3 at = p.Where;
         var wrap = Ui.Box(body, "map-wrap"); map = new CityMap("map") { Vector = true, Center = new Vector2(at.x, at.z), Scale = 2.3f, Rim = 24f }; map.pickingMode = PickingMode.Position; wrap.Add(map);
         roadNames.Clear(); areaNames.Clear(); for (int i = 0; i < 2 * Nav.ROADS; i++) { var l = Ui.Label(map, Nav.Road(i % Nav.ROADS, i < Nav.ROADS), "road-name"); if (i < Nav.ROADS) l.AddToClassList("road-ns"); roadNames.Add(l); }
         foreach (var a in City.Areas) areaNames.Add(Ui.Label(map, a.name, "area-name"));

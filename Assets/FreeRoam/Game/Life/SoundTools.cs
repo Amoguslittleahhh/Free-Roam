@@ -32,7 +32,6 @@ public static class Dsp
     public struct Lp { float y; public float Do(float x, float k) { y += (x - y) * k + 1e-20f; return y; } public static float K(float f, int sr) => 1f - MathF.Exp(-TAU * f / sr); }
 
     public static float[] New(float secs, int sr) => new float[Math.Max(1, (int)(secs * sr))];
-    public static float Db(float db) => MathF.Pow(10f, db / 20f);
     public static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;
     public static float Mix(float a, float b, float t) => a + (b - a) * t;
     public static float Smooth(float t) { t = Clamp01(t); return t * t * (3f - 2f * t); }

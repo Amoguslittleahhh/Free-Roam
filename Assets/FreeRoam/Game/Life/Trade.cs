@@ -21,7 +21,7 @@ public static class Trade
     }
     static Interact.Spot FindDoor(Player p)
     {
-        Vector3 at = p.car ? p.car.transform.position : p.transform.position;
+        Vector3 at = p.Where;
         if (Time.unscaledTime >= nearT)
         {   // the nearest door that sells, looked for three times a second
             nearT = Time.unscaledTime + 0.3f; near = null; float bd = 144f; void Try(Place q) { float d = (Counter(q) - at).sqrMagnitude; if (d < bd && !Interiors.CanEnter(q)) { bd = d; near = q; } }
@@ -118,7 +118,7 @@ public static class Trade
     }
     static List<Hud.Offer> InsureOffers()
     {
-        var o = new List<Hud.Offer>(); for (int i = 1; i <= 2; i++) { int k = i; bool on = Bills.Insured && Bills.Plan == k; o.Add(new Hud.Offer { name = Bills.PlanName(k), note = "Pays " + (k == 2 ? 90 : 60) + "% of a hospital bill above $" + Bills.EXCESS + ", for 7 days" + (on ? ". Runs until day " + Bills.PlanTill + ", buying adds 7 days" : Bills.Insured ? ". Replaces the plan you have" : ""), price = "$" + Bills.PlanPrice(k), icon = Ico.Shield, tint = on ? Ui.Green : Ui.Blue, enabled = Purse.Can(Bills.PlanPrice(k) * 100), pick = () => { if (Pay(Bills.PlanPrice(k) * 100)) { Bills.Insure(k); Hud.Toast("Insured until day " + Bills.PlanTill, Hud.Note.Good); } } }); }
+        var o = new List<Hud.Offer>(); for (int i = 1; i <= 2; i++) { int k = i; bool on = Bills.Insured && Bills.Plan == k; o.Add(new Hud.Offer { name = Bills.PlanName(k), note = "Pays " + Bills.Percent(k) + "% of a hospital bill above $" + Bills.EXCESS + ", for 7 days" + (on ? ". Runs until day " + Bills.PlanTill + ", buying adds 7 days" : Bills.Insured ? ". Replaces the plan you have" : ""), price = "$" + Bills.PlanPrice(k), icon = Ico.Shield, tint = on ? Ui.Green : Ui.Blue, enabled = Purse.Can(Bills.PlanPrice(k) * 100), pick = () => { if (Pay(Bills.PlanPrice(k) * 100)) Bills.Insure(k); } }); }
         return o;
     }
 
@@ -264,7 +264,7 @@ public static class Trade
     }
     static bool Has(Gear g, string id, out Gear.Armour a) { foreach (var x in g.worn.Values) if (x.id == id) { a = x; return true; } a = g.spare.Find(x => x.id == id); return a != null; }
     public static Ico Icon(Gear.Wear w) => w == Gear.Wear.Head ? Ico.Helmet : w == Gear.Wear.Body ? Ico.Vest : w == Gear.Wear.Legs ? Ico.Legs : Ico.Shoe; public static string Part(Gear.Wear w) => w == Gear.Wear.Head ? "Head" : w == Gear.Wear.Body ? "Chest and back" : w == Gear.Wear.Legs ? "Legs" : "Feet";
-    static void Cloth() => Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), 0.35f);
+    internal static void Cloth(float volume = 0.35f) => Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), volume);
 
     static List<Hud.Ware> BagWares(bool dealer)
     {
@@ -279,8 +279,8 @@ public static class Trade
     }
     static List<Hud.Ware> RepairWares(bool legal)
     {
-        var o = new List<Hud.Ware>(); var g = Player.I.gear; void Try(Gear.Armour a, bool on) { if (a.legal != legal || a.RepairPrice == 0) return; int c = a.RepairPrice; var w = ArmourFacts(a); w.sub = Mathf.RoundToInt(a.left * 100f) + "%, $" + c; w.deals.Add(new Hud.Deal { label = "Repair for $" + c, cents = c * 100, act = () => Buy(c, () => { a.left = 1f; g.Changed(); if (!legal) Spend(c); Cloth(); }) }); o.Add(w); }
-        foreach (var a in g.worn.Values) Try(a, true); foreach (var a in g.spare) Try(a, false); return o;
+        var o = new List<Hud.Ware>(); var g = Player.I.gear; void Try(Gear.Armour a) { if (a.legal != legal || a.RepairPrice == 0) return; int c = a.RepairPrice; var w = ArmourFacts(a); w.sub = Mathf.RoundToInt(a.left * 100f) + "%, $" + c; w.deals.Add(new Hud.Deal { label = "Repair for $" + c, cents = c * 100, act = () => Buy(c, () => { a.left = 1f; g.Changed(); if (!legal) Spend(c); Cloth(); }) }); o.Add(w); }
+        foreach (var a in g.worn.Values) Try(a); foreach (var a in g.spare) Try(a); return o;
     }
     static List<Hud.Ware> SellWares()
     {

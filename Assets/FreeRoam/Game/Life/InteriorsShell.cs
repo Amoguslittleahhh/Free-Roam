@@ -21,7 +21,7 @@ public partial class Shell
     public readonly GameKit.MB[] mb = new GameKit.MB[LAYERS]; public readonly List<Solid> solids = new List<Solid>(); public readonly List<Lamp> lamps = new List<Lamp>(); public readonly List<Use> uses = new List<Use>(); public readonly List<Post> posts = new List<Post>(); public readonly List<Stair> stairs = new List<Stair>();
     public Vector3 origin, right, inw; public float L, R, D, Y;       // the building seen from its door: L (negative) and R to the sides, D deep; Y: height of the floor in the world
     public Vector3 entry, exit; public float entryYaw; public bool hasDoor;   // where one stands after coming in; the door one leaves by
-    public Vector3? landing; public float landingYaw;                 // in front of the lift or the stairs: where others come up to this storey
+    public Vector3? landing;                 // in front of the lift or the stairs: where others come up to this storey
     public bool walkOut, dark; public float ceiling = 3f, low = -0.4f;  // walkOut: open to the street, one simply walks away; dark: no windows, so the city outside need not be drawn; low: how far down this storey reaches
     public (Vector3 at, int rot, bool back)? lift;                    // the lift cabin on this storey: middle of its floor, quarter turn, whether its rear doors are the ones that open here
 

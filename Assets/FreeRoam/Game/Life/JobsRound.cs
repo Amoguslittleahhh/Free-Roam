@@ -24,7 +24,7 @@ public class FoodJob : Job
     string What() { if (orders.Count == 1) return orders[0].dish + " for " + orders[0].name; return orders.Count + " orders"; }
     void Bag(Player p)
     {
-        if (bagged) return; bagged = true; clock = 0f; Drop(counter); counter = null; Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), 0.4f); foreach (var o in orders)
+        if (bagged) return; bagged = true; clock = 0f; Drop(counter); counter = null; Trade.Cloth(0.4f); foreach (var o in orders)
         {
             var k = o; k.lobby = Use(Jobs.Counter(k.who.place), Jobs.Reach(k.who.place), "Hand over " + k.dish + " for " + Unit(k), q => Give(q, k, false)); k.door = Use(Vector3.zero, 2.4f, () => "Ring at " + k.who.Unit + ": " + k.dish, q => Give(q, k, true), () => Jobs.Upstairs(k.who));
         }
@@ -64,7 +64,7 @@ public class RunnerJob : Job
     bool Next(Player p)
     {
         Clear(); Vector3 me = Jobs.Me(p); a = Jobs.Pick(me, 0f, 240f, b, desks); if (a == null) { Hud.Toast("No office near you has anything to send", Hud.Note.Bad); return false; } b = Jobs.Pick(a.door, 200f, 420f + kind.Level * 50f, a, desks); if (b == null) return false; has = rode = false; clock = idle = 0f; float g = Jobs.Grid(a.door, b.door); par = 14f + g / 4.1f; pay = 14f + 0.075f * g; what = papers[Random.Range(0, papers.Length)];
-        spot = Use(Jobs.Counter(a), Jobs.Reach(a), "Collect " + what + " for " + b.name, q => { if (has) return; has = true; Drop(spot); Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), 0.4f); spot = Use(Jobs.Counter(b), Jobs.Reach(b), "Hand over " + what, Give); Jobs.Guide(Jobs.Counter(b)); Hud.Hint("runner", "Shift", "Sprint", "Ctrl", "Walk to get your breath back"); }); Jobs.Guide(Jobs.Counter(a)); return true;
+        spot = Use(Jobs.Counter(a), Jobs.Reach(a), "Collect " + what + " for " + b.name, q => { if (has) return; has = true; Drop(spot); Trade.Cloth(0.4f); spot = Use(Jobs.Counter(b), Jobs.Reach(b), "Hand over " + what, Give); Jobs.Guide(Jobs.Counter(b)); Hud.Hint("runner", "Shift", "Sprint", "Ctrl", "Walk to get your breath back"); }); Jobs.Guide(Jobs.Counter(a)); return true;
     }
     void Give(Player p)
     {
@@ -88,11 +88,11 @@ public class ParcelJob : Job
     {
         Vector3 me = Jobs.Me(p); if (!Garage.Kerb(me, out var kerb, out float yaw)) { Hud.Toast("There is no room at the kerb here for the van. Try the next street", Hud.Note.Bad); return false; }
         int n = 4 + kind.Level / 2; Vector3 from = kerb; Place last = null; for (int i = 0; i < n; i++) { var q = Jobs.Pick(from, 110f, 400f, last, PlaceKind.Flats, PlaceKind.Flats, PlaceKind.Condo, PlaceKind.Office, PlaceKind.Clothes, PlaceKind.Hotel, PlaceKind.School); if (q == null || stops.Exists(s => s.who.place == q)) continue; float g = Jobs.Grid(from, q.door); par += 48f + g / 7f; pay += 9f + 0.018f * g; stops.Add(new Stop { who = Jobs.Flat(q), name = Jobs.Name() }); from = q.door; last = q; }
-        if (stops.Count < 2) return false; van = Vehicle.Create(Traffic.Root, Vehicle.Type.Van, kerb, yaw, new Color(0.93f, 0.93f, 0.90f)); van.Keep = true; van.handbrake = true; van.brake = 1f; plate = Garage.Plate(van); par += 25f;
+        if (stops.Count < 2) return false; van = Vehicle.Create(Traffic.Root, Vehicle.Type.Van, kerb, yaw, new Color(0.93f, 0.93f, 0.90f)); van.Keep = true; van.Park(); plate = Garage.Plate(van); par += 25f;
         back = Use(new Vector3(0f, 0.4f, -(van.S.L * 0.5f + 0.55f)), 1.9f, () => "Take parcel " + (at + 1) + " of " + stops.Count + ", for " + stops[Mathf.Min(at, stops.Count - 1)].name, Fetch, () => van && !hand && at < stops.Count && Near(45f) && van.rb.linearVelocity.sqrMagnitude < 1f, van.transform); Jobs.Guide(kerb); return true;
     }
     bool Near(float r) { Vector3 d = van.transform.position - stops[at].who.place.door; d.y = 0f; return d.sqrMagnitude < r * r; }
-    static string To(Stop s) => s.who.place.kind == PlaceKind.Flats || s.who.place.kind == PlaceKind.Condo ? s.who.ToString() : s.who.place.name;
+    static string To(Stop s) => s.who.place.Home ? s.who.ToString() : s.who.place.name;
     void Fetch(Player p) { if (hand || at >= stops.Count) return; hand = true; Synth.Play2D(Synth.Thud(), 0.4f); var s = stops[at]; door = Use(Jobs.Counter(s.who.place), Jobs.Reach(s.who.place), "Leave the parcel for " + s.name, Leave); Jobs.Guide(Jobs.Counter(s.who.place)); }
     void Leave(Player p)
     {

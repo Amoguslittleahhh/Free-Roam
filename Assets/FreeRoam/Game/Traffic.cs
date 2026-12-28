@@ -23,12 +23,12 @@ public class Driver : MonoBehaviour
     public float Blocked, DbgVt, DbgGap;
 
     // the leg: junction ahead, direction, kerb side; u = metres of the car's middle past the junction's centre along the way (negative: before it)
-    Vector3 J, dir, S, nd; int lane, turn; float goal, line, u, E0 = 12f, R, arc, end; bool looked, round; float ahead, latOff;   // goal: metres beside the road's centre he wants to be at; line: where he is steering now
+    Vector3 J, dir, S, nd; int lane, turn; float goal, line, u, E0 = 12f, R, arc, end; bool looked, round;   // goal: metres beside the road's centre he wants to be at; line: where he is steering now
     float acc, refV, still, stuck, reverseUntil, boxT, blockT, honkAt, personT; int honks, tick, id; Traffic.Body me; Vector3? halt; bool halted; float haltX;
     static int turns; static readonly int[] ways = new int[3];
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { turns = 0; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
-    public Vector3 Junction => J; public Vector3 Heading => dir; public int Turn => turn; public int LaneNow => lane; public bool Halted => halted; public float ToJunction => -u;
+    public Vector3 Junction => J; public Vector3 Heading => dir; public int Turn => turn; public bool Halted => halted; public float ToJunction => -u;
     public int Blink => halt.HasValue ? 1 : Mathf.Abs(goal - line) > 0.6f && !round ? (goal > line ? 1 : -1) : Wants >= 0 ? (Wants == 1 ? 1 : -1) : turn != 0 && u > -42f && u < end ? turn : 0;   // the indicator: 1 left, -1 right
 
     void Update() { if (Waiting && Budget.Free) TakeSeat(); }
@@ -399,7 +399,7 @@ public static class Traffic
     public static bool Far(Vector3 p) => (p - eye).sqrMagnitude > 140f * 140f;
     public static List<Body> Bodies()
     {
-        float now = Time.fixedTime, dt = now - bodiesAt; if (dt < 0.015f && dt >= 0f) return bodies; if (dt > 0.2f || dt < 0f) dt = 0.02f; bodiesAt = now; bodies.Clear(); var pl = Player.I; if (pl) eye = pl.car ? pl.car.transform.position : pl.transform.position;
+        float now = Time.fixedTime, dt = now - bodiesAt; if (dt < 0.015f && dt >= 0f) return bodies; if (dt > 0.2f || dt < 0f) dt = 0.02f; bodiesAt = now; bodies.Clear(); var pl = Player.I; if (pl) eye = pl.Where;
         foreach (var v in Vehicle.All)
         {
             if (!v || !v.rb) continue; Vector3 p = v.Place; if (p.y > 3f || p.y < -3f || !City.OnRoad(p.x, p.z)) continue; var b = v.Road; b.v = v; b.p = p; Vector3 f = v.Ahead; f.y = 0f; b.f = f.sqrMagnitude > 0.01f ? f.normalized : Vector3.forward; b.hl = v.S.L * 0.5f; b.hw = v.S.W * 0.5f;
@@ -523,7 +523,7 @@ public static class Traffic
             float d2 = (p - player).sqrMagnitude; if (d2 >= 160f * 160f || d2 <= 40f * 40f) continue;
             if (!Budget.Free) { parkTimer = 0f; return; }
             var kind = RandomType(); if (kind == Vehicle.Type.Lorry) kind = Vehicle.Type.Sedan;   /* too long for a bay */ var v = Vehicle.Create(Root, kind, p + Vector3.up * 0.1f, City.ParkingHeadings[i] + Random.Range(-3f, 3f));
-            v.handbrake = true; v.brake = 1f; parkedSpots.Add(i); spotOf[v] = i; parkNext = i + 1;
+            v.Park(); parkedSpots.Add(i); spotOf[v] = i; parkNext = i + 1;
             return;
         }
     }

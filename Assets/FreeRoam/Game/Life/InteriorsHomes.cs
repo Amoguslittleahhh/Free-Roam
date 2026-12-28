@@ -21,7 +21,7 @@ public partial class Shell
     {
         var k = Put(x, z, rot); Box(Steel, -0.53f, 0f, -0.03f, -0.45f, 2.18f, 0.02f, GLOSS); Box(Steel, 0.45f, 0f, -0.03f, 0.53f, 2.18f, 0.02f, GLOSS); Box(Steel, -0.45f, 2.1f, -0.03f, 0.45f, 2.18f, 0.02f, GLOSS, true); Box(Dark, -0.2f, 2.24f, -0.03f, 0.2f, 2.40f, 0f, GLOSS, true); Text(floor == 0 ? "G" : (floor + 1).ToString(), CityArt.YELLOW, 0f, 2.32f, -0.034f, 0, 0.09f, 0.3f);
         Box(Steel, 0.62f, 0.95f, -0.02f, 0.74f, 1.25f, 0f, GLOSS); Box(new Color(1f, 0.75f, 0.3f), 0.655f, 1.07f, -0.03f, 0.705f, 1.12f, -0.02f, SCREEN); Box(Grey, -0.45f, 0f, -0.02f, 0.45f, 0.006f, 0.12f, GLOSS);
-        if (real) { var c = Put(0f, 0.75f, back ? 2 : 0); lift = (f.o, Mathf.RoundToInt(Yaw(f.z) / 90f), back); f = c; landing = W(0f, 0f, -0.9f); landingYaw = YawOf(2); }
+        if (real) { var c = Put(0f, 0.75f, back ? 2 : 0); lift = (f.o, Mathf.RoundToInt(Yaw(f.z) / 90f), back); f = c; landing = W(0f, 0f, -0.9f); }
         else { foreach (float e in new[] { -1f, 1f }) Box(new Color(0.70f, 0.71f, 0.72f), e < 0f ? -0.45f : 0.005f, 0f, 0.03f, e < 0f ? -0.005f : 0.45f, 2.1f, 0.06f, GLOSS); Hard(-0.45f, 0f, 0.02f, 0.45f, 2.1f, 0.1f); } f = k;
     }
     // a wall along x at z with two lifts in it, the left one running
@@ -92,7 +92,7 @@ public partial class Shell
     {
         if (Slab)
         {   // the foot of the lift tower: one steps out straight into the void deck
-            Hard(-2.6f, -0.5f, -0.25f, 2.6f, 0f, 3.8f, true); float g = p.groundH; Hard(-2.6f, 0f, -0.2f, -1.8f, g, -0.08f, true); Hard(-0.9f, 0f, -0.2f, 2.6f, g, -0.08f, true); Hard(-2.6f, 0f, -0.2f, -2.15f, g, 3.8f, true); Hard(-0.55f, 0f, -0.2f, 2.6f, g, 3.8f, true); Hard(-2.15f, 0f, 1.25f, -0.55f, g, 3.8f, true); lift = (W(-1.35f, 0f, 0.55f), Mathf.RoundToInt(Yaw(f.z) / 90f), false); landing = W(-1.35f, 0f, -1.2f); landingYaw = Yaw(-f.z); entry = landing.Value; walkOut = true; Light(-2.6f, -1.5f, 2.6f, 1.5f, 0f, 2.6f, 9f, 1f, false); yield break;
+            Hard(-2.6f, -0.5f, -0.25f, 2.6f, 0f, 3.8f, true); float g = p.groundH; Hard(-2.6f, 0f, -0.2f, -1.8f, g, -0.08f, true); Hard(-0.9f, 0f, -0.2f, 2.6f, g, -0.08f, true); Hard(-2.6f, 0f, -0.2f, -2.15f, g, 3.8f, true); Hard(-0.55f, 0f, -0.2f, 2.6f, g, 3.8f, true); Hard(-2.15f, 0f, 1.25f, -0.55f, g, 3.8f, true); lift = (W(-1.35f, 0f, 0.55f), Mathf.RoundToInt(Yaw(f.z) / 90f), false); landing = W(-1.35f, 0f, -1.2f); entry = landing.Value; walkOut = true; Light(-2.6f, -1.5f, 2.6f, 1.5f, 0f, 2.6f, 9f, 1f, false); yield break;
         }
         if (p.kind == PlaceKind.Flats)
         {   // the stairwell of a walk-up: letterboxes, a notice board, somebody's bicycle
@@ -136,7 +136,7 @@ public partial class Shell
     void StairFoot(float x, float z, int rot)
     {
         var k = Put(x, z, rot); Color c = new Color(0.58f, 0.56f, 0.52f); for (int i = 0; i < 7; i++) Box(c * (i % 2 == 0 ? 1f : 0.93f), -0.5f, 0f, -1.4f + i * 0.2f, 0.5f, (i + 1) * 0.17f, -1.2f + i * 0.2f); Hard(-0.5f, 0f, -1.25f, 0.5f, 1.2f, 0f); foreach (float e in new[] { -0.5f, 0.5f }) { Rod(Mid, e, 0.9f, -1.4f, e, 2.0f, -0.05f, 0.022f, -1f, 6); Rod(Mid, e, 0f, -1.4f, e, 0.9f, -1.4f, 0.02f, -1f, 6); } Box(Dark, -0.5f, 1.19f, -0.012f, 0.5f, 2.6f, 0f); Text("STAIRS", CityArt.GREEN, 0f, 2.35f, -0.02f, 0, 0.12f, 0.9f);
-        landing = W(0f, 0f, -1.95f); landingYaw = YawOf(2); Spot(0f, -1.7f, 1.3f, "Take the stairs", q => Interiors.ChooseFloor(p, floor, fl => Interiors.Go(p, fl, -1, true))); f = k;
+        landing = W(0f, 0f, -1.95f); Spot(0f, -1.7f, 1.3f, "Take the stairs", q => Interiors.ChooseFloor(p, floor, fl => Interiors.Go(p, fl, -1, true))); f = k;
     }
     void Bicycle(float x, float z, int rot) { var k = Put(x, z, rot); Color c = Any(packs); foreach (float q in new[] { -0.5f, 0.5f }) { for (int i = 0; i < 14; i++) { float a0 = i * Mathf.PI / 7f, a1 = (i + 1) * Mathf.PI / 7f; Rod(Dark, 0f, 0.33f + Mathf.Sin(a0) * 0.31f, q + Mathf.Cos(a0) * 0.31f, 0f, 0.33f + Mathf.Sin(a1) * 0.31f, q + Mathf.Cos(a1) * 0.31f, 0.018f, -1f, 5, MATTE, false); } } Rod(c, 0f, 0.33f, 0.5f, 0f, 0.75f, 0.22f, 0.016f, -1f, 6); Rod(c, 0f, 0.33f, 0.5f, 0f, 0.3f, 0.05f, 0.016f, -1f, 6); Rod(c, 0f, 0.3f, 0.05f, 0f, 0.85f, 0.25f, 0.016f, -1f, 6); Rod(c, 0f, 0.3f, 0.05f, 0f, 0.75f, -0.38f, 0.018f, -1f, 6); Rod(c, 0f, 0.74f, 0.22f, 0f, 0.78f, -0.38f, 0.016f, -1f, 6); Rod(c, 0f, 0.33f, -0.5f, 0f, 0.95f, -0.36f, 0.018f, -1f, 6); Rod(Dark, -0.27f, 0.98f, -0.34f, 0.27f, 0.98f, -0.34f, 0.014f, -1f, 6); Box(Dark, -0.06f, 0.85f, 0.15f, 0.06f, 0.9f, 0.4f); Hard(-0.15f, 0f, -0.8f, 0.15f, 0.95f, 0.8f); f = k; }
 
@@ -169,13 +169,13 @@ public partial class Shell
         {
             float U = (R - L) / 6f, x0 = L + unit * U; low = -0.4f; Hard(x0 - 0.2f, -0.4f, 1.4f, x0 + U + 0.2f, 0f, D + 0.2f, true); var k = Put(x0, 1.5f); float pitch = (R - L - 0.8f) / 12f, w0 = 0.4f + pitch * (unit * 2 + 0.5f) - unit * U; yield return null; Long(U, D - 1.5f, 1.025f, One(Window(3.6f, 1.9f, 0.95f, 2.15f)), new[] { Window(w0, 1.7f, 0.95f, 2.3f), Window(w0 + pitch, 1.7f, 0.95f, 2.3f) }, mine); f = k; yield break;
         }
-        if (p.kind == PlaceKind.Flats) { M = 0.55f; float U = (r - l) / 6f, z0 = a + 1.72f; Ground(); var k = Put(l + unit * U, z0); yield return null; Studio(U, D - 0.67f - z0, U * 0.5f, new[] { Window(U * 0.5f, U - 1.0f, 0.95f, 2.25f) }, mine); f = k; yield break; }
+        if (p.kind == PlaceKind.Flats) { M = 0.55f; float U = (r - l) / 6f, z0 = a + 1.72f; Ground(); var k = Put(l + unit * U, z0); yield return null; Studio(U, D - 0.67f - z0, new[] { Window(U * 0.5f, U - 1.0f, 0.95f, 2.25f) }, mine); f = k; yield break; }
         Inner(out _, out _, out float Z0, out float Z1); float m = (Z0 + Z1) * 0.5f; UnitSpan(unit, out float a0, out float a1, out bool front); Ground(); float w = a1 - a0; var q = front ? Put(a1, m - 0.97f, 2) : Put(a0, m + 0.97f); float d = front ? m - 0.97f - Z0 : Z1 - m - 0.97f; yield return null;
-        if (p.kind == PlaceKind.Hotel) HotelRoom(w, d); else Studio(w, d, w * 0.5f, new[] { Window(w * 0.5f, w - 1f, 0.35f, 2.45f) }, mine); f = q;
+        if (p.kind == PlaceKind.Hotel) HotelRoom(w, d); else Studio(w, d, new[] { Window(w * 0.5f, w - 1f, 0.35f, 2.45f) }, mine); f = q;
     }
     void Way0(float x, Color c)
     {   // the flat's own front door, seen from inside
-        Box(c * 0.6f, x - 0.53f, 0f, 0.20f, x + 0.53f, 2.15f, 0.215f); Box(c, x - 0.47f, 0f, 0.215f, x + 0.47f, 2.1f, 0.23f); Box(Steel, x - 0.41f, 0.95f, 0.23f, x - 0.36f, 1.08f, 0.28f, GLOSS); entry = W(x, 0f, 0.95f); entryYaw = Yaw(f.z); exit = W(x, 0f, 0.55f); landing = entry; landingYaw = entryYaw;
+        Box(c * 0.6f, x - 0.53f, 0f, 0.20f, x + 0.53f, 2.15f, 0.215f); Box(c, x - 0.47f, 0f, 0.215f, x + 0.47f, 2.1f, 0.23f); Box(Steel, x - 0.41f, 0.95f, 0.23f, x - 0.36f, 1.08f, 0.28f, GLOSS); entry = W(x, 0f, 0.95f); entryYaw = Yaw(f.z); exit = W(x, 0f, 0.55f); landing = entry;
     }
     struct Taste { public Color wall, floor, sofa, wood, kitchen, spread; public Lay lay; }
     Taste Pick() { int h = Style; return new Taste { wall = new[] { new Color(0.88f, 0.86f, 0.80f), new Color(0.82f, 0.86f, 0.84f), new Color(0.90f, 0.84f, 0.76f), new Color(0.80f, 0.83f, 0.88f) }[h % 4], floor = h / 4 % 2 == 0 ? new Color(0.62f, 0.46f, 0.31f) : new Color(0.74f, 0.71f, 0.66f), lay = h / 4 % 2 == 0 ? Lay.Planks : Lay.Tiles, sofa = new[] { new Color(0.36f, 0.42f, 0.46f), new Color(0.52f, 0.34f, 0.24f), new Color(0.34f, 0.46f, 0.36f), new Color(0.62f, 0.58f, 0.50f) }[h / 8 % 4], wood = h / 32 % 2 == 0 ? Oak : Teak, kitchen = new[] { White, new Color(0.42f, 0.54f, 0.50f), new Color(0.70f, 0.56f, 0.40f) }[h / 64 % 3], spread = Any(cloth) }; }
@@ -199,7 +199,7 @@ public partial class Shell
         if (mine) Own(x1 - 2.4f, 7.2f, x0 + 1.0f, z1 - 0.4f, 4.35f, p1 + 1.05f, hx + 1.0f, z1 - 0.45f); else { SitOn(3.5f, p1 - 0.72f, 0, rnd.Next(2) == 0 ? Who.Elder : Who.Guest); if (rnd.Next(2) == 0) Person(1.9f, 7.4f, 3, Who.Guest); }
     }
     // one room and a bath, for the condominiums and walk-ups: the window takes the whole far side
-    void Studio(float w, float d, float door, Gap[] back, bool mine)
+    void Studio(float w, float d, Gap[] back, bool mine)
     {
         var t = Pick(); const float h = 2.7f; float x0 = 0.12f, x1 = w - 0.12f, z0 = 0.2f, z1 = d - 0.02f; Color c = t.wall; ceiling = h; bool narrow = w < 3.9f, small = !narrow && d < 5.4f; Room(x0, z0, x1, z1, h, t.lay, t.floor, White, 2.8f); WallX(z0 - 0.1f, 0f, w, h, 0.1f, c, c); WallX(z1, 0f, w, h, 0.1f, c, c, back); WallZ(0f, z0, z1, h, 0.12f, c, c); WallZ(x1, z0, z1, h, 0.12f, c, c); Way0(narrow ? 0.72f : 0.85f, mine ? new Color(0.24f, 0.42f, 0.38f) : Teak);
         float bw = narrow ? 1.45f : 1.75f, b0 = x1 - bw, bd = 1.95f; WallZ(b0 - 0.08f, z0, bd, h, 0.08f, c, new Color(0.80f, 0.86f, 0.86f), Way(1.35f, 0.75f)); WallX(bd, b0 - 0.08f, x1, h, 0.08f, new Color(0.80f, 0.86f, 0.86f), c); Toilet(x1 - 0.64f, 0.52f, 1); Basin(x1 - 0.44f, 1.32f, 1); Kitchen(x0 + 0.58f, 1.55f, 3, narrow ? 1.9f : 2.15f, t.kitchen, true);

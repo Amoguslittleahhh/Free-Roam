@@ -20,8 +20,8 @@ public class Errand : MonoBehaviour
     // off along the pavement like anybody else
     public static void Stroll(Human h)
     {
-        if (!h || h.Dead) return; Vector3 p = h.transform.position; var b = City.BlockAt(p.x, p.z); if (b == null) { int i = Mathf.Clamp(Mathf.FloorToInt((p.x + City.HALF) / City.P), 0, City.N - 1), j = Mathf.Clamp(Mathf.FloorToInt((p.z + City.HALF) / City.P), 0, City.N - 1); b = City.Blocks[i, j]; }
-        float s0 = p.z - b.z0, s1 = b.x1 - p.x, s2 = b.z1 - p.z, s3 = p.x - b.x0, m = Mathf.Min(Mathf.Min(s0, s1), Mathf.Min(s2, s3)), B = City.BLOCK, off = UnityEngine.Random.Range(1.7f, 2.7f); int side = m == s0 ? 0 : m == s1 ? 1 : m == s2 ? 2 : 3; float s = Mathf.Clamp(side == 0 ? p.x - b.x0 : side == 1 ? p.z - b.z0 : side == 2 ? b.x1 - p.x : b.z1 - p.z, 4f, B - 4f);
+        if (!h || h.Dead) return; Vector3 p = h.transform.position; var b = City.BlockNear(p);
+        float s0 = p.z - b.z0, s1 = b.x1 - p.x, s2 = b.z1 - p.z, s3 = p.x - b.x0, m = Mathf.Min(Mathf.Min(s0, s1), Mathf.Min(s2, s3)), B = City.BLOCK, off = UnityEngine.Random.Range(1.7f, 2.7f); int side = m == s0 ? 0 : m == s1 ? 1 : m == s2 ? 2 : 3; float s = Mathf.Clamp(City.AlongSide(b, side, p), 4f, B - 4f);
         Go(h, City.SidewalkEdge(b, side, s, off), () => { if (!h) return; var ped = h.GetComponent<Ped>(); if (!ped) ped = h.gameObject.AddComponent<Ped>(); ped.enabled = true; ped.Init(b, side * B + s, off); });
     }
 }
@@ -102,7 +102,7 @@ public static class Buses
     // ---------- every frame ----------
     public static void Tick(Player p)
     {
-        if (!made) { if (City.Blocks == null || Traffic.Rush) return; Plan(); } float dt = Time.deltaTime; Vector3 me = p.car ? p.car.transform.position : p.transform.position; BusJob.Tick(p, dt);
+        if (!made) { if (City.Blocks == null || Traffic.Rush) return; Plan(); } float dt = Time.deltaTime; Vector3 me = p.Where; BusJob.Tick(p, dt);
         if (aboard != null && (Rides.In == null || !aboard.v || Rides.In != aboard.v.transform)) { if (aboard.m) aboard.m.Aboard(false); aboard = null; }
         timer -= dt; bool look = timer <= 0f; if (look) timer = 0.25f;
         foreach (var x in Runs)
@@ -118,12 +118,12 @@ public static class Buses
         foreach (var o in Vehicle.All) if (o && (o.transform.position - at).sqrMagnitude < 18f * 18f) return; foreach (var o in Traffic.Fixed) if ((o.p - at).sqrMagnitude < 25f * 25f) return;
         var v = Vehicle.Create(Traffic.Root, x.tall ? Vehicle.Type.BusTall : Vehicle.Type.Bus, at, Quaternion.LookRotation(dir).eulerAngles.y, x.r.paint); v.Keep = true; x.v = v; x.m = v.bus; x.d = v.gameObject.AddComponent<Driver>(); x.d.Route = x.r; x.d.Cruise = 11.5f; x.d.KerbLane = true; x.d.Waiting = true; v.Lead(true); x.d.Init(dir, City.LANE * 1.5f); x.ordered = x.open = false; x.stood = 0f; x.leg = -1; x.sign = x.s < x.r.Length * 0.5f; x.m.Sign(x.r.number, x.r.To(x.s)); x.next = NextHalt(x.r, x.s + 12f);
     }
-    static void Free(Run x, bool keepCar) { foreach (var h in x.riders) if (h && !keepCar) { Peds.Forget(h); UnityEngine.Object.Destroy(h.gameObject); } x.riders.Clear(); if (x.v) { if (keepCar) x.v.Keep = false; else Traffic.Remove(x.v); } x.v = null; x.d = null; x.m = null; x.ordered = x.open = false; }
+    static void Free(Run x, bool keepCar) { foreach (var h in x.riders) if (h && !keepCar) { Peds.Drop(h); } x.riders.Clear(); if (x.v) { if (keepCar) x.v.Keep = false; else Traffic.Remove(x.v); } x.v = null; x.d = null; x.m = null; x.ordered = x.open = false; }
 
     static void Drive(Run x, Vector3 me, float dt)
     {
         var v = x.v; float d2 = (v.transform.position - me).sqrMagnitude;
-        if (v.PlayerDriving || !x.d || !x.d.enabled || v.Wrecked) { if (aboard == x) { Out(x, true); } x.away = Time.time + 90f; Free(x, true); return; }   // taken over or shot: no longer in service
+        if (v.PlayerDriving || !x.d || !x.d.enabled || v.Wrecked) { if (aboard == x) Out(x); x.away = Time.time + 90f; Free(x, true); return; }   // taken over or shot: no longer in service
         int leg = x.r.Leg(x.d.Junction, x.d.Heading); if (leg >= 0) { x.s = leg * City.P + City.P - x.d.ToJunction; bool first = x.s < x.r.Length * 0.5f; if (first != x.sign) { x.sign = first; x.m.Sign(x.r.number, x.r.To(x.s)); } }
         if (d2 > 310f * 310f && aboard != x || aboard != x && x.d.Stuck > 60f && d2 > 60f * 60f && !Traffic.InView(v.transform.position, Mathf.Sqrt(d2), 300f)) { x.away = Time.time + 6f; Free(x, false); return; }
         if (x.riders.Count < (x.tall ? 5 : 4) && d2 < 60f * 60f && Budget.Free && !x.d.Halted && Time.frameCount % 20 == 0) Rider(x);
@@ -164,7 +164,7 @@ public static class Buses
     // people waiting at the stop nearest to the player
     static void Queue(Vector3 me)
     {
-        for (int i = queue.Count - 1; i >= 0; i--) { var (h, at) = queue[i]; if (!h) { queue.RemoveAt(i); continue; } if (h.Dead || h.Panic > 0.5f || h.Ragdolled) { queue.RemoveAt(i); continue; } if ((h.transform.position - me).sqrMagnitude > 160f * 160f) { queue.RemoveAt(i); Peds.Forget(h); UnityEngine.Object.Destroy(h.gameObject); } }
+        for (int i = queue.Count - 1; i >= 0; i--) { var (h, at) = queue[i]; if (!h) { queue.RemoveAt(i); continue; } if (h.Dead || h.Panic > 0.5f || h.Ragdolled) { queue.RemoveAt(i); continue; } if ((h.transform.position - me).sqrMagnitude > 160f * 160f) { queue.RemoveAt(i); Peds.Drop(h); } }
         waitT -= 0.25f; if (waitT > 0f || !Budget.Free || queue.Count >= 3 || Peds.Afoot > Peds.Target + 22) return; waitT = 3f; var near = Near(me, 110f); if (near == null) return; int here = 0; foreach (var q in queue) if (q.at == near) here++; if (here >= 2) return;
         Vector3 dir = near.stop.travel, p = near.stop.at + City.KeepSide(dir) * 0.42f + dir * (here == 0 ? 0.55f : -0.6f); p.y = City.KERB; float d = (p - me).magnitude; if (d < 12f || Traffic.InView(p, d, 110f)) return; var man = Human.Create(Peds.Root, p, Human.RandomLook()); man.transform.rotation = Quaternion.LookRotation(Vector3.Slerp(-City.KeepSide(dir), -dir, 0.35f)); Peds.Watch(man); queue.Add((man, near));
     }
@@ -195,13 +195,13 @@ public static class Buses
     // what E does aboard: off at a stop; between stops it says which one comes next
     static Interact.Spot Inside(Player p)
     {
-        var x = aboard; if (bell == null) bell = new Interact.Spot { radius = 4f, text = BellText, use = q => { var y = aboard; if (y == null) return; if (y.open && y.m.DoorsOpen || y.d && y.d.Stuck > 12f) Out(y, false); else { Synth.At(Synth.Tinkle(), q.transform.position, 0.5f, 0.35f); Hud.Toast("Stopping at " + (y.Coming?.stop.name ?? "the next stop")); } } };
+        var x = aboard; if (bell == null) bell = new Interact.Spot { radius = 4f, text = BellText, use = q => { var y = aboard; if (y == null) return; if (y.open && y.m.DoorsOpen || y.d && y.d.Stuck > 12f) Out(y); else { Synth.At(Synth.Tinkle(), q.transform.position, 0.5f, 0.35f); Hud.Toast("Stopping at " + (y.Coming?.stop.name ?? "the next stop")); } } };
         bell.at = p.transform.position; return x.v ? bell : null;
     }
     static string BellText() { var x = aboard; if (x == null) return ""; if (x.open) return "Get off: " + (x.Coming?.stop.name ?? ""); if (x.d && x.d.Stuck > 12f) return "Ask the driver to let you out here"; return "Next stop: " + (x.Coming?.stop.name ?? "") + ". Ring the bell"; }
-    static void Out(Run x, bool thrown)
+    static void Out(Run x)
     {
-        var p = Player.I; Vector3 at = x.v.DoorPoint - x.v.transform.right * 0.15f; at.y = (City.BlockAt(at.x, at.z) != null ? City.KERB : 0f) + 0.05f; float yaw = x.v.transform.eulerAngles.y - 90f; Rides.Leave(); if (p) p.MoveTo(at, yaw); if (x.m) x.m.Aboard(false); aboard = null;
+        var p = Player.I; Vector3 at = x.v.DoorPoint - x.v.transform.right * 0.15f; at = Peds.Flat(at) + Vector3.up * 0.05f; float yaw = x.v.transform.eulerAngles.y - 90f; Rides.Leave(); if (p) p.MoveTo(at, yaw); if (x.m) x.m.Aboard(false); aboard = null;
     }
     static void Times(Halt h)
     {
@@ -218,18 +218,19 @@ public static class BusJob
 {
     public static bool Active { get; private set; } public static string Status { get; private set; } = ""; public static float Progress { get; private set; } public static int Earned { get; private set; } public static Vehicle Bus { get; private set; } public static Action<int> Finished;   // Finished: called at the end with the pay
     static Buses.Route route; static int at, done, goal, load; static float dwell, rough, lost, lastV; static bool open;
-    public static void Reset() { Active = false; Status = ""; Progress = 0f; Earned = 0; Bus = null; route = null; at = done = goal = load = 0; dwell = rough = lost = lastV = 0f; open = false; Finished = null; }
+    public static void Reset() { Active = false; Status = ""; Progress = 0f; Earned = 0; Bus = null; route = null; at = done = goal = load = 0; dwell = rough = lost = lastV = 0f; open = false; Finished = null; lineAt = -1; }
+    static int lineAt = -1, lineLoad; static string line, getIn;   // the lines on the screen are made when they change, not every frame
     // stops: how many make a shift. False when there is no route or no room for the bus
     public static bool Start(int stops = 6)
     {
-        var p = Player.I; if (Active || !p || Buses.Routes.Count == 0) return false; Vector3 me = p.car ? p.car.transform.position : p.transform.position; var h = Buses.Near(me); if (h == null) return false; route = null; foreach (var r in Buses.Routes) if (r.halts.Contains(h)) route = r; if (route == null || route.halts.Count < 2) return false;
+        var p = Player.I; if (Active || !p || Buses.Routes.Count == 0) return false; Vector3 me = p.Where; var h = Buses.Near(me); if (h == null) return false; route = null; foreach (var r in Buses.Routes) if (r.halts.Contains(h)) route = r; if (route == null || route.halts.Count < 2) return false;
         if (p.car && p.car.bus) Bus = p.car;
         else
         {   // it waits at the stop nearest to him that is free
             float best = float.MaxValue; Buses.Halt q = null; foreach (var r in Buses.Routes) foreach (var o in r.halts) { float d = (o.at - me).sqrMagnitude; if (d > best) continue; bool clash = false; foreach (var v in Vehicle.All) if (v && (v.transform.position - o.at).sqrMagnitude < 13f * 13f) { clash = true; break; } if (!clash) { best = d; q = o; route = r; } }
-            if (q == null) return false; h = q; Vector3 stand = q.at + City.KeepSide(q.stop.travel) * -1.6f; stand.y = 0.05f; Bus = Vehicle.Create(Traffic.Root, Vehicle.Type.Bus, stand, Quaternion.LookRotation(q.stop.travel).eulerAngles.y, route.paint); Bus.handbrake = true; Bus.brake = 1f;
+            if (q == null) return false; h = q; Vector3 stand = q.at + City.KeepSide(q.stop.travel) * -1.6f; stand.y = 0.05f; Bus = Vehicle.Create(Traffic.Root, Vehicle.Type.Bus, stand, Quaternion.LookRotation(q.stop.travel).eulerAngles.y, route.paint); Bus.Park();
         }
-        Bus.Keep = true; Bus.bus.Sign(route.number, route.To(h.s)); at = route.halts.IndexOf(h); if (p.car == Bus) at = (at + 1) % route.halts.Count; done = 0; goal = Mathf.Max(1, stops); load = 0; Earned = 0; dwell = rough = lost = 0f; open = false; Active = true; Guide(); return true;
+        Bus.Keep = true; Bus.bus.Sign(route.number, route.To(h.s)); at = route.halts.IndexOf(h); if (p.car == Bus) at = (at + 1) % route.halts.Count; done = 0; goal = Mathf.Max(1, stops); load = 0; Earned = 0; dwell = rough = lost = 0f; open = false; lineAt = -1; getIn = "Get in bus " + route.number; Active = true; Guide(); return true;
     }
     public static void Stop()
     {
@@ -239,13 +240,13 @@ public static class BusJob
     public static void Tick(Player p, float dt)
     {
         if (!Active) return; if (!Bus || Bus.Wrecked || p.body.Dead || Game.Over) { Hud.Toast(Bus && Bus.Wrecked ? "The bus is a wreck. The company takes $200 off your pay" : "Shift over", Hud.Note.Bad); if (!Bus || Bus.Wrecked) Earned = Mathf.Max(0, Earned - 200); Stop(); return; }
-        var h = route.halts[at]; Progress = done / (float)goal; if (p.car != Bus) { Status = "Get in bus " + route.number; lost += dt; if (lost > 180f) { Hud.Toast("The company has given the bus to somebody else", Hud.Note.Bad); Stop(); return; } if (Nav.Target == null && (Bus.transform.position - p.transform.position).sqrMagnitude > 400f) Nav.Set(Bus.transform.position); return; }
+        var h = route.halts[at]; Progress = done / (float)goal; if (p.car != Bus) { Status = getIn; lost += dt; if (lost > 180f) { Hud.Toast("The company has given the bus to somebody else", Hud.Note.Bad); Stop(); return; } if (Nav.Target == null && (Bus.transform.position - p.transform.position).sqrMagnitude > 400f) Nav.Set(Bus.transform.position); return; }
         lost = 0f; float v = Bus.rb.linearVelocity.magnitude, acc = Mathf.Abs(v - lastV) * 6f; lastV = Mathf.Lerp(lastV, v, 1f - Mathf.Exp(-6f * dt)); if (acc > 3.2f) rough += dt; if (Time.time - Bus.LastHit < dt * 1.5f && Bus.LastBlow > 3f) rough += 1f;
         Vector3 off = Bus.transform.position - h.at; float along = Vector3.Dot(off, h.stop.travel), side = Mathf.Abs(Vector3.Dot(off, City.KeepSide(h.stop.travel))); bool there = Mathf.Abs(along) < 3.5f && side < 3.2f && Vector3.Dot(Bus.transform.forward, h.stop.travel) > 0.9f;
         if (!there || open && v > 1f)
         {
             if (open) { open = false; Bus.bus.Doors(false); if (dwell > 1f) { Hud.Toast("Somebody was still in the door", Hud.Note.Bad); rough += 2f; } Arrived(); return; }
-            Status = "Route " + route.number + ": " + h.stop.name + (load > 0 ? ". Passengers: " + load : ""); if (Nav.Target == null) Nav.Set(h.at); return;
+            if (lineAt != at || lineLoad != load) { lineAt = at; lineLoad = load; line = "Route " + route.number + ": " + h.stop.name + (load > 0 ? ". Passengers: " + load : ""); } Status = line; if (Nav.Target == null) Nav.Set(h.at); return;
         }
         if (v > 0.4f) { Status = "Stop here with the front door at the shelter"; return; }
         if (!open) { open = true; dwell = 6f; Bus.bus.Doors(true); int offs = Mathf.Min(load, UnityEngine.Random.Range(0, 4)), ons = UnityEngine.Random.Range(1, 7); load = Mathf.Min(60, load - offs + ons); int pay = 8 + ons * 2 - Mathf.RoundToInt(Mathf.Min(6f, rough * 2f)); if (rough > 1.5f) Hud.Toast("The passengers complain about your driving", Hud.Note.Bad); rough = 0f; Earned += Mathf.Max(2, pay); Hud.Toast(ons + (ons == 1 ? " passenger" : " passengers") + " on board. +$" + Mathf.Max(2, pay), Hud.Note.Money); return; }

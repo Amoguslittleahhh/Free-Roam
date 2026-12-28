@@ -7,7 +7,7 @@ using Random = UnityEngine.Random;
 // Also here: finding the way between walls and furniture.
 public static partial class Interiors
 {
-    static int CROWD => Inside != null && (Inside.kind == PlaceKind.Mall || Inside.kind == PlaceKind.Office || Inside.kind == PlaceKind.Hospital) ? 11 : 7; static void ResetPeople() { armedT = 0f; shotsSeen = 0; } static float armedT; static int shotsSeen; static bool pressed;
+    static int CROWD => Inside?.Crowd ?? 7; static void ResetPeople() { armedT = 0f; shotsSeen = 0; } static float armedT; static int shotsSeen; static bool pressed;
     static Human.Look LookOf(Shell.Who w)
     {
         if (w == Shell.Who.Officer) return Crime.CopLook(false); var l = Human.RandomLook(); l.folk = w switch { Shell.Who.Suit => Human.Folk.Office, Shell.Who.Elder => Human.Folk.Elderly, Shell.Who.Student => Human.Folk.Student, Shell.Who.Worker => Human.Folk.Builder, Shell.Who.Cleaner => Human.Folk.Cleaner, Shell.Who.Sport => Human.Folk.Jogger, _ => Human.Folk.Casual };
@@ -17,7 +17,7 @@ public static partial class Interiors
     {
         class Member { public Shell.Post post; public Human h; public float afraid, rest, pace; public bool held; public List<Vector3> way; } readonly List<Member> staff = new List<Member>(); float peopleT;
         void Enlist() { armedT = 0f; pressed = false; shotsSeen = Stats.Shots; peopleT = 0f; }
-        void Dismiss() { foreach (var m in staff) if (m.h) { Peds.Forget(m.h); UnityEngine.Object.Destroy(m.h.gameObject); } staff.Clear(); }
+        void Dismiss() { foreach (var m in staff) if (m.h) { Peds.Drop(m.h); } staff.Clear(); }
         float Far(Shell.Post q, Vector3 at) { Vector3 d = q.at - at; float up = Mathf.Abs(d.y) > 2f ? 400f : 0f; return d.x * d.x + d.z * d.z + up - (q.keeper ? 60f : 0f); }
         void People(Player p)
         {
@@ -26,8 +26,8 @@ public static partial class Interiors
                 peopleT = now + 0.15f; staff.RemoveAll(m => !m.h); Shell.Post want = null; float bd = float.MaxValue; foreach (var q in s.posts) { bool taken = false; foreach (var m in staff) taken |= m.post == q; if (taken) continue; float d = Far(q, at); if (d < bd) { bd = d; want = q; } }
                 if (want != null && staff.Count < CROWD) { if (Budget.Free) Hire(want); }
                 else if (want != null)
-                {   // all six are busy elsewhere: the one furthest away, on another storey, changes places if nobody sees it
-                    Member far = null; float fd = bd + 260f; foreach (var m in staff) { if (m.h.Dead || m.h.Ragdolled) continue; float d = Far(m.post, at); if (d > fd) { fd = d; far = m; } } if (far != null && Mathf.Abs(far.h.transform.position.y - at.y) > 2f && !Seen(far.h)) { staff.Remove(far); Peds.Forget(far.h); UnityEngine.Object.Destroy(far.h.gameObject); }
+                {   // all are busy elsewhere: the one furthest away, on another storey, changes places if nobody sees it
+                    Member far = null; float fd = bd + 260f; foreach (var m in staff) { if (m.h.Dead || m.h.Ragdolled) continue; float d = Far(m.post, at); if (d > fd) { fd = d; far = m; } } if (far != null && Mathf.Abs(far.h.transform.position.y - at.y) > 2f && !Seen(far.h)) { staff.Remove(far); Peds.Drop(far.h); }
                 }
                 Fear(p, now);
             }
@@ -59,7 +59,8 @@ public static partial class Interiors
             for (int k = 0; k < 6; k++)
             {
                 Vector2 o = Random.insideUnitCircle.normalized * Random.Range(2.5f, 8f); Vector3 to = from + new Vector3(o.x, 0f, o.y); if (!Grid(to.y)) return null; int c = CellAt(to); if (c < 0 || shut[c] || !City.InsideBuilding(to)) continue; to = Middle(c, from.y); bool bad = false; foreach (var q in s.posts) bad |= q.keeper && (q.at - to).sqrMagnitude < 1.7f * 1.7f; foreach (var n in staff) bad |= n != m && n.h && (n.h.transform.position - to).sqrMagnitude < 1.1f; if (bad) continue;
-                goalCell = -1; var way = new List<Vector3>(); Vector3 at = from; float len = 0f; for (int i = 0; i < 12; i++) { if (!Path(at, to, out var next)) break; next.y = from.y; len += (next - at).magnitude; way.Add(next); at = next; if ((at - to).sqrMagnitude < 0.02f) { if (len < 16f) return way; break; } }
+                goalCell = -1; var way = new List<Vector3>(); Vector3 at = from; float len = 0f; for (int i = 0; i < 12; i++) { if (!Path(at, to, out var next, true)) break; next.y = from.y; len += (next - at).magnitude; way.Add(next); at = next; if ((at - to).sqrMagnitude < 0.02f) { if (len < 16f) { goalCell = -1; return way; } break; } }
+                goalCell = -1;
             }
             return null;
         }
@@ -74,7 +75,7 @@ public static partial class Interiors
                 var h = m.h; if (!h || h.Dead || h.Ragdolled) continue; Vector3 d = at - h.transform.position; float r = d.magnitude; if (Mathf.Abs(d.y) < 2f && r < 6f && now >= m.afraid) h.LookAt = p.body.HeadPos; else if (now >= m.afraid) h.LookAt = null; if (h.IsCop || this.p.kind == PlaceKind.GunDealer) continue;
                 if (shots && r < 30f || gun && r < 13f && Mathf.Abs(d.y) < 2f && Crime.CanSee(h, at)) { any = true; if (now >= m.afraid && h.ScreamAt < now && Random.value < 0.35f) { h.ScreamAt = now + 6f; Synth.At(Synth.Scream(), h.HeadPos, 0.45f, h.Female ? 1.15f : 0.8f, 2f, 40f); } m.afraid = now + (shots ? 14f : 5f); h.LookAt = p.body.HeadPos; if (m.post.keeper) h.HandsUp = true; else h.Panic = 1f; }
             }
-            if (!any) return; if (armedT == 0f) { armedT = now; if (!shots) Hud.Toast("\"Please! Take what you want!\"", Hud.Note.Bad); } bool shop = this.p.kind != PlaceKind.Flats && this.p.kind != PlaceKind.Condo; if (!pressed && shop && (shots || now - armedT > 3f)) { pressed = true; Crime.Alarm(DoorOf(this.p), shots ? 3 : 2, shots ? 3f : 6f); Hud.Toast("Somebody has pressed the alarm", Hud.Note.Police); }
+            if (!any) return; if (armedT == 0f) { armedT = now; if (!shots) Hud.Toast("\"Please! Take what you want!\"", Hud.Note.Bad); } bool shop = !this.p.Home; if (!pressed && shop && (shots || now - armedT > 3f)) { pressed = true; Crime.Alarm(DoorOf(this.p), shots ? 3 : 2, shots ? 3f : 6f); Hud.Toast("Somebody has pressed the alarm", Hud.Note.Police); }
         }
     }
 
@@ -94,13 +95,14 @@ public static partial class Interiors
     }
     static bool Clear(Vector3 a, Vector3 b) { Vector3 d = b - a; d.y = 0f; float m = d.magnitude; int n = Mathf.CeilToInt(m / (CELL * 0.5f)); for (int i = 1; i < n; i++) { int c = CellAt(a + d * (i / (float)n)); if (c < 0 || shut[c]) return false; } return true; }
     static int Near(int c) { if (c < 0) return -1; if (!shut[c]) return c; int x = c % gw, z = c / gw; for (int r = 1; r < 5; r++) for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) { if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j)) != r) continue; int a = x + i, b = z + j; if (a < 0 || b < 0 || a >= gw || b >= gh) continue; if (!shut[b * gw + a]) return b * gw + a; } return -1; }
+    // near: only for a way of a few metres; the distances then reach no further than to where he stands, and are of no use to anybody else (set goalCell = -1 afterwards).
     // The way from one spot to another on the storey the player is on: 'next' is the point to walk straight to. False when there is none (another storey, or nobody is inside): then next = to.
-    public static bool Path(Vector3 from, Vector3 to, out Vector3 next)
+    public static bool Path(Vector3 from, Vector3 to, out Vector3 next, bool near = false)
     {
         next = to; if (cur == null || Mathf.Abs(from.y - to.y) > 1.6f || !Grid(to.y)) return false; if (Clear(from, to)) return true; int g = Near(CellAt(to)), a = Near(CellAt(from)); if (g < 0 || a < 0) return false;
         if (g != goalCell && (goalCell < 0 || Time.time > goalT || Time.time < goalT - 1f))
         {   // how far every spot is from the goal: worked out at most five times a second, for everybody who asks
-            goalCell = g; goalT = Time.time + 0.2f; for (int i = 0; i < gw * gh; i++) dist[i] = int.MaxValue; int head = 0, tail = 0; queue[tail++] = g; dist[g] = 0; while (head < tail) { int c = queue[head++], x = c % gw, z = c / gw, d = dist[c] + 1; void Try(int q) { if (shut[q] || dist[q] <= d) return; dist[q] = d; queue[tail++] = q; } if (x > 0) Try(c - 1); if (x < gw - 1) Try(c + 1); if (z > 0) Try(c - gw); if (z < gh - 1) Try(c + gw); }
+            goalCell = g; goalT = Time.time + 0.2f; for (int i = 0; i < gw * gh; i++) dist[i] = int.MaxValue; int head = 0, tail = 0; queue[tail++] = g; dist[g] = 0; while (head < tail) { int c = queue[head++], x = c % gw, z = c / gw, d = dist[c] + 1; if (near && (c == a || d > 81)) break; void Try(int q) { if (shut[q] || dist[q] <= d) return; dist[q] = d; queue[tail++] = q; } if (x > 0) Try(c - 1); if (x < gw - 1) Try(c + 1); if (z > 0) Try(c - gw); if (z < gh - 1) Try(c + gw); }
         }
         if (dist[a] == int.MaxValue) return false; int at = a, good = a; for (int k = 0; k < 60 && dist[at] > 0; k++)
         {

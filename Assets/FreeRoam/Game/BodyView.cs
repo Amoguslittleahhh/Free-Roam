@@ -67,7 +67,7 @@ public class BodyView : MonoBehaviour
         float mag = Mathf.Lerp(1f, sg.scope ? Mathf.Max(1f, power) : Mathf.Max(1f, sg.mag), want); zoom = mag; cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(GameSettings.Fov * 0.5f * Mathf.Deg2Rad) / mag) * Mathf.Rad2Deg;
         scoped = gun && sg.scope && ads > 0.9f; Hide(scoped); bool draw = scoped || gun && sg.dot && ads > 0.75f;
         if (draw && glass == null) { glass = new PaintEl("fill", Paint) { pickingMode = PickingMode.Ignore }; Ui.Root.Insert(0, glass); }
-        if (glass != null) { Ui.Show(glass, draw); if (draw) glass.MarkDirtyRepaint(); }
+        if (glass != null) { Ui.Show(glass, draw); float now = scoped ? cam.fieldOfView : 0f; if (draw && (!scoped || now != painted)) glass.MarkDirtyRepaint(); painted = draw ? now : -1f; }   // (the scope only changes with its magnification; the dot of a reflex sight moves all the time)
     }
 
     // the wheel changes the magnification of a scope that is being looked through
@@ -77,6 +77,7 @@ public class BodyView : MonoBehaviour
         k = Mathf.Clamp(k + (roll > 0f ? 1 : -1), 0, st.Length - 1); if (st[k] != I.power) { I.power = st[k]; Synth.Play2D(Synth.Click(), 0.25f); } return true;
     }
 
+    float painted = -1f;
     // what lies between the eye and the world: the tube and reticle of a scope (marks one thousandth apart, at their true size for this magnification), or the dot of a reflex sight, which stands where the barrel points
     void Paint(Painter2D g, Rect r)
     {
@@ -92,10 +93,9 @@ public class BodyView : MonoBehaviour
         Color ink = new Color(0.02f, 0.02f, 0.02f, 0.95f); g.strokeColor = ink; float mil = px * 0.001f; void Line(Vector2 a, Vector2 b, float w) { g.lineWidth = w; g.BeginPath(); g.MoveTo(a); g.LineTo(b); g.Stroke(); }
         for (int k = 0; k < 4; k++)
         {
-            Vector2 u = k == 0 ? Vector2.right : k == 1 ? Vector2.left : k == 2 ? Vector2.up : Vector2.down, n = new Vector2(-u.y, u.x); float bold = Mathf.Min(10.5f * mil, R * 0.72f); Line(c + u * 0.35f * mil, c + u * bold, 1.6f); if (k != 3 || true) Line(c + u * bold, c + u * R, 5f);
+            Vector2 u = k == 0 ? Vector2.right : k == 1 ? Vector2.left : k == 2 ? Vector2.up : Vector2.down, n = new Vector2(-u.y, u.x); float bold = Mathf.Min(10.5f * mil, R * 0.72f); Line(c + u * 0.35f * mil, c + u * bold, 1.6f); Line(c + u * bold, c + u * R, 5f);
             for (int m = 1; m <= 10 && m * mil < bold; m++) { float h = m % 5 == 0 ? 9f : 5f; Line(c + u * m * mil - n * h, c + u * m * mil + n * h, 1.6f); }
         }
         g.fillColor = new Color(0.85f, 0.05f, 0.03f, 1f); Draw.Dot(g, c, 1.7f); g.Fill();
     }
-    public static string Power => Scoped ? I.power.ToString("0") + "x" : "";
 }

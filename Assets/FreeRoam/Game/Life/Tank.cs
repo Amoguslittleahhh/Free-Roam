@@ -12,7 +12,7 @@ public class Tank : MonoBehaviour
     public Vehicle v; public TankShape T; [System.NonSerialized] public Transform turret, gun, idle; public bool Heavy => !T.ifv;
     [System.NonSerialized] public bool Army = true, Taken, Hostile;   // Army: belongs to the army (taking it is a crime); Taken: the player has driven it; Hostile: its crew fights the player
     [System.NonSerialized] public int Shells, Rounds = 2400, Smoke = 2;     // main gun, machine gun, salvos of smoke
-    public float Reload01 => reload <= 0f ? 1f : Mathf.Clamp01(1f - (readyAt - Time.time) / reload); public float Zoom { get; private set; } = 1f; public bool Sighted => sight01 > 0.5f;
+    public float Reload01 => reload <= 0f ? 1f : Mathf.Clamp01(1f - (readyAt - Time.time) / reload); public float Zoom { get; private set; } = 1f;
 
     // ---------- making one ----------
     public static Tank Build(Vehicle v, PhysicsMaterial pm, out Material head, out Material tail, List<Object> owned)
@@ -41,7 +41,7 @@ public class Tank : MonoBehaviour
     }
 
     // ---------- one physics step ----------
-    float spinL, spinR, yawRate; public float TrackL => spinL; public float TrackR => spinR; static readonly int MASK = ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2));
+    float spinL, spinR, yawRate; static readonly int MASK = ~((1 << Human.LAYER) | (1 << Human.RAGDOLL) | (1 << 2));
     public void Step(float dt)
     {
         var rb = v.rb; float m = v.S.mass, W = N * 2f, k = m * 9.81f / (W * SAG), c = 2f * 0.42f * Mathf.Sqrt(k * m / W); int on = 0; Vector3 up = transform.up, normal = Vector3.zero; const float FEEL = 0.14f; float high = Contact + BUMP + 0.05f;
@@ -106,13 +106,20 @@ public class Tank : MonoBehaviour
     }
     // ---------- drawn every frame (Vehicle.LateUpdate) ----------
     Transform barrel; float recoil, angL, angR;
+    // have the tracks moved by a millimetre since they were laid? (a tank with a crew that stands still laid 164 links every frame)
+    float[] laid;
+    bool Turned()
+    {
+        int n = wheelY.Length; if (laid == null) { laid = new float[n + 2]; laid[0] = -9f; } float e = 0.001f / T.pitch; bool moved = Mathf.Abs(phase[0] - laid[0]) > e || Mathf.Abs(phase[1] - laid[1]) > e; for (int i = 0; i < n && !moved; i++) moved = Mathf.Abs(wheelY[i] - laid[i + 2]) > 0.001f;
+        if (moved) { laid[0] = phase[0]; laid[1] = phase[1]; for (int i = 0; i < n; i++) laid[i + 2] = wheelY[i]; } return moved;
+    }
     public void Draw(float dt)
     {
         if (dt <= 0f) return; if (recoil > 0f) { recoil = Mathf.Max(0f, recoil - dt / (Heavy ? 0.9f : 0.16f)); float r = recoil > 0.88f ? (1f - recoil) / 0.12f : recoil / 0.88f; barrel.localPosition = new Vector3(0f, 0f, -T.recoil * Mathf.SmoothStep(0f, 1f, r)); }
         float fast = Mathf.Max(Mathf.Abs(spinL), Mathf.Abs(spinR)); if (shown < 2) return; if (v.Resting) { if (idleHold) return; idleHold = true; } else idleHold = false;
         phase[0] = Mathf.Repeat(phase[0] + spinL * dt / T.pitch, 1f); phase[1] = Mathf.Repeat(phase[1] + spinR * dt / T.pitch, 1f); angL = Mathf.Repeat(angL + spinL * dt / T.r * Mathf.Rad2Deg, 360f); angR = Mathf.Repeat(angR + spinR * dt / T.r * Mathf.Rad2Deg, 360f);
         for (int i = 0; i < N * 2; i++) road[i].SetLocalPositionAndRotation(new Vector3(Side(i) * T.trackX, wheelY[i], T.wheels[i % N]), Quaternion.Euler(i < N ? angL : angR, 0f, 0f)); for (int i = 0; i < 4; i++) { float q = T.r / (i < 2 ? T.driveR : T.idlerR); ends[i].localRotation = Quaternion.Euler((i % 2 == 0 ? angL : angR) * q, 0f, 0f); }
-        Lay(0); Lay(1); belt.SetVertices(bv); belt.SetNormals(bn);
+        if (Turned()) { Lay(0); Lay(1); belt.SetVertices(bv); belt.SetNormals(bn); }
         // dust and exhaust
         dust += fast * dt; if (dust > 1.1f && fast > 2.5f) { dust = 0f; float wet = DayNight.Wetness; if (wet < 0.6f) for (int s = -1; s <= 1; s += 2) Effects.Smoke(transform.TransformPoint(s * T.trackX, 0.15f, -T.body.extents.z), -transform.forward * 0.5f, 0.9f + fast * 0.05f, new Color(0.52f, 0.49f, 0.43f, 0.16f * (1f - wet))); }
         if (Crew && !v.Wrecked && v.throttle > 0.5f && Random.value < dt * 7f) Effects.Smoke(transform.TransformPoint(T.ifv ? 1.55f : 0.9f, T.ifv ? 1.5f : 1.3f, T.ifv ? 0.8f : -4.1f), T.ifv ? transform.right : -transform.forward, 0.7f, new Color(0.18f, 0.18f, 0.18f, 0.3f));

@@ -68,7 +68,6 @@ public static class GunFacts
     public static float Energy(GunDef d) => 0.5f * d.bulletKg * d.v0 * d.v0 * d.pellets;   // joules at the muzzle, all pellets together
     public static float GroupMm(GunDef d) => d.spreadRad * 2f * 100000f;                    // the circle its rounds fall in at 100 m
     public static string Kind(GunDef d) => d.auto ? "Automatic" : d.burst ? "Three-round burst" : d.bolt ? "Bolt action" : d.tube ? "Pump action" : "Semi-automatic";
-    public static int RoundPrice(GunDef d, int n) => Mathf.CeilToInt(n * (d.cal == "338" ? 6f : d.cal == "12ga" ? 1.5f : 0.8f));
     public static string Story(GunDef d) => d.model switch
     {
         "glock17" => "The service pistol most of the world's police carry. Light, plain, 17 rounds.",

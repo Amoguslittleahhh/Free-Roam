@@ -21,7 +21,6 @@ public static class Rides
     {
         var was = In; In = null; Turned = 0f; Carried = Vector3.zero; if (lamp) lamp.enabled = false; var p = Player.I; if (!p || !was) return; if (p.transform.parent == was) p.transform.SetParent(Game.Root, true); if (wasThird && p.FirstPerson && !p.car && !p.body.Dead) p.SetFirstPerson(false); Physics.SyncTransforms();
     }
-    public static bool Room(Bounds inside) { room = inside; return In; }
     // the cabin has moved (called by whoever moves it, every frame). shut: its doors are closed, so nobody can be anywhere but inside
     public static void Moved(Transform cabin, bool shut = true)
     {

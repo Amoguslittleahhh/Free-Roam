@@ -34,7 +34,7 @@ public class RushGame
 // two hours at a counter: he goes there, stands at it, and works; what he served is paid at the end
 public abstract class ShiftJob : Job
 {
-    protected Place place; protected RushGame game; Interact.Spot spot; protected float again;
+    protected Place place; protected RushGame game; Interact.Spot spot;
     protected abstract PlaceKind[] Kinds { get; } protected abstract RushGame Make(); protected abstract string Prompt { get; } protected abstract float Each { get; }   // Each: dollars for one thing done
     Vector3 At => Jobs.Counter(place);
     public override bool Begin(Player p) { place = Jobs.Nearest(Jobs.Me(p), Kinds); if (place == null) { Hud.Toast("Nobody near you needs a hand", Hud.Note.Bad); return false; } Ready(); return true; }
@@ -88,7 +88,7 @@ public class CleanJob : Job
     public override bool Begin(Player p) => Next(p);
     bool Next(Player p)
     {
-        Sweep(); Vector3 me = Jobs.Me(p); var here = City.BlockAt(me.x, me.z); int ci = here != null ? here.i : Mathf.Clamp(Mathf.FloorToInt((me.x + City.HALF) / City.P), 0, City.N - 1), cj = here != null ? here.j : Mathf.Clamp(Mathf.FloorToInt((me.z + City.HALF) / City.P), 0, City.N - 1); total = 8 + kind.Level; found = 0;
+        Sweep(); Vector3 me = Jobs.Me(p); var here = City.BlockNear(me); int ci = here.i, cj = here.j; total = 8 + kind.Level; found = 0;
         for (int tries = 0; tries < 160 && bits.Count < total; tries++)
         {
             int i = Mathf.Clamp(ci + Random.Range(-1, 2), 0, City.N - 1), j = Mathf.Clamp(cj + Random.Range(-1, 2), 0, City.N - 1); var b = City.Blocks[i, j]; if (b.kind == City.Kind.Camp) continue; Vector3 at = City.SidewalkEdge(b, Random.Range(0, 4), Random.Range(3f, City.BLOCK - 3f), Random.Range(0.6f, 2.9f)); at.y = City.KERB; if (City.InsideBuilding(at, 0.5f) || (at - me).sqrMagnitude < 16f) continue; bool close = false; foreach (var o in bits) close |= (o.at - at).sqrMagnitude < 36f; if (close) continue; bits.Add(new Bit { at = at, t = Litter(at, Random.Range(0, 4)) });
@@ -104,7 +104,7 @@ public class CleanJob : Job
     float lookT;
     void Take(Player p)
     {
-        Point(p); if (near == null) return; bits.Remove(near); if (near.t) Object.Destroy(near.t.gameObject); found++; Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), 0.3f); near = null; if (bits.Count > 0) { Point(p); return; } float k = Mathf.Clamp01(left / (34f + total * 12.5f) * 2f); Jobs.Pay(kind, total * 2.6f + 14f * k, 0.5f + k * 0.5f, "The street is clean"); Beacons.Show(0, null); wait = 5f;
+        Point(p); if (near == null) return; bits.Remove(near); if (near.t) Object.Destroy(near.t.gameObject); found++; Trade.Cloth(0.3f); near = null; if (bits.Count > 0) { Point(p); return; } float k = Mathf.Clamp01(left / (34f + total * 12.5f) * 2f); Jobs.Pay(kind, total * 2.6f + 14f * k, 0.5f + k * 0.5f, "The street is clean"); Beacons.Show(0, null); wait = 5f;
     }
     public override void Tick(Player p, float dt)
     {

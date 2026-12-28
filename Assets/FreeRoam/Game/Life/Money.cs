@@ -57,7 +57,8 @@ public static class Bills
 
     public static bool Insured => Plan > 0 && Days.Day <= PlanTill; public static float Cover => !Insured ? 0f : Plan == 2 ? 0.9f : 0.6f; public const int EXCESS = 50;
     public static int PlanPrice(int plan) => plan == 2 ? 140 : 60; public static string PlanName(int plan) => PLAN + (plan == 2 ? " Plus" : " Basic");
-    public static void Insure(int plan) { PlanTill = (Insured && Plan == plan ? PlanTill : Days.Day) + 7; Plan = plan; }
+    public static int Percent(int plan) => plan == 2 ? 90 : 60;   // of a hospital bill (Cover: the same as a share)
+    public static void Insure(int plan) { PlanTill = (Insured && Plan == plan ? PlanTill : Days.Day) + 7; Plan = plan; Hud.Toast("Insured until day " + PlanTill, Hud.Note.Good); }
     public static bool EmergencyOnly => Refused && Hospital > 0 || Hospital > EMERGENCY_ONLY;
 
     public static void Owe(int dollars, bool refused) { Hospital = Mathf.Min(CAP, Hospital + dollars); Refused = refused; calls = 0; callT = 240f; }
@@ -80,6 +81,10 @@ public static class Bills
         seen = p.Money; if (shareSum > 0 && Time.unscaledTime > shareToast) { Hud.Toast("Instalment: $" + shareSum.ToString("N0") + (Hospital + Court > 0 ? ", $" + (Hospital + Court).ToString("N0") + " to go" : ""), Hud.Note.Money); shareSum = 0; }
         if (!Refused || Hospital <= 0) return;
         callT -= Time.deltaTime; if (callT > 0f || Hud.Talking || Hud.MenuOpen || Hud.WheelOpen || Game.Over || Crime.Stars > 0 || p.car || p.body.Velocity.sqrMagnitude > 9f) return;   // nobody is rung up in the middle of a chase
+        Ring();
+    }
+    static void Ring()
+    {
         callT = 420f; calls++; Synth.Play2D(Synth.Tinkle(), 0.5f); Synth.Play2D(Synth.Tinkle(), 0.5f, 0.25f);
         if (calls > 3) { Refused = false; Hud.Talk(null, "Collector, on the phone", "The court has signed it. From now on a fifth of what you earn goes to the hospital until the $" + Hospital.ToString("N0") + " are paid.", ("Fine", () => { })); return; }
         int part = Mathf.Min(100, Hospital);

@@ -56,7 +56,7 @@ public partial class Hud : MonoBehaviour
         dash = Ui.Box(hud, "dash"); gauge = new PaintEl("fill", DrawGauge); dash.Add(gauge); var mid = Ui.Box(dash, "dash-mid"); speed = new NumberLabel(Ui.Label(mid, "", "speed shadow"), v => v.ToString()); unitL = Ui.Label(mid, "", "unit shadow"); gearL = Ui.Label(dash, "", "gear"); carL = Ui.Label(dash, "", "car-name shadow");
         damageIcon = new IconEl(Ico.Wrench, Ui.Amber, "damage"); dash.Add(damageIcon);
 
-        prompt = Ui.Box(hud, "prompt"); promptKey = Ui.Label(prompt, "", "keycap"); promptText = Ui.Label(prompt, "", "prompt-text"); Ui.Show(prompt, false);
+        var low = Ui.Box(hud, "low"); prompt = Ui.Box(low, "prompt"); talkSlot = Ui.Box(low, "talk-slot"); promptKey = Ui.Label(prompt, "", "keycap"); promptText = Ui.Label(prompt, "", "prompt-text"); Ui.Show(prompt, false);
         hint = Ui.Box(corner, "hint"); Ui.Show(hint, false);
         BuildWheel(hud);
         big = Ui.Box(Ui.Root, "big"); bigL = Ui.Label(big, "", "big-text"); bigSub = Ui.Label(big, "", "big-sub"); Ui.Show(big, false);
@@ -106,7 +106,7 @@ public partial class Hud : MonoBehaviour
     }
     int hintNo; public static string Hinted() => string.Join("\t", hinted); public static void SetHinted(string t) { foreach (var s in t.Split('\t')) if (s != "") hinted.Add(s); }
 
-    float promptLow = 120f;
+    VisualElement talkSlot;
     void Update()
     {
         var p = Player.I; var kb = Keyboard.current;
@@ -140,7 +140,7 @@ public partial class Hud : MonoBehaviour
         if (watched != p.body) { if (watched) watched.OnHurt -= Hurt; watched = p.body; watched.OnHurt += Hurt; }
         float now = Time.unscaledTime, dt = Time.unscaledDeltaTime; bool alive = !Game.Over;
         Ui.Show(radarBox, alive); Ui.Show(status, alive);
-        Vector3 at = p.car ? p.car.transform.position : p.transform.position; Nav.Tick(at);
+        Vector3 at = p.Where; Nav.Tick(at);
 
         // radar: the camera's heading is up; it shows more ground at speed
         var cam = p.cam; float want = (p.car ? 300f + Mathf.Abs(p.car.Kmh) * 1.1f : 210f) / GameSettings.MapZoom;
@@ -229,7 +229,7 @@ public partial class Hud : MonoBehaviour
         }
         else if (p.car != null && !Game.Over && Interact.Look(p) is Interact.Spot by) { key = "E"; what = by.text(); }
         if (Asking || Fading || RushGame.On) key = null;
-        Ui.Show(prompt, key != null); if (key != null) { promptKey.Set(key); promptText.Set(what); float low = talk.style.display == DisplayStyle.None ? 120f : 74f + Mathf.Max(60f, talk.layout.height); if (low != promptLow) { promptLow = low; prompt.style.bottom = low; } }   // (above what somebody is saying)
+        Ui.Show(prompt, key != null); if (key != null) { promptKey.Set(key); promptText.Set(what); }
     }
 
     void Feed()

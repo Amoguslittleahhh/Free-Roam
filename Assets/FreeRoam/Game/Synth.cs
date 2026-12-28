@@ -44,7 +44,7 @@ public static class Synth
     public static AudioClip Gunshot(string cal) => Clip(Gun(cal));
     public static AudioClip Thunder() => Clip(Sounds.thunderFar); public static AudioClip Explosion() => Clip(Sounds.explosion); public static AudioClip Crash() => Clip(Sounds.crash); public static AudioClip Thud() => Clip(Sounds.thud); public static AudioClip Step() => Clip(Sounds.stepStone, 0);
     public static AudioClip Click() => Clip(Sounds.click); public static AudioClip Reload() => Clip(Sounds.reload); public static AudioClip MagOut() => Clip(Sounds.magOut); public static AudioClip MagIn() => Clip(Sounds.magIn); public static AudioClip Rack() => Clip(Sounds.rack); public static AudioClip Tinkle() => Clip(Sounds.tinkle);
-    public static AudioClip Horn() => Clip(Sounds.hornLong, 1); public static AudioClip Siren() => Clip(Sounds.hiLo); public static AudioClip Engine() => Clip(Sounds.engineLow); public static AudioClip Motor() => Clip(Sounds.motorLow); public static AudioClip Skid() => Clip(Sounds.skid); public static AudioClip Wind() => Clip(Sounds.wind); public static AudioClip City() => Clip(Sounds.city);
+    public static AudioClip Horn() => Clip(Sounds.hornLong, 1); public static AudioClip Motor() => Clip(Sounds.motorLow); public static AudioClip City() => Clip(Sounds.city);
     public static AudioClip Rotor() => Clip(Sounds.rotor); public static AudioClip Scream() => Clip(Sounds.scream[0]);
     // a sound of the list by its name; a name that is not in it: noise below 'cutoff', a loop without a seam
     public static AudioClip Noise(string name, float secs, float gain, float cutoff)

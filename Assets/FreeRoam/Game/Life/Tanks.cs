@@ -24,7 +24,7 @@ public static class Tanks
     public static void Tick(Player p)
     {
         using var span = Hitch.Span("army"); float dt = Time.deltaTime; ShellFire.Tick(dt); if (!ready) { if (City.Blocks == null) return; if (Traffic.Rush) { if (!shaped) { shaped = true; _ = TankShape.Leopard; _ = TankShape.Hunter; } return; }   /* their shapes are made while the loading screen is up */ ready = true; Crime.Army += at => called = at; Find(); }
-        Vector3 me = p.car ? p.car.transform.position : p.transform.position; timer -= dt; if (timer > 0f) return; timer = 0.25f; float now = Time.time;
+        Vector3 me = p.Where; timer -= dt; if (timer > 0f) return; timer = 0.25f; float now = Time.time;
         if (called.HasValue && Crime.Stars < 5) called = null; if (called.HasValue && now > spawnT && Budget.Free && !OnDuty) { spawnT = now + 0.5f; var v = Spawn(false, me, true); if (v) { called = null; army.Add(v); Hud.Toast("The army is sending an armoured vehicle", Hud.Note.Police); } }
         for (int i = army.Count - 1; i >= 0; i--) { var v = army[i]; if (!v) { army.RemoveAt(i); continue; } if (v.tank.Taken) { army.RemoveAt(i); continue; } float d = (v.transform.position - me).magnitude; if (d > 300f || (v.Wrecked || !v.tank.Hostile) && d > 110f && !Traffic.InView(v.transform.position, d, 260f)) { army.RemoveAt(i); Traffic.Remove(v); return; } }
         for (int i = taken.Count - 1; i >= 0; i--) { var v = taken[i]; if (!v) taken.RemoveAt(i); else if (v != p.car && (v.transform.position - me).sqrMagnitude > (v.Wrecked ? 150f * 150f : 420f * 420f)) { taken.RemoveAt(i); Traffic.Remove(v); return; } }   // left standing somewhere: fetched back
@@ -48,11 +48,11 @@ public static class Tanks
         float far = (new Vector2(me.x - campAt.x, me.z - campAt.z)).magnitude; for (int i = parked.Count - 1; i >= 0; i--) if (!parked[i]) parked.RemoveAt(i);
         if (far > 330f)
         {   // nobody near: the yard is put away, and next time everything stands in its place again
-            alert = told = false; inside = 0f; foreach (var g in guards) { if (g.h && !g.h.TryGetComponent<Cop>(out _)) { Peds.Forget(g.h); Object.Destroy(g.h.gameObject); g.h = null; return; } g.h = null; g.fallen = false; } for (int i = parked.Count - 1; i >= 0; i--) { var v = parked[i]; if (v == p.car || (v.transform.position - me).sqrMagnitude < 200f * 200f) continue; parked.RemoveAt(i); Traffic.Remove(v); return; } if (parked.Count == 0) next = 0; return;
+            alert = told = false; inside = 0f; foreach (var g in guards) { if (g.h && !g.h.TryGetComponent<Cop>(out _)) { Peds.Drop(g.h); g.h = null; return; } g.h = null; g.fallen = false; } for (int i = parked.Count - 1; i >= 0; i--) { var v = parked[i]; if (v == p.car || (v.transform.position - me).sqrMagnitude < 200f * 200f) continue; parked.RemoveAt(i); Traffic.Remove(v); return; } if (parked.Count == 0) next = 0; return;
         }
         if (far < 230f && next < City.TankSpots.Count && Budget.Free && !Traffic.Rush)
         {
-            var s = City.TankSpots[next]; float d = (s.at - me).magnitude; bool blocked = false; foreach (var o in Vehicle.All) if (o && (o.transform.position - s.at).sqrMagnitude < 25f) blocked = true; if (blocked) next++; else if (d > 60f || !Traffic.InView(s.at, d, 200f)) { var v = Vehicle.Create(Traffic.Root, next < 2 ? Vehicle.Type.Tank : Vehicle.Type.IFV, s.at, s.heading); v.Keep = true; v.handbrake = true; v.brake = 1f; parked.Add(v); next++; return; }
+            var s = City.TankSpots[next]; float d = (s.at - me).magnitude; bool blocked = false; foreach (var o in Vehicle.All) if (o && (o.transform.position - s.at).sqrMagnitude < 25f) blocked = true; if (blocked) next++; else if (d > 60f || !Traffic.InView(s.at, d, 200f)) { var v = Vehicle.Create(Traffic.Root, next < 2 ? Vehicle.Type.Tank : Vehicle.Type.IFV, s.at, s.heading); v.Keep = true; v.Park(); parked.Add(v); next++; return; }
         }
         if (far > 150f) return;
         // guards: there while the camp is quiet; whoever has fallen is replaced once the player has gone

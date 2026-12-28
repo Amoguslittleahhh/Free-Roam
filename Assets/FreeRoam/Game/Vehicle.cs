@@ -75,6 +75,8 @@ public class Vehicle : MonoBehaviour
     float thr, brk, str; bool hand; public bool Rider;
     public float throttle { get => thr; set { if (!Rider) thr = value; } } public float brake { get => brk; set { if (!Rider) brk = value; } } public float steer { get => str; set { if (!Rider) str = value; } } public bool handbrake { get => hand; set { if (!Rider) hand = value; } }
     public void Pedals(float gas, float stop, float wheel, bool park) { thr = gas; brk = stop; str = wheel; hand = park; }
+    // a parked car stands on both; for a player at the wheel the brake alone would mean "reverse, please"
+    public void Park(bool on = true) { handbrake = on; brake = on ? 1f : 0f; }
     public Human driver; public bool PlayerDriving;
     [System.NonSerialized] public bool Keep, Stalled, Hazard;     // Keep: traffic neither counts nor removes it; Stalled: broken down, hazard lights on; Hazard: only the lights
     Traffic.Body road; public Traffic.Body Road => road ??= new Traffic.Body { v = this, f = Vector3.forward, hl = S.L * 0.5f, hw = S.W * 0.5f };   // what other drivers know of it
@@ -197,9 +199,7 @@ public class Vehicle : MonoBehaviour
     }
     public static int LampKind(CarModel cm, Material m) => Kind(cm, m);
     // how a car is drawn: 0 not at all (behind a building), 1 the far version, 2 and up the real one, as fine as its distance deserves: its detail levels are off by 0.8, 2.5 and 6 mm at the most (Editor/CarNear.cs)
-    Material farMat; MeshRenderer farR; readonly List<(MeshRenderer r, int[] tris)> nearParts = new List<(MeshRenderer, int[])>(); int shown = 5; readonly List<Renderer> crew = new List<Renderer>();
-    static readonly Dictionary<Mesh, int[]> levels = new Dictionary<Mesh, int[]>();
-    static int[] Levels(Mesh m) { if (levels.TryGetValue(m, out var t)) return t; t = new int[Mathf.Max(1, m.lodCount)]; for (int s = 0; s < m.subMeshCount; s++) for (int l = 0; l < t.Length; l++) t[l] += (int)(m.lodCount > 1 ? m.GetLod(s, l).indexCount : m.GetIndexCount(s)) / 3; return levels[m] = t; }
+    Material farMat; MeshRenderer farR; readonly List<(MeshRenderer r, int lods)> nearParts = new List<(MeshRenderer, int)>(); int shown = 5; readonly List<Renderer> crew = new List<Renderer>();
     public void Show(float dist, bool hidden)
     {
         if (bus) { bus.Show(dist, hidden, driver); return; } if (tank) { tank.Show(dist, hidden); return; } if (heavy) { heavy.Show(dist, hidden, driver); return; } if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f)  && !PlayerDriving ? 3 : 4;
@@ -208,7 +208,7 @@ public class Vehicle : MonoBehaviour
         if (want == shown && (want > 1 || driver)) return; if ((want > 1 || !driver) && crew.Count > 0) { foreach (var r in crew) if (r) r.forceRenderingOff = false; crew.Clear(); }
         if (want == shown) return; if (want == 0 && driver && crew.Count == 0) foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); }
         if (want > 1 && shown < 2) PlaceWheels(); shown = want; farR.enabled = want == 1;
-        foreach (var (r, t) in nearParts) { if (!r) continue; r.forceRenderingOff = want < 2; if (want < 2 || t.Length < 2) continue; r.forceMeshLod = (short)Mathf.Min(4 - want, t.Length - 1); }
+        foreach (var (r, lods) in nearParts) { if (!r) continue; r.forceRenderingOff = want < 2; if (want < 2 || lods < 2) continue; r.forceMeshLod = (short)Mathf.Min(4 - want, lods - 1); }
     }
     void BuildHeavy(PhysicsMaterial pm)
     {
@@ -265,7 +265,7 @@ public class Vehicle : MonoBehaviour
             w.visual = new GameObject("spin").transform; w.visual.SetParent(w.pivot, false);
             if (mesh) { mesh.SetParent(w.visual, false); mesh.localPosition = Vector3.zero; mesh.localRotation = Quaternion.identity; }
         }
-        foreach (var r in inst.GetComponentsInChildren<MeshRenderer>()) if (r != farR && r.name != "shadow") nearParts.Add((r, Levels(r.GetComponent<MeshFilter>().sharedMesh))); for (int i = 0; i < 4; i++) foreach (var r in W[i].visual.GetComponentsInChildren<MeshRenderer>()) nearParts.Add((r, Levels(r.GetComponent<MeshFilter>().sharedMesh)));
+        foreach (var r in inst.GetComponentsInChildren<MeshRenderer>()) if (r != farR && r.name != "shadow") nearParts.Add((r, r.GetComponent<MeshFilter>().sharedMesh.lodCount)); for (int i = 0; i < 4; i++) foreach (var r in W[i].visual.GetComponentsInChildren<MeshRenderer>()) nearParts.Add((r, r.GetComponent<MeshFilter>().sharedMesh.lodCount));
         headMat = tailMat = null;   // the model's own lamp materials glow instead
         if (type == Type.Police)
         {
@@ -419,7 +419,7 @@ public class Vehicle : MonoBehaviour
 
     // ---------- led along its way ----------
     // A bus on its route is not a matter of tyres and springs: it follows its driver's line exactly (rear axle first, so it cuts corners as a long vehicle does) and nothing pushes it off. The moment somebody else takes the wheel it is an ordinary vehicle again.
-    public bool Kinematic { get; private set; } Vector3 atNow, atWas; float yawNow, yawWas, glide, glideSteer, turnRate;
+    public bool Kinematic { get; private set; } Vector3 atNow, atWas; float yawNow, yawWas, glide, glideSteer;
     public Vector3 Velocity => Kinematic ? Quaternion.Euler(0f, yawNow, 0f) * Vector3.forward * glide : rb ? rb.linearVelocity : Vector3.zero;
     public Vector3 Place => Kinematic ? atNow : transform.position; public Vector3 Ahead => Kinematic ? Quaternion.Euler(0f, yawNow, 0f) * Vector3.forward : transform.forward;   // where the physics has it (a led vehicle is drawn between two steps)
     public void Lead(bool on)

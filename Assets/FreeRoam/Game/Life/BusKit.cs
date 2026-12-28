@@ -27,6 +27,7 @@ public class Kit
     public Kit Face(Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br) { Face(mb, at.MultiplyPoint3x4(bl), at.MultiplyPoint3x4(tl), at.MultiplyPoint3x4(tr), at.MultiplyPoint3x4(br)); return this; }
     // (the direction comes from the diagonals: two corners may be the same point, as in the triangles of a roof)
     public static void Face(GameKit.MB m, Vector3 bl, Vector3 tl, Vector3 tr, Vector3 br) => m.Quad(bl, tl, tr, br, Vector3.Cross(tr - bl, br - tl).normalized, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+    public static void Both(GameKit.MB m, Vector3 a, Vector3 b, Vector3 c, Vector3 d) { Face(m, a, b, c, d); Face(m, d, c, b, a); }   // a pane: seen from both sides
     // The skin of a vehicle: an outline seen from above (x, z, with its outward normals), swept up along a profile of (how far in from the outline, height). Rounded wherever both are.
     public Kit Skin(List<Vector4> ring, int a, int b, params Vector2[] prof)
     {
@@ -49,10 +50,14 @@ public class Kit
     public Mesh ToMesh(string name) { Code(); return Plain(mb, name); }
     public static Mesh Plain(GameKit.MB mb, string name)
     {
-        for (int i = 0; i < mb.n.Count; i++) if (!(mb.n[i].sqrMagnitude > 1e-6f)) mb.n[i] = Vector3.up;   // a corner without a direction is drawn as an impossible colour, and that spreads
-        var m = new Mesh { name = name }; if (mb.v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; m.SetVertices(mb.v); m.SetNormals(mb.n); m.SetUVs(0, mb.uv); m.SetTriangles(mb.t, 0); m.RecalculateBounds(); return m;
+        var m = new Mesh { name = name }; if (mb.v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; m.SetVertices(mb.v); m.SetNormals(mb.Normals); m.SetUVs(0, mb.uv); m.SetTriangles(mb.t, 0); m.RecalculateBounds(); return m;
     }
     public MeshRenderer Emit(Transform parent, string name, List<Object> owned, bool shadows = true) { if (Count == 0) return null; var m = ToMesh(name); owned?.Add(m); return GameKit.Render(parent, name, m, CityArt.Paint(), shadows).GetComponent<MeshRenderer>(); }
+    // the panes of a vehicle far away: dark, with nothing behind them
+    public static MeshRenderer DarkGlass(GameKit.MB panes, Transform parent, Color c, List<Object> owned)
+    {
+        var k = new Kit(); k.Of(c, 0.93f); for (int i = 0; i < panes.v.Count; i += 4) k.mb.Quad(panes.v[i], panes.v[i + 1], panes.v[i + 2], panes.v[i + 3], panes.n[i], Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); return k.Emit(parent, "dark glass", owned, false);
+    }
     public static MeshRenderer Emit(GameKit.MB mb, Transform parent, string name, Material mat, List<Object> owned, bool shadows = false) { if (mb.Count == 0) return null; var m = Plain(mb, name); owned?.Add(m); return GameKit.Render(parent, name, m, mat, shadows).GetComponent<MeshRenderer>(); }
 
     // ---------- materials shared by buses, trains and stations ----------
@@ -144,16 +149,16 @@ public class BusModel : MonoBehaviour
         k.Of(Kit.White).Box(-0.26f, 0.40f, HL - 0.01f, 0.26f, 0.51f, HL + 0.012f); k.Of(new Color(0.95f, 0.8f, 0.1f)).Box(-0.26f, 0.56f, -HL - 0.012f, 0.26f, 0.67f, -HL + 0.01f);   // plates
         k.Of(Kit.Grey); for (int i = 0; i < 6; i++) k.Box(-0.85f, 0.78f + i * 0.055f, -HL - 0.012f, 0.85f, 0.80f + i * 0.055f, -HL + 0.01f);   // engine grille
         shell = k.Emit(body, "shell", owned);
-        panes = Kit.Emit(gl, body, "glass", Kit.Glass, owned); var dk = new Kit(); dk.Of(new Color(0.05f, 0.065f, 0.075f), 0.93f); for (int i = 0; i < gl.v.Count; i += 4) dk.mb.Quad(gl.v[i], gl.v[i + 1], gl.v[i + 2], gl.v[i + 3], gl.n[i], Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); dark = dk.Emit(body, "dark glass", owned, false);
+        panes = Kit.Emit(gl, body, "glass", Kit.Glass, owned); dark = Kit.DarkGlass(gl, body, new Color(0.05f, 0.065f, 0.075f), owned);
         Doors(paint, T); Inside(T, B, H, B2, T2, zf, zr, ar); Wheels(zf, zr); Solids(H, pm);
         Room = new Bounds(); Room.SetMinMax(new Vector3(-IN + 0.3f, sag + FLOOR - 0.05f, -HL + 1.0f), new Vector3(IN - 0.3f, sag + (tall ? UPPER + 0.5f : FLOOR + 0.6f), HL - 0.75f)); PaintDoors(); Show(0f, false, null);
     }
     static void Pane(GameKit.MB g, int s, float x, float z0, float z1, float y0, float y1)
     {   // one pane, seen from outside and from inside
-        Vector3 a = new Vector3(s * x, y0, z0), b = new Vector3(s * x, y1, z0), c = new Vector3(s * x, y1, z1), d = new Vector3(s * x, y0, z1); if (s > 0) { Kit.Face(g, a, b, c, d); Kit.Face(g, d, c, b, a); } else { Kit.Face(g, d, c, b, a); Kit.Face(g, a, b, c, d); }
+        Vector3 a = new Vector3(s * x, y0, z0), b = new Vector3(s * x, y1, z0), c = new Vector3(s * x, y1, z1), d = new Vector3(s * x, y0, z1); if (s > 0) { Kit.Both(g, a, b, c, d); } else { Kit.Both(g, d, c, b, a); }
     }
     static void GlassSkin(GameKit.MB g, List<Vector4> ring, int a, int b, float y0, float y1)
-    { for (int i = a; i < b; i++) { Vector4 p = ring[i], q = ring[i + 1]; Vector3 A = new Vector3(p.x, y0, p.y), B = new Vector3(p.x, y1, p.y), C = new Vector3(q.x, y1, q.y), D = new Vector3(q.x, y0, q.y); Kit.Face(g, A, B, C, D); Kit.Face(g, D, C, B, A); } }
+    { for (int i = a; i < b; i++) { Vector4 p = ring[i], q = ring[i + 1]; Vector3 A = new Vector3(p.x, y0, p.y), B = new Vector3(p.x, y1, p.y), C = new Vector3(q.x, y1, q.y), D = new Vector3(q.x, y0, q.y); Kit.Both(g, A, B, C, D); } }
 
     // two doors of two leaves each: glass in a dark frame, they swing out a hand's breadth and slide apart
     void Doors(Color paint, float T)

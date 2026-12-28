@@ -10,7 +10,7 @@ using Random = UnityEngine.Random;
 // Three buildings, one good picture of each. The viewfinder says how good it would be: the thing should fill the frame, be whole in it, and nothing may stand in front.
 public class PhotoJob : Job
 {
-    class Shot { public Place at; public Vector3 mid, stand; public float size, best; public bool done, night; } readonly List<Shot> shots = new List<Shot>(); bool looking, wasFirst; float clock, par = 600f, total, lookT, good, shotAt; string says = ""; Interact.Spot raise;
+    class Shot { public Place at; public Vector3 mid, stand; public float size, best; public bool done, night; } readonly List<Shot> shots = new List<Shot>(); bool looking, wasFirst; float clock, par = 600f, total, lookT, good; string says = ""; Interact.Spot raise;
     static readonly PlaceKind[] sights = { PlaceKind.Temple, PlaceKind.Library, PlaceKind.Mall, PlaceKind.Hotel, PlaceKind.School, PlaceKind.FireStation, PlaceKind.Hawker, PlaceKind.Hospital, PlaceKind.Condo, PlaceKind.Office };
     public override bool Begin(Player p)
     {
@@ -127,7 +127,7 @@ public class FishJob : Job
     }
     void Hand(Player p)
     {
-        if (step == Step.Go) { step = Step.Ready; Jobs.Guide(null); } if (step == Step.Ready) { if (!Quay(p.transform.position, out var o)) return; Jobs.Guide(null); if (p.arms.Cur != null && !p.arms.Cur.d.melee) p.Equip(0); stand = p.transform.position; sea0 = stand + o * Random.Range(9f, 14f) + Vector3.Cross(Vector3.up, o) * Random.Range(-2f, 2f); sea0.y = -1.45f; Tackle(o); step = Step.Wait; t = Random.Range(5f, 16f) * (DayNight.Hours < 8f || DayNight.Hours > 17f ? 0.75f : 1f); Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), 0.3f); Hud.Hint("fish", "E", "Strike when the float goes under", "Hold E", "Pull, and let go before the line snaps"); return; }
+        if (step == Step.Go) { step = Step.Ready; Jobs.Guide(null); } if (step == Step.Ready) { if (!Quay(p.transform.position, out var o)) return; Jobs.Guide(null); if (p.arms.Cur != null && !p.arms.Cur.d.melee) p.Equip(0); stand = p.transform.position; sea0 = stand + o * Random.Range(9f, 14f) + Vector3.Cross(Vector3.up, o) * Random.Range(-2f, 2f); sea0.y = -1.45f; Tackle(o); step = Step.Wait; t = Random.Range(5f, 16f) * (DayNight.Hours < 8f || DayNight.Hours > 17f ? 0.75f : 1f); Trade.Cloth(0.3f); Hud.Hint("fish", "E", "Strike when the float goes under", "Hold E", "Pull, and let go before the line snaps"); return; }
         if (step == Step.Wait) { Pack(); step = Step.Ready; Hud.Toast("Too early. Wait for the float to go under"); return; } if (step == Step.Bite) { step = Step.Fight; pull = 0.45f; done = 0.1f; slack = 0f; seed = Random.value * 90f; Choose(); }
     }
     void Choose() { float s = 0f; foreach (var f in sea) if (f.level <= kind.Level) s += f.often; float r = Random.value * s; for (fish = 0; fish < sea.Length - 1; fish++) { if (sea[fish].level > kind.Level) continue; r -= sea[fish].often; if (r <= 0f) break; } if (sea[fish].level > kind.Level) fish = 0; kg = Mathf.Lerp(sea[fish].lo, sea[fish].hi, Mathf.Pow(Random.value, 1.5f)); }

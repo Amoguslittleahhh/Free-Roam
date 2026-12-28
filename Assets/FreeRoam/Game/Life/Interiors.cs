@@ -34,7 +34,7 @@ public static partial class Interiors
     static Interact.Spot inDoor; static Place doorAt; static float doorT;
     static Interact.Spot FindDoor(Player p)
     {
-        if (cur != null || coming != null || Inside != null || p.body.Dead) return null; Vector3 at = p.car ? p.car.transform.position : p.transform.position;
+        if (cur != null || coming != null || Inside != null || p.body.Dead) return null; Vector3 at = p.Where;
         if (Time.unscaledTime >= doorT)
         {
             doorT = Time.unscaledTime + 0.25f; doorAt = null; float bd = p.car ? 11f * 11f : 3.2f * 3.2f; for (int i = 0; i < Places.All.Count; i++) { var q = Places.All[i]; if (p.car && q.kind != PlaceKind.Workshop && q.kind != PlaceKind.Petrol) continue; float d = ((q.kind == PlaceKind.Camp ? DoorOf(q) : p.car ? q.counter : q.door) - at).sqrMagnitude; if (d < bd && CanEnter(q)) { bd = d; doorAt = q; } }
@@ -91,7 +91,7 @@ public static partial class Interiors
     static readonly List<Collider> held = new List<Collider>(); internal static void Hold(Collider c) { if (c && c.enabled) { c.enabled = false; held.Add(c); } } static void Unhold() { foreach (var c in held) if (c) c.enabled = true; held.Clear(); }
     internal static void Ride(Place p, int floor) { if (coming != null) coming.Drop(); coming = new Rooms(p, floor, -1); comingT = float.MaxValue; Inside = p; Floor = floor; }
     internal static Shell Ready() { if (coming == null || !coming.done) return null; var r = coming; coming = null; Open(r); return r.s; }
-    internal static Shell Here => cur?.s; internal static bool Coming => coming != null;
+    internal static bool Coming => coming != null;
 
     // where a patient wakes up, where an arrested player is let out: the rooms are there the moment this returns
     public static (Vector3 at, float yaw)? WardBed(Place p) => Wake(p, s => s.bed.HasValue ? (s.bed.Value, s.bedYaw) : ((Vector3, float)?)null);
@@ -104,8 +104,6 @@ public static partial class Interiors
     // ---------- the flats ----------
     // the player's address: the way straight to his own corridor
     public static bool AtHome => Homes.Mine.Real && Inside == Homes.Mine.place && Floor == Homes.Mine.floor - 1 && Unit == Homes.Mine.unit;
-    // where one stands in front of a flat, if its corridor is the storey the player is on; for whoever brings something to the door
-    public static Vector3? DoorTo(Address a) => a.Real && cur != null && cur.done && cur.unit < 0 && cur.p == a.place && cur.floor == a.floor - 1 && cur.s.doors.TryGetValue(a.unit, out var d) ? d.at : (Vector3?)null;
     static readonly string[] answers = { "Yes? ... No, I'm not buying anything.", "Wrong door, I think. Try the next one.", "Shh, the baby has just fallen asleep.", "Is it about the lift again?", "Ah, you're from the block committee? No? Then good day.", "Who? Nobody of that name here.", "Leave it by the door, thank you!", "We already have insurance.", "My mother is asleep. Come back tomorrow." };
     internal static void AtFlat(Place p, int floor, int k)
     {
@@ -121,7 +119,7 @@ public static partial class Interiors
     public static void ChooseFloor(Place p, int at, Action<int> go) => Hud.List(p.name, "Which storey?", () =>
     {
         var o = new List<Hud.Offer>(); void Row(int f, string name, string note, Ico icon, Color? tint = null) => o.Add(new Hud.Offer { name = name, note = note, icon = icon, tint = tint, price = f == at ? "Here" : f == 0 ? "G" : (f + 1).ToString(), enabled = f != at, close = true, pick = () => go(f) });
-        bool flats = p.kind == PlaceKind.Flats || p.kind == PlaceKind.Condo, mine = Homes.Mine.Real && Homes.Mine.place == p; if (mine) Row(Homes.Mine.floor - 1, "Home", Homes.Mine.Unit + ", your flat", Ico.Home, Ui.Green); if (at != 0) Row(0, "Ground floor", "Out to the street", Ico.Arrow);
+        bool flats = p.Home, mine = Homes.Mine.Real && Homes.Mine.place == p; if (mine) Row(Homes.Mine.floor - 1, "Home", Homes.Mine.Unit + ", your flat", Ico.Home, Ui.Green); if (at != 0) Row(0, "Ground floor", "Out to the street", Ico.Arrow);
         for (int f = 1; f < p.floors; f++) { string n = (f + 1).ToString("00"); Row(f, "Level " + (f + 1), flats ? "#" + n + "-100 to #" + n + "-" + (100 + (Homes.PerFloor - 1) * 2) : p.kind == PlaceKind.Hotel ? "Rooms " + (f + 1) + "01 to " + (f + 1) + "14" : Shell.Tenant(p, f), flats ? Ico.Key : p.kind == PlaceKind.Hotel ? Ico.Bed : Ico.Work); }
         return o;
     });
@@ -154,8 +152,6 @@ public static partial class Interiors
     internal static string DeskText() => Crime.Stars == 1 || Crime.Stars == 2 ? "Turn yourself in with a lawyer and pay $" + Crime.PayOffPrice(Crime.Stars).ToString("N0") : "Ask at the counter";
     internal static void Desk()
     { if (Crime.Stars == 1 || Crime.Stars == 2) { Crime.PayOff(Crime.Stars); return; } Hud.Talk(null, "Duty officer", Crime.Stars > 2 ? "Hands where I can see them!" : DayNight.Hours < 12f ? "Good morning. Lost something, or found something?" : "If it is about the neighbour's karaoke: we know, we know."); }
-    // is a shot fired here heard in the street? (the cellars are deep, and lined)
-    public static bool Muffled(Vector3 at) => Inside != null && Inside.kind == PlaceKind.GunDealer;
 
     // ---------- every frame ----------
     static float lookT;

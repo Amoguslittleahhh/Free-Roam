@@ -87,7 +87,7 @@ public static class Warmup
     static void Compile(List<System.Action> steps)
     {
 #if !ENABLE_IL2CPP
-        var types = new List<System.Type> { typeof(Arsenal), typeof(Projectiles), typeof(Effects), typeof(Synth), typeof(Crime), typeof(Cop), typeof(Heli), typeof(Human), typeof(Vehicle), typeof(Driver), typeof(Traffic), typeof(Ped), typeof(Peds), typeof(Pickups), typeof(DeadTimer), typeof(GunKit), typeof(GripHolds), typeof(City), typeof(Player), typeof(Game), typeof(Stats) };
+        var types = new List<System.Type> { typeof(Arsenal), typeof(Projectiles), typeof(Effects), typeof(Synth), typeof(Crime), typeof(Cop), typeof(Heli), typeof(Human), typeof(Vehicle), typeof(Driver), typeof(Traffic), typeof(Ped), typeof(Peds), typeof(Pickups), typeof(DeadTimer), typeof(GunKit), typeof(GripHolds), typeof(City), typeof(Player), typeof(Game), typeof(Stats), typeof(SoundScape), typeof(EngineVoice), typeof(Voices), typeof(SoundLimiter), typeof(Exposure), typeof(Talk) };
         const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
         for (int i = 0; i < types.Count; i++) types.AddRange(types[i].GetNestedTypes(F));   // closures and small helper classes too
         foreach (var t in types)

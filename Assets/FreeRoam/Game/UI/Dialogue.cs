@@ -10,7 +10,7 @@ public partial class Hud
 {
     public class Offer { public string name, note, price; public Ico icon = Ico.Info; public Color? tint; public Texture2D pic; public bool enabled = true; public Action pick; public bool close; }
     VisualElement listPage, listBody, listTabs, talk, talkAnswers, goal, form, formBody; Label listTitle, listSub, listMoney, talkName, talkLine, goalText; VisualElement goalFill, goalTrack;
-    Func<List<Offer>> listOffers; Action listClosed; (string label, Action pick)[] answers; Action talkClosed; Transform talkWith;
+    Func<List<Offer>> listOffers; Action listClosed; (string label, Action pick)[] answers; Transform talkWith;
     public static bool Asking => I != null && I.answers != null;   // somebody waits for an answer
     static int heldFrame = -1; public static void HoldKeys() => heldFrame = Time.frameCount;   // the key that gave the last answer or put the phone away does not draw a gun in the same frame
     public static bool Talking => Asking || Phone.Up || RushGame.On || heldFrame == Time.frameCount;   // the number keys are taken: no gun is drawn with them, and nobody starts a conversation
@@ -21,7 +21,7 @@ public partial class Hud
         listTabs = Ui.Box(listPage, "row list-tabs"); listSub = Ui.Label(listPage, "", "list-sub wrap"); var sc = new ScrollView(ScrollViewMode.Vertical); sc.AddToClassList("list-scroll"); sc.horizontalScrollerVisibility = ScrollerVisibility.Hidden; listPage.Add(sc); listBody = Ui.Box(sc, "list-grid");
         var foot = Ui.Box(listPage, "page-foot"); Ui.Key(Ui.Box(foot, "row"), "Esc", "Leave"); Ui.Button(Ui.Box(foot, "row"), "Leave", "main", () => Show(Page.None)); Ui.Show(listPage, false);
         form = Ui.Box(pagesIn, "fill center scrim"); form.pickingMode = PickingMode.Position; formBody = Ui.Box(form, "dialog form"); Ui.Show(form, false);
-        talk = Ui.Box(hudIn, "talk"); talkName = Ui.Label(talk, "", "talk-name"); talkLine = Ui.Label(talk, "", "talk-line wrap"); talkAnswers = Ui.Box(talk, "talk-answers"); Ui.Show(talk, false);
+        talk = Ui.Box(talkSlot, "talk"); talkName = Ui.Label(talk, "", "talk-name"); talkLine = Ui.Label(talk, "", "talk-line wrap"); talkAnswers = Ui.Box(talk, "talk-answers"); Ui.Show(talk, false);
         goal = Ui.Box(hudIn, "goal"); goalText = Ui.Label(goal, "", "goal-text shadow wrap"); goalTrack = Ui.Box(goal, "goal-track"); goalFill = Ui.Box(goalTrack, "goal-fill"); Ui.Show(goal, false);
     }
     // a page of things to pick; the list is asked for again after every pick, so prices, stock and money stay right

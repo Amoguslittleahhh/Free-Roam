@@ -49,8 +49,8 @@ public static class Jobs
     public static Kind Of(string id) { foreach (var k in All) if (k.id == id) return k; return null; }
 
     public static Job Now { get; private set; } public static int Done; public static string Boost; public static int BoostDay;   // Done: tasks finished since the start; Boost: the trade that pays half as much again today
-    static Vector3? goal; static float lostT; static bool wasOver; static Human.Thing brought;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Now = null; Done = 0; Boost = null; BoostDay = 0; goal = null; lostT = 0f; wasOver = false; brought = Human.Thing.None; foreach (var k in All) k.points = k.count = 0; RestT = 0f; }
+    static Vector3? goal; static float lostT; static bool wasOver;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Now = null; Done = 0; Boost = null; BoostDay = 0; goal = null; lostT = 0f; wasOver = false; foreach (var k in All) k.points = k.count = 0; RestT = 0f; }
 
     public static void Init()
     {
@@ -95,13 +95,13 @@ public static class Jobs
     // ---------- the way ----------
     // where he has to go: marked on the map and with a light in the street. null: nowhere
     public static void Guide(Vector3? at, bool light = true) { if (at == null && goal.HasValue && Nav.Target.HasValue && (Nav.Target.Value - goal.Value).sqrMagnitude < 1f) Nav.Set(null); goal = at; lostT = 0f; var p = Player.I; if (at.HasValue && p) { Vector3 d = at.Value - Me(p); if (d.x * d.x + d.z * d.z > 20f * 20f) Nav.Set(at); else Nav.Set(null); } Beacons.Show(0, light ? at : null); }
-    public static Vector3 Me(Player p) => p.car ? p.car.transform.position : p.transform.position;
+    public static Vector3 Me(Player p) => p.Where;
     public static float Grid(Vector3 a, Vector3 b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.z - b.z);   // the way along the streets
     public static string Clock(float s) { int n = Mathf.Max(0, Mathf.CeilToInt(s)); return n / 60 + ":" + (n % 60).ToString("00"); }
 
     public static void Tick(Player p)
     {
-        var bring = Now == null || p.car ? Human.Thing.None : Now.Carry; if (bring != brought) { brought = bring; p.body.Hold(bring); }
+        var bring = Now == null || p.car ? Human.Thing.None : Now.Carry; if (p.body.Holding != bring) p.body.Hold(bring);
         Beacons.Tick(p); GoalLine.Tick(p); if (Hud.MenuOpen) return; if (Now == null) { if (!Game.Over) Remind(p, Time.deltaTime); return; }
         if (Game.Over) { if (!wasOver) { wasOver = true; if (Game.WasBusted) { var j = Now; j.Arrested(p); } } return; }
         if (wasOver) { wasOver = false; if (Now == null) return; Hud.Toast("You still have a job: " + Now.kind.name.ToLowerInvariant(), Hud.Note.Info); if (goal.HasValue) Nav.Set(goal); }

@@ -21,7 +21,7 @@ public static class Stats
     public static void Tick(Player p, float dt)
     {
         PlaySeconds += dt;
-        Vector3 at = p.car ? p.car.transform.position : p.transform.position; at.y = 0f;
+        Vector3 at = p.Where; at.y = 0f;
         float d = hasLast ? Vector3.Distance(at, last) : 0f; last = at; hasLast = true;
         if (d > 5f) return;   // a respawn, not a journey
         if (p.car) { DrivenM += d; TopKmh = Mathf.Max(TopKmh, Mathf.Abs(p.car.Kmh)); } else OnFootM += d;

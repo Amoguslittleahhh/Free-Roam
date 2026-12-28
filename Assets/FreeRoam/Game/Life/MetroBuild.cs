@@ -107,8 +107,8 @@ public static partial class Metro
         st.near = new GameObject("fittings"); st.near.transform.SetParent(T, false); var k = new Kit(); var n = new Kit(); var g = new GameKit.MB(); var lit = new GameKit.MB(); var txt = new GameKit.MB(); var board = new GameKit.MB();
         BoxCollider Box(float x0, float y0, float z0, float x1, float y1, float z1, Transform on = null) { var h = (on ? on : T).gameObject.AddComponent<BoxCollider>(); h.center = new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f); h.size = new Vector3(Mathf.Abs(x1 - x0), y1 - y0, Mathf.Abs(z1 - z0)); return h; }
         void Both(Kit q, float sx, float a, float y0, float z0, float b, float y1, float z1, bool under = true) { float x0 = Mathf.Min(sx * a, sx * b), x1 = Mathf.Max(sx * a, sx * b); q.Box(x0, y0, Mathf.Min(z0, z1), x1, y1, Mathf.Max(z0, z1), under); }
-        void Pane(float sx, float x, float y0, float z0, float y1, float z1) { if (z0 > z1) (z0, z1) = (z1, z0); Vector3 a = new Vector3(sx * x, y0, z0), b = new Vector3(sx * x, y1, z0), c = new Vector3(sx * x, y1, z1), d = new Vector3(sx * x, y0, z1); Kit.Face(g, a, b, c, d); Kit.Face(g, d, c, b, a); }
-        void PaneZ(float z, float x0, float x1, float y0, float y1) { Vector3 a = new Vector3(x0, y0, z), b = new Vector3(x0, y1, z), c = new Vector3(x1, y1, z), d = new Vector3(x1, y0, z); Kit.Face(g, a, b, c, d); Kit.Face(g, d, c, b, a); }
+        void Pane(float sx, float x, float y0, float z0, float y1, float z1) { if (z0 > z1) (z0, z1) = (z1, z0); Vector3 a = new Vector3(sx * x, y0, z0), b = new Vector3(sx * x, y1, z0), c = new Vector3(sx * x, y1, z1), d = new Vector3(sx * x, y0, z1); Kit.Both(g, a, b, c, d); }
+        void PaneZ(float z, float x0, float x1, float y0, float y1) { Vector3 a = new Vector3(x0, y0, z), b = new Vector3(x0, y1, z), c = new Vector3(x1, y1, z), d = new Vector3(x1, y0, z); Kit.Both(g, a, b, c, d); }
         const float F = FLOOR, WALL = F + 1.10f, HIGH = F + 2.50f;
         for (int t = 0; t < 2; t++)
         {
@@ -132,7 +132,7 @@ public static partial class Metro
             foreach (float bz in new[] { -26f, -10.4f, 0f, 21f, 31.5f }) CityArt.Write(txt, st.name, CityArt.WHITE, new Vector3(sx * (BACK - 0.012f), F + 1.95f, bz * sz), new Vector3(0f, 0f, -sx), new Vector3(-sx, 0f, 0f), 0.24f, 2.9f, 1.8f);
             // the boards with the next trains (what is written on them: Metro.Board)
             foreach (float bz in BoardZ) { n.Of(Kit.Dark, 0.3f).Box(sx * BOARDX - 0.72f, F + 2.36f, bz - 0.05f, sx * BOARDX + 0.72f, F + 2.80f, bz + 0.05f); n.Of(Kit.Steel, 0.5f); foreach (float o in new[] { -0.5f, 0.5f }) n.Rod(new Vector3(sx * BOARDX + o, F + 2.80f, bz), new Vector3(sx * BOARDX + o, F + 4.15f, bz), 0.018f, 6, false); }
-            ScreenDoors(pf, st.near.transform, T); Stairs(pf, st, T, k, n, g, txt, Box, sx, sz); Lift(pf, st, T, k, g, lit, txt, Box, sx, sz);
+            ScreenDoors(pf, st.near.transform, T); Stairs(pf, st, T, k, n, g, txt, Box, sx, sz); Lift(pf, st, k, g, txt, Box, sx, sz);
             // lights along the ceiling
             Kit.Face(lit, new Vector3(sx * 5.55f - 0.08f, 14.78f, PLAT - 1f), new Vector3(sx * 5.55f - 0.08f, 14.78f, -PLAT + 1f), new Vector3(sx * 5.55f + 0.08f, 14.78f, -PLAT + 1f), new Vector3(sx * 5.55f + 0.08f, 14.78f, PLAT - 1f));
         }
@@ -157,7 +157,7 @@ public static partial class Metro
     static void ScreenDoors(Platform pf, Transform near, Transform T)
     {
         const float F = FLOOR, H = 2.5f, X = EDGE + 0.05f, W = 0.09f; float sx = pf.sx; var k = new Kit(); var g = new GameKit.MB(); void Slab(float y0, float y1, float z0, float z1) { float a = Mathf.Min(sx * X, sx * (X + W)), b = Mathf.Max(sx * X, sx * (X + W)); k.Box(a, y0, z0, b, y1, z1); }
-        void Pane(float z0, float z1) { float x = sx * (X + W * 0.5f); Vector3 a = new Vector3(x, F + 0.12f, z0), b = new Vector3(x, F + 2.05f, z0), c = new Vector3(x, F + 2.05f, z1), d = new Vector3(x, F + 0.12f, z1); Kit.Face(g, a, b, c, d); Kit.Face(g, d, c, b, a); }
+        void Pane(float z0, float z1) { float x = sx * (X + W * 0.5f); Vector3 a = new Vector3(x, F + 0.12f, z0), b = new Vector3(x, F + 2.05f, z0), c = new Vector3(x, F + 2.05f, z1), d = new Vector3(x, F + 0.12f, z1); Kit.Both(g, a, b, c, d); }
         var doors = new List<float>(); for (int c = -1; c <= 1; c++) foreach (float d in DoorZ) doors.Add(c * PITCH + d); doors.Sort(); float at = -PLAT; var solid = new GameObject("screens"); solid.transform.SetParent(T, false); void Solid(GameObject on, float z0, float z1) { var b = on.AddComponent<BoxCollider>(); b.center = new Vector3(sx * (X + W * 0.5f), F + H * 0.5f, (z0 + z1) * 0.5f); b.size = new Vector3(W, H, z1 - z0); }
         k.Of(Kit.Steel, 0.6f); Slab(F + 2.05f, F + H, -PLAT, PLAT); pf.blockers = new GameObject("screen doors shut"); pf.blockers.transform.SetParent(T, false);
         for (int i = 0; i <= doors.Count; i++)
@@ -201,14 +201,14 @@ public static partial class Metro
             foreach (float x in new[] { a, b })
             {
                 float o = x == a ? -1f : 1f, xo = x + o * 0.05f; void Skin(float lowA, float lowB, float up, Color c, float gl) { k.Of(c, gl); for (int f = 0; f < 2; f++) { float q = f == 0 ? xo : x - o * 0.03f; bool flip = (f == 0 ? o : -o) * sz > 0f; Vector3 A = L(q, yA + lowA, zA), B = L(q, yA + up, zA), C = L(q, yB + up, zB), D = L(q, yB + lowB, zB); if (flip) k.Face(A, B, C, D); else k.Face(D, C, B, A); } }
-                Skin(-0.34f, -0.34f, 0.30f, Pale, 0.1f); k.Of(Kit.Steel, 0.6f).Rod(L(x, yA + 1.02f, zA), L(x, yB + 1.02f, zB), 0.03f, 6); Vector3 e = L(xo - o * 0.04f, yA + 0.30f, zA), h = L(xo - o * 0.04f, yB + 0.30f, zB), up1 = Vector3.up * 0.69f; Kit.Face(g, e, e + up1, h + up1, h); Kit.Face(g, h, h + up1, e + up1, e);
+                Skin(-0.34f, -0.34f, 0.30f, Pale, 0.1f); k.Of(Kit.Steel, 0.6f).Rod(L(x, yA + 1.02f, zA), L(x, yB + 1.02f, zB), 0.03f, 6); Vector3 e = L(xo - o * 0.04f, yA + 0.30f, zA), h = L(xo - o * 0.04f, yB + 0.30f, zB), up1 = Vector3.up * 0.69f; Kit.Both(g, e, e + up1, h + up1, h);
                 Vector3 m = (L(x + o * 0.03f, yA + 0.5f, zA) + L(x + o * 0.03f, yB + 0.5f, zB)) * 0.5f, d = L(x + o * 0.03f, yB, zB) - L(x + o * 0.03f, yA, zA); var c0 = new GameObject("balustrade").AddComponent<BoxCollider>(); c0.transform.SetParent(T, false); c0.transform.localPosition = m; c0.transform.localRotation = Quaternion.LookRotation(d); c0.size = new Vector3(0.08f, 1.15f, d.magnitude);
             }
         }
         Slope(LAND1, F, zf, yf + rise); Slope(zf, yf, zr, yf); Slope(zr, yf, zb, City.KERB + 0.02f); foreach (float px in new[] { a + 0.12f, b - 0.12f }) { k.Of(Kit.Steel, 0.4f); foreach (float pz in new[] { LAND0 + 0.15f, zf + 0.7f }) k.Rod(new Vector3(px, City.KERB, sz * pz), new Vector3(px, (pz < zf ? F : yf) - 0.3f, sz * pz), 0.08f, 8, false); }
         foreach (float pz in new[] { zf + 0.7f }) foreach (float px in new[] { a + 0.12f, b - 0.12f }) Box(px - 0.08f, City.KERB, sz * pz - 0.08f, px + 0.08f, yf - 0.3f, sz * pz + 0.08f);
         // walls round the landing: outside and at its far end
-        k.Of(Pale, 0.15f); float xo2 = sx * X1; Bx(k, xo2 - 0.05f * sx, F, LAND0, xo2 + 0.05f * sx, F + 1.1f, LAND1, false); Bx(k, a, F, LAND0 - 0.05f, b, F + 1.1f, LAND0 + 0.05f, false); Box(xo2 - 0.05f, F, sz * LAND0, xo2 + 0.05f, F + 2.5f, sz * LAND1); Box(a, F, sz * LAND0 - 0.05f, b, F + 2.5f, sz * LAND0 + 0.05f); { float zz0 = Mathf.Min(sz * LAND0, sz * LAND1), zz1 = Mathf.Max(sz * LAND0, sz * LAND1); Vector3 A = new Vector3(xo2, F + 1.1f, zz0), B = new Vector3(xo2, F + 2.5f, zz0), C = new Vector3(xo2, F + 2.5f, zz1), D = new Vector3(xo2, F + 1.1f, zz1); Kit.Face(g, A, B, C, D); Kit.Face(g, D, C, B, A); }
+        k.Of(Pale, 0.15f); float xo2 = sx * X1; Bx(k, xo2 - 0.05f * sx, F, LAND0, xo2 + 0.05f * sx, F + 1.1f, LAND1, false); Bx(k, a, F, LAND0 - 0.05f, b, F + 1.1f, LAND0 + 0.05f, false); Box(xo2 - 0.05f, F, sz * LAND0, xo2 + 0.05f, F + 2.5f, sz * LAND1); Box(a, F, sz * LAND0 - 0.05f, b, F + 2.5f, sz * LAND0 + 0.05f); { float zz0 = Mathf.Min(sz * LAND0, sz * LAND1), zz1 = Mathf.Max(sz * LAND0, sz * LAND1); Vector3 A = new Vector3(xo2, F + 1.1f, zz0), B = new Vector3(xo2, F + 2.5f, zz0), C = new Vector3(xo2, F + 2.5f, zz1), D = new Vector3(xo2, F + 1.1f, zz1); Kit.Both(g, A, B, C, D); }
         k.Of(new Color(0.74f, 0.75f, 0.74f), 0.3f); Bx(k, sx * (BACK - 0.1f), F + 2.75f, LAND0 - 0.2f, sx * (X1 + 0.15f), F + 2.85f, LAND1 + 2.2f);   // a small roof over it
         var step = new Mesh { name = "steps" }; step.SetVertices(sv); step.SetTriangles(tris, 0); var mc = new GameObject("steps").AddComponent<MeshCollider>(); mc.transform.SetParent(T, false); mc.sharedMesh = step; mc.gameObject.isStatic = true;
         // the fare gate in the opening: two flaps between card readers
@@ -221,11 +221,11 @@ public static partial class Metro
         foreach (float e in new[] { -1f, 1f }) { CityArt.Write(txt, "MRT", CityArt.RED, pole + new Vector3(-sx * 0.55f, 3.02f, e * 0.05f), new Vector3(-e, 0f, 0f), new Vector3(0f, 0f, e), 0.30f, 1.0f, 0.95f); CityArt.Write(txt, st.name, CityArt.WHITE, pole + new Vector3(-sx * 0.55f, 2.68f, e * 0.05f), new Vector3(-e, 0f, 0f), new Vector3(0f, 0f, e), 0.15f, 1.0f, 0.95f); }
     }
     // a glass lift in the other block
-    static void Lift(Platform pf, Station st, Transform T, Kit k, GameKit.MB g, GameKit.MB lit, GameKit.MB txt, Boxer Box, float sx, float sz)
+    static void Lift(Platform pf, Station st, Kit k, GameKit.MB g, GameKit.MB txt, Boxer Box, float sx, float sz)
     {
         const float F = FLOOR, TOP = F + 2.75f; float a = Mathf.Min(sx * (BACK + 0.12f), sx * (OUT + 0.05f)), b = Mathf.Max(sx * (BACK + 0.12f), sx * (OUT + 0.05f)), z0 = Mathf.Min(-sz * LIFT0, -sz * LIFT1), z1 = Mathf.Max(-sz * LIFT0, -sz * LIFT1), mz = (z0 + z1) * 0.5f, xo = sx * (OUT + 0.05f);
         k.Of(Kit.Steel, 0.55f); foreach (float x in new[] { a, b }) foreach (float z in new[] { z0, z1 }) k.Box(x - 0.07f, City.KERB, z - 0.07f, x + 0.07f, TOP, z + 0.07f, false); for (float y = 2.6f; y < TOP; y += 2.77f) { k.Box(a, y - 0.05f, z0 - 0.05f, b, y + 0.05f, z0 + 0.05f); k.Box(a, y - 0.05f, z1 - 0.05f, b, y + 0.05f, z1 + 0.05f); k.Box(xo - 0.05f, y - 0.05f, z0, xo + 0.05f, y + 0.05f, z1); k.Box(-xo + a + b - 0.05f, y - 0.05f, z0, -xo + a + b + 0.05f, y + 0.05f, z1); } k.Box(a - 0.1f, TOP, z0 - 0.1f, b + 0.1f, TOP + 0.25f, z1 + 0.1f);
-        void Two(Vector3 A, Vector3 B, Vector3 C, Vector3 D) { Kit.Face(g, A, B, C, D); Kit.Face(g, D, C, B, A); } foreach (float z in new[] { z0, z1 }) Two(new Vector3(a, City.KERB, z), new Vector3(a, TOP, z), new Vector3(b, TOP, z), new Vector3(b, City.KERB, z)); Two(new Vector3(xo, 2.6f, z0), new Vector3(xo, TOP, z0), new Vector3(xo, TOP, z1), new Vector3(xo, 2.6f, z1));
+        foreach (float z in new[] { z0, z1 }) Kit.Both(g, new Vector3(a, City.KERB, z), new Vector3(a, TOP, z), new Vector3(b, TOP, z), new Vector3(b, City.KERB, z)); Kit.Both(g, new Vector3(xo, 2.6f, z0), new Vector3(xo, TOP, z0), new Vector3(xo, TOP, z1), new Vector3(xo, 2.6f, z1));
         k.Of(new Color(0.72f, 0.74f, 0.75f), 0.72f); { float x = xo, y = City.KERB; k.Box(x - 0.03f, y, mz - 0.62f, x + 0.03f, y + 2.1f, mz - 0.006f); k.Box(x - 0.03f, y, mz + 0.006f, x + 0.03f, y + 2.1f, mz + 0.62f); }   // the doors to the street, shut: the lift is above
         foreach (float y in new[] { City.KERB, F }) { float x = y < 1f ? xo : sx * (BACK + 0.07f); k.Of(Kit.Grey, 0.5f).Box(x - 0.05f, y + 2.1f, mz - 0.72f, x + 0.05f, y + 2.35f, mz + 0.72f); }
         for (int h = 0; h < 2; h++) { var leaf = new GameObject("lift door").transform; leaf.SetParent(st.near.transform, false); var q = new Kit(); float x = sx * (BACK + 0.062f); q.Of(new Color(0.72f, 0.74f, 0.75f), 0.72f).Box(x - 0.026f, F, h == 0 ? mz - 0.64f : mz + 0.004f, x + 0.026f, F + 2.1f, h == 0 ? mz - 0.004f : mz + 0.64f); q.Emit(leaf, "lift leaf", null, false); if (h == 0) pf.liftA = leaf; else pf.liftB = leaf; }

@@ -17,8 +17,9 @@ public class StealJob : CarJob
         if (car && car.Wrecked) { car = null; Jobs.Guide(null); Hud.Toast("That one is scrap. Find another", Hud.Note.Bad); } if (Time.time > looked) { looked = Time.time + 0.4f; if (p.car && p.car != car && p.car.type == want && Fair(p.car)) { car = p.car; car.Keep = true; Jobs.Guide(kerb); Hud.Toast("That is the kind they want. To Dockside with it", Hud.Note.Good); } }
         if (!car) return; if ((car.transform.position - Jobs.Me(p)).sqrMagnitude > 250f * 250f) { car.Keep = false; car = null; Jobs.Guide(null); return; }
         if (!There(p) || !Standing) return; if (Crime.Stars > 0) { if (Time.time > warned) { warned = Time.time + 12f; Hud.Toast("\"You bring the police along? Lose them first.\"", Hud.Note.Bad); } return; } if (Whole < 0.55f) { if (Time.time > warned) { warned = Time.time + 12f; Hud.Toast("\"I said whole. Take that wreck away.\"", Hud.Note.Bad); } return; }
-        float whole = Whole; Charges.Note("Theft"); HandOver(() => { Jobs.Pay(kind, pay * Mathf.Lerp(0.5f, 1f, (whole - 0.55f) / 0.45f), whole > 0.92f ? 1f : 0.5f, whole > 0.92f ? "Good work" : "Dents, but it will do"); Jobs.Stop(); });
+        Charges.Note("Theft"); Deliver(Whole);
     }
+    void Deliver(float whole) => HandOver(() => { Jobs.Pay(kind, pay * Mathf.Lerp(0.5f, 1f, (whole - 0.55f) / 0.45f), whole > 0.92f ? 1f : 0.5f, whole > 0.92f ? "Good work" : "Dents, but it will do"); Jobs.Stop(); });
     float warned;
     public override void Arrested(Player p) { Jobs.Blame(kind); Jobs.Stop("The buyer has heard about it. The order is off"); }
     public override string Goal(Player p) => over ? null : !car ? "Find " + what + " and take it. Car parks are quieter than the street" : p.car != car ? "Get back into the " + car.Title : There(p) ? Crime.Stars > 0 ? "Lose the police first" : "Stop here" : "Bring it to the crane at Dockside, without dents. Condition " + Mathf.RoundToInt(Whole * 100f) + "%";
@@ -37,7 +38,7 @@ public class PackageJob : Job
         if (!Bench(Jobs.Me(p), 40f, 380f, out var s) || !Bench(s.at, 380f, 900f, out var t)) { Hud.Toast("\"Nothing for you today.\"", Hud.Note.Info); return false; } a = Under(s); b = Under(t); an = Nav.Street(s.at); bn = Nav.Street(t.at); float g = Jobs.Grid(a, b); par = 120f + g / 3f; pay = 75f + 0.12f * g;
         var m = new GameKit.MB(); m.Box(new Vector3(-0.15f, 0f, -0.10f), new Vector3(0.15f, 0.11f, 0.10f)); box = GameKit.Render(Game.Root, "package", m.ToMesh("package"), GameKit.Mat(new Color(0.42f, 0.30f, 0.18f), 0.1f, key: "package")).transform; box.position = a; spot = Use(a, 2.6f, "Take the package from under the bench", Take); Jobs.Guide(a); Hud.Talk(null, "No name", "Bus stop on " + an + ", under the bench. To the stop on " + bn + ". Do not open it, do not run past an officer. In a bag nobody looks twice."); return true;
     }
-    void Take(Player p) { if (has) return; has = true; Drop(spot); if (box) Object.Destroy(box.gameObject); Synth.Play2D(Synth.Noise("cloth", 0.30f, 1f, 1800f), 0.4f); spot = Use(b, 2.6f, "Leave the package under the bench", Leave); Jobs.Guide(b); if (p.gear.bag == null) Hud.Toast("You carry it under your arm. A bag would hide it better", Hud.Note.Info); }
+    void Take(Player p) { if (has) return; has = true; Drop(spot); if (box) Object.Destroy(box.gameObject); Trade.Cloth(0.4f); spot = Use(b, 2.6f, "Leave the package under the bench", Leave); Jobs.Guide(b); if (p.gear.bag == null) Hud.Toast("You carry it under your arm. A bag would hide it better", Hud.Note.Info); }
     void Leave(Player p) { if (!has) return; if (Crime.Stars > 0) { Hud.Toast("Not with the police after you", Hud.Note.Bad); return; } has = false; float left = Mathf.Clamp01(1f - clock / par); Jobs.Pay(kind, pay * (1f + left * 0.4f), 0.4f + 0.6f * left, "It was there"); Jobs.Stop(); }
     public override void Tick(Player p, float dt)
     {

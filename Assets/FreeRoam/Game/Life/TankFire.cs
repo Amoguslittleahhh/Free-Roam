@@ -84,9 +84,9 @@ public static class TankSight
     public static void Show(Tank t, Camera cam, bool sight)
     {
         if (Ui.Root == null) return; if (el == null) { el = new PaintEl("fill", Paint); Ui.Root.Insert(0, el); text = Ui.Label(el, "", "shadow"); text.style.position = UnityEngine.UIElements.Position.Absolute; text.style.left = UnityEngine.UIElements.Length.Percent(50f); text.style.top = UnityEngine.UIElements.Length.Percent(61f); text.style.translate = new UnityEngine.UIElements.Translate(UnityEngine.UIElements.Length.Percent(-50f), 0f); text.style.fontSize = 20f; text.style.color = Ui.Text; }
-        bool on = !Hud.MenuOpen && !Game.Over; if (of != t || el.visible != on) { of = t; el.visible = on; Ui.Show(el, true); } if (!on) return; zoomed = sight; load = t.Reload01;
-        Vector3 at = t.gun.position + t.gun.forward * Mathf.Max(20f, Vector3.Distance(t.gun.position, t.AimAt)); float fall = Vector3.Distance(at, t.gun.position) / t.MuzzleSpeed; at += Vector3.down * (4.905f * fall * fall); Vector3 vp = cam.WorldToViewportPoint(at); gunSeen = vp.z > 0f; gunAt = new Vector2(vp.x, 1f - vp.y);
-        int now = t.Shells * 4 + (t.Heavy ? 2 : 0) + (load < 1f ? 1 : 0); if (now != said) { said = now; text.text = t.Shells <= 0 ? "No shells left" : t.Heavy ? (load < 1f ? "Loading   " : "Ready   ") + t.Shells : t.Shells + " rounds"; } el.MarkDirtyRepaint();
+        bool on = !Hud.MenuOpen && !Game.Over, fresh = of != t || el.visible != on; if (fresh) { of = t; el.visible = on; Ui.Show(el, true); } if (!on) return; fresh |= zoomed != sight; zoomed = sight; float full = t.Reload01; fresh |= load != full; load = full;
+        Vector3 at = t.gun.position + t.gun.forward * Mathf.Max(20f, Vector3.Distance(t.gun.position, t.AimAt)); float fall = Vector3.Distance(at, t.gun.position) / t.MuzzleSpeed; at += Vector3.down * (4.905f * fall * fall); Vector3 vp = cam.WorldToViewportPoint(at); bool seen = vp.z > 0f; var mark = new Vector2(vp.x, 1f - vp.y); fresh |= gunSeen != seen || (mark - gunAt).sqrMagnitude > 1e-8f; if (fresh) { gunSeen = seen; gunAt = mark; el.MarkDirtyRepaint(); }
+        int now = t.Shells * 4 + (t.Heavy ? 2 : 0) + (load < 1f ? 1 : 0); if (now != said) { said = now; text.text = t.Shells <= 0 ? "No shells left" : t.Heavy ? (load < 1f ? "Loading   " : "Ready   ") + t.Shells : t.Shells + " rounds"; }
     }
     static void Paint(UnityEngine.UIElements.Painter2D p, Rect r)
     {

@@ -24,7 +24,7 @@ public static partial class Metro
         // a panel on the side s, from a to b along the car, seen from outside; and the same from inside
         void Out(Kit q, int s, float a, float b, float y0, float y1, float x = CARW) { if (b - a < 0.005f) return; if (s > 0) q.Face(new Vector3(x, y0, a), new Vector3(x, y1, a), new Vector3(x, y1, b), new Vector3(x, y0, b)); else q.Face(new Vector3(-x, y0, b), new Vector3(-x, y1, b), new Vector3(-x, y1, a), new Vector3(-x, y0, a)); }
         void In(int s, float a, float b, float y0, float y1, float x = INW) { if (b - a < 0.005f) return; if (s < 0) n.Face(new Vector3(-x, y0, a), new Vector3(-x, y1, a), new Vector3(-x, y1, b), new Vector3(-x, y0, b)); else n.Face(new Vector3(x, y0, b), new Vector3(x, y1, b), new Vector3(x, y1, a), new Vector3(x, y0, a)); }
-        void Pane(GameKit.MB m, float x, float a, float b, float y0, float y1) { Vector3 A = new Vector3(x, y0, a), B = new Vector3(x, y1, a), C = new Vector3(x, y1, b), D = new Vector3(x, y0, b); Kit.Face(m, A, B, C, D); Kit.Face(m, D, C, B, A); }
+        void Pane(GameKit.MB m, float x, float a, float b, float y0, float y1) { Vector3 A = new Vector3(x, y0, a), B = new Vector3(x, y1, a), C = new Vector3(x, y1, b), D = new Vector3(x, y0, b); Kit.Both(m, A, B, C, D); }
         void Up(Kit q, float x0, float a, float x1, float b, float y) => q.Face(new Vector3(x0, y, a), new Vector3(x0, y, b), new Vector3(x1, y, b), new Vector3(x1, y, a)); void Down(Kit q, float x0, float a, float x1, float b, float y) => q.Face(new Vector3(x0, y, b), new Vector3(x0, y, a), new Vector3(x1, y, a), new Vector3(x1, y, b));
 
         // ---------- sides ----------
@@ -64,7 +64,7 @@ public static partial class Metro
         // ---------- ends ----------
         for (int e = -1; e <= 1; e += 2)
         {
-            if (nose == e) { Nose(k, n, g, lit, txt, e); continue; } float z = e * CARL, zi = e * (CARL - 0.10f); k.Of(Body, 0.62f);
+            if (nose == e) { Nose(k, n, g, txt, e); continue; } float z = e * CARL, zi = e * (CARL - 0.10f); k.Of(Body, 0.62f);
             // a flat end with a door in it; the bellows between the cars
             void Flat(Kit q, float x0, float y0, float x1, float y1, float at, int look) { if (look > 0) q.Face(new Vector3(x1, y0, at), new Vector3(x1, y1, at), new Vector3(x0, y1, at), new Vector3(x0, y0, at)); else q.Face(new Vector3(x0, y0, at), new Vector3(x0, y1, at), new Vector3(x1, y1, at), new Vector3(x1, y0, at)); }
             Flat(k, -CARW, SKIRT, CARW, CANT, z, e); for (int i = 0; i < roofLine.Length - 1; i++) { Vector2 p = roofLine[i], q = roofLine[i + 1]; if (e > 0) k.Face(new Vector3(p.x, p.y, z), new Vector3(q.x, q.y, z), new Vector3(-q.x, q.y, z), new Vector3(-p.x, p.y, z)); else k.Face(new Vector3(-p.x, p.y, z), new Vector3(-q.x, q.y, z), new Vector3(q.x, q.y, z), new Vector3(p.x, p.y, z)); }
@@ -85,7 +85,7 @@ public static partial class Metro
                 void B(float xa, float y0, float za, float xb, float y1, float zb, bool under = true) => n.Box(s > 0 ? xa : -xb, y0, za, s > 0 ? xb : -xa, y1, zb, under);
                 n.Of(new Color(0.46f, 0.48f, 0.50f), 0.4f); B(0.98f, 0.0f, from + 0.04f, INW, 0.36f, from + count * w - 0.04f, false);
                 for (int q = 0; q < count; q++) { float za = from + q * w; n.Of(q == 0 || q == count - 1 ? SeatR : SeatC, 0.35f); B(0.86f, 0.36f, za + 0.012f, INW - 0.02f, 0.44f, za + w - 0.012f); B(1.215f, 0.44f, za + 0.012f, INW - 0.005f, 0.86f, za + w - 0.012f, false); c.seats.Add((new Vector3(s * 1.04f, 0.45f, za + w * 0.5f), s > 0 ? -90f : 90f)); }
-                foreach (float ze in new[] { from - 0.03f, from + count * w + 0.03f }) { n.Of(Kit.Steel, 0.75f).Rod(new Vector3(s * 0.84f, 0f, ze), new Vector3(s * 0.84f, CEIL, ze), 0.017f, 7, false); n.Rod(new Vector3(s * 0.84f, 0.80f, ze), new Vector3(s * INW, 0.80f, ze), 0.014f, 6, false); Vector3 A = new Vector3(s * 0.85f, 0.80f, ze), C = new Vector3(s * INW, 1.45f, ze), D = new Vector3(s * 0.85f, 1.45f, ze), E = new Vector3(s * INW, 0.80f, ze); Kit.Face(g, A, D, C, E); Kit.Face(g, E, C, D, A); }
+                foreach (float ze in new[] { from - 0.03f, from + count * w + 0.03f }) { n.Of(Kit.Steel, 0.75f).Rod(new Vector3(s * 0.84f, 0f, ze), new Vector3(s * 0.84f, CEIL, ze), 0.017f, 7, false); n.Rod(new Vector3(s * 0.84f, 0.80f, ze), new Vector3(s * INW, 0.80f, ze), 0.014f, 6, false); Vector3 A = new Vector3(s * 0.85f, 0.80f, ze), C = new Vector3(s * INW, 1.45f, ze), D = new Vector3(s * 0.85f, 1.45f, ze), E = new Vector3(s * INW, 0.80f, ze); Kit.Both(g, A, D, C, E); }
                 // a rail over their heads with straps on it
                 n.Of(Kit.Steel, 0.75f).Rod(new Vector3(s * 0.80f, 1.92f, from), new Vector3(s * 0.80f, 1.92f, from + count * w), 0.015f, 6); for (float zz = from + 0.35f; zz < from + count * w - 0.2f; zz += 0.62f) { n.Of(Kit.Dark, 0.3f).Box(s * 0.80f - 0.004f, 1.76f, zz - 0.014f, s * 0.80f + 0.004f, 1.93f, zz + 0.014f, false); n.Of(Kit.White, 0.5f); foreach (var (ya, za, yb, zb) in new[] { (1.76f, zz, 1.65f, zz - 0.06f), (1.65f, zz - 0.06f, 1.65f, zz + 0.06f), (1.65f, zz + 0.06f, 1.76f, zz) }) n.Rod(new Vector3(s * 0.80f, ya, za), new Vector3(s * 0.80f, yb, zb), 0.009f, 4, false); }
             }
@@ -110,14 +110,14 @@ public static partial class Metro
     // rounded in both directions: at every height the half width of the car, drawn out to a blunt curve that leans back above the windscreen's foot. u: -1..1 across
     static float NoseLength(float y) => y < 0.6f ? Mathf.Lerp(1.10f, 1.25f, Mathf.InverseLerp(SKIRT, 0.1f, y)) : y < 2.0f ? Mathf.Lerp(1.25f, 0.72f, Mathf.Pow((y - 0.6f) / 1.4f, 1.3f)) : Mathf.Lerp(0.72f, 0f, Mathf.Pow((y - 2.0f) / 0.74f, 1.6f));
     static Vector3 NoseAt(float u, float y) => new Vector3(u * WidthAt(y), y, NOSE + NoseLength(y) * Mathf.Pow(Mathf.Max(0f, 1f - Mathf.Pow(Mathf.Abs(u), 2.8f)), 1f / 2.2f));
-    static void Nose(Kit k, Kit n, GameKit.MB g, GameKit.MB lit, GameKit.MB txt, int e)
+    static void Nose(Kit k, Kit n, GameKit.MB g, GameKit.MB txt, int e)
     {
         float[] us = { -1f, -0.985f, -0.94f, -0.86f, -0.72f, -0.5f, -0.25f, 0f, 0.25f, 0.5f, 0.72f, 0.86f, 0.94f, 0.985f, 1f }, ys = { SKIRT, -0.35f, 0f, 0.46f, 0.60f, 0.86f, 1.10f, 1.40f, 1.70f, 1.96f, CANT, 2.30f, 2.46f, 2.60f, 2.69f, 2.74f }; Vector3 P(float u, float y) { var p = NoseAt(u, y); return e > 0 ? p : new Vector3(-p.x, p.y, -p.z); }
         for (int j = 0; j < ys.Length - 1; j++)
             for (int i = 0; i < us.Length - 1; i++)
             {   // seen from the front the next point across lies to the left
                 float ua = us[i], ub = us[i + 1], ya = ys[j], yb = ys[j + 1]; Vector3 a = P(ub, ya), b = P(ub, yb), c = P(ua, yb), d = P(ua, ya); bool pane = ya > 0.8f && yb < 2.0f && Mathf.Max(Mathf.Abs(ua), Mathf.Abs(ub)) < 0.95f;
-                if (pane) { Kit.Face(g, a, b, c, d); Kit.Face(g, d, c, b, a); continue; } bool band = ya > 0.8f && yb < 2.2f; k.Of(ya > 0.45f && yb < 0.61f ? LineRed : band ? Band : ya > 2.5f ? new Color(0.62f, 0.63f, 0.64f) : Body, band ? 0.85f : 0.62f).Face(a, b, c, d); if (ya > 0.5f && yb < 2.5f) n.Of(Band, 0.3f).Face(d, c, b, a);
+                if (pane) { Kit.Both(g, a, b, c, d); continue; } bool band = ya > 0.8f && yb < 2.2f; k.Of(ya > 0.45f && yb < 0.61f ? LineRed : band ? Band : ya > 2.5f ? new Color(0.62f, 0.63f, 0.64f) : Body, band ? 0.85f : 0.62f).Face(a, b, c, d); if (ya > 0.5f && yb < 2.5f) n.Of(Band, 0.3f).Face(d, c, b, a);
             }
         // what stands behind the glass: the locked desk of a train that drives itself
         void Bx(Kit q, float x0, float y0, float za, float x1, float y1, float zb, bool under = false) { if (e > 0) q.Box(x0, y0, za, x1, y1, zb, under); else q.Box(-x1, y0, -zb, -x0, y1, -za, under); } n.Of(new Color(0.22f, 0.24f, 0.26f), 0.35f); Bx(n, -INW, 0f, NOSE + 0.02f, INW, 0.80f, NOSE + 0.42f); Bx(n, -1.05f, 0f, NOSE + 0.42f, 1.05f, 0.74f, NOSE + 0.92f); n.Of(Kit.Yellow, 0.4f); { Vector3 a = new Vector3(-1.1f, 0.95f, e * (NOSE + 0.0f)), b = new Vector3(1.1f, 0.95f, e * (NOSE + 0.0f)); n.Rod(a, b, 0.018f, 7); }

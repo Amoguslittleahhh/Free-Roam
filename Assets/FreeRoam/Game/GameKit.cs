@@ -7,7 +7,7 @@ public static class GameKit
     static Material template;
     static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
     public static System.Random R = new System.Random(1965);   // the year Singapore became independent: a fixed seed so the city is the same every run
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { template = null; cache.Clear(); R = new System.Random(1965); asphalt = pavement = grass = roof = curb = dirt = null; facades.Clear(); prims.Clear(); cam = null; camFrame = -1; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { template = null; cache.Clear(); R = new System.Random(1965); asphalt = pavement = grass = null; facades.Clear(); prims.Clear(); cam = null; camFrame = -1; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     public static float Rf(float a, float b) => a + (float)R.NextDouble() * (b - a);
     public static int Ri(int a, int b) => R.Next(a, b);
     public static T Pick<T>(T[] a) => a[R.Next(a.Length)];
@@ -95,7 +95,7 @@ public static class GameKit
     static float Hash(int x, int y, int s) { unchecked { uint h = (uint)(x * 374761393 + y * 668265263 + s * 2147483647); h = (h ^ (h >> 13)) * 1274126177u; return (h ^ (h >> 16)) / 4294967295f; } }
     public static float Noise(float x, float y, int s) => Mathf.PerlinNoise(x + s * 17.13f, y + s * 7.31f);
 
-    static Texture2D asphalt, pavement, grass, roof, curb, dirt;
+    static Texture2D asphalt, pavement, grass;
     // asphalt: one texture tile is 4 m; stone aggregate speckle and faint tyre-polished wheel paths are part of the noise
     public static Texture2D Asphalt => asphalt ? asphalt : asphalt = Tex(512, 512, (x, y) =>
     {
@@ -115,21 +115,6 @@ public static class GameKit
     {
         float n = Noise(x * 0.03f, y * 0.03f, 7) * 0.5f + Hash(x, y, 8) * 0.5f;
         return new Color(0.16f + n * 0.12f, 0.33f + n * 0.17f, 0.10f + n * 0.06f);
-    });
-    public static Texture2D Roof => roof ? roof : roof = Tex(256, 256, (x, y) =>
-    {
-        float v = 0.38f + Hash(x, y, 10) * 0.12f + Noise(x * 0.04f, y * 0.04f, 11) * 0.08f;
-        return new Color(v, v, v * 0.97f);
-    });
-    public static Texture2D Curb => curb ? curb : curb = Tex(256, 64, (x, y) =>
-    {
-        float v = 0.68f + Hash(x, y, 12) * 0.08f - ((x % 128) < 2 ? 0.2f : 0f);
-        return new Color(v, v, v * 0.97f);
-    });
-    public static Texture2D Dirt => dirt ? dirt : dirt = Tex(256, 256, (x, y) =>
-    {
-        float n = Noise(x * 0.05f, y * 0.05f, 13) * 0.6f + Hash(x, y, 14) * 0.4f;
-        return new Color(0.36f + n * 0.12f, 0.28f + n * 0.1f, 0.2f + n * 0.07f);
     });
 
     // A facade texture covers 8 bays x 8 floors. Bay width and floor height are real (3.0 m and 3.2 m); the emission map lights a random
@@ -351,11 +336,13 @@ public static class GameKit
             return res;
         }
 
+        // every corner with a direction: one without is drawn as an impossible colour, and that spreads over the picture
+        public List<Vector3> Normals { get { for (int i = 0; i < n.Count; i++) if (!(n[i].sqrMagnitude > 1e-6f)) n[i] = Vector3.up; return n; } }
         public Mesh ToMesh(string name = "mesh")
         {
             var m = new Mesh { name = name };
             if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(t, 0);
+            m.SetVertices(v); m.SetNormals(Normals); m.SetUVs(0, uv); m.SetTriangles(t, 0);
             m.RecalculateBounds();
             if (t.Count > 0) m.RecalculateTangents();
             return m;

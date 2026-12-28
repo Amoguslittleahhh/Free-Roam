@@ -21,10 +21,10 @@ public class HeavyModel : MonoBehaviour
     // a panel on side s: its corners in (z, y), seen from the right-hand side: bottom rear, top rear, top front, bottom front
     void Side(Kit q, int s, float x, Vector2 a, Vector2 b, Vector2 c, Vector2 d) { if (s > 0) q.Face(V(x, a.y, a.x), V(x, b.y, b.x), V(x, c.y, c.x), V(x, d.y, d.x)); else q.Face(V(-x, d.y, d.x), V(-x, c.y, c.x), V(-x, b.y, b.x), V(-x, a.y, a.x)); }
     void Side(Kit q, int s, float x, float z0, float z1, float y0, float y1) => Side(q, s, x, new Vector2(z0, y0), new Vector2(z0, y1), new Vector2(z1, y1), new Vector2(z1, y0));
-    void SidePane(int s, float x, Vector2 a, Vector2 b, Vector2 c, Vector2 d) { Vector3 A = V(s * x, a.y, a.x), B = V(s * x, b.y, b.x), C = V(s * x, c.y, c.x), D = V(s * x, d.y, d.x); if (s > 0) { Kit.Face(g, A, B, C, D); Kit.Face(g, D, C, B, A); } else { Kit.Face(g, D, C, B, A); Kit.Face(g, A, B, C, D); } }
+    void SidePane(int s, float x, Vector2 a, Vector2 b, Vector2 c, Vector2 d) { Vector3 A = V(s * x, a.y, a.x), B = V(s * x, b.y, b.x), C = V(s * x, c.y, c.x), D = V(s * x, d.y, d.x); if (s > 0) { Kit.Both(g, A, B, C, D); } else { Kit.Both(g, D, C, B, A); } }
     // across the front (look = 1) or the back (-1): from (y0, z0) up to (y1, z1), w0 and w1 the half widths there
     void Across(Kit q, int look, float y0, float z0, float w0, float y1, float z1, float w1) { if (look > 0) q.Face(V(w0, y0, z0), V(w1, y1, z1), V(-w1, y1, z1), V(-w0, y0, z0)); else q.Face(V(-w0, y0, z0), V(-w1, y1, z1), V(w1, y1, z1), V(w0, y0, z0)); }
-    void AcrossPane(float y0, float z0, float w0, float y1, float z1, float w1) { Vector3 A = V(w0, y0, z0), B = V(w1, y1, z1), C = V(-w1, y1, z1), D = V(-w0, y0, z0); Kit.Face(g, A, B, C, D); Kit.Face(g, D, C, B, A); }
+    void AcrossPane(float y0, float z0, float w0, float y1, float z1, float w1) { Vector3 A = V(w0, y0, z0), B = V(w1, y1, z1), C = V(-w1, y1, z1), D = V(-w0, y0, z0); Kit.Both(g, A, B, C, D); }
     void Top(Kit q, float x0, float z0, float x1, float z1, float y) => q.Face(V(x0, y, z0), V(x0, y, z1), V(x1, y, z1), V(x1, y, z0));
     // the lower flank from z0 to z1 with the wheel arches cut out of it
     void Flank(int s, float x, float z0, float z1, float y0, float y1, Color c, float gloss)
@@ -49,7 +49,7 @@ public class HeavyModel : MonoBehaviour
     }
     void Finish(GameKit.MB hl, GameKit.MB tl, GameKit.MB rl, GameKit.MB bl, Material head, Material tail, Material red, Material blue)
     {
-        shell = k.Emit(body, "shell", owned); inside = n.Emit(body, "inside", owned, false); panes = Kit.Emit(g, body, "glass", Kit.Glass, owned); var dk = new Kit(); dk.Of(new Color(0.045f, 0.055f, 0.065f), 0.93f); for (int i = 0; i < g.v.Count; i += 4) dk.mb.Quad(g.v[i], g.v[i + 1], g.v[i + 2], g.v[i + 3], g.n[i], Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); dark = dk.Emit(body, "dark glass", owned, false); dark.forceRenderingOff = true;
+        shell = k.Emit(body, "shell", owned); inside = n.Emit(body, "inside", owned, false); panes = Kit.Emit(g, body, "glass", Kit.Glass, owned); dark = Kit.DarkGlass(g, body, new Color(0.045f, 0.055f, 0.065f), owned); dark.forceRenderingOff = true;
         letters = Kit.Emit(txt, body, "letters", CityArt.Letters(false), owned); small.Add(Kit.Emit(hl, body, "head", head, owned)); small.Add(Kit.Emit(tl, body, "tail", tail, owned)); if (red) { small.Add(Kit.Emit(rl, body, "bar red", red, owned)); small.Add(Kit.Emit(bl, body, "bar blue", blue, owned)); } k = n = null; g = txt = null;
     }
 
