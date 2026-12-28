@@ -122,7 +122,7 @@ public partial class Human : MonoBehaviour
         }
     }
     static readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; gaits.Clear(); near.Clear(); triedLoad = false; models.Clear(); All.Clear(); owners.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { ctrl = ctrlF = null; outlines.Clear(); gaits.Clear(); near.Clear(); triedLoad = false; models.Clear(); All.Clear(); owners.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
     // hands: finger joints (thumb, index, middle, ring, little x 3), the rest pose of the wrists, and how the elbows are swung
     readonly Transform[] finL = new Transform[15], finR = new Transform[15]; Quaternion restL = Quaternion.identity, restR = Quaternion.identity;
     float modelScale = 1f, swingL, swingR; string bodyName; Renderer skin;

@@ -32,18 +32,28 @@ public partial class Human
             Vector3 rt = Vector3.Cross(Vector3.up, LedgeDir); float s = H / 1.75f; Vector3 to = Ledge.Value + Vector3.up * 0.03f; Ik(uaL, faL, hdL, to - rt * 0.24f * s, uaL.position - rt * 0.3f - Vector3.up * 0.3f - LedgeDir * 0.2f); if (!(Gun && TwoHanded)) Ik(uaR, faR, hdR, to + rt * 0.24f * s, uaR.position + rt * 0.3f - Vector3.up * 0.3f - LedgeDir * 0.2f);
         }
     }
+    // the outline of a gun seen from its side, in ten slices: how far along, lowest and highest point (measured once for each gun)
+    static readonly System.Collections.Generic.Dictionary<string, Vector3[]> outlines = new System.Collections.Generic.Dictionary<string, Vector3[]>();
+    static Vector3[] Outline(Transform gun, string id)
+    {
+        if (outlines.TryGetValue(id, out var o)) return o; const int N = 10; float lo = 9f, hi = -9f; var pts = new System.Collections.Generic.List<Vector3>(); foreach (var f in gun.GetComponentsInChildren<MeshFilter>()) { var m = gun.worldToLocalMatrix * f.transform.localToWorldMatrix; foreach (var v in f.sharedMesh.vertices) { var p = m.MultiplyPoint3x4(v); pts.Add(p); lo = Mathf.Min(lo, p.z); hi = Mathf.Max(hi, p.z); } }
+        o = new Vector3[N]; for (int i = 0; i < N; i++) o[i] = new Vector3(9f, -9f, Mathf.Lerp(lo, hi, (i + 0.5f) / N)); foreach (var p in pts) { int i = Mathf.Clamp((int)((p.z - lo) / Mathf.Max(hi - lo, 1e-3f) * N), 0, N - 1); o[i].x = Mathf.Min(o[i].x, p.y); o[i].y = Mathf.Max(o[i].y, p.y); }
+        return outlines[id] = o;
+    }
+    static readonly Vector3[] bar = new Vector3[20];
     // how many degrees this arm has to be held away from the body so that forearm and hand pass the guns that hang there
     float Room(bool left)
     {
         Transform u = left ? uaL : uaR, f = left ? faL : faR, h = left ? hdL : hdR; float need = 0f, s = H / 1.75f; Vector3 fw = transform.forward, o = u.position, e = f.position - o, w = h.position - o, tip = w + (h.position - f.position).normalized * 0.17f * s;
         for (int g = 0; g < 2; g++)
         {
-            var gun = g == 0 ? onHip : onBack; if (!gun || !gun.gameObject.activeSelf) continue; float r = (g == 0 ? 0.030f : 0.042f) + 0.050f * s, a = g == 0 ? -0.09f : -0.40f, b = g == 0 ? 0.10f : 0.46f; Vector3 p = gun.TransformPoint(new Vector3(0f, 0f, a)) - o, q = gun.TransformPoint(new Vector3(0f, 0f, b)) - o;
-            Vector3 p2 = g == 0 ? gun.TransformPoint(new Vector3(0f, -0.06f, -0.06f)) - o : p;   // a pistol's grip stands out behind
-            for (float deg = need; deg <= 30f; deg += 2f)
+            var gun = g == 0 ? onHip : onBack; if (!gun || !gun.gameObject.activeSelf) continue; var line = Outline(gun, g == 0 ? onHipId : onBackId); float r = 0.020f + 0.046f * s; bool near = false;
+            for (int i = 0; i < line.Length; i++) { bar[2 * i] = gun.TransformPoint(new Vector3(0f, line[i].x, line[i].z)) - o; bar[2 * i + 1] = gun.TransformPoint(new Vector3(0f, line[i].y, line[i].z)) - o; }
+            for (float deg = need; deg <= 40f; deg += 2.5f)
             {
-                var turn = Quaternion.AngleAxis(left ? -deg : deg, fw); Vector3 e2 = turn * e, w2 = turn * w, t2 = turn * tip; need = deg;
-                if (Apart(e2, w2, p, q) > r && Apart(w2, t2, p, q) > r && (g > 0 || Apart(e2, w2, p, p2) > r && Apart(w2, t2, p, p2) > r)) break;
+                var turn = Quaternion.AngleAxis(left ? -deg : deg, fw); Vector3 e2 = turn * e, w2 = turn * w, t2 = turn * tip; near = false;
+                for (int i = 0; i < line.Length && !near; i++) near = line[i].x < 8f && (Apart(e2, w2, bar[2 * i], bar[2 * i + 1]) < r || Apart(w2, t2, bar[2 * i], bar[2 * i + 1]) < r || Apart(Vector3.Lerp(Vector3.zero, e2, 0.55f), e2, bar[2 * i], bar[2 * i + 1]) < r);
+                need = deg; if (!near) break;
             }
         }
         return need;
