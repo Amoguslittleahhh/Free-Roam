@@ -115,8 +115,10 @@ public class Driver : MonoBehaviour
         // where am I on the leg? The rear wheels follow the line
         float x = Along(pos - fw * half, out float lat); u = x + half; if (x > end) { NextLeg(); x = Along(pos - fw * half, out lat); u = x + half; }
         if (u < -E0 || turn == 0) { lat += LineAt(x); line = Mathf.MoveTowards(line, goal, Mathf.Min(1.3f, Mathf.Max(0f, speed) * 0.45f) * dt); if (Mathf.Abs(lat - line) > 1.3f) line = Mathf.Clamp(lat, -5.4f, 6.2f); if (u < -E0) Curve(); }
-        bool direct = Chasing && (pos - Target).sqrMagnitude < 40f * 40f;
+        // a chase across anything goes after a car only; for somebody on foot the police stay on the road and stop near by, where the crew gets out (they used to drive onto the square, into him and their own colleague)
+        float near = Chasing ? (pos - Target).sqrMagnitude : 1e9f; bool afoot = Chasing && !(Player.I && Player.I.car), direct = !afoot && near < 40f * 40f;
         if ((++tick & (Traffic.Far(pos) ? 7 : 3)) == 0) { float step = (Traffic.Far(pos) ? 8f : 4f) * dt; if (direct) Pursue(pos, fw, speed); else Decide(pos, fw, speed, step); }
+        if (afoot && near < 30f * 30f && (turn == 0 || u < -E0)) { acc = Mathf.Min(acc, speed > 0.3f ? -6f : -1f); refV = Mathf.Min(refV, Mathf.Max(0f, speed)); }
 
         // steering: pure pursuit from the rear axle, delta = atan(2 L sin(alpha) / Ld)
         float Ld = turn != 0 && u > -E0 - 6f ? 4f + 0.4f * Mathf.Abs(speed) : 5f + 0.7f * Mathf.Abs(speed); Vector3 aim = direct ? Target : At(x + Ld, out _), to = aim - pos + fw * half, local = new Vector3(to.x * fw.z - to.z * fw.x, 0f, to.x * fw.x + to.z * fw.z);

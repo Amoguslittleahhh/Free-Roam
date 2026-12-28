@@ -65,7 +65,7 @@ public static class Crime
     public static void Report(Kind k, Vector3 at, Human perp)
     {
         if (perp == null || !perp.IsPlayer || Game.Over) return;
-        int lvl = Level(k); if (lvl == 0) return;
+        int lvl = Level(k); if (lvl == 0) return; Charges.Note(k);
         if (lvl >= 2) { violentAt = Time.time; Surrendering = false; perp.HandsUp = false; }
         bool heard = k == Kind.Gunshot || k == Kind.Explosion; float now = Time.time;
         // police: sight within 60 m (30 m at night), or hearing gunfire within 250 m. An officer who is attacked knows it anyway.
@@ -278,7 +278,7 @@ public static class Crime
         bool known = Seen; Vector3 goal = known ? pp : LastKnown; bool stopped = p.car == null || p.car.rb.linearVelocity.sqrMagnitude < 9f;
         for (int i = units.Count - 1; i >= 0; i--)
         {
-            var u = units[i]; u.Target = goal; float d2 = (u.transform.position - goal).sqrMagnitude; float r = known ? 22f : 26f;
+            var u = units[i]; u.Target = goal; float d2 = (u.transform.position - goal).sqrMagnitude; float r = p.car == null ? 31f : known ? 22f : 26f;
             if (d2 < r * r && (stopped || !known) && u.v.rb.linearVelocity.sqrMagnitude < 16f && u.person) { units.RemoveAt(i); Deploy(u); break; }   // one car per frame
         }
         Roadblock(p, now);
@@ -442,7 +442,7 @@ public class Cop : MonoBehaviour
             tasedAt = now; Say(h, "Taser!"); Effects.Sparks(p.body.Center, -dir); Synth.At(Synth.Click(), h.Center, 0.8f, 0.6f); if (Random.value < (d < 1.8f ? 0.9f : 0.65f)) p.body.Fall(2.6f, dir * (d < 1.8f ? 60f : 15f));
         }
         if (Crime.Stars == 1 && !Crime.Surrendering && d < 2.6f && speed < 1f && !Hud.Talking && now > talkT + 12f && !p.body.Ragdolled && !p.body.Aiming) Ask(p);
-        float keep = Speaking ? 1.6f : 1.1f; Move(d > keep ? Steps.Dir(transform.position, pp) : Vector3.zero, pace, dt, d < 3f ? dir : null);
+        int rank = 0; foreach (var o in Crime.Cops) if (o && o != this && !o.h.Dead && (o.transform.position - pp).sqrMagnitude < d * d) rank++; float keep = rank == 0 ? Speaking ? 1.6f : 1.1f : 2.4f + 0.6f * Mathf.Min(rank, 4);   /* one deals with him, the others stand by */ Move(d > keep ? Steps.Dir(transform.position, pp) : Vector3.zero, pace, dt, d < 3f ? dir : null);
     }
     void Ask(Player p)
     {

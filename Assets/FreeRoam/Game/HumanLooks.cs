@@ -31,7 +31,7 @@ public partial class Human
     static Material Redo(Material from, string picture, Color tint)
     {
         if (!from) return from; string k = from.name + "|" + picture + "|" + ColorUtility.ToHtmlStringRGB(tint * 0.25f); if (worn.TryGetValue(k, out var m) && m) return m;
-        m = new Material(from) { name = from.name }; if (picture != null) { var t = Picture(picture); if (t) m.SetTexture("_BaseMap", t); } m.SetColor("_BaseColor", tint); worn[k] = m; return m;
+        m = new Material(from) { name = from.name }; if (picture != null) { var t = Picture(picture); if (t) m.SetTexture("_BaseMap", t); } m.SetColor("_BaseColor", tint); m.SetFloat("_Smoothness", picture != null && picture.Contains("police") ? 0.10f : 0.20f); worn[k] = m; return m;   // cloth, not leather
     }
 
     // ---------- getting dressed ----------

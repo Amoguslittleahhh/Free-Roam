@@ -68,6 +68,7 @@ public class Game : MonoBehaviour
         Vector3 pp = p.car ? p.car.transform.position : p.transform.position;
         using (Hitch.Span("traffic")) Traffic.Tick(pp); using (Hitch.Span("people")) Peds.Tick(pp); Pickups.Tick(pp); City.Tick(p);   // (WORLD)
         using (Hitch.Span("people")) Exposure.Tick(p);   // (PEOPLE: who can see his guns)
+        using (Hitch.Span("traffic")) { Buses.Tick(p); Taxis.Tick(p); }
         if (!Over) using (Hitch.Span("police")) Crime.Tick(p);
         using (Hitch.Span("life")) { Days.Tick(); p.gear.Tick(p); GearLook.Tick(p); Bills.Tick(p); Charges.Tick(); Garage.Tick(p); Interiors.Tick(p); }
         if (!Over && p.body.Dead) { Over = true; busted = false; OverAt = Time.unscaledTime; OverText = "WASTED"; overUntil = Time.unscaledTime + 5f; Stats.TimesWasted++; Care.Died(p); Crime.Clear(); }   // (Hud slows the clock while this lasts)

@@ -71,6 +71,7 @@ public static class Warmup
         {
             Try(() => { var look = Human.RandomLook(); look.cop = true; look.female = false; h = Human.Create(null, at, look, "Warm-up officer"); h.Aiming = true; h.AimPoint = at + Vector3.forward * 20f + Vector3.up * 1.4f; a = new Arsenal(h); });
             yield return null; if (!h) yield break;
+            Try(() => { var look = Human.RandomLook(); look.cop = true; look.female = false; look.folk = Human.Folk.Tactical; var t = Human.Create(null, at + Vector3.right * 2f, look, "Warm-up tactical"); t.Aiming = true; t.AimPoint = h.AimPoint; new Arsenal(t).Give(Guns.MP5, 30); Object.Destroy(t.gameObject, 0.5f); }); yield return null;   // the heavy body is measured now, not in the first chase
             foreach (var d in Guns.All)
             {
                 if (d.melee || string.IsNullOrEmpty(d.model)) continue;

@@ -300,7 +300,7 @@ public static partial class City
             var q = o.c.Small(paintM); int n = q.uv.Count; var m = Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one); q.Box(new Vector3(-0.8f, 0.42f, -0.22f), new Vector3(0.8f, 0.47f, 0.22f), 1, 1, true, true, 0f, m); q.Box(new Vector3(-0.8f, 0.5f, -0.24f), new Vector3(0.8f, 0.85f, -0.2f), 1, 1, true, true, 0f, m);
             foreach (float x in new[] { -0.7f, 0.7f }) q.Box(new Vector3(x - 0.03f, 0f, -0.2f), new Vector3(x + 0.03f, 0.42f, 0.2f), 1, 1, true, false, 0f, m); var u = CityArt.Code(WOOD, 0.2f); for (int i = n; i < q.uv.Count; i++) q.uv[i] = u;
         }
-        o.Box(p - half, p + half + Vector3.up * 0.8f, Hard.Scenery);
+        o.Box(p - half, p + half + Vector3.up * 0.8f, Hard.Scenery); Peds.Bench(p, yaw);
     }
 
     const float STOP = 23.4f;   // where along a block a bus stops: past the railway's leg in the middle

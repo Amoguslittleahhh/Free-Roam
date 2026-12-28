@@ -44,7 +44,7 @@ public static partial class City
     static void TableSet(Site s, float x, float z)
     {
         s.Cyl(CONCRETE, x, 0f, z, x, 0.68f, z, 0.16f, 0.12f, 6, 0f, false, true); s.Cyl(PALE, x, 0.68f, z, x, 0.76f, z, 0.45f, 0.45f, 8, 0.2f, true, true); s.Solid(x - 0.4f, 0f, z - 0.4f, x + 0.4f, 0.76f, z + 0.4f);
-        for (int k = 0; k < 4; k++) { float q = x + (k == 0 ? 0.85f : k == 1 ? -0.85f : 0f), r = z + (k == 2 ? 0.85f : k == 3 ? -0.85f : 0f); s.Cyl(PALE, q, 0f, r, q, 0.44f, r, 0.17f, 0.19f, 6, 0.1f, true, true); s.Solid(q - 0.16f, 0f, r - 0.16f, q + 0.16f, 0.44f, r + 0.16f); }
+        for (int k = 0; k < 4; k++) { float q = x + (k == 0 ? 0.85f : k == 1 ? -0.85f : 0f), r = z + (k == 2 ? 0.85f : k == 3 ? -0.85f : 0f); s.Cyl(PALE, q, 0f, r, q, 0.44f, r, 0.17f, 0.19f, 6, 0.1f, true, true); s.Solid(q - 0.16f, 0f, r - 0.16f, q + 0.16f, 0.44f, r + 0.16f); Vector3 seat = s.P(q, 0.44f, r), face = s.P(x, 0.44f, z) - seat; Peds.AddSeat(seat, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg); }
     }
 
     // a block of an estate: one or two slabs and what belongs between them. 'keep': the back half is wanted for something else

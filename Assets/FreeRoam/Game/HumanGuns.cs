@@ -280,7 +280,7 @@ public partial class Human
     {
         if (!IsPlayer || !chest) return; bool free = !oldGun; float s = H / 1.75f;
         GunDef back = longNow == null ? oldGun && oldLong ? null : longLast : free || oldLong ? null : longNow, hip = shortNow == null ? oldGun && !oldLong ? null : shortLast : free || !oldLong ? null : shortNow;   // one long gun and one pistol are shown, the ones used last; while a long gun is in the hands the back is empty
-        bool seen = !Seated && !(Player.I && Player.I.ArtistOn); var gear = Player.I ? Player.I.gear : null; bool Shown(GunDef d) => seen && d != null && !(gear != null && gear.gunsHidden && gear.CanHide(d));   // under the shirt, in the bag
+        bool seen = !Seated && !(Player.I && Player.I.ArtistOn); var gear = Player.I ? Player.I.gear : null; bool Shown(GunDef d) => seen && d != null && !(gear != null && gear.gunsHidden && gear.CanHide(d)) && !(!d.handgun && gear != null && global::Gear.BagOf(gear.bag) is { longGun: true });   // under the shirt, in the bag
         Put(ref onBack, ref onBackId, Shown(back) ? back : null, true, s); Put(ref onHip, ref onHipId, Shown(hip) ? hip : null, false, s); KeepClear();
     }
     void Put(ref Transform g, ref string id, GunDef d, bool two, float s)

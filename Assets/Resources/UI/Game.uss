@@ -118,13 +118,13 @@
 
 /* ---- full-screen pages ---- */
 .page { background-color: rgba(11, 16, 18, 0.97); padding: 44px 70px 36px 70px; }
-.page-head { flex-direction: row; justify-content: space-between; align-items: center; height: 60px; }
+.page-head { flex-shrink: 0; flex-direction: row; justify-content: space-between; align-items: center; height: 60px; }
 .page-title { font-size: 44px; }
-.page-lane { margin-top: 12px; margin-bottom: 26px; height: 4px; }
+.page-lane { flex-shrink: 0; margin-top: 12px; margin-bottom: 26px; height: 4px; }
 .page-money { font-size: 30px; color: #A6EDB8; }
 .page-clock { font-size: 30px; margin-left: 28px; }
 .page-body { flex-grow: 1; flex-shrink: 1; flex-basis: 0; flex-direction: row; flex-wrap: wrap; align-items: stretch; }
-.page-foot { flex-direction: row; justify-content: space-between; align-items: center; height: 56px; margin-top: 24px; }
+.page-foot { flex-shrink: 0; flex-direction: row; justify-content: space-between; align-items: center; height: 56px; margin-top: 24px; }
 .tab { background-color: rgba(238, 242, 236, 0); font-size: 30px; padding: 6px 20px 6px 20px; margin-right: 4px; color: rgba(238, 242, 236, 0.66); }
 .tab:hover { color: #EEF2EC; }
 .tab-on { color: #0B1012; background-color: #EEF2EC; }
@@ -191,6 +191,7 @@
 .offer:disabled { opacity: 0.45; }
 .offer-pic { width: 92px; height: 72px; margin-right: 16px; -unity-background-scale-mode: scale-to-fit; }
 .offer-text { align-items: flex-start; }
+.offer-text > Label { -unity-text-align: upper-left; }
 .offer-name { font-size: 22px; color: rgb(238, 242, 236); }
 .offer-price { font-size: 22px; color: rgb(255, 180, 46); margin-left: 12px; }
 .talk { position: absolute; bottom: 60px; left: 560px; right: 560px; padding: 18px 26px; background-color: rgba(11, 16, 18, 0.86); border-left-width: 4px; border-left-color: rgb(255, 180, 46); }

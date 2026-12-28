@@ -127,7 +127,7 @@ Shader "FreeRoam/Ground"
                 else if (_Mode > 4.5)
                 {   // painted concrete, metal and dark glass: the colour comes with the mesh, as whole numbers in its texture coordinates (red x 256 + green, blue x 256 + gloss), so one material serves every colour of the city
                     float2 q = floor(i.uv + 0.5), hi = floor(q / 256.0), lo = q - hi * 256.0; half3 tint = pow(max(half3(hi.x, lo.x, hi.y) / 255.0, 0.0001), 2.2); half gloss = lo.y / 255.0;
-                    g = Concrete(i.ws, n); half k = smoothstep(0.25, 0.7, gloss); g.c = lerp(g.c, _BaseColor.rgb * 0.45, k) * tint; g.s = max(g.s, gloss); g.n = normalize(lerp(g.n, n, k)); g.o = 1;
+                    g = Concrete(i.ws, n); half k = smoothstep(0.25, 0.7, gloss); g.c = lerp(g.c, _BaseColor.rgb * 0.45, max(k, 0.68)) * tint; g.s = max(g.s, gloss); g.n = normalize(lerp(g.n, n, max(k, 0.6)));   /* paint evens out the wall: bare concrete with all its streaks looked like stained wood */ g.o = 1;
                 }
                 else
                 {   // thermoplastic road paint worn through to the asphalt

@@ -92,7 +92,7 @@ public class Player : MonoBehaviour
         if (Hud.WheelOpen) { Hud.WheelMove(md * (6f / (GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f)))); md = Vector2.zero; }   /* the mouse points into the weapon wheel */
         if (FirstPerson) md *= ArtistOn && fp ? fp.SensScale : BodyView.SensScale;
         if (md.sqrMagnitude > 0.0001f) lastMouse = Time.time;
-        yaw += md.x; pitch = Mathf.Clamp(pitch + (GameSettings.InvertY ? md.y : -md.y), -70f, 80f);
+        yaw += md.x + Rides.TakeTurn(); pitch = Mathf.Clamp(pitch + (GameSettings.InvertY ? md.y : -md.y), -70f, 80f);
 
         if (body.Dead) { climbT = -1f; body.Ledge = null; return; }
         if (body.Ragdolled) { entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; return; }
