@@ -12,7 +12,7 @@ public static class Tune
     {
         Rain = 0f; keepScale = 0f; GraphicsTier.Upscaler = ""; PerfMarks.Set(false);         GraphicsTier.ApplyQuality(); var p = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!p) return "no pipeline";
         var ao = Feature(p); if (ao) ao.SetActive(true); if (Object.FindAnyObjectByType<StreetReflection>(FindObjectsInactive.Include) is StreetReflection sr) sr.enabled = true; foreach (var v in Object.FindObjectsByType<Volume>()) v.enabled = true; p.supportsCameraOpaqueTexture = true; p.supportsHDR = true; p.supportsMainLightShadows(true);
-        var cam = Camera.main; var d = cam.GetUniversalAdditionalCameraData(); if (!GraphicsTier.Rebuilds) d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.cullingMask = ~0; Occlusion.On = true;
+        var cam = Camera.main; var d = cam.GetUniversalAdditionalCameraData(); d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.cullingMask = ~0; Occlusion.On = true;
         foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); foreach (var r in castOff) if (r) r.shadowCastingMode = ShadowCastingMode.On; castOff.Clear(); if (props) props.enabled = true;
         if (cam.allowDynamicResolution) ScalableBufferManager.ResizeBuffers(1f, 1f);
         Pace.Hold = !PerfBench.NoSync; if (!PerfBench.Play) FrameGen.Set(false);
@@ -22,9 +22,8 @@ public static class Tune
             switch (a[0])
             {
                 case "scale": p.renderScale = keepScale = x; break;
-                case "up": GraphicsTier.Upscaler = i == 1 ? "Bilinear" : i == 3 ? "FidelityFX Super Resolution 1.0" : i == 4 ? "Spatial-Temporal Post-Processing" : i == 5 ? Xess.Name : i == 6 ? "FidelityFX Super Resolution 2" : ""; GraphicsTier.ApplyScale(); p.renderScale = keepScale > 0f ? keepScale : p.renderScale; break;
+                case "up": GraphicsTier.Upscaler = i == 1 ? "Bilinear" : i == 3 ? "FidelityFX Super Resolution 1.0" : i == 4 ? "Spatial-Temporal Post-Processing" : i == 6 ? "FidelityFX Super Resolution 2" : ""; GraphicsTier.ApplyScale(); p.renderScale = keepScale > 0f ? keepScale : p.renderScale; break;
                 case "size": FrameGen.Size = new Vector2Int(Mathf.RoundToInt(Screen.width * x), Mathf.RoundToInt(Screen.height * x)); break;
-                case "xq": Xess.Quality = i; break;
                 case "ssao": if (ao) ao.SetActive(on); break;
                 case "soft": p.softShadowQuality(i); break;                            // 1 low, 2 medium, 3 high
                 case "map": p.mainLightShadowmapResolution = i; break;

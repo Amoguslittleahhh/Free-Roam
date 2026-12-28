@@ -62,23 +62,25 @@ public class GraphicsTier : MonoBehaviour
     }
 
     static float wanted = 1f;
-    // which upscaler rebuilds the picture: "" = the best there is. Those that look at several frames (XeSS, STP) give far more detail from few points than one that only sharpens a stretched frame (FSR 1).
+    // Which upscaler rebuilds the picture: "" = Unity's STP, which looks at several frames, each shifted by a part of a point, and so gives far more detail from few points than one that only sharpens a stretched frame (FSR 1: 24.6 dB
+    // against a full-size picture at 35 % of the points, STP 31.4, FSR 2 30.1). Intel's XeSS was tried through a bridge of our own and hung the graphics driver (2026-12-28): do not bring it back.
     public static string Upscaler = "";
-    public static bool Rebuilds { get; private set; }
     public static void ApplyScale()
     {
         if (pipe == null) return; float s = wanted * Pace.Factor; pipe.renderScale = s;
 #if ENABLE_UPSCALER_FRAMEWORK
-        string u = Upscaler != "" ? Upscaler : Xess.Works ? Xess.Name : "Spatial-Temporal Post-Processing"; if (pipe.upscalerName != u) { pipe.upscalerName = u; Xess.Cut(); } Rebuilds = u == Xess.Name || u.StartsWith("Spatial-T") || u.EndsWith("2");
-        Xess.For = Camera.main; if (!hooked) { hooked = true; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; }
+        string u = Upscaler != "" ? Upscaler : "Spatial-Temporal Post-Processing"; if (pipe.upscalerName != u) { pipe.upscalerName = u; Cut(); }
+        if (!hooked) { hooked = true; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; }
 #else
-        pipe.upscalingFilter = s < 0.99f ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto;
+        pipe.upscalingFilter = s < 0.99f ? UpscalingFilterSelection.STP : UpscalingFilterSelection.Auto;
 #endif
     }
-    // only the player's own view is drawn small and rebuilt; the sight, the gun on show and the last step to the screen are drawn as they are
-    static bool hooked; static float kept; [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { if (hooked) { RenderPipelineManager.beginCameraRendering -= Begin; RenderPipelineManager.endCameraRendering -= End; } hooked = false; kept = 0f; pipe = null; Upscaler = ""; Rebuilds = false; }
-    static void Begin(ScriptableRenderContext c, Camera cam) { Xess.Mine = cam == Xess.For; if (!Xess.Mine && pipe && kept == 0f && pipe.renderScale != 1f) { kept = pipe.renderScale; pipe.renderScale = 1f; } }
-    static void End(ScriptableRenderContext c, Camera cam) { if (kept > 0f && pipe) pipe.renderScale = kept; kept = 0f; Xess.Mine = true; }
+    // the view jumps: what earlier frames saw is worthless
+    public static void Cut() { var c = Camera.main; if (c) c.GetUniversalAdditionalCameraData().resetHistory = true; }
+    // only the player's own view is drawn small and rebuilt; the sight, the gun on show and the last step to the screen are drawn at their full size
+    static bool hooked; static float kept; [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { if (hooked) { RenderPipelineManager.beginCameraRendering -= Begin; RenderPipelineManager.endCameraRendering -= End; } hooked = false; kept = 0f; pipe = null; Upscaler = ""; }
+    static void Begin(ScriptableRenderContext c, Camera cam) { if (cam != GameKit.Cam && pipe && kept == 0f && pipe.renderScale != 1f) { kept = pipe.renderScale; pipe.renderScale = 1f; } }
+    static void End(ScriptableRenderContext c, Camera cam) { if (kept > 0f && pipe) pipe.renderScale = kept; kept = 0f; }
 
     void OnDestroy() { if (changedPipeline) { QualitySettings.renderPipeline = prevQuality; changedPipeline = false; } }   // back to the project's own asset when play ends
 }

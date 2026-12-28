@@ -20,7 +20,7 @@ public class FrameGen : MonoBehaviour
     public static bool Rest { get => On && I.rest; set { if (!On || I.rest == value) return; I.rest = value; I.shown = 0; if (value) I.Unhook(); else I.Hook(); Pace.Apply(); } }
     bool rest;
     // the view jumps (another person view, a new start): nothing to work out between these two pictures
-    public static void Cut() { Xess.Cut(); if (I && I.shown > 2) I.shown = 2; }
+    public static void Cut() { GraphicsTier.Cut(); if (I && I.shown > 2) I.shown = 2; }
     public static bool Second => On && I.second;   // now drawing the second of the two pictures
     public static int Mode = 1;                 // debug: 0 = show the older real picture in place of the calculated one, 2 = paint what had to be guessed
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Mode = 1; }
