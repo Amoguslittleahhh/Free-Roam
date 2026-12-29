@@ -60,12 +60,14 @@ public class PerfBench : MonoBehaviour
     void OnDisable() { foreach (var r in rec) r.Dispose(); }
     static void Yaw(float y) => yawF.SetValue(Player.I, y);
 
+    static bool Match(string c) => c.StartsWith("arena");
     string Name(int i) { string c = cases[i]; int k = c.IndexOfAny(new[] { '@', '#' }); return (k < 0 ? c : c.Substring(0, k)).TrimEnd('!'); }
     void Begin()
     {
         if (canvas) { FrameGen.Size = new Vector2Int(canvas.width, canvas.height); if (!FrameGen.On) Camera.main.targetTexture = canvas; }
         var p = Player.I; string c = Name(at); int h = cases[at].IndexOf('#'); if (h > 0) { string o = cases[at].Substring(h + 1); Flip = 0.6f; Before = old => Tune.Set(old ? "" : o); } else if (Flip == 0.6f) { Flip = 0f; Before = null; }   /* "walk#ssao=0": with and without by turns */ Tune.Set(cases[at].Contains("@") ? cases[at].Substring(cases[at].IndexOf('@') + 1) : ""); t = -Settle; if (Flip <= 0f) Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; if (!cases[at].Contains("hour=")) DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
         if (p.car && c != "drive") { var old = p.car; old.rb.detectCollisions = true; old.rb.linearVelocity = Vector3.zero; p.ExitCar(); Destroy(old.gameObject); }
+        if (Match(c)) { var q = new ArenaSetup { map = c.Length > 5 ? c[5] - '0' : 1, mates = 4, foes = 5 }; for (int i = 0; i < 16; i++) q.level[i] = (int)BotLevel.Hard; Arena.Begin(q); return; } if (Arena.On) Arena.Exit();   // "arena1": a shooting match on the second map
         if (c != "drive") { p.cc.enabled = false; p.transform.position = new Vector3(City.Road(8) + 9f, City.KERB + 0.05f, City.Road(8) + 30f); p.cc.enabled = true; Yaw(c == "stand" ? 215f : 0f); if (c != "fight") p.Equip(2); }
         else { lap = 0; car = Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(City.Road(5), 0.05f, City.Road(8) + 10f), 0f); car.rb.detectCollisions = false; p.EnterCar(car); }   // it passes through the others: the same trip every time
     }
@@ -74,6 +76,7 @@ public class PerfBench : MonoBehaviour
     {
         if (canvas && !FrameGen.On && Camera.main.targetTexture != canvas) Camera.main.targetTexture = canvas;
         var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = Name(at); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = Tune.Rain; if (Tune.Rain > 0f) DayNight.Wetness = 1f;
+        if (Match(c)) { if (Arena.Live) { Player.DbgMove = new Vector3(0f, 1f, 0f); Yaw(Mathf.Sin(Mathf.Max(0f, t) * 0.5f) * 170f); } return; }
         if (c == "walk" || c == "sprint") { Player.DbgMove = new Vector3(0f, 1f, c == "walk" ? 1f : 2f); }
         else if (c == "turn") Yaw(Mathf.Sin(Mathf.Max(0f, t) * 2.2f) * 200f);   // up to 440 degrees a second
         else if (c == "drive")
@@ -106,7 +109,7 @@ public class PerfBench : MonoBehaviour
         flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;
         if (Shots && at >= 0 && t >= secs * 0.6f && shot != at) { shot = at; string to = Path.ChangeExtension(file, null) + "_" + cases[at].Replace('@', '_').Replace('#', '_').Replace(';', '_') + ".png"; if (canvas && FrameGen.On) ScreenCapture.CaptureScreenshot(Path.ChangeExtension(to, null) + "_screen.png"); if (canvas) SavePng(to); else ScreenCapture.CaptureScreenshot(to); }
         if (at < 0 || t >= secs) { if (++at >= cases.Length) { End(); return; } Begin(); }
-        t += Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
+        if (!(Match(Name(at)) && !Arena.Live)) t += Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Mathf.Min(Time.unscaledDeltaTime, 0.1f); Act();
     }
     static RenderTexture canvas;   // the picture at full screen size, whatever the size of the test window
     static void SavePng(string to) { var o = RenderTexture.active; RenderTexture.active = canvas; var x = new Texture2D(canvas.width, canvas.height, TextureFormat.RGB24, false); x.ReadPixels(new Rect(0, 0, canvas.width, canvas.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(to, x.EncodeToPNG()); Destroy(x); }

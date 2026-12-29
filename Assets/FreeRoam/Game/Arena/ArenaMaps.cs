@@ -36,7 +36,7 @@ public class ArenaMap
     {
         rnd = new System.Random(seed); root = new GameObject("Arena " + name).transform; root.SetParent(parent, false); root.position = O; solids = new GameObject("building").transform; solids.SetParent(root, false); solids.gameObject.isStatic = true; solids.gameObject.AddComponent<BulletSurface>().material = Ammo556.Mat.Concrete;
         paint = new GameKit.MB(); more.Clear(); src.Clear(); blue.Clear(); red.Clear(); points.Clear(); plan2.Clear(); fall = -8f; plan(this);
-        var g = GameKit.Render(root, "painted", paint.ToMesh("arena"), CityArt.Paint(), true, true); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided; foreach (var (m, mb) in more) if (mb.Count > 0) GameKit.Render(root, "ground", mb.ToMesh("arena ground"), m, false, true); Net();
+        var g = GameKit.Render(root, "painted", paint.ToMesh("arena"), CityArt.Paint(), true, true); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided; foreach (var (m, mb) in more) if (mb.Count > 0) GameKit.Render(root, "ground", mb.ToMesh("arena ground"), m, false, true); Physics.SyncTransforms(); Net();
     }
     public void Clear() { if (net.valid) net.Remove(); if (root) Object.Destroy(root.gameObject); root = null; paint = null; more.Clear(); src.Clear(); }
 
@@ -50,7 +50,7 @@ public class ArenaMap
                     if (NavMesh.SamplePosition(O + new Vector3(x + R(-1f, 1f), y, z + R(-1f, 1f)), out var h, 1.2f, NavMesh.AllAreas) && !points.Exists(q => (q - h.position).sqrMagnitude < 4f) && NavMesh.CalculatePath(from, h.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) points.Add(h.position);
         for (int i = 0; i < blue.Count; i++) blue[i] = Ground(blue[i]); for (int i = 0; i < red.Count; i++) red[i] = Ground(red[i]); blueFlag = Ground(blueFlag); redFlag = Ground(redFlag);
     }
-    public static Vector3 Ground(Vector3 p) => NavMesh.SamplePosition(p, out var h, 3f, NavMesh.AllAreas) ? h.position : p;
+    public static Vector3 Ground(Vector3 p) => !NavMesh.SamplePosition(p, out var h, 3f, NavMesh.AllAreas) ? p : Physics.Raycast(h.position + Vector3.up * 0.4f, Vector3.down, out var g, 0.8f, 1 << 0, QueryTriggerInteraction.Ignore) ? g.point : h.position;
 
     // the nearest place that can surely be reached
     public Vector3 Near(Vector3 p) { Vector3 b = p; float bd = 1e9f; foreach (var q in points) { float d = (q - p).sqrMagnitude; if (d < bd) { bd = d; b = q; } } return b; }
