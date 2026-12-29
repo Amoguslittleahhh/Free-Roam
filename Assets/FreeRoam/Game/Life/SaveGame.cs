@@ -122,11 +122,12 @@ public static class SaveGame
 
     static string Where()
     {
-        var p = Player.I; Vector3 at = Interiors.Inside != null ? Interiors.Inside.door : p.car ? p.car.DoorPoint : p.transform.position; return Row(at.x, at.y, at.z, p.Yaw, Crime.Stars, Game.Over ? Game.WasBusted ? "busted" : "dead" : "");
+        var p = Player.I; Vector3 at = Interiors.Inside != null ? Interiors.Inside.door : p.car ? p.car.DoorPoint : p.transform.position; return Row(at.x, at.y, at.z, p.Yaw, Crime.Stars, Game.Over ? Game.WasBusted ? "busted" : "dead" : "", City.P);
     }
     static void SetWhere(string t)
     {
-        var f = Cells(t); var p = Player.I; Vector3 at = Ground(new Vector3(F(f, 0, City.PlayerStart.x), 0f, F(f, 2, City.PlayerStart.z))); string end = S(f, 5); int stars = Mathf.Clamp(I(f, 4), 0, 5);
+        var f = Cells(t); var p = Player.I; float was = F(f, 6, 54f), k = was > 1f ? City.P / was : 1f; Vector3 at = Ground(new Vector3(F(f, 0, City.PlayerStart.x) * k, 0f, F(f, 2, City.PlayerStart.z) * k));   // (the blocks were 54 m apart until December 2026: the same street corner in the wider city)
+        string end = S(f, 5); int stars = Mathf.Clamp(I(f, 4), 0, 5);
         if (end != "") { var q = Care.Nearest(end == "dead" ? PlaceKind.Hospital : PlaceKind.Police, at); if (q != null) at = q.door + Vector3.up * 0.05f; Care.Afterwards(end == "dead"); }   // he closed the game in the ambulance or in handcuffs
         else if (stars > 0) { Bills.Court = Mathf.Min(8000, Bills.Court + 250 * stars); Hud.Toast("A letter from the court about last time: $" + (250 * stars).ToString("N0"), Hud.Note.Police); }
         p.MoveTo(at, F(f, 3)); FrameGen.Cut();

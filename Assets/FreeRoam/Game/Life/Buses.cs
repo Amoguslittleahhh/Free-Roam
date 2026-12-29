@@ -21,7 +21,7 @@ public class Errand : MonoBehaviour
     public static void Stroll(Human h)
     {
         if (!h || h.Dead) return; Vector3 p = h.transform.position; var b = City.BlockNear(p);
-        float s0 = p.z - b.z0, s1 = b.x1 - p.x, s2 = b.z1 - p.z, s3 = p.x - b.x0, m = Mathf.Min(Mathf.Min(s0, s1), Mathf.Min(s2, s3)), B = City.BLOCK, off = UnityEngine.Random.Range(1.7f, 2.7f); int side = m == s0 ? 0 : m == s1 ? 1 : m == s2 ? 2 : 3; float s = Mathf.Clamp(City.AlongSide(b, side, p), 4f, B - 4f);
+        float s0 = p.z - b.z0, s1 = b.x1 - p.x, s2 = b.z1 - p.z, s3 = p.x - b.x0, m = Mathf.Min(Mathf.Min(s0, s1), Mathf.Min(s2, s3)), B = City.BLOCK, off = UnityEngine.Random.Range(City.FOOTLO, City.FOOTHI); int side = m == s0 ? 0 : m == s1 ? 1 : m == s2 ? 2 : 3; float s = Mathf.Clamp(City.AlongSide(b, side, p), 4f, B - 4f);
         Go(h, City.SidewalkEdge(b, side, s, off), () => { if (!h) return; var ped = h.GetComponent<Ped>(); if (!ped) ped = h.gameObject.AddComponent<Ped>(); ped.enabled = true; ped.Init(b, side * B + s, off); });
     }
 }

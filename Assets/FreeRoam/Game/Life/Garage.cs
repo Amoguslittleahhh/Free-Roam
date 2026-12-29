@@ -55,7 +55,7 @@ public static class Garage
     // for the saved game: the cars with what lies in their boots. They are put back on the street as soon as he comes near (Tick)
     public static string Keep()
     {
-        var s = new System.Text.StringBuilder(); foreach (var c in Mine) { Vector3 at = c.v ? c.v.transform.position : c.at; s.Append(SaveGame.Row((int)c.type, c.name, c.plate, c.paint.r, c.paint.g, c.paint.b, at.x, at.z, c.v ? c.v.transform.eulerAngles.y : c.yaw, c.v ? c.v.Health : c.health)).Append('\n').Append(SaveGame.Slots(c.boot.guns, i => c.boot.ammo[i], 0)).Append("\n\n"); } return s.ToString();
+        var s = new System.Text.StringBuilder(); foreach (var c in Mine) { Vector3 at = c.v ? c.v.transform.position : c.at; s.Append(SaveGame.Row((int)c.type, c.name, c.plate, c.paint.r, c.paint.g, c.paint.b, at.x, at.z, c.v ? c.v.transform.eulerAngles.y : c.yaw, c.v ? c.v.Health : c.health, City.P)).Append('\n').Append(SaveGame.Slots(c.boot.guns, i => c.boot.ammo[i], 0)).Append("\n\n"); } return s.ToString();
     }
     public static void Restore(string t)
     {
@@ -63,7 +63,8 @@ public static class Garage
         foreach (var part in t.Split(new[] { "\n\n" }, System.StringSplitOptions.RemoveEmptyEntries))
         {
             int cut = part.IndexOf('\n'); var f = SaveGame.Cells(cut < 0 ? part : part.Substring(0, cut)); int ty = SaveGame.I(f, 0, -1); if (ty < 0 || !System.Enum.IsDefined(typeof(Vehicle.Type), ty) || Mine.Count >= 4) continue;
-            var c = new Car { type = (Vehicle.Type)ty, name = SaveGame.S(f, 1), plate = SaveGame.S(f, 2), paint = new Color(SaveGame.F(f, 3, 0.5f), SaveGame.F(f, 4, 0.5f), SaveGame.F(f, 5, 0.5f)), at = new Vector3(SaveGame.F(f, 6), 0.05f, SaveGame.F(f, 7)), yaw = SaveGame.F(f, 8), health = Mathf.Clamp(SaveGame.F(f, 9, 1000f), 50f, 1000f) }; if (cut >= 0) SaveGame.SetSlots(part.Substring(cut + 1), c.boot.guns, c.boot.ammo); Mine.Add(c);
+            // (cell 10: how far apart the blocks were when it was saved)
+            var c = new Car { type = (Vehicle.Type)ty, name = SaveGame.S(f, 1), plate = SaveGame.S(f, 2), paint = new Color(SaveGame.F(f, 3, 0.5f), SaveGame.F(f, 4, 0.5f), SaveGame.F(f, 5, 0.5f)), at = new Vector3(SaveGame.F(f, 6) * City.P / Mathf.Max(1f, SaveGame.F(f, 10, 54f)), 0.05f, SaveGame.F(f, 7) * City.P / Mathf.Max(1f, SaveGame.F(f, 10, 54f))), yaw = SaveGame.F(f, 8), health = Mathf.Clamp(SaveGame.F(f, 9, 1000f), 50f, 1000f) }; if (cut >= 0) SaveGame.SetSlots(part.Substring(cut + 1), c.boot.guns, c.boot.ammo); Mine.Add(c);
         }
     }
 

@@ -1,14 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The city: a 22 x 22 grid of 40 m blocks between 14 m roads (two 3.5 m lanes each way), its middle at 0,0. Traffic keeps to the LEFT, as in Singapore.
+// The city: a 22 x 22 grid of 48 m blocks between 14 m roads (two 3.5 m lanes each way), its middle at 0,0. Traffic keeps to the LEFT, as in Singapore.
 // Kerbs are 0.15 m, floors 3.2 m, window bays 3 m, lamp posts 8 m, so every size reads true next to a 1.75 m person.
 // Everything static is merged into one mesh per material per block; colliders are plain boxes that stand where something is drawn.
 // This file: the grid, signals, materials, pavements, roads and questions about places. CityParts: the builder's tools. CityDistricts: what stands where. CityHomes, CityPlaces, CityYards: the buildings. CityEdge: sea, canal and barriers around it.
 public static partial class City
 {
     public const int N = 22;
-    public const float BLOCK = 40f, ROAD = 14f, P = BLOCK + ROAD, HALF = N * P / 2f, WALK = 3.5f, KERB = 0.15f, LANE = 3.5f;
+    public const float BLOCK = 48f, ROAD = 14f, P = BLOCK + ROAD, HALF = N * P / 2f, WALK = 7.5f, KERB = 0.15f, LANE = 3.5f;
+    // the 7.5 m between the kerb and a building, measured in from the kerb: a green strip with trees, lamps and shelters; a cycle path (2 m, both ways); a footpath (3 m)
+    public const float GREEN_W = 2.2f, CYCLE0 = 2.2f, CYCLE1 = 4.2f, FOOT0 = 4.5f, FOOT1 = 7.5f, FOOTLO = 4.9f, FOOTHI = 7.0f;   // FOOTLO..FOOTHI: where people walk
     public const bool LeftHandTraffic = true;
     public enum Kind { Buildings, Park, Parking, Plaza, Yard, Camp }
     // buildings: what stands on the block, for the map; walls: what one cannot walk through at street level (the pillars and the lift lobby of a block of flats, not the open deck between them)
@@ -190,12 +192,12 @@ public static partial class City
         for (int side = 0; side < 4; side++)
         {
             bool rail = Rail(b, side);   // no trees under the railway, and lamps that stay below its deck and clear of its legs (in the middle and at the ends of a block)
-            if (!rail) foreach (float s in new[] { 14.6f, 33f }) if (Free(side, s, 1f)) Tree(o, Edge(b, side, s, 1.2f));
-            if (rail) { if (Free(side, 14f, 0.6f)) Lamp(o, Edge(b, side, 14f, 0.5f), -Inward(side), 6.4f); if (Free(side, 29f, 0.6f)) Lamp(o, Edge(b, side, 29f, 0.5f), -Inward(side), 6.4f); }
-            else foreach (float s in new[] { 9.5f, 30.5f }) { float q = Free(side, s, 0.6f) ? s : Free(side, s + 6f, 0.6f) ? s + 6f : Free(side, s - 4.5f, 0.6f) ? s - 4.5f : -1f; if (q > 0f) Lamp(o, Edge(b, side, q, 0.5f), -Inward(side), 8f); }
+            if (!rail) foreach (float s in new[] { 15.6f, 21.5f, 38f }) if (Free(side, s, 1f)) Tree(o, Edge(b, side, s, 1.2f));
+            if (rail) { if (Free(side, 16f, 0.6f)) Lamp(o, Edge(b, side, 16f, 0.5f), -Inward(side), 6.4f); if (Free(side, 34f, 0.6f)) Lamp(o, Edge(b, side, 34f, 0.5f), -Inward(side), 6.4f); }
+            else foreach (float s in new[] { 11f, 35f }) { float q = Free(side, s, 0.6f) ? s : Free(side, s + 6f, 0.6f) ? s + 6f : Free(side, s - 4.5f, 0.6f) ? s - 4.5f : -1f; if (q > 0f) Lamp(o, Edge(b, side, q, 0.5f), -Inward(side), 8f); }
             // a litter bin by the crossing at the start of each side, a fire hydrant on alternate sides (roughly every 100 m of kerb)
             if (Free(side, 12.5f, 0.5f)) { var p = Edge(b, side, 12.5f, 0.75f); if (Place(o.t, "Bin", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) o.Box(p + new Vector3(-0.3f, 0f, -0.3f), p + new Vector3(0.3f, 1f, 0.3f), Hard.Scenery); }
-            if (side % 2 == 0 && Free(side, 27.6f, 0.4f)) { var p = Edge(b, side, 27.6f, 0.6f); if (Place(o.t, "Hydrant", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) o.Box(p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), Hard.Scenery); }
+            if (side % 2 == 0 && Free(side, 32.2f, 0.4f)) { var p = Edge(b, side, 32.2f, 0.6f); if (Place(o.t, "Hydrant", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) o.Box(p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), Hard.Scenery); }
         }
         if ((b.i * 7 + b.j * 3) % 5 >= 2) return;
         for (int k = 0; k < 4; k++) { int side = (b.i + b.j + k) % 4; if (Free(side, STOP, 2.2f)) { Shelter(o, side, firstPlace); break; } }
@@ -296,7 +298,7 @@ public static partial class City
         o.Box(p - half, p + half + Vector3.up * 0.8f, Hard.Scenery); Peds.Bench(p, yaw);
     }
 
-    const float STOP = 23.4f;   // where along a block a bus stops: past the railway's leg in the middle
+    const float STOP = 27.4f;   // where along a block a bus stops: past the railway's leg in the middle
     // a bus shelter at the kerb: steel frame, glass back, flat roof, bench, and the stop's sign
     static void Shelter(Work o, int side, int firstPlace)
     {
@@ -455,7 +457,7 @@ public static partial class City
             var q = near + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d);
             var b = BlockAt(q.x, q.z); if (b == null) continue;
             side = GameKit.Ri(0, 4); blk = b;
-            return Edge(b, side, GameKit.Rf(2f, BLOCK - 2f), GameKit.Rf(1.6f, 2.6f));
+            return Edge(b, side, GameKit.Rf(2f, BLOCK - 2f), GameKit.Rf(FOOTLO, FOOTHI));
         }
         blk = null; side = 0; return Vector3.zero;
     }

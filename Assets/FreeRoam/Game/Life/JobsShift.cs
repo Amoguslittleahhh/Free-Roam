@@ -91,7 +91,7 @@ public class CleanJob : Job
         Sweep(); Vector3 me = Jobs.Me(p); var here = City.BlockNear(me); int ci = here.i, cj = here.j; total = 8 + kind.Level; found = 0;
         for (int tries = 0; tries < 160 && bits.Count < total; tries++)
         {
-            int i = Mathf.Clamp(ci + Random.Range(-1, 2), 0, City.N - 1), j = Mathf.Clamp(cj + Random.Range(-1, 2), 0, City.N - 1); var b = City.Blocks[i, j]; if (b.kind == City.Kind.Camp) continue; Vector3 at = City.SidewalkEdge(b, Random.Range(0, 4), Random.Range(3f, City.BLOCK - 3f), Random.Range(0.6f, 2.9f)); at.y = City.KERB; if (City.InsideBuilding(at, 0.5f) || (at - me).sqrMagnitude < 16f) continue; bool close = false; foreach (var o in bits) close |= (o.at - at).sqrMagnitude < 36f; if (close) continue; bits.Add(new Bit { at = at, t = Litter(at, Random.Range(0, 4)) });
+            int i = Mathf.Clamp(ci + Random.Range(-1, 2), 0, City.N - 1), j = Mathf.Clamp(cj + Random.Range(-1, 2), 0, City.N - 1); var b = City.Blocks[i, j]; if (b.kind == City.Kind.Camp) continue; Vector3 at = City.SidewalkEdge(b, Random.Range(0, 4), Random.Range(3f, City.BLOCK - 3f), Random.Range(0.8f, City.FOOTHI)); at.y = City.KERB; if (City.InsideBuilding(at, 0.5f) || (at - me).sqrMagnitude < 16f) continue; bool close = false; foreach (var o in bits) close |= (o.at - at).sqrMagnitude < 36f; if (close) continue; bits.Add(new Bit { at = at, t = Litter(at, Random.Range(0, 4)) });
         }
         if (bits.Count < 4) { Hud.Toast("It is clean here already. Try another street", Hud.Note.Bad); return false; } total = bits.Count; left = 34f + total * 12.5f; spot = Use(bits[0].at, 1.7f, () => "Pick it up", Take, () => near != null); Point(p); return true;
     }

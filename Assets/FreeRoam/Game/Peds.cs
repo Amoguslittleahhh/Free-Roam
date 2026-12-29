@@ -27,7 +27,7 @@ public static class Steps
     public static Vector3 Dir(Vector3 from, Vector3 to)
     {
         Vector2 a = new Vector2(from.x, from.z), c = new Vector2(to.x, to.z), d = c - a; float m = d.magnitude; if (m < 0.05f) return Vector3.zero; d /= m; var straight = new Vector3(d.x, 0f, d.y); if (m < 1.2f) return straight;
-        Vector2 end = c - d * 0.6f; var b = Between(a, end, 0.25f); if (b == null) return straight; Vector2 best = c; float bc = float.MaxValue; const float IN = 1.9f;
+        Vector2 end = c - d * 0.6f; var b = Between(a, end, 0.25f); if (b == null) return straight; Vector2 best = c; float bc = float.MaxValue; const float IN = 5.8f;
         for (int k = 0; k < 4; k++)
         {
             var q = new Vector2(k % 2 == 0 ? b.x0 + IN : b.x1 - IN, k < 2 ? b.z0 + IN : b.z1 - IN); float l = (q - a).magnitude; if (l < 1.5f) continue; float cost = l + (q - c).magnitude + (Through(b, a, q, 0.2f) ? 60f : 0f) + (Through(b, q, end, 0.2f) ? 25f : 0f); if (cost < bc) { bc = cost; best = q; }
@@ -118,7 +118,7 @@ public class Ped : MonoBehaviour
 
     Vector3 Pos()
     {
-        float S = Mathf.Repeat(s, 4f * City.BLOCK), o = Mathf.Clamp(off + dodge, 1.5f, 3.1f); int sd = Mathf.Clamp((int)(S / City.BLOCK), 0, 3); float local = S - sd * City.BLOCK;
+        float S = Mathf.Repeat(s, 4f * City.BLOCK), o = Mathf.Clamp(off + dodge, City.FOOTLO - 0.2f, City.FOOTHI + 0.1f); int sd = Mathf.Clamp((int)(S / City.BLOCK), 0, 3); float local = S - sd * City.BLOCK;
         return City.SidewalkEdge(b, sd, Mathf.Clamp(local, o, City.BLOCK - o), o);
     }
 
@@ -261,7 +261,7 @@ public class Ped : MonoBehaviour
                 crossT += v * dt / crossLen;
                 Vector3 np = Vector3.Lerp(crossFrom, crossTo, Mathf.Clamp01(crossT)) + Vector3.Cross(Vector3.up, (crossTo - crossFrom) / crossLen) * dodge * 0.8f * Mathf.Sin(Mathf.Clamp01(crossT) * Mathf.PI);
                 Put(np, prev, dt);
-                if (crossT >= 1f) { b = crossBlock; s = Along(transform.position); mode = Mode.Walk; lastCorner = crossS; if (Dest != null && Dest.block == b) Head(); }
+                if (crossT >= 1f) { b = crossBlock; s = Along(transform.position); dodge = dodgeTo = 0f; lastCorner = crossS; Go(Pos(), Mode.Walk); if (Dest != null && Dest.block == b) Head(); }   // (from the kerb over the cycle path to the footpath)
                 return;
             }
             case Mode.Go:
@@ -352,14 +352,12 @@ public class Ped : MonoBehaviour
         int ni = b.i + di, nj = b.j + dj;
         if (ni < 0 || nj < 0 || ni >= City.N || nj >= City.N) return;
         var nb = City.Blocks[ni, nj];
-        Vector3 from = Corner(b, c), to = Corner(nb, nc);
-        // walk across on the zebra: shift both ends along the kerb to the crossing (about 2 m from the corner)
-        Vector3 along = ew ? new Vector3(0, 0, (c == 0 || c == 1) ? 7f - off : off - 7f) : new Vector3((c == 0 || c == 3) ? 7f - off : off - 7f, 0, 0);
-        crossFrom = from + along; crossTo = to + along;
+        // across on the zebra (its middle 7 m from the corner), waiting 0.9 m from the kerb
+        float at = 7f + (off - 5.95f) * 0.9f; crossFrom = ew ? Corner(b, c, 0.9f, at) : Corner(b, c, at, 0.9f); crossTo = ew ? Corner(nb, nc, 0.9f, at) : Corner(nb, nc, at, 0.9f);
         crossBlock = nb; crossS = nc * City.BLOCK; crossAxis = ew ? 1 : 0; waitT = 0f;
         Go(crossFrom, Mode.Wait);   // walk along the kerb to the crossing, then wait there
     }
-    Vector3 Corner(City.Block k, int c) => c == 0 ? new Vector3(k.x0 + off, City.KERB, k.z0 + off) : c == 1 ? new Vector3(k.x1 - off, City.KERB, k.z0 + off) : c == 2 ? new Vector3(k.x1 - off, City.KERB, k.z1 - off) : new Vector3(k.x0 + off, City.KERB, k.z1 - off);
+    static Vector3 Corner(City.Block k, int c, float x, float z) => new Vector3(c == 0 || c == 3 ? k.x0 + x : k.x1 - x, City.KERB, c < 2 ? k.z0 + z : k.z1 - z);   // x, z: metres in from the kerbs of corner c
 
     void Go(Vector3 to, Mode then) { goal = to; after = then; mode = Mode.Go; }
     // back onto the nearest pavement loop
@@ -447,7 +445,7 @@ public static class Peds
         var p = City.SidewalkPoint(near, minD, maxD, out var blk, out int side);
         if (blk == null || (avoidView && Traffic.InView(p, Vector3.Distance(p, near), 110f))) return null;   // nobody appears out of thin air close by; the next try is soon
         float local = City.AlongSide(blk, side, p);   // the perimeter coordinate of p on its side
-        return At(p, blk, side * City.BLOCK + local, Random.Range(1.7f, 2.7f), Look());
+        return At(p, blk, side * City.BLOCK + local, Random.Range(City.FOOTLO, City.FOOTHI), Look());
     }
     static Human At(Vector3 p, City.Block blk, float s, float off, Human.Look l)
     {
@@ -462,7 +460,7 @@ public static class Peds
         for (int t = 0; t < 12; t++)
         {
             var q = Places.All[Random.Range(0, Places.All.Count)]; if (q.secret || q.open || q.block == null) continue; float d = (q.door - near).sqrMagnitude; if (d < 14f * 14f || d > 110f * 110f) continue; bool flats = q.Tower; if (!flats && (hr < 7f || hr > 22f)) continue; if (Interiors.Inside == q) continue;
-            var h = New(q.door, Look()); var ped = h.gameObject.AddComponent<Ped>(); ped.Init(q.block, 0f, Random.Range(1.7f, 2.7f)); ped.From(q); Watch(h); return h;
+            var h = New(q.door, Look()); var ped = h.gameObject.AddComponent<Ped>(); ped.Init(q.block, 0f, Random.Range(City.FOOTLO, City.FOOTHI)); ped.From(q); Watch(h); return h;
         }
         return null;
     }
