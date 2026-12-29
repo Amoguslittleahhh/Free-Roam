@@ -12,7 +12,7 @@ public class BarrelThermal
     public const double RoundJ = 380.0;                                                                              // J into the hot section per round (calibrated, see above)
     public double T = 30.0;                                                                                          // hot-section temperature, deg C
 
-    public void Shot(double share = 1.0) { T += RoundJ * share / (Mass * SteelC); }   // share: the powder of this round against a 5.56 round's, over the weight of this barrel against the rifle's
+    public void Shot(double share = 1.0) { T += RoundJ * share * Arena.Heat / (Mass * SteelC); }   // share: the powder of this round against a 5.56 round's, over the weight of this barrel against the rifle's
 
     /// <param name="airC">air temperature, C</param><param name="windMs">wind speed, m/s</param><param name="moveMs">the shooter's own speed through the air, m/s</param>
     public void Step(double dt, double airC, double windMs, double moveMs)

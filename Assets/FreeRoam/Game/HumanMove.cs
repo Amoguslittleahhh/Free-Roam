@@ -88,7 +88,7 @@ public partial class Human
         Vector3 a = (hv - lastHv) / Mathf.Max(dt, 1e-4f); lastHv = hv; if (a.sqrMagnitude > 900f) a = Vector3.zero; acc = Vector3.Lerp(acc, a, 1f - Mathf.Exp(-12f * dt));
         bool stand = Seated || Busy || !Grounded || HandsUp; float side = stand ? 0f : Vector3.Dot(acc, transform.right), fore = stand ? 0f : Vector3.Dot(acc, transform.forward);
         leanR = Mathf.Lerp(leanR, Mathf.Clamp(-Mathf.Atan(side / 9.81f) * Mathf.Rad2Deg * 0.6f, -13f, 13f), 1f - Mathf.Exp(-9f * dt)); leanP = Mathf.Lerp(leanP, Mathf.Clamp(Mathf.Atan(fore / 9.81f) * Mathf.Rad2Deg * 0.32f, -7f, 9f), 1f - Mathf.Exp(-9f * dt));
-        model.localPosition = Vector3.zero; model.localRotation = Quaternion.Euler(leanP, 0f, leanR); landT += dt;
+        model.localPosition = Vector3.zero; model.localRotation = Quaternion.Euler(leanP - Lean * 24f, 0f, leanR); landT += dt;
     }
     public float LandDip => landT < 0.5f ? landK * Mathf.Sin(Mathf.Sqrt(landT / 0.5f) * Mathf.PI) : 0f;   // the knees give after a drop: down fast, up slowly (the camera follows)
 
@@ -169,7 +169,7 @@ public partial class Human
         if (!Placed || feet == null) return; Vector3 up = Vector3.up, root = transform.position; float s = H / 1.75f, v = hv.magnitude, yaw = transform.eulerAngles.y;
         spin = Mathf.Lerp(spin, Mathf.DeltaAngle(lastYaw, yaw) / dt, 1f - Mathf.Exp(-16f * dt)); lastYaw = yaw; float rose = root.y - lastRootY; lastRootY = root.y; if (Mathf.Abs(rose) > 0.45f) { rose = 0f; foreach (var f in feet) { f.g = root.y; f.down = f.known = false; f.off = Vector3.zero; f.offYaw = 0f; } }
         bool on = Grounded && !Busy && !jumped && !HandsUp && !Seated; feetW = Mathf.MoveTowards(feetW, on ? 1f : 0f, dt / 0.12f); stillT = on && !moving && v < 0.25f ? stillT + dt : 0f;
-        if (feetW <= 0f) { foreach (var f in feet) { f.g = root.y; f.down = f.known = false; f.off = Vector3.zero; f.offYaw = 0f; f.step = -1f; } pelvis = pelvisV = drop = 0f; hips.position -= up * LandDip * 0.25f * s; return; }
+        if (feetW <= 0f) { foreach (var f in feet) { f.g = root.y; f.down = f.known = false; f.off = Vector3.zero; f.offYaw = 0f; f.step = -1f; } pelvis = pelvisV = drop = 0f; hips.position -= up * Sink * s; return; }
         float centre = Floor(root, root.y, root.y); Vector3 way = v > 0.05f ? hv / v : transform.forward;
         var model = anim.transform; Quaternion back = transform.rotation * Quaternion.Inverse(model.rotation); Vector3 hip = Flat(root + back * (hips.position - model.position)); float k = Mathf.Lerp(1f, stride, gaitW); var still = gait != null ? gait.sets[carry].idle : null; float sunk = 0f;
         // 1. where each foot goes
@@ -239,7 +239,7 @@ public partial class Human
         // running up or down stairs the body does not climb each one: it follows the line of the flight, read from the ground a little behind to a little ahead
         float mean = centre, slope = 0f; if (v > 0.5f) { float sum = centre, up2 = 0f; for (int i = -3; i <= 3; i++) if (i != 0) { float y = Floor(root + way * (0.15f * i), root.y, centre); sum += y; up2 += y * i; } mean = sum / 7f; slope = up2 / (28f * 0.15f); }
         float ease = 1f - Mathf.Exp(-14f * dt); lineY = Mathf.Abs(mean - lineY) > 0.5f ? mean : lineY + slope * v * dt + (mean - lineY - slope * v * dt) * ease; Climb = Mathf.Lerp(Climb, Mathf.Clamp(slope, -0.8f, 0.8f), ease * 0.6f);
-        float fast = Mathf.InverseLerp(1.9f, 2.9f, v) * Mathf.InverseLerp(0.10f, 0.30f, Mathf.Abs(Climb)); aim = Mathf.Lerp(aim, Mathf.Min(lineY, hi.g + 0.10f * s), fast) - root.y - sunk; pelvis -= rose; pelvis = Mathf.SmoothDamp(pelvis, aim, ref pelvisV, 0.085f, 6f, dt); hips.position += up * (pelvis * feetW - LandDip * 0.25f * s);
+        float fast = Mathf.InverseLerp(1.9f, 2.9f, v) * Mathf.InverseLerp(0.10f, 0.30f, Mathf.Abs(Climb)); aim = Mathf.Lerp(aim, Mathf.Min(lineY, hi.g + 0.10f * s), fast) - root.y - sunk; pelvis -= rose; pelvis = Mathf.SmoothDamp(pelvis, aim, ref pelvisV, 0.085f, 6f, dt); hips.position += up * (pelvis * feetW - Sink * s);
         // 3. a standing leg that is too short pulls the hip down
         float need = 0f; foreach (var f in feet) { f.len = Vector3.Distance(f.th.position, f.sh.position) + Vector3.Distance(f.sh.position, f.ft.position); float w = f.down || f.step >= 0f ? 1f : Reaching(f); if (w <= 0f) continue; Vector3 d = f.at - f.th.position; float L = f.len * 0.997f, xz = Flat(d).magnitude; if (d.magnitude > L) need = Mathf.Max(need, w * (-d.y - Mathf.Sqrt(Mathf.Max(0f, L * L - xz * xz)))); }
         need = Mathf.Min(need, 0.15f * s); drop = Mathf.Min(Mathf.Lerp(drop, need, 1f - Mathf.Exp(-(need > drop ? 38f : 9f) * dt)), drop + 1.4f * dt); hips.position -= up * drop * feetW;

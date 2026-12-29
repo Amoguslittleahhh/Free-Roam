@@ -296,3 +296,54 @@
 .finder-text { position: absolute; left: 0; right: 0; bottom: 84px; -unity-text-align: middle-center; font-size: 26px; }
 .flash { background-color: #FFFFFF; }
 .reel { position: absolute; bottom: 170px; align-self: center; width: 420px; height: 64px; border-radius: 4px; }
+
+/* ---- the shooting match ---- */
+.ar-top { position: absolute; top: 26px; left: 0; right: 0; flex-direction: row; justify-content: center; align-items: stretch; height: 74px; }
+.ar-score { width: 104px; font-size: 48px; -unity-text-align: middle-center; color: #0B1012; }
+.ar-blue { background-color: #5CA8FF; border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+.ar-red { background-color: #FF5C47; border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+.ar-mid { min-width: 230px; background-color: rgba(11, 16, 18, 0.86); align-items: center; justify-content: center; padding: 0 16px 0 16px; }
+.ar-time { font-size: 36px; margin-bottom: -4px; }
+.ar-mode { font-size: 17px; color: rgba(238, 242, 236, 0.8); }
+.ar-feed { position: absolute; right: 26px; top: 280px; align-items: flex-end; }
+.ar-news { flex-direction: row; align-items: center; background-color: rgba(11, 16, 18, 0.72); border-radius: 5px; padding: 5px 14px 5px 14px; margin-bottom: 6px; font-size: 20px; }
+.ar-with { margin: 0 10px 0 10px; color: rgba(238, 242, 236, 0.7); font-size: 17px; }
+.ar-low { position: absolute; left: 36px; bottom: 34px; }
+.ar-map { width: 260px; height: 260px; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+.ar-hprow { height: 48px; }
+.ar-hp { font-size: 44px; min-width: 84px; }
+.ar-bar { width: 190px; height: 12px; margin-right: 26px; }
+.ar-nades { font-size: 21px; }
+.ar-call { position: absolute; left: 0; right: 0; top: 24%; align-items: center; }
+.ar-calltext { font-size: 104px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9); }
+.ar-callsub { font-size: 28px; text-shadow: 0 1px 8px rgba(0, 0, 0, 1); }
+.ar-kill { position: absolute; left: 0; right: 0; top: 57%; -unity-text-align: middle-center; font-size: 26px; opacity: 0; }
+.ar-death { position: absolute; left: 0; right: 0; bottom: 90px; align-items: center; }
+.ar-by { font-size: 32px; background-color: rgba(11, 16, 18, 0.86); border-radius: 8px; padding: 8px 26px 8px 26px; }
+.ar-back { font-size: 24px; color: #FFB42E; margin: 8px 0 14px 0; text-shadow: 0 1px 6px rgba(0, 0, 0, 1); }
+.ar-gun { width: 172px; height: 134px; margin: 0 5px 0 5px; padding: 8px 10px 8px 10px; background-color: rgba(11, 16, 18, 0.88); border-radius: 8px; border-width: 2px; border-color: rgba(238, 242, 236, 0); align-items: center; justify-content: space-between; }
+.ar-gun > .keycap { position: absolute; left: 6px; top: 6px; margin: 0; min-width: 26px; height: 26px; font-size: 16px; }
+.ar-gunpic { width: 138px; height: 54px; margin-top: 10px; -unity-background-scale-mode: scale-to-fit; }
+.ar-start { bottom: 34%; }
+.ar-board { position: absolute; left: 17%; right: 17%; top: 130px; }
+.ar-tables { align-items: stretch; }
+.ar-row { flex-direction: row; align-items: center; height: 44px; padding: 0 10px 0 10px; border-bottom-width: 1px; border-color: #2A353A; }
+.ar-rowhead { height: 32px; color: rgba(238, 242, 236, 0.66); font-size: 17px; }
+.ar-me { background-color: #40341A; border-radius: 4px; }
+.ar-c1 { flex-grow: 1; flex-basis: 0; } .ar-c2 { width: 130px; color: rgba(238, 242, 236, 0.7); } .ar-c3 { width: 84px; -unity-text-align: middle-right; }
+.ar-mark { position: absolute; left: 0; top: 0; width: 300px; height: 26px; -unity-text-align: middle-center; font-size: 18px; }
+.ar-load { background-color: #0B1012; }
+.ar-track { width: 520px; margin-top: 22px; }
+.ar-note { margin: 0 10px 14px 10px; min-height: 44px; }
+.ar-players { flex-grow: 1.15; }
+.ar-list { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.ar-bot { flex-direction: row; align-items: center; height: 50px; border-bottom-width: 1px; border-color: #2A353A; }
+.ar-botname { flex-grow: 1; font-size: 20px; }
+.ar-pick { width: 176px; padding: 5px 8px 5px 8px; margin-left: 8px; font-size: 19px; }
+.ar-grid { flex-direction: row; flex-wrap: wrap; margin: 0 -5px 14px -5px; }
+.ar-tile { width: 47%; margin: 0 1.2% 10px 1.2%; height: 118px; padding: 6px 8px 8px 8px; align-items: center; justify-content: flex-end; font-size: 19px; }
+.ar-tilepic { width: 150px; height: 56px; -unity-background-scale-mode: scale-to-fit; margin-bottom: 2px; }
+.ar-keys { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
+.ar-keys > .key-row { margin-bottom: 8px; }
+
+.ar-reset { align-self: flex-start; margin-top: 12px; font-size: 19px; }

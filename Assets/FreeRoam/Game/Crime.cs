@@ -56,6 +56,7 @@ public static class Crime
     // ---------- what happened, and who knows ----------
     public static void Gunshot(Vector3 at, Human shooter)
     {
+        if (Arena.On) { Arena.Shot(shooter); return; }
         // a gunshot is ~150-165 dB at the muzzle: plainly audible a few hundred metres away
         if (Time.time - panicAt > 0.2f || Time.time < panicAt) { panicAt = Time.time; Peds.Panic(at, Interiors.Inside != null ? 40f : 120f, 18f); }   // (an automatic does not frighten everybody anew with each round)
         if (shooter == null) return; if (!shooter.IsPlayer) return;
@@ -65,7 +66,7 @@ public static class Crime
 
     public static void Report(Kind k, Vector3 at, Human perp)
     {
-        if (perp == null || !perp.IsPlayer || Game.Over) return; if (toldAt == Time.frameCount && toldOf == k && (toldWhere - at).sqrMagnitude < 4f) return; toldAt = Time.frameCount; toldOf = k; toldWhere = at;   // (a blow is reported by the fist and by the one who got it)
+        if (perp == null || !perp.IsPlayer || Arena.On || Game.Over) return; if (toldAt == Time.frameCount && toldOf == k && (toldWhere - at).sqrMagnitude < 4f) return; toldAt = Time.frameCount; toldOf = k; toldWhere = at;   // (a blow is reported by the fist and by the one who got it)
         int lvl = Level(k); if (lvl == 0) return; Charges.Note(k);
         if (lvl >= 2) { violentAt = Time.time; Surrendering = false; perp.HandsUp = false; }
         bool heard = k == Kind.Gunshot || k == Kind.Explosion; float now = Time.time, far = Interiors.Inside != null ? 0.28f : 1f;

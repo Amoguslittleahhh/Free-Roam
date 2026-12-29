@@ -1673,7 +1673,7 @@ public class ArtistView : MonoBehaviour
                     if (Cap > 0) InMag--;
                     if (burst > 0) burst--;
                     lastShotT = Time.time;
-                    float gap = s != null ? 60f / s.d.rpm + (s.d.bolt ? 1.2f : 0f) : SarShotInterval, at = Time.time - next < 0.05f ? next + gap : Time.time + gap;   // keeps the average rate exact whatever the frame rate
+                    float gap = (s != null ? 60f / s.d.rpm + (s.d.bolt ? 1.2f : 0f) : SarShotInterval) / Arena.Rate, at = Time.time - next < 0.05f ? next + gap : Time.time + gap;   // keeps the average rate exact whatever the frame rate
                     if (ar != null) ar.nextShot = at; else nextShotT = at;
                     Quaternion dev = Quaternion.identity; Vector3 shotDir = cam.transform.forward;
                     if (d.ballistic)

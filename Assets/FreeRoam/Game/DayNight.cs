@@ -164,7 +164,7 @@ public class DayNight : MonoBehaviour
             rainTarget = showers ? Random.Range(0.5f, 1f) : 0f;
             rainTimer = showers ? Random.Range(20f, 70f) : Random.Range(60f, 240f);
         }
-        Rain01 = Mathf.MoveTowards(Rain01, rainTarget, dt * 0.05f);
+        if (Arena.On) { rainTarget = 0f; Rain01 = 0f; } Rain01 = Mathf.MoveTowards(Rain01, rainTarget, dt * 0.05f);
         Wetness = Mathf.MoveTowards(Wetness, Rain01 > 0.1f ? 1f : 0f, dt * (Rain01 > 0.1f ? 0.03f : 0.004f * (1f + Mathf.Max(0f, SunElevation) / 20f)));
         var cam = GameKit.Cam;
         if (cam) rain.transform.position = cam.transform.position + cam.transform.forward * 8f;

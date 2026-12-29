@@ -310,7 +310,8 @@ public partial class Human : MonoBehaviour
             case Part.Spine: case Part.Hips: dmg = energyJ / 7f; break;
             default: dmg = energyJ / 18f; break;
         }
-        if (IsPlayer && Player.I && Player.I.body == this) dmg = Player.I.gear.Stop(part, energyJ, dmg, handgun);   // helmet, vest, trousers and boots each cover their own part
+        if (Arena.On) dmg = Arena.Wound(this, part, attacker, dmg, point);   // (a shooting match has its own rules)
+        else if (IsPlayer && Player.I && Player.I.body == this) dmg = Player.I.gear.Stop(part, energyJ, dmg, handgun);   // helmet, vest, trousers and boots each cover their own part
         else if (Armor > 0f && (part == Part.Chest || part == Part.Spine) && handgun) { Armor = Mathf.Max(0f, Armor - energyJ / 20f); dmg *= 0.12f; }   // the vest stops it; blunt trauma remains
         LastAttacker = attacker;
         Damage(dmg, attacker);

@@ -39,9 +39,13 @@ public static class SaveGame
     // everything as it was. False when there is nothing to read
     public static bool Read()
     {
-        var b = Look(); if (b == null) return false; var by = new Dictionary<string, string>(); foreach (var q in b.parts) if (q != null && q.k != null) by[q.k] = q.v ?? "";
+        var b = Look(); if (b == null) return false; Apply(b); return true;
+    }
+    static void Apply(Book b)
+    {
+        var by = new Dictionary<string, string>(); foreach (var q in b.parts) if (q != null && q.k != null) by[q.k] = q.v ?? "";
         foreach (var p in parts.ToArray()) if (by.TryGetValue(p.key, out var t)) try { p.set(t); } catch (Exception e) { Debug.LogWarning("Saved game: part '" + p.key + "' is damaged and was left out (" + e.Message + ")"); }
-        Playing = true; nextAt = Time.unscaledTime + 30f; return true;
+        Playing = true; nextAt = Time.unscaledTime + 30f;
     }
     // a new life: what was saved stays as the old file until the first saving of the new one
     public static void Begin() { found = null; looked = true; Playing = true; nextAt = Time.unscaledTime + 20f; dirty = true; Days.Set(1, 9.5f, 31f); }   // (the clock ran on behind the title page)
@@ -53,16 +57,22 @@ public static class SaveGame
     public static void Write() => Put(false);
     static void Put(bool now)
     {
-        if (!Playing || !Allowed || !Player.I) return; dirty = false; nextAt = Time.unscaledTime + 30f;
-        var b = new Book { version = VERSION, when = DateTime.Now.ToString("s", CultureInfo.InvariantCulture), line = "Day " + Days.Day + ", " + DayNight.Clock + ". " + (Homes.Mine.Real ? Homes.Mine.ToString() : "No fixed address") + ". $" + ((long)Player.I.Money + Bank.Balance).ToString("N0", CultureInfo.InvariantCulture) };
-        foreach (var p in parts) try { b.parts.Add(new Piece { k = p.key, v = p.get() ?? "" }); } catch (Exception e) { Debug.LogException(e); }
-        string text = JsonUtility.ToJson(b, true), to = File1, fresh = New, old = Old; Settle(); void Do()
+        if (!Playing || !Allowed || !Player.I || Arena.On) return; dirty = false; nextAt = Time.unscaledTime + 30f;
+        var b = Note(); string text = JsonUtility.ToJson(b, true), to = File1, fresh = New, old = Old; Settle(); void Do()
         {   // (the paths were asked for on the main thread)
             try { Directory.CreateDirectory(Path.GetDirectoryName(to)); File.WriteAllText(fresh, text, Encoding.UTF8); if (!File.Exists(to)) { File.Move(fresh, to); return; } try { File.Replace(fresh, to, old); } catch (Exception) { File.Copy(to, old, true); File.Copy(fresh, to, true); File.Delete(fresh); } }
             catch (Exception e) { Debug.LogWarning("The game could not be saved: " + e.Message); }
         }
         if (now) Do(); else writing = Task.Run(Do);
     }
+    static Book Note()
+    {
+        var b = new Book { version = VERSION, when = DateTime.Now.ToString("s", CultureInfo.InvariantCulture), line = "Day " + Days.Day + ", " + DayNight.Clock + ". " + (Homes.Mine.Real ? Homes.Mine.ToString() : "No fixed address") + ". $" + ((long)Player.I.Money + Bank.Balance).ToString("N0", CultureInfo.InvariantCulture) };
+        foreach (var p in parts) try { b.parts.Add(new Piece { k = p.key, v = p.get() ?? "" }); } catch (Exception e) { Debug.LogException(e); } return b;
+    }
+    // the state of everything as one text, without a file, and back (a shooting match leaves the ordinary life and returns to it); written at once; back behind the title page
+    public static void Flush() => Put(true); public static string Snap() => JsonUtility.ToJson(Note()); public static void Rest() { Playing = false; dirty = false; }
+    public static bool Load(string t) { Book b = null; try { b = JsonUtility.FromJson<Book>(t); } catch (Exception e) { Debug.LogException(e); } if (b == null || b.parts == null || b.parts.Count == 0) return false; Apply(b); return true; }
     static void Settle() { try { writing?.Wait(3000); } catch (Exception) { } writing = null; }
     // the window closes: what is on the way to the disk arrives there first
     static void Quitting() { if (Playing) { Hud.Default(); Put(true); } Settle(); Playing = false; }

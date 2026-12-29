@@ -106,8 +106,8 @@ public class Player : MonoBehaviour
             Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
         }
         if (kb.vKey.wasPressedThisFrame && car == null) SetFirstPerson(!FirstPerson);
-        if (kb.eKey.wasPressedThisFrame && !Entering && Interact.Look(this) is Interact.Spot use) { use.use(this); return; }   // a door, a counter, a person; otherwise E is for cars like F
-        if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { if (car != null) { ExitCar(); return; } else TryEnter(); }   // after leaving a car (perhaps tumbling out at speed) nothing else moves the body this frame
+        if (!Arena.On && kb.eKey.wasPressedThisFrame && !Entering && Interact.Look(this) is Interact.Spot use) { use.use(this); return; }   // a door, a counter, a person; otherwise E is for cars like F
+        if (!Arena.On && (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame)) { if (car != null) { ExitCar(); return; } else TryEnter(); }   // after leaving a car (perhaps tumbling out at speed) nothing else moves the body this frame
         if (!entering) entering = null; else if (entering.Wrecked || (entering.DoorPoint - transform.position).sqrMagnitude > 9f) entering = null;   // gone, burnt out, or no longer at this door
         if (entering != null) { if (Time.time >= enterT) EnterCar(entering); return; }
         if (car != null) { Drive(kb); return; }
@@ -129,24 +129,25 @@ public class Player : MonoBehaviour
         if (Stamina <= 0.01f) winded = true; else if (Stamina > 0.25f) winded = false;
         bool sprint = (sprintOn || dm == 2) && (FirstPerson ? inp.y > 0.3f : inp.sqrMagnitude > 0.1f) && !aiming && !winded && body.IceT < 0f;
         Steady = BodyView.Ads > 0.8f && kb.leftShiftKey.isPressed && !winded;   // holding the breath
-        bool walk = kb.leftCtrlKey.isPressed || dm == 1 || aiming;
+        bool walk = kb.leftCtrlKey.isPressed && !Arena.On || dm == 1 || aiming;
         // speeds: walk 1.6 m/s, jog 3.8 m/s, sprint 6.5 m/s (a fit adult). A sprint lasts about 18 s; the breath comes back within 7 s standing, 10 s walking and 20 s jogging, starting a moment after he slows down
         float target = walk ? 1.6f : sprint ? 6.5f * gear.SprintSpeed : 3.8f; if (inp.y < -0.3f && !walk && (aiming || FirstPerson)) target = 2.8f;   // nobody runs backwards at full speed
         target *= Mathf.Lerp(1f, body.Climb > 0f || walk ? 0.64f : 0.78f, Mathf.InverseLerp(0.15f, 0.55f, Mathf.Abs(body.Climb)));   // stairs and steep slopes cost speed
         if (sprint || Steady) spentAt = Time.time; float pace = body.Velocity.magnitude; Stamina = Mathf.Clamp01(Stamina + dt * (sprint ? -1f / 18f : Steady ? -1f / 14f : Time.time - spentAt < 0.6f ? 0f : pace > 2.2f ? 1f / 20f : pace > 0.4f ? 1f / 10f : 1f / 7f));
         Quaternion camYaw = Quaternion.Euler(0, yaw, 0);
         Vector3 want = camYaw * new Vector3(inp.x, 0, inp.y) * target;
-        Vector3 wasVel = moveVel; moveVel = Steer(moveVel, want, dt); body.Intent = want.magnitude;
+        Vector3 wasVel = moveVel; if (!Arena.On || !Arena.Legs(this, kb, sprint, ref want, ref moveVel, dt)) moveVel = Steer(moveVel, want, dt);   // (crouching and sliding in a shooting match)
+        body.Intent = want.magnitude;
         if (cc.isGrounded)
         {
-            if (vy < -7f) { float dmg = (-vy - 7f) * (-vy - 7f) * 3.5f; body.Damage(dmg, null); if (body.Dead) { body.Ragdoll(Vector3.down * 50f, body.Center); return; } }   // a 2.5 m drop starts to hurt, ~10 m is usually fatal
+            if (vy < -Arena.Hard) { float dmg = (-vy - Arena.Hard) * (-vy - Arena.Hard) * 3.5f; body.Damage(dmg, null); if (body.Dead) { body.Ragdoll(Vector3.down * 50f, body.Center); return; } }   // a 2.5 m drop starts to hurt, ~10 m is usually fatal
             vy = -1f;
             // jump: a fit adult lifts the body's centre 0.5 to 0.6 m from standing: v = sqrt(2 g h) = 3.3 m/s; a run-up adds to it. Pressed just before landing it still counts. In front of a wall, a fence or a car he pulls himself up instead.
             if (kb.spaceKey.wasPressedThisFrame) jumpAsked = Time.time;
-            if (Time.time - jumpAsked < 0.12f && Time.time - jumpedAt > 0.35f) { jumpAsked = -9f; jumpedAt = Time.time; if (Climb(want)) return; vy = 3.3f + Mathf.Min(moveVel.magnitude, 6.5f) * 0.08f; Stamina = Mathf.Max(0f, Stamina - 0.04f); body.Jump(); }
+            if (Time.time - jumpAsked < 0.12f && Time.time - jumpedAt > 0.35f) { jumpAsked = -9f; jumpedAt = Time.time; if (Climb(want)) return; vy = Arena.Leap(3.3f + Mathf.Min(moveVel.magnitude, 6.5f) * 0.08f); Stamina = Mathf.Max(0f, Stamina - 0.04f); body.Jump(); }
         }
         else if (kb.spaceKey.wasPressedThisFrame) { jumpAsked = Time.time; if (Climb(want)) return; }
-        float wasVy = vy; vy -= 9.81f * dt;
+        float wasVy = vy; vy -= 9.81f * Arena.Gravity * dt;
         float step = Interiors.Inside != null ? 0.22f : 0.35f; if (cc.stepOffset != step) cc.stepOffset = step;   // indoors he walks up stairs, not onto chairs and tables
         if (!cc.enabled) return; bool stood = cc.isGrounded || onStep; RaycastHit below = default;
         cc.Move(((wasVel + moveVel) * 0.5f + Vector3.up * ((wasVy + vy) * 0.5f)) * dt);   // the mean of the old and new speed: the same path at 20 and at 120 frames a second
@@ -159,7 +160,7 @@ public class Player : MonoBehaviour
 
         // weapons
         PickGun(kb, mouse);
-        if (kb.jKey.wasPressedThisFrame) HideGuns();
+        if (kb.jKey.wasPressedThisFrame && !Arena.On) HideGuns();
         if (!ArtistOn && kb.xKey.wasPressedThisFrame) arms.NextMode(); if (!ArtistOn && kb.cKey.wasPressedThisFrame) arms.Ice();
         if (ArtistOn) { arms.Tick(); body.Aiming = Aiming; if (body.Aiming) body.AimPoint = AimPoint(); }   // the first-person view fires and reloads by itself; the world still sees a raised gun
         else
@@ -255,6 +256,7 @@ public class Player : MonoBehaviour
     // Q: tap for the next gun, hold for the wheel. The number keys and the scroll wheel choose directly.
     void PickGun(Keyboard kb, Mouse mouse)
     {
+        if (Arena.On) { float turn = mouse.scroll.ReadValue().y; if (Mathf.Abs(turn) > 0.1f) BodyView.Turn(turn); return; }   // in a shooting match he stays with the gun he chose (the wheel only works a scope)
         if (digitsOf != kb) { digitsOf = kb; digits = new KeyControl[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key, kb.digit6Key, kb.digit7Key, kb.digit8Key, kb.digit9Key }; }
         if (kb.qKey.wasPressedThisFrame) qDown = Time.unscaledTime;
         if (qDown >= 0f && !Hud.WheelOpen && kb.qKey.isPressed && Time.unscaledTime - qDown > 0.18f) Hud.OpenWheel();
@@ -391,7 +393,7 @@ public class Player : MonoBehaviour
             // the eyes: 0.935 of the height above the feet, kerbs and stairs smoothed out. Of the head's own swing a third is left: the eye takes the rest out by itself, a camera cannot
             Vector3 at = transform.position, hd = Quaternion.Inverse(transform.rotation) * (body.head.position - at); if (eyeFrame != Time.frameCount - 1 || Mathf.Abs(at.y - eyeFrom) > 1.2f) { eyeY = eyeFrom = at.y; headMid = hd; } eyeFrame = Time.frameCount;
             eyeY = Trail(eyeY, eyeFrom, at.y, cc.isGrounded ? 11f : 60f, dt); eyeFrom = at.y; headMid = Vector3.Lerp(headMid, hd, 1f - Mathf.Exp(-3f * dt)); Vector3 swing = Vector3.ClampMagnitude(hd - headMid, 0.07f) * 0.3f; dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); followed = false;
-            cam.transform.position = new Vector3(at.x, eyeY + body.H * 0.935f - dipCam * 0.16f, at.z) + Quaternion.Euler(0f, yaw, 0f) * new Vector3(swing.x, swing.y, 0.09f);
+            cam.transform.position = new Vector3(at.x, eyeY + body.H * 0.935f - dipCam * 0.16f - body.Crouch * 0.52f, at.z) + Quaternion.Euler(0f, yaw, 0f) * new Vector3(swing.x, swing.y, 0.09f);
             cam.transform.rotation = Quaternion.Euler(pitch - view.x, yaw + view.y, 0);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             return;
@@ -421,7 +423,7 @@ public class Player : MonoBehaviour
             Vector3 at = transform.position; if (!followed || (at - follow).sqrMagnitude > 9f) { follow = followAt = at; } followed = true;
             float kx = Mathf.Lerp(13f, 26f, aimCam); follow = new Vector3(Trail(follow.x, followAt.x, at.x, kx, dt), Trail(follow.y, followAt.y, at.y, 8f, dt), Trail(follow.z, followAt.z, at.z, kx, dt)); followAt = at;
             dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); runCam = Mathf.MoveTowards(runCam, Mathf.InverseLerp(4.5f, 6.5f, body.Velocity.magnitude), dt / 0.6f); float run = Mathf.SmoothStep(0f, 1f, runCam), a = Mathf.SmoothStep(0f, 1f, aimCam);
-            pivot = follow + Vector3.up * (body.H * 0.92f - dipCam * 0.16f);
+            pivot = follow + Vector3.up * (body.H * 0.92f - dipCam * 0.16f - body.Crouch * 0.42f);
             side = Quaternion.Euler(0, yaw, 0) * Vector3.right * Mathf.Lerp(0.38f, 0.52f, a);
             dist = Mathf.Lerp(2.9f + 0.35f * run, 1.35f, a);
             ignoreRoot = transform; camDist = dist;

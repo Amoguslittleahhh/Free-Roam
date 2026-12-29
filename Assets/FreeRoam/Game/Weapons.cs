@@ -121,7 +121,7 @@ public class Arsenal
         if (s.inMag <= 0) { nextShot = Time.time + 0.25f; Synth.At(Synth.Click(), muzzle, 0.5f); Reload(); return false; }
         if (d.burst && !s.semi) { if (!held) burstLeft = 3; if (burstLeft <= 0) return false; burstLeft--; }
         s.inMag--;
-        nextShot = Time.time + 60f / d.rpm + (d.bolt ? 1.2f : 0f);   // cycling a bolt by hand takes about a second
+        nextShot = Time.time + (60f / d.rpm + (d.bolt ? 1.2f : 0f)) / Arena.Rate;   // cycling a bolt by hand takes about a second
         shotCount++;
         float hot = 0f; if (owner.IsPlayer) { double rise = BarrelThermal.Rise(s.Barrel.T, Atmosphere.AirTempC); hot = (float)(rise * BarrelThermal.GrowthMoaPerK * 0.5) * 0.000291f; s.Barrel.Shot(s.HeatShare); }   // a hot barrel opens the group (measured on a rifle, see BarrelThermal)
         for (int p = 0; p < d.pellets; p++)
@@ -203,7 +203,7 @@ public static class IcePack
 public class Projectiles : MonoBehaviour
 {
     class Pull { public bool hit, head; }   // one pull of the trigger: a hit with several pellets is one hit
-    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; public bool rifle, spent; public Pull pull; }
+    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; public bool rifle, spent; public Pull pull; public float left = 1f; }   // left: the share of its force after the walls it went through (only in a shooting match)
     static Projectiles inst;
     readonly List<P> live = new List<P>();
     readonly Stack<P> idle = new Stack<P>(); readonly Stack<LineRenderer> idleTracers = new Stack<LineRenderer>();   // rounds and tracers are used again
@@ -218,12 +218,12 @@ public class Projectiles : MonoBehaviour
         Pull pl = null;
         if (owner != null && owner.IsPlayer) { if (pullFrame != Time.frameCount) { pullFrame = Time.frameCount; pull = new Pull(); } pl = pull; }   // everything the player fires in one frame is one pull
         if (owner != null && !owner.IsPlayer) Synth.Pass(pos, pos + vel * 0.1f, vel.magnitude, d.bcG7);   // the crack and hiss of rounds that go past the camera
-        I.Launch(pos, vel, d, owner, tracer, pl);
+        I.Launch(pos, vel * Arena.BulletSpeed, d, owner, tracer, pl);
     }
     void Launch(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer, Pull pl)
     {
         var p = idle.Count > 0 ? idle.Pop() : new P();
-        p.pos = pos; p.vel = vel; p.d = d; p.owner = owner; p.age = 0f; p.pens = 0; p.spent = false; p.pull = pl; p.tr = null;
+        p.pos = pos; p.vel = vel; p.d = d; p.owner = owner; p.age = 0f; p.pens = 0; p.spent = false; p.pull = pl; p.tr = null; p.left = 1f;
         p.rifle = d.cal == "556" || d.cal == "762" || d.cal == "338" || d.cal == "57";
         if (tracer) { p.tr = Tracer(); p.tr.SetPosition(0, pos); p.tr.SetPosition(1, pos); p.tr.enabled = true; }
         live.Add(p);
@@ -258,7 +258,7 @@ public class Projectiles : MonoBehaviour
                 float h = Mathf.Min(SUB, t); t -= h;
                 Vector3 rel = p.vel - wind; float v = rel.magnitude;
                 float a = Mathf.PI / 8f * rho * v * v * Ammo556.G7Cd(v / c) / bcSI;   // G7 drag
-                Vector3 nv = p.vel - rel / Mathf.Max(v, 1e-3f) * a * h + Vector3.down * 9.81f * h;
+                Vector3 nv = p.vel - rel / Mathf.Max(v, 1e-3f) * a * h + Vector3.down * 9.81f * Arena.Gravity * h;
                 Vector3 np = p.pos + (p.vel + nv) * 0.5f * h;
                 Vector3 seg = np - p.pos; float len = seg.magnitude;
                 int n = len > 1e-5f ? Physics.RaycastNonAlloc(p.pos, seg / len, hits, len, ~0, QueryTriggerInteraction.Ignore) : 0;
@@ -289,10 +289,18 @@ public class Projectiles : MonoBehaviour
     static readonly System.Comparison<RaycastHit> cmp = (x, y) => x.distance.CompareTo(y.distance);
     static readonly IComparer<RaycastHit> Comparer = Comparer<RaycastHit>.Create(cmp);
 
+    // through a wall (a setting of the shooting match): thin ones take a share of the round's force according to their thickness and its calibre, "all of them" take nothing
+    bool Pass(P p, RaycastHit hit, Vector3 dir, Vector3 vel)
+    {
+        bool all = Arena.Walls == 2; float most = all ? 14f : (p.d.cal == "338" ? 0.9f : p.d.cal == "762" ? 0.55f : p.d.cal == "556" ? 0.45f : p.d.cal == "57" ? 0.34f : p.d.cal == "9mm" ? 0.24f : 0.12f) * Mathf.Sqrt(Arena.Energy); if (p.pens > 8 || !(hit.collider is BoxCollider) || hit.collider.bounds.max.y < ArenaMap.O.y + 0.02f) return false;
+        if (!hit.collider.Raycast(new Ray(hit.point + dir * (most + 0.01f), -dir), out var back, most + 0.01f)) return false; float thick = Vector3.Distance(hit.point, back.point); Effects.Dust(hit.point, hit.normal, 1f); Effects.Hole(hit.point, hit.normal, hit.collider.transform); Effects.Hole(back.point, back.normal, hit.collider.transform); int n = p.pens; float left = all ? p.left : p.left * Mathf.Lerp(0.9f, 0.4f, thick / most); if (left < 0.15f) return true;
+        Launch(back.point + dir * 0.02f, all ? vel : vel * 0.85f, p.d, p.owner, false, p.pull); var q = live[live.Count - 1]; q.pens = n + 1; q.left = left; q.age = p.age; return true;
+    }
+
     // true = the projectile stops here
     bool Impact(P p, RaycastHit hit, Human hm, Vehicle veh, ref Vector3 vel)
     {
-        float v = vel.magnitude, E = 0.5f * p.d.bulletKg * v * v;
+        float v = vel.magnitude, q0 = v / Arena.BulletSpeed, E = 0.5f * p.d.bulletKg * q0 * q0; Arena.Through = p.left;   // (a match with slower or faster bullets does not make them weaker or stronger: that has a setting of its own)
         Vector3 dir = vel / Mathf.Max(v, 1e-3f);
         if (hm != null)
         {
@@ -324,6 +332,7 @@ public class Projectiles : MonoBehaviour
         }
         Heli heli = null;
         if (hit.rigidbody && hit.rigidbody.TryGetComponent(out heli)) { heli.Damage(E, p.owner); Effects.Sparks(hit.point, hit.normal); return E < 1500f; }
+        if (Arena.Walls > 0 && Pass(p, hit, dir, vel)) return true;
         float cosI = Vector3.Dot(-dir, hit.normal);
         // ricochet off hard surfaces at grazing incidence (under ~15 degrees from the surface), with most speed lost
         if (cosI < 0.26f && Random.value < 0.7f)
