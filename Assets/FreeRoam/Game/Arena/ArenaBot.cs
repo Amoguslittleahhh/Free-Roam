@@ -25,7 +25,7 @@ public class ArenaBot : MonoBehaviour
 
     void Update()
     {
-        float dt = Time.deltaTime, now = Time.time; if (dt <= 0f || !Arena.On || !f.Up || h.Ragdolled) { return; } s = Skill; arms.Tick(); if (!Arena.Live) { h.Velocity = vel = Vector3.zero; h.Aiming = false; return; } if (h.Busy) return;
+        float dt = Time.deltaTime, now = Time.time; if (dt <= 0f || !Arena.On || !f.Up || h.Ragdolled) { return; } s = Skill; arms.Tick(); if (!Arena.Live) { h.Aiming = false; h.LookAt = null; if (ArenaFilm.March && !Arena.Solo) { Go(transform.forward, 1.35f, dt); yaw = transform.eulerAngles.y; } else h.Velocity = vel = Vector3.zero; return; } if (h.Busy) return;
         if (now > lookT) { lookT = now + Random.Range(0.07f, 0.12f); Look(now); Listen(now); } if (foe != null && !foe.Up) { foe = null; sees = false; holdT = now + Random.Range(0.2f, 0.9f); }
         var d = arms.Cur.d; if (d.melee) { arms.Select(1); return; } if (arms.Cur.inMag == 0 && !arms.Reloading) arms.Reload(); else if (!sees && now - seenAt > 1.8f && arms.Cur.inMag < d.mag * (s > 0.3f ? 0.6f : 0.25f) && !arms.Reloading) arms.Reload();
 

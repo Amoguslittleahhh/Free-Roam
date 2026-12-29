@@ -88,7 +88,7 @@ public partial class Hud : MonoBehaviour
     static bool Still(Page p) => p == Page.Arena || p == Page.Pause || p == Page.Guns || p == Page.List || p == Page.Form;   // the world waits
     void SetClock()
     {
-        float want = Still(Open) ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : 1f;
+        float want = Still(Open) ? 0f : Game.Over && !Game.WasBusted ? 0.35f : WheelOpen ? 0.2f : ArenaFilm.Slow;
         if (Mathf.Abs(want - clock) > 0.001f) { clock = want; Time.timeScale = want; }   // written only on a change, so tests may set their own speed
     }
     void OnApplicationFocus(bool on) { if (!on && Open == Page.None && !Hands) Show(Page.Pause); }   // switching to another program pauses the game
@@ -163,7 +163,7 @@ public partial class Hud : MonoBehaviour
 
         Gun(p); Carried(p, now); Bars(p, now); Dash(p); Prompt(p, now); Feed(); Instruments(dt);
         hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
-        Aim(p, now, dt); ArenaLive(p);
+        Aim(p, now, dt); Ui.Show(aim, !ArenaFilm.On); ArenaLive(p);
         if (WheelOpen) TickWheel(p); TickTalk(p, Keyboard.current);
         if (p.car && !p.car.Rider && p.car != LastCar) LastCar = p.car;   // (not the taxi he was only a passenger in)
     }

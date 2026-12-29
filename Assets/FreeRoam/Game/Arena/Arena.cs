@@ -10,7 +10,7 @@ public enum BotLevel { Auto, Easy, Medium, Hard, Pro, Adaptive, Rush }
 [System.Serializable] public class ArenaSetup
 {
     public ArenaMode mode = ArenaMode.Deathmatch; public int map = 0, mates = 3, foes = 4, gun = 2, minutes = 8, goal = 0, respawn = 3; public int[] level = new int[16], guns = new int[16];   // map -1: by lot; goal 0: the usual one; level, guns: one for each bot, own side first; guns -1: the bot picks
-    public bool real, nades = true, ownFire = false; public int gravity = 100, jump = 100, speed = 100, energy = 100, heat = 100, rate = 100, heal = 100, walls = 0;   // real: wounds as in the rest of the game, otherwise as in a shooting game; ownFire: one can hit one's own side; the rest in per cent of the usual: weight of everything, height of a jump, speed of the bullets, what they carry, how the barrel heats up, rounds per minute, how fast health comes back; walls: 0 stop bullets, 1 thin ones let them through, 2 all of them do
+    public bool real, nades = true, ownFire = false, film = true; public int gravity = 100, jump = 100, speed = 100, energy = 100, heat = 100, rate = 100, heal = 100, walls = 0;   // real: wounds as in the rest of the game, otherwise as in a shooting game; ownFire: one can hit one's own side; the rest in per cent of the usual: weight of everything, height of a jump, speed of the bullets, what they carry, how the barrel heats up, rounds per minute, how fast health comes back; film: the opening and the ending; walls: 0 stop bullets, 1 thin ones let them through, 2 all of them do
     public const int SIDE = 8; public int Goal => goal > 0 ? goal : mode == ArenaMode.Flag ? 3 : mode == ArenaMode.Snipers ? 20 : 40;
     public ArenaSetup() { for (int i = 0; i < 16; i++) { level[i] = (int)BotLevel.Medium; guns[i] = -1; } }
     const string KEY = "fr.arena";
@@ -37,7 +37,7 @@ public class Arena : MonoBehaviour
     public static readonly List<Fighter> All = new List<Fighter>(); public static Fighter Me; public static readonly int[] Score = new int[2]; public static float Left; public static readonly Banner[] Flags = new Banner[2]; public static readonly List<News> Feed = new List<News>();
     public static float Rating, Adapt, Progress; public static string Winner; public static bool Won; static bool title, busy; static string life; static Vector3 weight = new Vector3(0f, -9.81f, 0f); static bool wasFp;
     static readonly string[] calls = { "Kestrel", "Otter", "Monsoon", "Durian", "Banyan", "Hornbill", "Pepper", "Falcon", "Copper", "Tembusu", "Viper", "Lantern", "Pandan", "Bishop", "Civet", "Harbour", "Myna", "Rambutan", "Storm", "Kopi", "Tapir", "Anchor", "Gecko", "Saga" };
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { On = Live = Ended = Settings = Picking = title = busy = false; I = null; Set = null; Map = null; All.Clear(); Me = null; Feed.Clear(); Flags[0] = Flags[1] = null; life = null; Score[0] = Score[1] = 0; noises.Clear(); slideT = -1f; Rating = Adapt = 0.35f; Winner = ""; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { On = Live = Ended = Settings = Picking = title = busy = false; Aim = 0; Beat = -9f; lockT = -1f; I = null; Set = null; Map = null; All.Clear(); Me = null; Feed.Clear(); Flags[0] = Flags[1] = null; life = null; Score[0] = Score[1] = 0; noises.Clear(); slideT = -1f; Rating = Adapt = 0.35f; Winner = ""; }
 
     public static bool Foe(Fighter a, Fighter b) => a != b && (Solo || a.team != b.team);
     // ---------- the rules one can turn, as factors (1 outside a match) ----------
@@ -58,7 +58,7 @@ public class Arena : MonoBehaviour
     {
         if (busy) return; if (!On) { string no = Hindrance(); if (no != null) { Hud.Toast(no, Hud.Note.Bad); Ui.SndDeny(); return; } }
         busy = true; Set = s; s.Keep(); bool first = !On; if (first) { title = Hud.ArenaFromTitle; Leave1(); }
-        On = true; Live = Ended = false; Settings = false; Free(false); Progress = 0f; Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(true); Physics.gravity = Vector3.down * 9.81f * Mathf.Max(0.01f, Gravity); if (!I) { I = new GameObject("Arena").AddComponent<Arena>(); I.transform.SetParent(Game.Root, false); } I.StopAllCoroutines(); I.StartCoroutine(I.Raise());
+        On = true; Live = Ended = false; Settings = false; Free(false); ArenaFilm.Stop(); lastFell = lastHome = null; Progress = 0f; Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(true); Physics.gravity = Vector3.down * 9.81f * Mathf.Max(0.01f, Gravity); if (!I) { I = new GameObject("Arena").AddComponent<Arena>(); I.transform.SetParent(Game.Root, false); } I.StopAllCoroutines(); I.StartCoroutine(I.Raise());
     }
     // out of the ordinary life: it is saved, noted, and the streets stand still
     static void Leave1()
@@ -68,7 +68,7 @@ public class Arena : MonoBehaviour
     }
     public static void Exit()
     {
-        if (!On || busy) return; busy = true; I.StopAllCoroutines(); Live = false; Free(false); Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(false); I.Down(); var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); p.body.Crouch = p.body.Lean = 0f; slideT = -1f; p.arms.slots.RemoveAll(q => !q.d.melee); p.arms.Select(0); All.Clear(); Me = null; Feed.Clear(); noises.Clear();
+        if (!On || busy) return; busy = true; I.StopAllCoroutines(); Live = false; Free(false); ArenaFilm.Stop(); Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(false); I.Down(); var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); p.body.Crouch = p.body.Lean = 0f; slideT = -1f; p.arms.slots.RemoveAll(q => !q.d.melee); p.arms.Select(0); All.Clear(); Me = null; Feed.Clear(); noises.Clear();
         if (Traffic.Root) Traffic.Root.gameObject.SetActive(true); if (Peds.Root) Peds.Root.gameObject.SetActive(true); On = false; Physics.gravity = weight; SaveGame.Load(life); life = null; p.SetFirstPerson(wasFp && !title); Hud.Cut(); Destroy(I.gameObject); I = null; busy = false; if (title) { SaveGame.Rest(); Hud.I.Show(Hud.Page.Title); }
     }
     void Down() { foreach (var f in All) if (!f.Me && f.h) { if (f.h.Gun) Destroy(f.h.Gun.gameObject); Destroy(f.h.gameObject); } foreach (var b in Flags) if (b != null && b.t) Destroy(b.t.gameObject); Flags[0] = Flags[1] = null; foreach (var g in nades) if (g.t) Destroy(g.t.gameObject); nades.Clear(); Map?.Clear(); Map = null; }
@@ -86,7 +86,7 @@ public class Arena : MonoBehaviour
             f.bot = f.h.gameObject.AddComponent<ArenaBot>(); f.bot.Init(f, (BotLevel)Set.level[slot], Set.guns[slot], i); All.Add(f); Spawn(f); Progress = 0.25f + 0.75f * (i + 1) / n; yield return null;
         }
         if (Mode == ArenaMode.Flag) { Flags[0] = Flag(0, Map.blueFlag); Flags[1] = Flag(1, Map.redFlag); }
-        yield return null; Left = Set.minutes * 60f; Hud.ArenaLoading(false); busy = false; Time.timeScale = 1f; FrameGen.Cut(); Free(true); while (Picking) yield return null; Arm(Me); p.SetFirstPerson(fp); for (int c = 3; c > 0; c--) { Hud.ArenaCall(c.ToString(), Name(Mode) + ". " + Map.name); Ui.SndMove(); yield return new WaitForSeconds(0.8f); } foreach (var f in All) f.bornAt = Time.time; Live = true; Hud.ArenaCall("Go", ""); Ui.SndOk();
+        yield return null; Left = Set.minutes * 60f; Hud.ArenaLoading(false); busy = false; Time.timeScale = 1f; FrameGen.Cut(); Free(true); while (Picking) { ArenaFilm.Wait(); yield return null; } ArenaFilm.Stop(); Arm(Me); if (Set.film) yield return ArenaFilm.Opening(); p.SetFirstPerson(fp); for (int c = 3; c > 0; c--) { Hud.ArenaCall(c.ToString(), Name(Mode) + ". " + Map.name); Ui.SndMove(); yield return new WaitForSeconds(0.8f); } foreach (var f in All) f.bornAt = Time.time; Live = true; Hud.ArenaCall("Go", ""); Ui.SndOk();
     }
 
     // ---------- every frame (Game.Update, in place of the city) ----------
@@ -94,7 +94,7 @@ public class Arena : MonoBehaviour
     public static void Tick(Player p)
     {
         if (Map == null) return; DayNight.Hours = Map.hour; p.gear.hunger = 1f; for (int i = 0; i < Ammo.KINDS; i++) if (Ammo.Carried(i) < 500) Ammo.Set(i, 999); foreach (var f in All) if (!f.Me && f.h && !f.down) { var s = f.arms.Cur; if (s != null && !s.d.melee) s.reserve = 999; }
-        if (Picking) Choosing(p); Grenades(Time.deltaTime); if (!Live) return; float dt = Time.deltaTime; if (Set.minutes > 0) Left -= dt; else Left += dt; var kb = Keyboard.current;
+        if (ArenaFilm.On) ArenaFilm.Step(p); if (Picking) Choosing(p); Grenades(Time.deltaTime); if (!Live) return; float dt = Time.deltaTime; if (Set.minutes > 0) Left -= dt; else Left += dt; var kb = Keyboard.current;
         foreach (var f in All)
         {
             if (!f.h) continue; if (f.down) { if (Time.time - f.diedAt > Wait && !(f.Me && Picking)) Spawn(f); continue; }
@@ -109,15 +109,21 @@ public class Arena : MonoBehaviour
     // ---------- one gun, chosen at the start and after every death, and kept until the next ----------
     static void Free(bool on)
     {   // the mouse belongs to the row of guns, the player waits
-        on &= Mode != ArenaMode.Snipers && (!Hud.Unattended || DbgPick); if (Picking == on) return; Picking = on; if (Player.I) Player.I.Paused = on; if (!Hud.MenuOpen) { Cursor.lockState = on ? CursorLockMode.None : CursorLockMode.Locked; Cursor.visible = on; }
+        on &= Mode != ArenaMode.Snipers && (!Hud.Unattended || DbgPick); if (Picking == on) return; Picking = on; Aim = Me != null ? Me.gun : 0; PickLeft = PickAll = Live ? 9f : 16f; lockT = -1f; beatAt = 0f; if (Player.I) Player.I.Paused = on; if (!Hud.MenuOpen) { Cursor.lockState = on ? CursorLockMode.None : CursorLockMode.Locked; Cursor.visible = on; }
     }
     public static bool DbgPick;
     static void Choosing(Player p)
     {
-        if (Hud.MenuOpen) return; p.Paused = true; if (Cursor.lockState != CursorLockMode.None) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } var kb = Keyboard.current; if (kb == null) return; if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) { Pick(Me.gun); return; }
-        for (int i = 0; i < Rack.Length; i++) if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { Pick(i); return; }
+        if (Hud.MenuOpen) return; p.Paused = true; if (Cursor.lockState != CursorLockMode.None) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } var kb = Keyboard.current; if (kb == null) return; float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f); if (lockT >= 0f) { lockT -= dt; if (lockT <= 0f) Free(false); return; }
+        PickLeft -= dt; if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || PickLeft <= 0f) { Pick(Aim); return; } for (int i = 0; i < Rack.Length; i++) if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { Point(i); return; }
+        int d = (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame ? 1 : 0) - (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame ? 1 : 0); if (d != 0) Point((Aim + d + Rack.Length) % Rack.Length);
+        // the heart beats faster as the time runs out
+        beatAt -= dt; if (beatAt <= 0f) { float k = Mathf.Clamp01(PickLeft / PickAll); beatAt = Mathf.Lerp(0.40f, 1.05f, k); Beat = Time.unscaledTime; var thump = Synth.Noise("heart", 0.13f, 1f, 95f); Synth.Play2D(thump, Mathf.Lerp(0.85f, 0.45f, k)); Synth.Play2D(thump, Mathf.Lerp(0.55f, 0.28f, k), 0.17f); }
     }
-    public static void Pick(int i) { if (!Picking || Me == null) return; Me.gun = Set.gun = i; Set.Keep(); Ui.SndOk(); Free(false); }
+    // Aim: the gun he is looking at; the same key or click again, Space, or the end of the time locks it in
+    public static int Aim { get; private set; } public static float PickLeft, PickAll = 1f, Beat = -9f; static float lockT = -1f, beatAt; public static bool Locked => Picking && lockT >= 0f;
+    public static void Point(int i) { if (!Picking || Locked) return; if (i == Aim) { Pick(i); return; } Aim = i; Synth.Play2D(Synth.MagIn(), 0.4f); }
+    public static void Pick(int i) { if (!Picking || Me == null) return; Aim = Me.gun = Set.gun = i; Set.Keep(); lockT = 0.65f; Synth.Play2D(Synth.Rack(), 0.8f); Synth.Play2D(Synth.Noise("film", 0.9f, 1f, 110f), 0.9f, 0.08f); }
 
     // ---------- coming back ----------
     static readonly List<Vector3> pick = new List<Vector3>();
@@ -147,7 +153,7 @@ public class Arena : MonoBehaviour
 
     // ---------- wounds ----------
     // points a round takes from the chest at close range, and the distance from which it takes less: about three to five hits, as in the shooting games one trains for
-    static (float dmg, float far) Force(string m) => m switch { "glock17" => (26f, 14f), "mp5" => (24f, 16f), "sar21" => (31f, 45f), "m16a4" => (35f, 50f), "ak47" => (36f, 35f), "r870" => (13f, 7f), "awm" => (110f, 400f), "p90" => (21f, 20f), _ => (25f, 20f) };
+    public static (float dmg, float far) Force(string m) => m switch { "glock17" => (26f, 14f), "mp5" => (24f, 16f), "sar21" => (31f, 45f), "m16a4" => (35f, 50f), "ak47" => (36f, 35f), "r870" => (13f, 7f), "awm" => (110f, 400f), "p90" => (21f, 20f), _ => (25f, 20f) };
     static Human.Part part; static bool lastHead;
     public static float Wound(Human h, Human.Part where, Human by, float real, Vector3 at)
     {
@@ -157,7 +163,7 @@ public class Arena : MonoBehaviour
     static void Hurt(Human who, float dmg, Human by)
     {
         if (!On) return; var f = Of(who); if (f == null || f.down) return; f.hurtAt = Time.time; var a = by ? Of(by) : null; if (a == f) a = null; if (a != null) f.bot?.Hit(a); if (!who.Dead) return;
-        f.down = true; f.diedAt = Time.time; f.deaths++; f.by = a; f.with = blast ? null : a?.arms.Cur?.d; bool head = lastHead && a != null && !blast; lastHead = false; if (f.Me) { fp = Player.I.FirstPerson; Free(Live); }
+        f.down = true; f.diedAt = Time.time; f.deaths++; if (Live) lastFell = f; f.by = a; f.with = blast ? null : a?.arms.Cur?.d; bool head = lastHead && a != null && !blast; lastHead = false; if (f.Me) { fp = Player.I.FirstPerson; Free(Live); }
         bool own = a != null && !Foe(a, f); if (own) { a.kills--; if (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) Score[a.team] = Mathf.Max(0, Score[a.team] - 1); Say(a.name + (a.Me ? " have" : " has") + " hit one of their own side", a.Col); } else if (a != null) { a.kills++; if (head) a.heads++; if (Live) { if (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) Score[a.team]++; } if (a.Me) { Ui.SndOk(); Hud.ArenaKill(f.name, head); if (f.bot.level == BotLevel.Adaptive) Adapt = Mathf.Clamp(Adapt + 0.04f, 0f, 1f); } else if (f.Me && a.bot.level == BotLevel.Adaptive) Adapt = Mathf.Clamp(Adapt - 0.055f, 0f, 1f); }
         Feed.Add(new News { who = f, by = a, gun = blast ? "Grenade" : a != null ? a.arms.Cur?.d.name : "", head = head, at = Time.time }); if (Feed.Count > 6) Feed.RemoveAt(0); foreach (var b in Flags) if (b != null && b.with == f) Drop(b);
         if (Live && (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) && (Score[0] >= Set.Goal || Score[1] >= Set.Goal)) End();
@@ -175,7 +181,7 @@ public class Arena : MonoBehaviour
     {
         foreach (var b in Flags)
         {
-            if (b == null) continue; if (b.with != null) { var w = b.with; b.t.SetPositionAndRotation(w.At + Vector3.up * 0.15f - w.h.transform.forward * 0.32f, w.h.transform.rotation); var own = Flags[w.team]; if (own.with == null && !own.away && Flat(w.At - own.home) < 1.9f) { b.with = null; Home(b); Score[w.team]++; w.caps++; Say(w.name + (w.Me ? " have" : " has") + " captured the flag", w.Col); if (w.team == 0) Ui.SndOk(); else Ui.SndDeny(); if (Score[w.team] >= Set.Goal) End(); } continue; }
+            if (b == null) continue; if (b.with != null) { var w = b.with; b.t.SetPositionAndRotation(w.At + Vector3.up * 0.15f - w.h.transform.forward * 0.32f, w.h.transform.rotation); var own = Flags[w.team]; if (own.with == null && !own.away && Flat(w.At - own.home) < 1.9f) { b.with = null; Home(b); Score[w.team]++; w.caps++; lastHome = w; Say(w.name + (w.Me ? " have" : " has") + " captured the flag", w.Col); if (w.team == 0) Ui.SndOk(); else Ui.SndDeny(); if (Score[w.team] >= Set.Goal) End(); } continue; }
             if (b.away && Time.time - b.dropAt > 25f) { Home(b); Say((b.team == 0 ? "Your" : "Their") + " flag is back home", b.team == 0 ? Azure : Crimson); continue; }
             foreach (var f in All) { if (!f.Up || Flat(f.At - b.At) > 1.5f || Mathf.Abs(f.At.y - b.At.y) > 1.6f) continue; if (f.team == b.team) { if (!b.away) continue; Home(b); Say(f.name + " brought " + (b.team == 0 ? "your" : "their") + " flag back", f.Col); } else { b.with = f; b.away = true; Say(f.name + (f.Me ? " have" : " has") + " taken " + (b.team == 0 ? "your" : "their") + " flag", f.Col); if (b.team == 0) Ui.SndDeny(); else Ui.SndOk(); } break; }
         }
@@ -188,9 +194,16 @@ public class Arena : MonoBehaviour
         else { Won = Score[0] > Score[1]; Winner = Score[0] == Score[1] ? "A draw" : Won ? "Your side won" : "The other side won"; }
         // how good is he? The bots he met and how it went against them; the level "Auto" is taken from this
         float s = 0f; int n = 0; foreach (var f in All) if (!f.Me && Foe(f, Me)) { s += f.bot.Skill; n++; } int fights = Me.kills + Me.deaths; if (n > 0 && fights >= 4) { float at = Mathf.Clamp01(s / n + 0.45f * (Me.kills - Me.deaths) / fights); Rating = Mathf.Lerp(Rating, at, 0.45f); if (!Hud.Unattended) { PlayerPrefs.SetFloat("fr.arena.rating", Rating); PlayerPrefs.Save(); } }
-        I.StartCoroutine(I.After());
+        I.StartCoroutine(I.After(Left > 0f || Set.minutes == 0));
     }
-    System.Collections.IEnumerator After() { Hud.ArenaCall(Won ? "Won" : Winner.Contains("raw") ? "Draw" : "Lost", Winner); yield return new WaitForSeconds(3f); if (On && Ended && !busy) Hud.ArenaOpen(Hud.ArenaView.Result); }
+    static Fighter lastFell, lastHome;
+    // whole again at a place of the film's choosing
+    public static void Stand(Fighter f, Vector3 at, float yaw) { f.h.gameObject.SetActive(true); f.h.Revive(); f.down = false; if (f.Me) { var p = Player.I; f.h.SetVisible(true); p.MoveTo(at + Vector3.up * 0.05f, yaw); if (f.arms.model) f.arms.model.gameObject.SetActive(true); } else f.h.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); f.arms.Select(1); }
+    System.Collections.IEnumerator After(bool decided)
+    {
+        if (Set.film) { bool flag = Mode == ArenaMode.Flag; yield return ArenaFilm.Ending(!decided || Solo ? null : flag ? lastHome : lastFell, !flag); if (On && Ended && !busy) Hud.ArenaOpen(Hud.ArenaView.Result); yield break; }
+        Hud.ArenaCall(Won ? "Won" : Winner.Contains("raw") ? "Draw" : "Lost", Winner); yield return new WaitForSeconds(3f); if (On && Ended && !busy) Hud.ArenaOpen(Hud.ArenaView.Result);
+    }
 
     // ---------- what can be heard ----------
     public struct Sound { public Fighter who; public Vector3 at; public float r, t; } public static readonly List<Sound> noises = new List<Sound>();

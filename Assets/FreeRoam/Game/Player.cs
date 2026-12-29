@@ -383,7 +383,7 @@ public class Player : MonoBehaviour
     void LateUpdate()
     {
         if (cam == null) return;
-        if (Hud.TitleCamera(cam)) return;
+        if (Hud.TitleCamera(cam)) return; if (Arena.On && ArenaFilm.View(cam)) { followed = false; return; }
         float dt = Time.deltaTime; if (dt <= 0f) return;   // paused: nothing has moved
         // the view's own recoil spring: up fast, back slowly; part of the climb stays and is the shooter's to hold down
         for (int n = Mathf.Max(1, Mathf.CeilToInt(dt / 0.008f)), i = 0; i < n; i++) { float h = dt / n; viewV += (-260f * view - 24f * viewV) * h; view += viewV * h; }
