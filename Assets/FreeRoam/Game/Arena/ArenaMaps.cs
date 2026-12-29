@@ -27,7 +27,8 @@ public class ArenaMap
     };
 
     // ---------- building ----------
-    GameKit.MB paint; NavMeshDataInstance net; readonly List<NavMeshBuildSource> src = new List<NavMeshBuildSource>(); readonly List<(Material m, GameKit.MB mb)> more = new List<(Material, GameKit.MB)>(); Transform solids; System.Random rnd = new System.Random(1);
+    GameKit.MB paint; NavMeshDataInstance net; readonly List<Object> made = new List<Object>();   // made: meshes and the net, taken away with the arena
+    readonly List<NavMeshBuildSource> src = new List<NavMeshBuildSource>(); readonly List<(Material m, GameKit.MB mb)> more = new List<(Material, GameKit.MB)>(); Transform solids; System.Random rnd = new System.Random(1);
     float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a); bool Coin(float p = 0.5f) => rnd.NextDouble() < p;
     static Color C(float r, float g, float b) => new Color(r, g, b);
     static readonly Color Wall = C(0.72f, 0.70f, 0.66f), Dark = C(0.16f, 0.17f, 0.18f), Steel = C(0.52f, 0.54f, 0.56f), Wood = C(0.52f, 0.37f, 0.22f), Pale = C(0.80f, 0.79f, 0.75f), Kerb = C(0.55f, 0.54f, 0.52f), Blue = C(0.16f, 0.36f, 0.66f), Red = C(0.66f, 0.18f, 0.14f), Sand = C(0.66f, 0.56f, 0.40f), Orange = C(0.86f, 0.44f, 0.12f), Green = C(0.24f, 0.42f, 0.30f), Yellow = C(0.86f, 0.68f, 0.14f);
@@ -36,14 +37,14 @@ public class ArenaMap
     {
         rnd = new System.Random(seed); root = new GameObject("Arena " + name).transform; root.SetParent(parent, false); root.position = O; solids = new GameObject("building").transform; solids.SetParent(root, false); solids.gameObject.isStatic = true; solids.gameObject.AddComponent<BulletSurface>().material = Ammo556.Mat.Concrete;
         paint = new GameKit.MB(); more.Clear(); src.Clear(); blue.Clear(); red.Clear(); points.Clear(); plan2.Clear(); fall = -8f; plan(this);
-        var g = GameKit.Render(root, "painted", paint.ToMesh("arena"), CityArt.Paint(), true, true); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided; foreach (var (m, mb) in more) if (mb.Count > 0) GameKit.Render(root, "ground", mb.ToMesh("arena ground"), m, false, true); Physics.SyncTransforms(); Net();
+        Mesh Own(Mesh q) { made.Add(q); return q; } var g = GameKit.Render(root, "painted", Own(paint.ToMesh("arena")), CityArt.Paint(), true, true); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided; foreach (var (m, mb) in more) if (mb.Count > 0) GameKit.Render(root, "ground", Own(mb.ToMesh("arena ground")), m, false, true); Physics.SyncTransforms(); Net();
     }
-    public void Clear() { if (net.valid) net.Remove(); if (root) Object.Destroy(root.gameObject); root = null; paint = null; more.Clear(); src.Clear(); }
+    public void Clear() { if (net.valid) net.Remove(); foreach (var o in made) if (o) Object.Destroy(o); made.Clear(); if (root) Object.Destroy(root.gameObject); root = null; paint = null; more.Clear(); src.Clear(); }
 
     void Net()
     {
         var s = NavMesh.GetSettingsByID(0); s.agentRadius = 0.36f; s.agentHeight = 1.75f; s.agentClimb = 0.3f; s.agentSlope = 42f; s.minRegionArea = 6f; s.overrideVoxelSize = true; s.voxelSize = 0.12f;
-        var data = NavMeshBuilder.BuildNavMeshData(s, src, new Bounds(O + Vector3.up * 4f, new Vector3(hx * 2f + 4f, 30f, hz * 2f + 4f)), Vector3.zero, Quaternion.identity); net = NavMesh.AddNavMeshData(data);
+        var data = NavMeshBuilder.BuildNavMeshData(s, src, new Bounds(O + Vector3.up * 4f, new Vector3(hx * 2f + 4f, 30f, hz * 2f + 4f)), Vector3.zero, Quaternion.identity); net = NavMesh.AddNavMeshData(data); made.Add(data);
         // places worth going to: spread over what can be reached from the blue base (the tops of crates cannot)
         var path = new NavMeshPath(); Vector3 from = Ground(blue[0]);
         for (float z = -hz + 2f; z < hz - 1f; z += 3.6f) for (float x = -hx + 2f; x < hx - 1f; x += 3.6f) foreach (float y in new[] { 0.2f, 3.2f })

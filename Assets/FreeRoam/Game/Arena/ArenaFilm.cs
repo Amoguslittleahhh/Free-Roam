@@ -9,18 +9,18 @@ public static class ArenaFilm
     public static bool On { get; private set; } public static bool Wide => On && !waiting;   // Wide: the picture between black bars
     public static float Slow = 1f; public static bool March;                                 // Slow: how fast the world goes (Hud sets the clock); March: everybody walks straight on
     public static string Big = "", Sub = ""; public static float TitleT; public static readonly List<(Arena.Fighter f, string text)> Cards = new List<(Arena.Fighter, string)>();
-    static Vector3 at, look; static float fov, t; static bool waiting, skip, held; static readonly List<Arena.Fighter> row = new List<Arena.Fighter>();
+    static Vector3 at, look; static float fov, t, since; static bool waiting, skip, held; static readonly List<Arena.Fighter> row = new List<Arena.Fighter>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { On = waiting = skip = held = March = false; Slow = 1f; Big = Sub = ""; Cards.Clear(); row.Clear(); homes.Clear(); }
 
     // Player.LateUpdate asks this first: true, and the camera has its place
     public static bool View(Camera cam) { if (!On) return false; cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(look - at)); cam.fieldOfView = fov; return true; }
-    static void Start(bool wait = false) { On = true; waiting = wait; skip = held = false; Slow = 1f; March = false; Cards.Clear(); Big = Sub = ""; var p = Player.I; if (!p) return; p.Paused = true; if (p.FirstPerson) p.SetFirstPerson(false); }
+    static void Start(bool wait = false) { On = true; waiting = wait; skip = held = false; since = Time.unscaledTime; Slow = 1f; March = false; Cards.Clear(); Big = Sub = ""; var p = Player.I; if (!p) return; p.Paused = true; if (p.FirstPerson) p.SetFirstPerson(false); }
     // everything as it was: called at the end of a film and whenever a match is left or begun anew
     public static void Stop() { homes.Clear(); bool was = On; On = waiting = March = held = false; Slow = 1f; Big = Sub = ""; Cards.Clear(); if (was && Player.I) { Player.I.Paused = Arena.Picking; FrameGen.Cut(); } }
     static void Cut(float vol = 0.5f) { FrameGen.Cut(); t = 0f; Synth.Play2D(Synth.Noise("film", 0.9f, 1f, 110f), vol); }
     static void Title(string big, string sub) { Big = big; Sub = sub; TitleT = Time.unscaledTime; }
-    // one step of a film: real time, which stands still while a page is open; false once it is skipped
-    static bool Go() { if (Hud.MenuOpen) return !skip; t += Mathf.Min(Time.unscaledDeltaTime, 0.05f); var kb = Keyboard.current; var m = Mouse.current; if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) || m != null && m.leftButton.wasPressedThisFrame) skip = true; return !skip; }
+    // one step of a film: real time, which stands still while a page is open; false once it is skipped (not in its first moments: he may still be shooting or jumping when the match ends)
+    static bool Go() { if (Hud.MenuOpen) return !skip; t += Mathf.Min(Time.unscaledDeltaTime, 0.05f); if (Time.unscaledTime - since < 1.2f) return !skip; var kb = Keyboard.current; var m = Mouse.current; if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) || m != null && m.leftButton.wasPressedThisFrame) skip = true; return !skip; }
     static float S(float len) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / len));
     // not inside a wall and not behind one
     static void Shoot(Vector3 from, Vector3 to, float f) { if (Physics.SphereCast(to, 0.18f, (from - to).normalized, out var h, Vector3.Distance(from, to), 1 << 0, QueryTriggerInteraction.Ignore)) from = to + (from - to).normalized * Mathf.Max(0.6f, h.distance); at = from; look = to; fov = f; }
@@ -79,7 +79,7 @@ public static class ArenaFilm
             while (t < len && Go()) { c = fell ? last.h.hips.position + Vector3.up * 0.25f : last.h.Center; float a = a0 + t * 0.42f, r = Mathf.Lerp(3.6f, 2.5f, S(len)); Shoot(c + new Vector3(Mathf.Sin(a) * r, Mathf.Lerp(0.9f, 1.5f, S(len)), Mathf.Cos(a) * r), c, 44f); yield return null; }
         }
         else { Cut(0.8f); Title("TIME", ""); t = Random.value * 60f; float till = Time.unscaledTime + 1.8f; while (Time.unscaledTime < till && Go()) { Circle(); yield return null; } }
-        Slow = 1f; skip = false; yield return Winners();
+        Slow = 1f; skip = false; since = Time.unscaledTime; yield return Winners();
     }
     // the best of those who won, and he among them if it was his side; a draw shows the best of all
     static System.Collections.IEnumerator Winners()

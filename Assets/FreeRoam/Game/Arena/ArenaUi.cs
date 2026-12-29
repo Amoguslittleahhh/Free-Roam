@@ -48,7 +48,7 @@ public partial class Hud
     static string LevelName(int i) => Arena.Name((BotLevel)i); static string GunName(int i) => i < 0 ? "Own choice" : Arena.Rack[i].name;
     void Setup()
     {
-        draft = Arena.Set ?? draft ?? ArenaSetup.Read(); var s = draft; var cols = Ui.Box(aBody, "cols"); VisualElement Col(string h, string cls = "") { var c = Ui.Box(cols, "col card " + cls); Ui.Label(c, h, "h2 mb16"); return c; }
+        draft ??= Arena.Set?.Copy() ?? ArenaSetup.Read(); if (Arena.Set != null) draft.gun = Arena.Set.gun; var s = draft; var cols = Ui.Box(aBody, "cols"); VisualElement Col(string h, string cls = "") { var c = Ui.Box(cols, "col card " + cls); Ui.Label(c, h, "h2 mb16"); return c; }
         var a = Col("Match"); Label rule = null, place = null; VisualElement list = null; Label sum = null;
         void Tell() { rule.Set(Arena.Rule(s.mode)); place.Set(s.map < 0 ? "Drawn by lot when the match starts." : ArenaMap.All[s.map].note); }
         a.Add(new OptionRow("Game", 4, () => (int)s.mode, i => { s.mode = (ArenaMode)i; s.goal = 0; Tell(); Bots(); }, i => Arena.Name((ArenaMode)i))); rule = Ui.Label(a, "", "dim small wrap ar-note");
@@ -92,7 +92,7 @@ public partial class Hud
         bool on = Arena.On; Ui.Show(aHud, on); if (purseBox != null) Ui.Show(purseBox, !on); if (!on) { if (wasOn) { wasOn = false; Ui.Show(corner, true); Ui.Show(status, true); } return; } wasOn = true; float now = Time.unscaledTime; Ui.Show(radarBox, false); Ui.Show(sign, false); Ui.Show(prompt, false); Ui.Show(starRow, false); if (Ui.Root.panel == null) return;
         if (aLoad.style.display == DisplayStyle.Flex) { aFill.style.width = Length.Percent(Arena.Progress * 100f); return; } var me = Arena.Me; if (me == null || Arena.Map == null) return;
         bool film = ArenaFilm.Wide; Ui.Show(aFilm, film); aFilm.EnableInClassList("ar-wide", film); bool bare = ArenaFilm.On || Arena.Picking; Ui.Show(aTop, !bare); Ui.Show(aLow, !bare); Ui.Show(aFeed, !bare); Ui.Show(status, !bare); Ui.Show(corner, !bare); if (film) { Film(p, now); for (int i = 0; i < marks.Count; i++) Ui.Show(marks[i], false); Ui.Show(aDeath, false); Ui.Show(aBoard, false); aKill.style.opacity = aCallBox.style.opacity = 0f; return; }
-        int sec = Mathf.Max(0, Mathf.CeilToInt(Arena.Left)); bool limit = Arena.Set.minutes > 0; if (sec != timeSeen) { timeSeen = sec; aTime.Set(sec / 60 + ":" + (sec % 60).ToString("00")); aTime.EnableInClassList("red", limit && sec <= 20); aMode.Set(Arena.Solo ? "Most kills" : Arena.Name(Arena.Mode) + ", to " + Arena.Set.Goal); }
+        int sec = Mathf.Max(0, Mathf.CeilToInt(Arena.Left)); bool limit = Arena.Set.minutes > 0; if (sec != timeSeen) { timeSeen = sec; aTime.Set(sec / 60 + ":" + (sec % 60).ToString("00")); aTime.EnableInClassList("red", limit && sec <= 20); aMode.Set(Arena.Solo ? Arena.Set.Counted ? "Most kills, to " + Arena.Set.Goal : "Most kills" : Arena.Name(Arena.Mode) + ", to " + Arena.Set.Goal); }
         if (Arena.Solo) { int top = 0; foreach (var f in Arena.All) if (!f.Me) top = Mathf.Max(top, f.kills); Num(aBlue, me.kills); Num(aRed, top); } else { Num(aBlue, Arena.Score[0]); Num(aRed, Arena.Score[1]); }
         int hp = Mathf.CeilToInt(Mathf.Max(0f, p.body.Health)); if (hp != hpSeen) { hpSeen = hp; aHp.Set(hp.ToString()); aBar.MarkDirtyRepaint(); } int nd = Arena.Set.nades ? me.nades : 0; if (nd != nadeSeen) { nadeSeen = nd; aNades.Set(Arena.Set.nades ? "G  " + nd + (nd == 1 ? " grenade" : " grenades") : ""); }
         aCallBox.style.opacity = Mathf.Clamp01((callTill - now) * 4f); aKill.style.opacity = Mathf.Clamp01((killTill - now) * 3f); if (now > mapT) { mapT = now + 0.05f; aMap.MarkDirtyRepaint(); }
@@ -123,6 +123,7 @@ public partial class Hud
         arm.Turn(Time.unscaledDeltaTime); float left = Mathf.Max(0f, Arena.PickLeft), k = Mathf.Clamp01(left / Arena.PickAll); int s = Mathf.CeilToInt(left); if (s != secSeen) { secSeen = s; aPickSec.Set(s.ToString()); aPickSec.EnableInClassList("red", s <= 5); aPickBar.style.backgroundColor = s <= 5 ? Ui.Red : Ui.Amber; } aPickBar.style.width = Length.Percent(k * 100f);
         float beat = Mathf.Clamp01(1f - (now - Arena.Beat) / 0.35f); aPulse.style.opacity = beat * Mathf.Lerp(0.75f, 0.12f, k); float big = 1f + beat * Mathf.Lerp(0.16f, 0.03f, k); aPickSec.style.scale = new Scale(new Vector3(big, big, 1f)); if (Arena.Locked != lockSeen) { lockSeen = Arena.Locked; aPick.EnableInClassList("ar-locked", lockSeen); } aLock.Set(Arena.Locked ? "LOCKED IN" : "Space or click again: lock it in");
     }
+    public static void PickOff() { if (I != null) I.PickLive(false, false, null, 0f); }   // the choice is over, whatever is shown next
     static bool Ui_Shown(VisualElement e) => e.style.display == DisplayStyle.Flex; void Bar(int i, float v, string s) { aStat[i].style.width = Length.Percent(v * 100f); aStatV[i].Set(s); }
     // the titles of the film: they come up out of nothing and drift apart a little; under each head who it is
     void Film(Player p, float now)
