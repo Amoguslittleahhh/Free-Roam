@@ -64,7 +64,7 @@ public class ArenaBot : MonoBehaviour
     void Roam(ref Vector3 move, ref float speed, float now)
     {
         speed = Mathf.Lerp(3.2f, 4.6f, s); inCover = false; if (arms.Reloading && s > 0.5f) speed = 3.2f;
-        if (Arena.Mode == ArenaMode.Flag && Errand(now)) { speed = 5.8f; move = Along(goal); return; }
+        if (Arena.Mode == ArenaMode.Flag && Errand(now)) { bool there = (goal - transform.position).sqrMagnitude < 0.8f; speed = there ? 0f : 5.8f; if (!there) move = Along(goal); return; }   // (home with their flag while his own is away: he waits)
         if (now < holdT) { speed = 0f; return; }
         if (!hasGoal || now > goalT || (transform.position - goal).sqrMagnitude < 2.2f) { if (hasGoal && (role == Role.Anchor || role == Role.Marksman) && s > 0.55f && Random.value < 0.6f) holdT = now + Random.Range(1.5f, 5f); else if (hasGoal && Random.value < 0.3f) holdT = now + Random.Range(0.3f, 1.6f); Choose(now); }
         move = Along(goal); if (Arena.Map.Vast && now - seenAt > 5f && now - earT > 3f && !arms.Reloading && (goal - transform.position).sqrMagnitude > 15f * 15f) speed = 5.6f;   // nobody about and a long way to go: he runs
@@ -86,7 +86,7 @@ public class ArenaBot : MonoBehaviour
         if (theirs.with != null) { if (no % 2 == 0) { goal = ArenaMap.Ground(theirs.At + (mine.home - theirs.At).normalized * 4f); hasGoal = true; return true; } return false; }
         bool guard = no % 3 == 2; if (guard) { if (!hasGoal || now > goalT || (transform.position - goal).sqrMagnitude < 2f) { if (hasGoal && now < goalT) { holdT = now + Random.Range(2f, 6f); } goal = ArenaMap.Ground(mine.home + new Vector3(Random.Range(-9f, 9f), 0f, Random.Range(2f, 13f) * (f.team == 0 ? 1f : -1f))); hasGoal = true; goalT = now + 12f; } return now >= holdT; }
         // there by the left, the right or straight through the middle, different in every life
-        Vector3 l = transform.position - ArenaMap.O; bool own = l.z * (f.team == 0 ? -1f : 1f) > 1f; goal = own && lane != 0 ? Arena.Map.Near(ArenaMap.O + new Vector3(lane * Arena.Map.hx * 0.82f, 0f, 0f)) : ArenaMap.Ground(theirs.At); hasGoal = true; return true;
+        Vector3 l = transform.position - ArenaMap.O; bool own = l.z * (f.team == 0 ? -1f : 1f) > 1f; if (own && lane != 0) { goal = Arena.Map.Near(ArenaMap.O + new Vector3(lane * Arena.Map.hx * 0.82f, 0f, 0f)); if ((goal - transform.position).sqrMagnitude < 2.5f * 2.5f) lane = 0; /* been there: on to the flag (where the nearest place to go round by lay on his own side he stopped at it for good) */ } if (!own || lane == 0) goal = ArenaMap.Ground(theirs.At); hasGoal = true; return true;
     }
     void Rush(ref Vector3 move, ref float speed, float now)
     {   // straight at the nearest one, always running
@@ -100,7 +100,7 @@ public class ArenaBot : MonoBehaviour
     void Fight(ref Vector3 move, ref float speed, float now, GunDef d)
     {
         Vector3 at = sees ? foe.At : lastSeen; float m = (at - transform.position).magnitude, like = d.pellets > 1 ? 7f : d.handgun ? 13f : d.cal == "9mm" || d.cal == "57" ? 14f : d.bolt ? 45f : 26f; bool carry = Carrying(f); hasGoal = hasGoal && carry;
-        if (carry) { goal = Arena.Flags[f.team].home; move = Along(goal); speed = 5.6f; return; }
+        if (carry) { goal = Arena.Flags[f.team].home; bool there = (goal - transform.position).sqrMagnitude < 0.8f; if (there) Strafe(now, ref move); else move = Along(goal); speed = there ? 2f : 5.6f; return; }
         // hurt, or with an empty gun: out of the line of fire
         bool shy = s > 0.3f && (arms.Reloading || h.Health < 38f && now - coverT < 6f); if (shy) { if (!inCover) { inCover = true; cover = Hide(at); } Vector3 c = cover - transform.position; c.y = 0f; if (c.magnitude > 0.5f) { move = Along(cover); speed = 5.2f; } else if (s > 0.6f) crouchT = now + 0.1f; return; } inCover = false;
         // whoever goes for the flag keeps going for it: past a fight when he can, through it when he must

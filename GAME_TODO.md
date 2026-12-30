@@ -108,6 +108,8 @@ A shooter beside the ordinary game: title page or pause page, "Shooting match". 
 - Modes: capture the flag, deathmatch, snipers only, most kills. Up to 8 against 8; level and gun of each bot. Levels: auto (from the last results), easy, medium, hard, pro player, adaptive, rush. One gun, chosen at the start and after every death.
 - Rules that can be turned: length, gravity, jump height, bullet speed, kinetic energy, barrel heat, rate of fire, healing, friendly fire, bullets through walls, wounds as in a shooting game or as in real life.
 - The ordinary life is saved and noted before (`SaveGame.Snap`) and put back afterwards (`SaveGame.Load`); nothing is saved while a match runs.
+- Scenario tests: `ArenaSim.Begin("fixes"|"edges"|"nets"|"matrix"|"rules"|"ladder"|"soak")` in the running Editor (`Editor/ArenaSim.cs`) writes `_work/sim/arena_<what>.txt`: odd moments, every arena in every mode, rules at their ends, levels against each other, whole matches; every frame is checked for impossible states.
+- 2026-12-30: Container Port, Warehouse, Quarry and Shifting Ground are three to four times as large (`ArenaMap.Vast`: one comes back near his own people, bots run the long ways). A match is played in first person only.
 - Tests: `Arena.Begin(new ArenaSetup{...})`, `Arena.DbgPick`, `Arena.DbgLow`, `Player.DbgMove`. A clean checkout lacks the rifle and pistol animations (they are not in the repository): copy `Assets/Resources/Anims/Rifle`, `Pistol` and `JumpRun.fbx` first, or bodies with rifles stand in the ground.
 
 ## To do next

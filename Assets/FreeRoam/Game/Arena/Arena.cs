@@ -105,7 +105,7 @@ public class Arena : MonoBehaviour
             if (Set.heal > 0 && f.h.Health < 100f && Time.time - f.hurtAt > 5f) f.h.Health = Mathf.Min(100f, f.h.Health + 20f * K(Set.heal) * dt);
             if (f.h.Velocity.sqrMagnitude > 3f * 3f && f.h.Grounded && Time.frameCount % 20 == 0) Noise(f, 13f);
         }
-        if (Me != null && Me.Up && kb != null && !Hud.MenuOpen) { if (kb.gKey.wasPressedThisFrame && Set.nades && Me.nades > 0) { Me.nades--; Vector3 fw = p.cam.transform.forward, eye = p.body.HeadPos; float ahead = Physics.SphereCast(eye, 0.06f, fw, out var near, 0.5f, 1 << 0, QueryTriggerInteraction.Ignore) ? Mathf.Max(0f, near.distance - 0.03f) : 0.5f; Throw(Me, eye + fw * ahead, fw * 15.5f + Vector3.up * 3.2f + p.body.Velocity * 0.6f); } }
+        if (Me != null && Me.Up && kb != null && !Hud.MenuOpen) { if (kb.gKey.wasPressedThisFrame && Set.nades && Me.nades > 0) { Me.nades--; Vector3 fw = p.cam.transform.forward, eye = p.transform.position; eye.y = p.body.HeadPos.y; /* over the middle of his body: the head leans forward when he aims, into a thin wall he stands at */ float ahead = Physics.SphereCast(eye, 0.06f, fw, out var near, 0.5f, 1 << 0, QueryTriggerInteraction.Ignore) ? Mathf.Max(0f, near.distance - 0.03f) : 0.5f; Throw(Me, eye + fw * ahead, fw * 15.5f + Vector3.up * 3.2f + p.body.Velocity * 0.6f); } }
         if (Mode == ArenaMode.Flag) Carry(); if (Set.minutes > 0 && Left <= 0f) End();
     }
 
@@ -141,7 +141,7 @@ public class Arena : MonoBehaviour
             // his base, unless somebody stands there waiting for him: then anywhere in his half that the others do not see
             bool Seen(Vector3 q) { foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up * 1.2f)) return true; return false; } pick.RemoveAll(Seen); if (pick.Count > 0) return pick[Random.Range(0, pick.Count)];
             Vector3 b = default; float bs = 0f, own = f.team == 0 ? -1f : 1f; for (int i = 0; i < 40; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; if ((q.z - ArenaMap.O.z) * own < Map.hz * 0.2f || !Free(q)) continue; float e = Mathf.Min(Mathf.Sqrt(Near(q)), 40f) * (Seen(q) ? 0.25f : 1f); if (e > bs) { bs = e; b = q; } } if (bs > 0f) return b; }
-        Vector3 best = Map.blue[0]; float bd = -1f; for (int i = 0; i < 14 && Map.points.Count > 0; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; if (!Free(q)) continue; float d = Mathf.Min(Near(q), 900f) * Random.Range(0.7f, 1f); foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up)) { d *= 0.3f; break; } if (d > bd) { bd = d; best = q; } } return best;
+        Vector3 best = Map.blue[0]; float bd = -1f; for (int i = 0; i < 48 && Map.points.Count > 0; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; if (!Free(q)) continue; float d = Mathf.Min(Near(q), 900f) * Random.Range(0.8f, 1f); foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up)) { d *= 0.12f; break; } if (d > bd) { bd = d; best = q; } } return best;
     }
     // nothing between two points. The capsule the player walks with lies on the layer of the walls and round his own head and chest: it is looked through, or nobody could ever see him
     public static bool Sees(Vector3 a, Vector3 b) { Vector3 d = (b - a).normalized; for (int i = 0; i < 4; i++) { if (!Physics.Linecast(a, b, out var h, 1 << 0, QueryTriggerInteraction.Ignore)) return true; if (!(h.collider is CharacterController)) return false; a = h.point + d * 0.05f; if (Vector3.Dot(b - a, d) <= 0f) return true; } return false; }

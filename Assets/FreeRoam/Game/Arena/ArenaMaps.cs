@@ -43,7 +43,7 @@ public class ArenaMap
 
     void Net()
     {
-        var s = NavMesh.GetSettingsByID(0); s.agentRadius = 0.36f; s.agentHeight = 1.75f; s.agentClimb = 0.3f; s.agentSlope = 42f; s.minRegionArea = 6f; s.overrideVoxelSize = true; s.voxelSize = Vast ? 0.16f : 0.12f; float grid = Vast ? 5.2f : 3.6f;
+        var s = NavMesh.GetSettingsByID(0); s.agentRadius = 0.36f; s.agentHeight = 1.9f; s.agentClimb = 0.3f; s.agentSlope = 42f; s.minRegionArea = 6f; s.overrideVoxelSize = true; s.voxelSize = Vast ? 0.16f : 0.12f; float grid = Vast ? 5.2f : 3.6f;
         var data = NavMeshBuilder.BuildNavMeshData(s, src, new Bounds(O + Vector3.up * 4f, new Vector3(hx * 2f + 4f, 30f, hz * 2f + 4f)), Vector3.zero, Quaternion.identity); net = NavMesh.AddNavMeshData(data); made.Add(data);
         // places worth going to: spread over what can be reached from the blue base (the tops of crates cannot)
         var path = new NavMeshPath(); Vector3 from = Ground(blue[0]);
@@ -64,6 +64,8 @@ public class ArenaMap
         BoxCollider b; if (q == null) { b = solids.gameObject.AddComponent<BoxCollider>(); b.center = (lo + hi) * 0.5f + at; }
         else { var g = new GameObject("building"); g.isStatic = true; g.transform.SetParent(root, false); g.transform.localPosition = at; g.transform.localRotation = q.Value; g.AddComponent<BulletSurface>().material = Ammo556.Mat.Concrete; b = g.AddComponent<BoxCollider>(); b.center = (lo + hi) * 0.5f; }
         b.size = hi - lo; src.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, size = b.size, transform = Matrix4x4.TRS(O + (q == null ? b.center : at + q.Value * b.center), q ?? Quaternion.identity, Vector3.one), area = 0 });
+        // a block is hollow to the net of walkable ground: its inside is ruled out, or people find a room in there
+        if (q == null && b.size.y > 1.2f && Mathf.Min(b.size.x, b.size.z) > 0.8f) src.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.ModifierBox, size = new Vector3(b.size.x - 0.1f, b.size.y - 0.2f, b.size.z - 0.1f), transform = Matrix4x4.Translate(O + b.center + Vector3.down * 0.2f), area = 1 });
         if (q == null && hi.y + at.y > 1.1f && lo.y + at.y < 1.2f) plan2.Add(Rect.MinMaxRect(lo.x + at.x, lo.z + at.z, hi.x + at.x, hi.z + at.z)); return b;
     }
     // something solid and painted. cap: a lighter edge on top of a wall, as poured concrete and blockwork have
