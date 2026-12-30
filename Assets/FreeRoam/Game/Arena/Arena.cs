@@ -61,7 +61,7 @@ public class Arena : MonoBehaviour
     {
         if (busy) return; if (!On) { string no = Hindrance(); if (no != null) { Hud.Toast(no, Hud.Note.Bad); Ui.SndDeny(); return; } }
         busy = true; Set = s.Copy(); Set.Keep(); bool first = !On; if (first) { title = Hud.ArenaFromTitle; Leave1(); }
-        On = true; Live = Ended = false; Settings = false; Free(false); ArenaFilm.Stop(); lastFell = lastHome = null; Progress = 0f; Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(true); Physics.gravity = Vector3.down * 9.81f * Mathf.Max(0.01f, Gravity); if (!I) { I = new GameObject("Arena").AddComponent<Arena>(); I.transform.SetParent(Game.Root, false); } I.StopAllCoroutines(); I.StartCoroutine(I.Raise());
+        Quiet(false); On = true; Live = Ended = false; Settings = false; Free(false); ArenaFilm.Stop(); lastFell = lastHome = null; Progress = 0f; Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(true); Physics.gravity = Vector3.down * 9.81f * Mathf.Max(0.01f, Gravity); if (!I) { I = new GameObject("Arena").AddComponent<Arena>(); I.transform.SetParent(Game.Root, false); } I.StopAllCoroutines(); I.StartCoroutine(I.Raise());
     }
     // out of the ordinary life: it is saved, noted, and the streets stand still
     static void Leave1()
@@ -71,7 +71,7 @@ public class Arena : MonoBehaviour
     }
     public static void Exit()
     {
-        if (!On || busy) return; busy = true; I.StopAllCoroutines(); Live = false; Free(false); ArenaFilm.Stop(); Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(false); I.Down(); var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); p.body.Crouch = p.body.Lean = 0f; slideT = -1f; Stature(p); p.arms.slots.RemoveAll(q => !q.d.melee); p.arms.Select(0); All.Clear(); Me = null; Feed.Clear(); noises.Clear();
+        if (!On || busy) return; busy = true; Quiet(false); I.StopAllCoroutines(); Live = false; Free(false); ArenaFilm.Stop(); Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(false); I.Down(); var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); p.body.Crouch = p.body.Lean = 0f; slideT = -1f; Stature(p); p.arms.slots.RemoveAll(q => !q.d.melee); p.arms.Select(0); All.Clear(); Me = null; Feed.Clear(); noises.Clear();
         if (Traffic.Root) Traffic.Root.gameObject.SetActive(true); if (Peds.Root) Peds.Root.gameObject.SetActive(true); On = false; Physics.gravity = weight; SaveGame.Load(life); life = null; p.SetFirstPerson(wasFp && !title); Hud.Cut(); Destroy(I.gameObject); I = null; busy = false; if (title) { SaveGame.Rest(); Hud.I.Show(Hud.Page.Title); }
     }
     void Down() { foreach (var f in All) if (!f.Me && f.h) { if (f.h.Gun) Destroy(f.h.Gun.gameObject); Destroy(f.h.gameObject); } foreach (var b in Flags) if (b != null && b.t) { foreach (var m in b.t.GetComponentsInChildren<MeshFilter>()) Destroy(m.sharedMesh); Destroy(b.cloth); Destroy(b.t.gameObject); } Flags[0] = Flags[1] = null; foreach (var g in nades) if (g.t) Destroy(g.t.gameObject); nades.Clear(); Map?.Clear(); Map = null; }
@@ -89,18 +89,29 @@ public class Arena : MonoBehaviour
             f.bot = f.h.gameObject.AddComponent<ArenaBot>(); f.bot.Init(f, (BotLevel)Set.level[slot], Set.guns[slot], i); All.Add(f); Spawn(f); Progress = 0.25f + 0.75f * (i + 1) / n; yield return null;
         }
         if (Mode == ArenaMode.Flag) { Flags[0] = Flag(0, Map.blueFlag); Flags[1] = Flag(1, Map.redFlag); }
-        yield return null; Left = Set.minutes * 60f; Hud.ArenaLoading(false); busy = false; Time.timeScale = 1f; FrameGen.Cut(); Free(true); while (Picking) { ArenaFilm.Wait(); yield return null; } ArenaFilm.Stop(); Arm(Me); if (Set.film) yield return ArenaFilm.Opening(); p.SetFirstPerson(true); for (int c = 3; c > 0; c--) { Hud.ArenaCall(c.ToString(), Name(Mode) + ". " + Map.name); Ui.SndMove(); yield return new WaitForSeconds(0.8f); } foreach (var f in All) { f.bornAt = Time.time; f.fired = false; } Live = true; Hud.ArenaCall("Go", ""); Ui.SndOk();
+        yield return null; System.GC.Collect(); yield return null; /* what building it left lying about is cleared away now, behind the loading screen, not by a 45 ms stop in the middle of the match */ Left = Set.minutes * 60f; Hud.ArenaLoading(false); busy = false; Time.timeScale = 1f; FrameGen.Cut(); Free(true); while (Picking) { ArenaFilm.Wait(); yield return null; } ArenaFilm.Stop(); Arm(Me); if (Set.film) yield return ArenaFilm.Opening(); p.SetFirstPerson(true); for (int c = 3; c > 0; c--) { Hud.ArenaCall(c.ToString(), Name(Mode) + ". " + Map.name); Ui.SndMove(); yield return new WaitForSeconds(0.8f); } foreach (var f in All) { f.bornAt = Time.time; f.fired = false; } Live = true; Quiet(true); Hud.ArenaCall("Go", ""); Ui.SndOk();
     }
+
+    // The cleaner of the memory stops everything for about 45 ms, once a minute. A match leaves hardly 4 MB a minute behind, so while it runs the cleaner rests; it works behind the loading screen, while he is down and on the page at the end. (Should the heap grow by 250 MB all the same, it is let go at once.)
+    static long heap; static float sweptAt;
+    static void Quiet(bool on)
+    {
+#if !UNITY_EDITOR
+        UnityEngine.Scripting.GarbageCollector.GCMode = on ? UnityEngine.Scripting.GarbageCollector.Mode.Manual : UnityEngine.Scripting.GarbageCollector.Mode.Enabled;
+#endif
+        heap = System.GC.GetTotalMemory(false); sweptAt = Time.unscaledTime;
+    }
+    static void Sweep() { System.GC.Collect(); heap = System.GC.GetTotalMemory(false); sweptAt = Time.unscaledTime; }
 
     // ---------- every frame (Game.Update, in place of the city) ----------
     public static float Wait => Set.respawn + (Mode == ArenaMode.Flag ? 3 : 0);   // with a flag to fetch, whoever falls is missed a little longer
     public static void Tick(Player p)
     {
         if (Map == null) return; DayNight.Hours = Map.hour; p.gear.hunger = 1f; for (int i = 0; i < Ammo.KINDS; i++) if (Ammo.Carried(i) < 500) Ammo.Set(i, 999); foreach (var f in All) if (!f.Me && f.h && !f.down) { var s = f.arms.Cur; if (s != null && !s.d.melee) s.reserve = 999; }
-        if (ArenaFilm.On) ArenaFilm.Step(p); if (Picking) Choosing(p); Grenades(Time.deltaTime); if (!Live) return; float dt = Time.deltaTime; if (Set.minutes > 0) Left -= dt; else Left += dt; var kb = Keyboard.current;
+        if (ArenaFilm.On) ArenaFilm.Step(p); if (Picking) Choosing(p); Grenades(Time.deltaTime); if (!Live) return; if (Time.frameCount % 64 == 0) { long more = System.GC.GetTotalMemory(false) - heap; if (more > 250L << 20 || Me != null && Me.down && Time.time - Me.diedAt > 0.4f && Time.unscaledTime - sweptAt > 30f && more > 4L << 20) Sweep(); } float dt = Time.deltaTime; if (Set.minutes > 0) Left -= dt; else Left += dt; var kb = Keyboard.current;
         foreach (var f in All)
         {
-            if (!f.h) continue; if (f.down) { if (Time.time - f.diedAt > Wait && !(f.Me && Picking)) Spawn(f); continue; }
+            if (!f.h) continue; if (f.down) { if (Time.time - f.diedAt > Wait && !(f.Me && Picking)) using (Hitch.Span("return")) Spawn(f); continue; }
             if (f.h.transform.position.y < Map.fall + ArenaMap.O.y || f.h.Ragdolled && !f.h.Dead) { f.h.LastAttacker = null; f.h.Damage(1000f, null); continue; }
             if (Set.heal > 0 && f.h.Health < 100f && Time.time - f.hurtAt > 5f) f.h.Health = Mathf.Min(100f, f.h.Health + 20f * K(Set.heal) * dt);
             if (f.h.Velocity.sqrMagnitude > 3f * 3f && f.h.Grounded && Time.frameCount % 20 == 0) Noise(f, 13f);
@@ -172,7 +183,7 @@ public class Arena : MonoBehaviour
     }
     static void Hurt(Human who, float dmg, Human by)
     {
-        if (!On) return; var f = Of(who); if (f == null || f.down) return; f.hurtAt = Time.time; var a = by ? Of(by) : null; if (a == f) a = null; if (a != null) f.bot?.Hit(a); if (!who.Dead) return;
+        if (!On) return; using var span = Hitch.Span("hurt"); var f = Of(who); if (f == null || f.down) return; f.hurtAt = Time.time; var a = by ? Of(by) : null; if (a == f) a = null; if (a != null) f.bot?.Hit(a); if (!who.Dead) return;
         f.down = true; f.diedAt = Time.time; f.deaths++; if (Live) lastFell = f; f.by = a; f.with = blast ? null : a?.arms.Cur?.d; bool head = lastHead && a != null && !blast; lastHead = false; if (f.Me) Free(Live);
         bool own = a != null && !Foe(a, f); if (own) { a.kills--; if (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) Score[a.team] = Mathf.Max(0, Score[a.team] - 1); Say(a.name + (a.Me ? " have" : " has") + " hit one of their own side", a.Col); } else if (a != null) { a.kills++; if (head) a.heads++; if (Live) { if (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) Score[a.team]++; } if (a.Me) { Ui.SndOk(); Hud.ArenaKill(f.name, head); if (f.bot.level == BotLevel.Adaptive) Adapt = Mathf.Clamp(Adapt + 0.04f, 0f, 1f); } else if (f.Me && a.bot.level == BotLevel.Adaptive) Adapt = Mathf.Clamp(Adapt - 0.055f, 0f, 1f); }
         Feed.Add(new News { who = f, by = a, gun = blast ? "Grenade" : a != null ? a.arms.Cur?.d.name : "", head = head, at = Time.time }); if (Feed.Count > 6) Feed.RemoveAt(0); foreach (var b in Flags) if (b != null && b.with == f) Drop(b);
@@ -212,8 +223,8 @@ public class Arena : MonoBehaviour
     public static void Stand(Fighter f, Vector3 at, float yaw) { f.h.gameObject.SetActive(true); f.h.Revive(); f.down = false; if (f.Me) { var p = Player.I; f.h.SetVisible(true); p.MoveTo(at + Vector3.up * 0.05f, yaw); if (f.arms.model) f.arms.model.gameObject.SetActive(true); } else f.h.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); f.arms.Select(1); }
     System.Collections.IEnumerator After(bool decided)
     {
-        if (Set.film) { bool flag = Mode == ArenaMode.Flag; yield return ArenaFilm.Ending(!decided ? null : flag ? lastHome : lastFell, !flag); if (On && Ended && !busy) Hud.ArenaOpen(Hud.ArenaView.Result); yield break; }
-        Hud.ArenaCall(Won ? "Won" : Winner.Contains("raw") ? "Draw" : "Lost", Winner); yield return new WaitForSeconds(3f); if (On && Ended && !busy) Hud.ArenaOpen(Hud.ArenaView.Result);
+        if (Set.film) { bool flag = Mode == ArenaMode.Flag; yield return ArenaFilm.Ending(!decided ? null : flag ? lastHome : lastFell, !flag); if (On && Ended && !busy) { Quiet(false); Hud.ArenaOpen(Hud.ArenaView.Result); } yield break; }
+        Hud.ArenaCall(Won ? "Won" : Winner.Contains("raw") ? "Draw" : "Lost", Winner); yield return new WaitForSeconds(3f); if (On && Ended && !busy) { Quiet(false); Hud.ArenaOpen(Hud.ArenaView.Result); }
     }
 
     // ---------- what can be heard ----------
@@ -233,7 +244,7 @@ public class Arena : MonoBehaviour
     {
         for (int i = nades.Count - 1; i >= 0; i--)
         {
-            var g = nades[i]; if (Time.time < g.at) continue; nades.RemoveAt(i); if (!g.t) continue; Vector3 p = g.t.position + Vector3.up * 0.15f; Destroy(g.t.gameObject); Effects.Explosion(p); Synth.At(Synth.Explosion(), p, 1f, 1.15f, 8f, 500f); Noise(g.by, 60f); if (!Live) continue; blast = true;
+            var g = nades[i]; if (Time.time < g.at) continue; nades.RemoveAt(i); if (!g.t) continue; Vector3 p = g.t.position + Vector3.up * 0.15f; Destroy(g.t.gameObject); using (Hitch.Span("blast")) { Effects.Explosion(p); Synth.At(Synth.Explosion(), p, 1f, 1.15f, 8f, 500f); } Noise(g.by, 60f); if (!Live) continue; blast = true;
             foreach (var f in All.ToArray()) { if (!Live) break; if (!f.Up || f.Safe || f != g.by && !Foe(g.by, f) && !Set.ownFire) continue; Vector3 c = f.h.Center; float d = Vector3.Distance(c, p); if (d > REACH || !Sees(p, c) && !Sees(p, f.h.HeadPos)) continue; f.h.LastAttacker = g.by.h; f.h.Damage(Mathf.Lerp(130f, 15f, d / REACH), g.by.h); if (f.h.Dead && f.h.Ragdolled) f.h.Ragdoll((c - p).normalized * 90f + Vector3.up * 40f, c); } blast = false;
         }
     }

@@ -66,7 +66,7 @@ public class Game : MonoBehaviour
             float y = sunLight ? -sunLight.transform.forward.y : 1f, day = y > 0.36f ? Mathf.Lerp(1.95f, 1.2f, Mathf.InverseLerp(0.36f, 0.75f, y)) : Mathf.Lerp(2.7f, 1.95f, Mathf.InverseLerp(0.05f, 0.36f, y)); grade.postExposure.value = Mathf.Lerp(day, 1.9f, Mathf.SmoothStep(0f, 1f, DayNight.Night01));
         }
         var p = Player.I; if (p == null) return;
-        if (Arena.On) { Arena.Tick(p); return; }   // a shooting match far away: the city waits
+        if (Arena.On) { using (Hitch.Span("match")) Arena.Tick(p); return; }   // a shooting match far away: the city waits
         Vector3 pp = p.Where;
         using (Hitch.Span("traffic")) Traffic.Tick(pp); using (Hitch.Span("people")) Peds.Tick(pp); Pickups.Tick(pp); City.Tick(p);   // (WORLD)
         using (Hitch.Span("people")) Exposure.Tick(p);   // (PEOPLE: who can see his guns)
