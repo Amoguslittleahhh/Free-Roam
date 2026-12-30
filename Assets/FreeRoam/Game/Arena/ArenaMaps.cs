@@ -6,7 +6,7 @@ using UnityEngine.AI;
 // x runs across, z from the blue base (minus) to the red one (plus). What Two builds stands a second time turned by half a circle, so that both sides have the same chances.
 public class ArenaMap
 {
-    public string name, note; public float hour, hx, hz; public System.Action<ArenaMap> plan; public bool open;   // open: long lines of sight; hx, hz: half the size
+    public string name, note; public float hour, hx, hz; public System.Action<ArenaMap> plan; public bool open; public bool Vast => hz > 45f;   // Vast: so large that one runs between fights and comes back nearer to them; open: long lines of sight; hx, hz: half the size
     public Transform root; public readonly List<Vector3> blue = new List<Vector3>(), red = new List<Vector3>(), points = new List<Vector3>(); public Vector3 blueFlag, redFlag; public float fall = -8f;
     public readonly List<Rect> plan2 = new List<Rect>();   // what stands higher than the hip, for the little map
 
@@ -15,15 +15,15 @@ public class ArenaMap
     public static readonly ArenaMap[] All =
     {
         M("Plain Yard", "Flat ground, a few walls. Nothing but aim and movement.", 17f, 24f, 10f, Plain),
-        M("Container Port", "Lanes between stacked containers. Some boxes stand elsewhere in every match.", 24f, 34f, 9f, Port),
+        M("Container Port", "Very large. More than twenty stacks a side round a gantry crane; they stand differently in every match.", 46f, 66f, 9f, Port),
         M("Void Deck", "Under a block of flats: pillars, stone tables and the lift lobby in the middle.", 22f, 30f, 11f, Deck),
         M("Three Lanes", "Long lane, short lane and a middle that may be open or shut today.", 26f, 36f, 14f, Lanes),
-        M("Warehouse", "Shelves, crates and a gallery one can shoot down from.", 20f, 30f, 10.5f, Store),
+        M("Warehouse", "Large. Long aisles between high shelves, and two galleries one can shoot down from.", 36f, 50f, 10.5f, Store),
         M("Night Market", "Two rows of stalls under lanterns. Short sight, quick fights.", 21f, 28f, 19.02f, Market),
         M("Rooftops", "Three roofs joined by bridges. Mind the edge.", 20f, 36f, 17.2f, Roofs),
         M("Killhouse", "Small rooms and doorways. Every corner counts.", 13f, 19f, 12f, Rooms),
-        M("Quarry", "A long pit with banks and two towers. Made for scopes.", 30f, 66f, 8.5f, Quarry, true),
-        M("Shifting Ground", "Nobody has played it before: the walls are drawn anew for each match.", 20f, 30f, 16f, Shifting),
+        M("Quarry", "Huge. Over 200 m from end to end, with terraces, dump trucks and four towers. Made for scopes.", 52f, 110f, 8.5f, Quarry, true),
+        M("Shifting Ground", "Very large, and nobody has played it before: the walls are drawn anew for each match.", 38f, 56f, 16f, Shifting),
     };
 
     // ---------- building ----------
@@ -43,11 +43,11 @@ public class ArenaMap
 
     void Net()
     {
-        var s = NavMesh.GetSettingsByID(0); s.agentRadius = 0.36f; s.agentHeight = 1.75f; s.agentClimb = 0.3f; s.agentSlope = 42f; s.minRegionArea = 6f; s.overrideVoxelSize = true; s.voxelSize = 0.12f;
+        var s = NavMesh.GetSettingsByID(0); s.agentRadius = 0.36f; s.agentHeight = 1.75f; s.agentClimb = 0.3f; s.agentSlope = 42f; s.minRegionArea = 6f; s.overrideVoxelSize = true; s.voxelSize = Vast ? 0.16f : 0.12f; float grid = Vast ? 5.2f : 3.6f;
         var data = NavMeshBuilder.BuildNavMeshData(s, src, new Bounds(O + Vector3.up * 4f, new Vector3(hx * 2f + 4f, 30f, hz * 2f + 4f)), Vector3.zero, Quaternion.identity); net = NavMesh.AddNavMeshData(data); made.Add(data);
         // places worth going to: spread over what can be reached from the blue base (the tops of crates cannot)
         var path = new NavMeshPath(); Vector3 from = Ground(blue[0]);
-        for (float z = -hz + 2f; z < hz - 1f; z += 3.6f) for (float x = -hx + 2f; x < hx - 1f; x += 3.6f) foreach (float y in new[] { 0.2f, 3.2f })
+        for (float z = -hz + 2f; z < hz - 1f; z += grid) for (float x = -hx + 2f; x < hx - 1f; x += grid) foreach (float y in new[] { 0.2f, 3.2f })
                     if (NavMesh.SamplePosition(O + new Vector3(x + R(-1f, 1f), y, z + R(-1f, 1f)), out var h, 1.2f, NavMesh.AllAreas) && !points.Exists(q => (q - h.position).sqrMagnitude < 4f) && NavMesh.CalculatePath(from, h.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) points.Add(h.position);
         for (int i = 0; i < blue.Count; i++) blue[i] = Ground(blue[i]); for (int i = 0; i < red.Count; i++) red[i] = Ground(red[i]); blueFlag = Ground(blueFlag); redFlag = Ground(redFlag);
     }
@@ -138,15 +138,44 @@ public class ArenaMap
     static readonly Color[] tins = { C(0.62f, 0.22f, 0.14f), C(0.15f, 0.34f, 0.50f), C(0.22f, 0.42f, 0.30f), C(0.70f, 0.52f, 0.18f), C(0.56f, 0.57f, 0.55f), C(0.36f, 0.24f, 0.40f) };
     static void Port(ArenaMap a)
     {
-        a.Floor("Asphalt", 0, C(0.60f, 0.60f, 0.61f), 3f); a.Fence(C(0.56f, 0.58f, 0.60f), 5f); a.Bases(30f, 26f, 26f); Color T() => tins[a.rnd.Next(tins.Length)];
+        a.Floor("Asphalt", 0, C(0.60f, 0.60f, 0.61f), 3f); a.Fence(C(0.56f, 0.58f, 0.60f), 5f); a.Bases(60f, 30f, 55f); Color T() => tins[a.rnd.Next(tins.Length)]; foreach (float x in new[] { -29f, -14.5f, 14.5f, 29f }) a.Draw(Yellow * 0.8f, new Vector3(x - 0.07f, 0.004f, -51f), new Vector3(x + 0.07f, 0.010f, 51f), 0.1f, null, false);
+        // six lanes of four stacks on each side; which kind of stack stands where is drawn anew
+        for (int i = 0; i < 6; i++) for (int j = 0; j < 4; j++) { if (i == 0 && j == 3) continue; int kind = a.rnd.Next(6); float x = (i - 2.5f) * 14.5f + a.R(-0.4f, 0.4f), z = 12.8f + j * 11.5f; a.Both(s => Stack(a, x * s, z * s, s, kind, T)); }
         a.Both(s =>
         {
-            a.Container(s * -15f, s * 19f, false, T()); a.Container(s * -15f, s * 19f, false, T(), 2.6f); a.Container(s * -6f, s * 20f, true, T()); a.Container(s * 4.5f, s * 18f, false, T()); a.Container(s * 14f, s * 20f, true, T()); a.Container(s * 14f, s * 20f, true, T(), 2.6f);
-            a.Container(s * -18f, s * 8f, true, T()); a.Container(s * -8f, s * 9f, false, T(), 0f, true); a.Container(s * 9f, s * 9.5f, true, T()); a.Container(s * 19f, s * 9f, false, T());
-            a.Crate(s * -11.6f, s * 14f, 1.3f); a.Crate(s * 0f, s * 12.6f, 1.2f); a.Crate(s * 1.3f, s * 12.6f, 1.2f); a.Barrier(s * 7.6f, s * 14.6f, true); a.Drum(s * -3.4f, s * 8f, Blue); a.Drum(s * -3.9f, s * 7.3f, Orange); a.Barrier(s * -13f, s * 3.6f, false);
+            foreach (float x in new[] { -29f, 29f }) { a.Rod(Steel, new Vector3(x, 0f, s * 18.5f), new Vector3(x, 13f, s * 18.5f), 0.16f, 0.4f, 10); a.Hard(new Vector3(x - 0.3f, 0f, s * 18.5f - 0.3f), new Vector3(x + 0.3f, 1.05f, s * 18.5f + 0.3f)); a.Draw(Pale, new Vector3(x - 0.3f, 0f, s * 18.5f - 0.3f), new Vector3(x + 0.3f, 1.05f, s * 18.5f + 0.3f)); a.Draw(Dark, new Vector3(x - 1.1f, 12.8f, s * 18.5f - 0.35f), new Vector3(x + 1.1f, 13.1f, s * 18.5f + 0.35f), 0.4f); }
+            // a deck of concrete in the corner, to look down the lanes from
+            a.Box(Pale, s * -44f, 0f, s * 45f, s * -38f, 2.6f, s * 51f); a.Ramp(Pale * 0.9f, new Vector3(s * -41f, 0f, s * 58f), new Vector3(s * -41f, 2.6f, s * 51f), 2.6f); a.Bags2(s * -41f, 2.6f, s * 45.4f, 4.4f); a.Barrier(s * 5f, s * 53.6f, true); a.Barrier(s * -5f, s * 53.6f, true);
+            Trailer(a, s * 27f, s * 1.5f, T()); a.Crate(s * 20f, s * -2.5f, 1.4f); a.Crate(s * 20f, s * -4f, 1.2f); a.Barrier(s * 38f, s * 3f, false); a.Drum(s * 34f, s * -4f, Blue); a.Drum(s * 34.7f, s * -3.6f, Orange); a.Crate(s * 7f, s * 5.6f, 1.3f);
+            // the crane: four legs on wheels
+            foreach (float x in new[] { -13f, 13f }) { a.Box(Orange, x - 0.45f, 1.1f, s * 6.5f - 0.45f, x + 0.45f, 10.5f, s * 6.5f + 0.45f, 0.3f); a.Box(Dark, x - 0.6f, 0f, s * 6.5f - 1.3f, x + 0.6f, 1.1f, s * 6.5f + 1.3f, 0.3f); a.Rod(Yellow, new Vector3(x, 1.1f, s * 7.6f), new Vector3(x, 1.5f, s * 7.6f), 0.1f, 0.4f); }
+            a.Draw(Orange, new Vector3(-22f, 10.5f, s * 6.5f - 0.5f), new Vector3(22f, 11.9f, s * 6.5f + 0.5f), 0.3f); a.Draw(Orange * 0.9f, new Vector3(s * 21f - 0.4f, 10.7f, -6.5f), new Vector3(s * 21f + 0.4f, 11.6f, 6.5f), 0.3f); a.Rod(Dark, new Vector3(-22f, 12.9f, s * 6.5f), new Vector3(22f, 12.9f, s * 6.5f), 0.03f, 0.3f, 6);
         });
-        // the middle is stacked differently every time
-        bool cross = a.Coin(); a.Container(0f, 0f, cross, T()); a.Container(0f, 0f, cross, T(), 2.6f); float o = a.R(5.5f, 8f); bool turn = a.Coin(); a.Both(s => { a.Container(s * o, s * a.hz * 0.06f, turn, tins[(int)(o * 10f) % tins.Length]); a.Crate(s * (o + 5f), s * -2.5f, 1.4f); a.Container(s * -20f, s * (turn ? 0.2f : 2f), false, T()); });
+        // what hangs from it, and what stands below
+        float hook = a.R(-9f, 9f); a.Draw(Yellow, new Vector3(hook - 2f, 10.9f, -7.4f), new Vector3(hook + 2f, 12.6f, 7.4f), 0.3f); a.Draw(C(0.16f, 0.20f, 0.24f), new Vector3(hook + 2f, 9.4f, -1f), new Vector3(hook + 3.8f, 11.4f, 1f), 0.6f); foreach (float x in new[] { -1f, 1f }) foreach (float z in new[] { -2.6f, 2.6f }) a.Rod(Dark, new Vector3(hook + x, 8.6f, z), new Vector3(hook + x * 0.6f, 10.9f, z * 0.4f), 0.025f, 0.3f, 5); a.Container(hook, 0f, false, T(), 6f);
+        bool cross = a.Coin(); a.Container(0f, 0f, cross, T()); if (a.Coin()) a.Container(0f, 0f, cross, T(), 2.6f);
+    }
+    // one stack of the port; s: the side it stands on, so that both halves are the same place turned round
+    static void Stack(ArenaMap a, float x, float z, float s, int kind, System.Func<Color> T)
+    {
+        void P(float dx, float dz, bool along, float y = 0f, bool open = false) => a.Container(x + s * dx, z + s * dz, along, T(), y, open); void B(float dx, float dz, float size) => a.Crate(x + s * dx, z + s * dz, size); switch (kind)
+        {
+            case 0: P(-1.25f, 0f, false); P(1.25f, 0f, false); P(-1.25f, 0f, false, 2.6f); B(3.3f, -1.6f, 1.3f); break;
+            case 1: P(-3.1f, -1.25f, true); P(3.1f, -1.25f, true); P(3.1f, 1.25f, true); P(3.1f, -1.25f, true, 2.6f); break;
+            case 2: P(-1.5f, 0f, false, 0f, true); P(2.85f, -1.8f, true); a.Barrier(x - s * 4.6f, z + s * 2f, true); break;
+            case 3: P(-1.25f, 0f, false); P(1.25f, 0f, false); P(-1.25f, 0f, false, 2.6f); P(1.25f, 0f, false, 2.6f); P(1.25f, 0f, false, 5.2f); a.Drum(x + s * 3.2f, z + s * 2f, Blue); a.Drum(x + s * 3.8f, z + s * 1.6f, Red); break;
+            case 4: P(0f, 0f, true); B(-4.3f, 0.9f, 1.3f); B(-4.3f, -0.5f, 1.2f); B(-4.3f, 0.9f, 1f); a.Barrier(x + s * 5f, z + s * 2f, false); break;
+            default: P(-3.4f, 2f, false); P(3.4f, -2f, false); P(3.4f, -2f, false, 2.6f); a.Bags(x, z, true, 3f); break;
+        }
+    }
+    // a flat trailer with a container on it, standing along z; one can shoot, but not walk, below
+    static void Trailer(ArenaMap a, float x, float z, Color k) { a.Box(Dark, x - 1.2f, 0.75f, z - 6f, x + 1.2f, 1.1f, z + 6f, 0.3f); a.Container(x, z - 2.4f, false, k, 1.1f); foreach (float s in new[] { -1f, 1f }) { foreach (float q in new[] { -5f, -3.8f, 4.6f }) { a.Rod(Dark * 0.7f, new Vector3(x + s * 0.75f, 0.5f, z + q), new Vector3(x + s * 1.18f, 0.5f, z + q), 0.5f, 0.1f, 16); a.Rod(Steel, new Vector3(x + s * 1.18f, 0.5f, z + q), new Vector3(x + s * 1.2f, 0.5f, z + q), 0.24f, 0.4f, 12); } } }
+    // a dump truck, 8.4 m long, nose towards +z or -z
+    static void Truck(ArenaMap a, float x, float z, float s, Color k)
+    {
+        a.Box(Dark, x - 1.1f, 0.45f, z - 4f, x + 1.1f, 1.25f, z + 4f, 0.3f); a.Box(k, x - 1.35f, 1.25f, z - s * 4.2f, x + 1.35f, 2.9f, z + s * 1.3f, 0.3f); a.Draw(Sand * 0.9f, new Vector3(x - 1.2f, 2.9f, z + Mathf.Min(-s * 3.9f, s * 1f)), new Vector3(x + 1.2f, 3.15f, z + Mathf.Max(-s * 3.9f, s * 1f))); for (int i = 0; i < 5; i++) { float q = z + s * (-3.8f + i * 1.2f); a.Draw(k * 0.85f, new Vector3(x - 1.42f, 1.25f, q - 0.08f), new Vector3(x + 1.42f, 2.95f, q + 0.08f), 0.3f); }
+        a.Box(k * 0.95f, x - 1.25f, 0.9f, z + s * 1.7f, x + 1.25f, 3.0f, z + s * 4.0f, 0.4f); a.Draw(C(0.14f, 0.18f, 0.22f), new Vector3(x - 1.1f, 1.95f, z + s * 4.0f - 0.03f), new Vector3(x + 1.1f, 2.8f, z + s * 4.0f + 0.03f), 0.85f); a.Draw(C(0.14f, 0.18f, 0.22f), new Vector3(x - 1.28f, 1.95f, z + s * 2.9f - 0.6f), new Vector3(x + 1.28f, 2.7f, z + s * 2.9f + 0.6f), 0.85f);
+        foreach (float e in new[] { -1f, 1f }) foreach (float q in new[] { -3f, -1.6f, 2.8f }) { a.Rod(Dark * 0.7f, new Vector3(x + e * 0.85f, 0.6f, z + s * q), new Vector3(x + e * 1.38f, 0.6f, z + s * q), 0.6f, 0.1f, 16); a.Rod(Yellow * 0.8f, new Vector3(x + e * 1.38f, 0.6f, z + s * q), new Vector3(x + e * 1.40f, 0.6f, z + s * q), 0.28f, 0.4f, 12); }
     }
     // ---------- 3 ----------
     static void Deck(ArenaMap a)
@@ -187,15 +216,24 @@ public class ArenaMap
     // ---------- 5 ----------
     static void Store(ArenaMap a)
     {
-        a.Floor("Concrete", 3, C(0.62f, 0.63f, 0.64f), 3f); a.Fence(C(0.62f, 0.66f, 0.68f), 7f); a.Bases(26f, 22f, 22.5f);
-        for (float z = -24f; z <= 24f; z += 8f) { a.Rod(Steel * 0.8f, new Vector3(-20f, 7f, z), new Vector3(20f, 7f, z), 0.14f); a.Rod(Steel * 0.8f, new Vector3(-20f, 6.2f, z), new Vector3(20f, 6.2f, z), 0.08f); for (float x = -18f; x < 20f; x += 3f) a.Rod(Steel * 0.8f, new Vector3(x, 6.2f, z), new Vector3(x + 1.5f, 7f, z), 0.04f, 0.3f, 5); }
+        a.Floor("Concrete", 3, C(0.62f, 0.63f, 0.64f), 3f); a.Fence(C(0.62f, 0.66f, 0.68f), 8f); a.Bases(45.5f, 26f, 41f);
+        for (float z = -40f; z <= 40f; z += 10f) { a.Rod(Steel * 0.8f, new Vector3(-36f, 8f, z), new Vector3(36f, 8f, z), 0.16f); a.Rod(Steel * 0.8f, new Vector3(-36f, 7f, z), new Vector3(36f, 7f, z), 0.1f); for (float x = -36f; x < 36f; x += 4f) { a.Rod(Steel * 0.8f, new Vector3(x, 7f, z), new Vector3(x + 2f, 8f, z), 0.045f, 0.3f, 5); a.Rod(Steel * 0.8f, new Vector3(x + 2f, 8f, z), new Vector3(x + 4f, 7f, z), 0.045f, 0.3f, 5); } }
+        for (int i = 0; i < 6; i++) for (int j = 0; j < 2; j++)
+            {   // the aisles; here and there a shelf is missing today and goods stand on the floor
+                float x = -27f + i * 7f, z = 13.5f + j * 14.5f; bool gone = a.Coin(0.14f); a.Both(s => { if (!gone) { Rack(a, s * x, s * z, 10.5f); return; } a.Crate(s * x, s * (z - 2.4f), 1.4f); a.Crate(s * (x + 1.3f), s * (z - 2.3f), 1.2f); a.Crate(s * x, s * (z - 2.4f), 1.1f, 1.4f); a.Crate(s * (x - 0.6f), s * (z + 2.6f), 1.4f); a.Drum(s * (x + 0.8f), s * (z + 2.4f), Blue); });
+            }
         a.Both(s =>
         {
-            foreach (float x in new[] { -9f, -3f, 3f }) Rack(a, s * x, s * 11f, 8.4f); a.Crate(s * 0f, s * 4.4f, 1.3f); a.Crate(s * 1.4f, s * 4.4f, 1.3f); a.Crate(s * 0.7f, s * 4.4f, 1.1f, 1.3f); a.Crate(s * -6f, s * 3f, 1.4f); a.Drum(s * -12f, s * 4f, Blue); a.Drum(s * -12.7f, s * 4.2f, Blue); a.Barrier(s * -15f, s * 12f, true); a.Crate(s * -15f, s * 18f, 1.4f); a.Crate(s * 6.5f, s * 18f, 1.4f);
-            // the gallery along one side, with a ramp
-            a.Box(Steel * 0.75f, s * 14.6f, 2.9f, s * 0f, s * 20f, 3.1f, s * 16f, 0.3f); for (float z = 1f; z < 16f; z += 4.8f) a.Box(Yellow, s * 14.8f, 0f, s * z, s * 15.05f, 2.9f, s * (z + 0.25f)); a.Ramp(Steel * 0.7f, new Vector3(s * 17.4f, 0f, s * 23.4f), new Vector3(s * 17.4f, 3.1f, s * 16f), 2.6f); a.Rail(s * 14.7f, s * 0.1f, s * 14.7f, s * 16f, 3.1f); a.Crate(s * 18.6f, s * 6f, 1.0f, 3.1f); a.Box(Steel * 0.6f, s * 14.7f, 3.1f, s * 8f, s * 15f, 4.1f, s * 10.4f, 0.3f);
+            // the middle: a conveyor with gaps, crates, fork lifts
+            foreach (var (x0, x1) in new[] { (4f, 11f), (15f, 24f) }) { a.Box(Steel * 0.7f, s * x0, 0.55f, s * 1.2f, s * x1, 0.85f, s * 2.2f, 0.4f); for (float x = x0 + 0.3f; x < x1; x += 0.35f) a.Rod(Steel, new Vector3(s * x, 0.87f, s * 1.25f), new Vector3(s * x, 0.87f, s * 2.15f), 0.05f, 0.5f, 6); for (float x = x0 + 0.5f; x < x1; x += 2.6f) foreach (float z in new[] { 1.3f, 2.1f }) a.Rod(Dark, new Vector3(s * x, 0f, s * z), new Vector3(s * x, 0.55f, s * z), 0.04f, 0.4f, 6); for (float x = x0 + 1f; x < x1 - 0.8f; x += 2.3f) a.Box(C(0.66f, 0.52f, 0.36f) * a.R(0.85f, 1.05f), s * (x - 0.4f), 0.92f, s * 1.35f, s * (x + 0.4f), 0.92f + a.R(0.45f, 0.95f), s * 2.05f); }
+            a.Crate(s * 0f, s * 4.4f, 1.4f); a.Crate(s * 1.45f, s * 4.4f, 1.4f); a.Crate(s * 0.7f, s * 4.4f, 1.1f, 1.4f); a.Crate(s * -8f, s * 4.6f, 1.4f); a.Barrier(s * -14f, s * 5.4f, true); a.Crate(s * -21f, s * 3f, 1.4f); a.Crate(s * 9f, s * 37.5f, 1.4f); a.Crate(s * -9f, s * 37.5f, 1.4f); a.Barrier(s * 0f, s * 37f, true); a.Barrier(s * -22f, s * 38f, true); a.Drum(s * -33f, s * 22f, Blue); a.Drum(s * -33.6f, s * 22.5f, Blue); Lift(a, s * -31.5f, s * 9f, s); Lift(a, s * 11.5f, s * 5.8f, -s);
+            // the gallery along one side, with a ramp at its end and a stair-like one in the middle
+            a.Box(Steel * 0.75f, s * 29f, 2.9f, s * -4f, s * 36f, 3.1f, s * 30f, 0.3f); for (float z = -3.5f; z < 30f; z += 6.6f) a.Box(Yellow, s * 29.2f, 0f, s * z, s * 29.5f, 2.9f, s * (z + 0.3f)); a.Ramp(Steel * 0.7f, new Vector3(s * 33f, 0f, s * 37.6f), new Vector3(s * 33f, 3.1f, s * 30f), 3f); a.Ramp(Steel * 0.7f, new Vector3(s * 33f, 0f, s * -11.6f), new Vector3(s * 33f, 3.1f, s * -4f), 3f); a.Rail(s * 29.1f, s * -3.9f, s * 29.1f, s * 30f, 3.1f);
+            a.Crate(s * 34.4f, s * 6f, 1.1f, 3.1f); a.Crate(s * 31f, s * 20f, 1.1f, 3.1f); a.Box(Steel * 0.6f, s * 29.1f, 3.1f, s * 10f, s * 29.4f, 4.1f, s * 13f, 0.3f); a.Box(Steel * 0.6f, s * 29.1f, 3.1f, s * 23f, s * 29.4f, 4.1f, s * 26f, 0.3f);
         });
     }
+    // a fork lift, its fork towards s
+    static void Lift(ArenaMap a, float x, float z, float s) { a.Box(Yellow, x - 0.6f, 0.2f, z - s * 1.1f, x + 0.6f, 1.05f, z + s * 0.7f, 0.4f); a.Draw(Dark, new Vector3(x - 0.55f, 0.9f, z - s * 0.85f - 0.25f), new Vector3(x + 0.55f, 1.3f, z - s * 0.85f + 0.25f), 0.2f); foreach (float e in new[] { -0.52f, 0.52f }) { foreach (float q in new[] { -0.75f, 0.55f }) { a.Rod(Dark, new Vector3(x + e, 1.05f, z + s * q), new Vector3(x + e, 2.15f, z + s * q * 0.8f), 0.035f, 0.4f, 6); a.Rod(Dark * 0.7f, new Vector3(x + e * 0.9f, 0.27f, z + s * q), new Vector3(x + e * 1.25f, 0.27f, z + s * q), 0.27f, 0.1f, 14); } a.Rod(Steel * 0.6f, new Vector3(x + e * 0.7f, 0.1f, z + s * 0.85f), new Vector3(x + e * 0.7f, 2.3f, z + s * 0.85f), 0.05f, 0.4f, 6); a.Draw(Steel * 0.7f, new Vector3(x + e * 0.6f - 0.06f, 0.1f, z + s * 1.4f - 0.55f), new Vector3(x + e * 0.6f + 0.06f, 0.15f, z + s * 1.4f + 0.55f), 0.4f); } a.Draw(Dark, new Vector3(x - 0.6f, 2.12f, z - 0.75f), new Vector3(x + 0.6f, 2.18f, z + 0.65f), 0.3f); }
     static void Rack(ArenaMap a, float x, float z, float len)
     {
         float l = len * 0.5f; foreach (float o in new[] { -l, -l / 3f, l / 3f, l }) foreach (float s in new[] { -0.5f, 0.5f }) a.Draw(Blue, new Vector3(x + s - 0.05f, 0f, z + o - 0.05f), new Vector3(x + s + 0.05f, 4.2f, z + o + 0.05f), 0.3f);
@@ -255,15 +293,25 @@ public class ArenaMap
     // ---------- 9 ----------
     static void Quarry(ArenaMap a)
     {
-        Color rock = C(0.60f, 0.54f, 0.46f), soil = C(0.64f, 0.56f, 0.44f); a.Floor("Concrete", 3, C(0.80f, 0.70f, 0.54f), 3f); a.Fence(rock, 9f, 2f); a.Bases(60f, 30f, 56f);
-        for (int i = 0; i < 60; i++) { float s = i % 2 == 0 ? 1f : -1f, z = -64f + i * 2.17f, h = a.R(4f, 8.6f), w = a.R(0.4f, 1.8f); a.Draw(rock * a.R(0.82f, 1.08f), new Vector3(s > 0f ? a.hx - w : -a.hx, 0f, z), new Vector3(s > 0f ? a.hx : -a.hx + w, h, z + a.R(2f, 4.4f))); }
+        Color rock = C(0.60f, 0.54f, 0.46f), soil = C(0.64f, 0.56f, 0.44f); a.Floor("Concrete", 3, C(0.80f, 0.70f, 0.54f), 3f); a.Fence(rock, 11f, 2f); a.Bases(103f, 34f, 97f);
+        foreach (float s in new[] { -1f, 1f }) { for (float z = -a.hz + 0.5f; z < a.hz - 4f; z += a.R(2.4f, 4.2f)) { float h = a.R(4.5f, 10.6f), w = a.R(0.4f, 2.2f); a.Draw(rock * a.R(0.82f, 1.08f), new Vector3(s > 0f ? a.hx - w : -a.hx, 0f, z), new Vector3(s > 0f ? a.hx : -a.hx + w, h, z + a.R(2f, 4.4f))); } for (float x = -a.hx + 0.5f; x < a.hx - 4f; x += a.R(2.4f, 4.2f)) { float h = a.R(4.5f, 10.6f), w = a.R(0.4f, 1.4f); a.Draw(rock * a.R(0.82f, 1.08f), new Vector3(x, 0f, s > 0f ? a.hz - w : -a.hz), new Vector3(x + a.R(2f, 4.4f), h, s > 0f ? a.hz : -a.hz + w)); } }
         a.Both(s =>
-        {   // a tower on legs at each end, reached by a long ramp
-            foreach (float x in new[] { -24.5f, -20f }) foreach (float z in new[] { 44f, 48.5f }) a.Box(Wood, s * x - 0.12f, 0f, s * z - 0.12f, s * x + 0.12f, 4f, s * z + 0.12f); a.Box(Wood * 0.9f, s * -25f, 4f, s * 43.5f, s * -19.5f, 4.2f, s * 49f); a.Ramp(Wood * 0.85f, new Vector3(s * -22.2f, 0f, s * 58.6f), new Vector3(s * -22.2f, 4.2f, s * 49f), 2.2f); a.Bags2(s * -22.2f, 4.2f, s * 43.9f, 5f); foreach (float x in new[] { -25f, -19.5f }) a.WallTo2(Wood * 0.8f, s * x, 4.2f, s * 43.5f, s * 49f, 0.95f); a.Draw(C(0.42f, 0.44f, 0.42f), new Vector3(Mathf.Min(s * -25.4f, s * -19.1f), 6.6f, Mathf.Min(s * 43.1f, s * 49.4f)), new Vector3(Mathf.Max(s * -25.4f, s * -19.1f), 6.7f, Mathf.Max(s * 43.1f, s * 49.4f))); foreach (float x in new[] { -25f, -19.5f }) foreach (float z in new[] { 43.5f, 49f }) a.Rod(Wood, new Vector3(s * x, 4.2f, s * z), new Vector3(s * x, 6.6f, s * z), 0.06f);
+        {
+            Tower(a, s, -8f, 34f); Tower(a, s, 40f, 2f);
+            // a terrace against the side of the pit, with a ramp at each end
+            a.Box(soil, s * 30f, 0f, s * -14f, s * 52f, 3.2f, s * 24f); a.Ramp(soil * 0.96f, new Vector3(s * 41f, 0f, s * 33f), new Vector3(s * 41f, 3.2f, s * 24f), 7f, false); a.Ramp(soil * 0.96f, new Vector3(s * 41f, 0f, s * -23f), new Vector3(s * 41f, 3.2f, s * -14f), 7f, false); a.Bags2(s * 33f, 3.2f, s * 23.4f, 3.6f); a.Crate(s * 32f, s * 12f, 1.3f, 3.2f); a.Crate(s * 32f, s * 0f, 1.3f, 3.2f); a.Crate(s * 45f, s * 6f, 1.4f, 3.2f);
             // banks of earth
-            Bank(a, soil, s * 12f, s * 40f, 12f, 1.5f); Bank(a, soil, s * -8f, s * 30f, 14f, 1.7f); Bank(a, soil, s * 16f, s * 20f, 10f, 1.4f); Bank(a, soil, s * -18f, s * 14f, 10f, 1.6f);
-            for (int i = 0; i < 9; i++) { float x = a.R(-26f, 26f), z = a.R(6f, 50f), w = a.R(0.7f, 1.6f), h = a.R(0.8f, 2f); Rock(a, rock, s * x, s * z, w, h); } a.Bags(s * 4f, s * 48f, true, 3f); a.Bags(s * -14f, s * 37f, true, 3f); a.Container(s * 23f, s * 30f, false, tins[2]); a.Bags(s * 0f, s * 9f, true, 3f); a.Barrier(s * 24f, s * 6f, true); a.Crate(s * 9f, s * 11f, 1.4f);
-        }); a.Container(-3.4f, 0f, true, tins[3]); a.Container(3.4f, 0f, true, tins[1]);
+            foreach (var (x, z, w, h) in new[] { (12f, 40f, 12f, 1.5f), (-8f, 30f, 14f, 1.7f), (16f, 20f, 10f, 1.4f), (-18f, 14f, 10f, 1.6f), (-36f, 34f, 12f, 1.7f), (2f, 60f, 16f, 1.7f), (-20f, 66f, 12f, 1.5f), (30f, 72f, 14f, 1.7f), (6f, 82f, 14f, 1.5f) }) Bank(a, soil, s * x, s * z, w, h);
+            Truck(a, s * 6f, s * 50f, s, Yellow); Truck(a, s * -30f, s * 52f, -s, Orange); Truck(a, s * 24f, s * 6f, s, Yellow);
+            for (int i = 0; i < 24; i++) { float x = a.R(-47f, 47f), z = a.R(5f, 90f), w = a.R(0.8f, 2.2f), h = a.R(0.9f, 2.4f); if (x > 27f && z < 36f || x < -26f && z < 25f || Mathf.Abs(x + 30f) < 5f && z > 74f || Mathf.Abs(x - 18f) < 5f && z > 43f && z < 63f) continue; Rock(a, rock, s * x, s * z, w, h); }
+            a.Bags(s * 4f, s * 70f, true, 3f); a.Bags(s * -14f, s * 42f, true, 3f); a.Bags(s * -40f, s * 60f, true, 3f); a.Bags(s * 40f, s * 58f, true, 3f); a.Bags(s * 0f, s * 9f, true, 3f); a.Bags(s * -10f, s * 88f, true, 3f); a.Bags(s * 14f, s * 90f, true, 3f); a.Container(s * 44f, s * 46f, false, tins[2]); a.Container(s * 44f, s * 82f, true, tins[0]); a.Barrier(s * 13f, s * 3f, true); a.Crate(s * 9f, s * 11f, 1.4f);
+        }); a.Container(-3.4f, 0f, true, tins[3]); a.Container(3.4f, 0f, true, tins[1]); a.Container(3.4f, 0f, true, tins[4], 2.6f);
+    }
+    // a tower on legs, reached by a long ramp from behind; dx, dz: where it stands
+    static void Tower(ArenaMap a, float s, float dx, float dz)
+    {
+        float X(float x) => s * (x + dx); float Z(float z) => s * (z + dz); foreach (float x in new[] { -24.5f, -20f }) foreach (float z in new[] { 44f, 48.5f }) a.Box(Wood, X(x) - 0.12f, 0f, Z(z) - 0.12f, X(x) + 0.12f, 4f, Z(z) + 0.12f); a.Box(Wood * 0.9f, X(-25f), 4f, Z(43.5f), X(-19.5f), 4.2f, Z(49f)); a.Ramp(Wood * 0.85f, new Vector3(X(-22.2f), 0f, Z(58.6f)), new Vector3(X(-22.2f), 4.2f, Z(49f)), 2.2f); a.Bags2(X(-22.2f), 4.2f, Z(43.9f), 5f); foreach (float x in new[] { -25f, -19.5f }) a.WallTo2(Wood * 0.8f, X(x), 4.2f, Z(43.5f), Z(49f), 0.95f);
+        a.Draw(C(0.42f, 0.44f, 0.42f), new Vector3(Mathf.Min(X(-25.4f), X(-19.1f)), 6.6f, Mathf.Min(Z(43.1f), Z(49.4f))), new Vector3(Mathf.Max(X(-25.4f), X(-19.1f)), 6.7f, Mathf.Max(Z(43.1f), Z(49.4f)))); foreach (float x in new[] { -25f, -19.5f }) foreach (float z in new[] { 43.5f, 49f }) a.Rod(Wood, new Vector3(X(x), 4.2f, Z(z)), new Vector3(X(x), 6.6f, Z(z)), 0.06f);
     }
     void Bags2(float x, float y, float z, float len) { for (int r = 0; r < 4; r++) for (float q = -len * 0.5f + 0.3f; q < len * 0.5f; q += 0.6f) Draw(Sand * (0.86f + 0.04f * (r % 3)), new Vector3(x + q - 0.29f, y + r * 0.23f, z - 0.2f), new Vector3(x + q + 0.29f, y + r * 0.23f + 0.24f, z + 0.2f)); Hard(new Vector3(x - len * 0.5f, y, z - 0.2f), new Vector3(x + len * 0.5f, y + 0.94f, z + 0.2f)); }
     void WallTo2(Color k, float x, float y, float z0, float z1, float h) { var lo = new Vector3(x - 0.06f, y, Mathf.Min(z0, z1)); var hi = new Vector3(x + 0.06f, y + h, Mathf.Max(z0, z1)); Draw(k, lo, hi); Hard(lo, hi); }
@@ -271,15 +319,18 @@ public class ArenaMap
     static void Bank(ArenaMap a, Color k, float x, float z, float w, float h) { a.Box(k, x - w * 0.5f, 0f, z - 0.7f, x + w * 0.5f, h, z + 0.7f); a.Ramp(k, new Vector3(x, 0f, z - 0.7f - h * 2f), new Vector3(x, h, z - 0.7f), w, false); a.Ramp(k * 0.96f, new Vector3(x, 0f, z + 0.7f + h * 2f), new Vector3(x, h, z + 0.7f), w, false); }
     static void Rock(ArenaMap a, Color k, float x, float z, float w, float h) { for (int i = 0; i < 4; i++) { var m = Matrix4x4.TRS(new Vector3(x + a.R(-0.2f, 0.2f) * w, h * (0.42f - i * 0.08f), z + a.R(-0.2f, 0.2f) * w), Quaternion.Euler(a.R(-14f, 14f), a.R(0f, 90f), a.R(-14f, 14f)), Vector3.one); float q = w * (0.72f - i * 0.06f); a.Draw(k * a.R(0.86f, 1.06f), new Vector3(-q * 0.7f, -h * 0.5f, -q * 0.6f), new Vector3(q * 0.7f, h * 0.5f, q * 0.6f), 0f, m); } a.Hard(new Vector3(x - w * 0.5f, 0f, z - w * 0.5f), new Vector3(x + w * 0.5f, h * 0.9f, z + w * 0.5f)); }
     // ---------- 10 ----------
-    // drawn by lot: the ground is cut into cells of 4 m, each gets a wall, cover, a container or nothing; where the walls would shut the way a gap is left, because no wall is longer than its cell
+    // drawn by lot: the ground is cut into cells of about 4 m, each gets a wall, cover, a container or nothing; where the walls would shut the way a gap is left, because no wall is longer than its cell
     static void Shifting(ArenaMap a)
     {
-        int look = a.rnd.Next(3); Color k = look == 0 ? C(0.62f, 0.70f, 0.72f) : look == 1 ? C(0.74f, 0.62f, 0.48f) : C(0.58f, 0.62f, 0.52f), k2 = tins[a.rnd.Next(tins.Length)]; a.Floor(look == 0 ? "Concrete" : look == 1 ? "Paving" : "Asphalt", look == 0 ? 3 : look == 1 ? 1 : 0, C(0.72f, 0.71f, 0.68f), look == 1 ? 2.4f : 3f); a.Fence(k, 4.5f); a.Bases(26f, 20f, 23f); float dense = a.R(0.55f, 0.85f);
-        for (int i = 0; i < 9; i++) for (int j = 0; j < 5; j++)
+        int look = a.rnd.Next(3); Color k = look == 0 ? C(0.62f, 0.70f, 0.72f) : look == 1 ? C(0.74f, 0.62f, 0.48f) : C(0.58f, 0.62f, 0.52f), k2 = tins[a.rnd.Next(tins.Length)]; a.Floor(look == 0 ? "Concrete" : look == 1 ? "Paving" : "Asphalt", look == 0 ? 3 : look == 1 ? 1 : 0, C(0.72f, 0.71f, 0.68f), look == 1 ? 2.4f : 3f); a.Fence(k, 4.5f); a.Bases(51f, 26f, 47f); float dense = a.R(0.64f, 0.88f);
+        // four open squares a side, wherever they fall, and in each something to fight for
+        var yards = new List<Vector3>(); for (int i = 0; i < 40 && yards.Count < 4; i++) { var q = new Vector3(a.R(-29f, 29f), 0f, a.R(9f, 38f)); if (yards.TrueForAll(y => (y - q).magnitude > 16f) && !(q.x > 18f && q.z < 16f)) yards.Add(q); }
+        foreach (var y in yards) { int what = a.rnd.Next(4); a.Both(s => { float x = s * y.x, z = s * y.z; if (what == 0) { a.Container(x, z, true, k2); a.Container(x, z, true, k2 * 0.9f, 2.6f); } else if (what == 1) { a.Box(k * 0.86f, x - 2.6f, 0f, z - 2f, x + 2.6f, 1.5f, z + 2f); a.Ramp(k * 0.8f, new Vector3(x, 0f, z + s * 6f), new Vector3(x, 1.5f, z + s * 2f), 3f); } else if (what == 2) { a.Bags(x - 2f, z, false, 3f); a.Bags(x + 2f, z, false, 3f); a.Crate(x, z, 1.35f); } else { a.Container(x, z, false, k2, 0f, true); a.Drum(x + 2f, z + s * 2f, k2); } }); }
+        for (int i = 0; i < 17; i++) for (int j = 0; j < 12; j++)
             {
-                float x = -16f + i * 4f, z = 2f + j * 4f; if (!a.Coin(dense) || j == 4 && Mathf.Abs(x) < 7f) continue; float r = a.R(0f, 1f), h = a.Coin(0.7f) ? 2.8f : 1.2f; float ox = a.R(-0.4f, 0.4f), oz = a.R(-0.4f, 0.4f);
+                float x = -34f + i * 4.25f, z = 2f + j * 4f; if (!a.Coin(dense) || j >= 10 && Mathf.Abs(x) < 15f || x > 26f && z < 12f || yards.Exists(y => Mathf.Abs(y.x - x) < 5.4f && Mathf.Abs(y.z - z) < 6.4f)) continue; float r = a.R(0f, 1f), h = a.Coin(0.7f) ? 2.8f : 1.2f; float ox = a.R(-0.4f, 0.4f), oz = a.R(-0.4f, 0.4f);
                 a.Both(s => { float X = s * (x + ox), Z = s * (z + oz); if (r < 0.28f) a.WallTo(k, X - 1.4f, Z, X + 1.4f, Z, h, 0.35f); else if (r < 0.54f) a.WallTo(k * 0.94f, X, Z - 1.4f, X, Z + 1.4f, h, 0.35f); else if (r < 0.64f) a.Crate(X, Z, 1.35f); else if (r < 0.74f) { a.Crate(X, Z, 1.2f); a.Crate(X + 1.25f * s, Z, 1.2f); } else if (r < 0.84f) a.Barrier(X, Z, true); else if (r < 0.92f) a.Barrier(X, Z, false); else a.Drum(X, Z, k2); });
             }
-        if (a.Coin()) a.Container(0f, 0f, a.Coin(), k2); if (a.Coin(0.6f)) a.Both(s => { a.Box(k * 0.86f, s * 14.5f, 0f, s * -3f, s * 20f, 1.5f, s * 4f); a.Ramp(k * 0.8f, new Vector3(s * 17.2f, 0f, s * 8.6f), new Vector3(s * 17.2f, 1.5f, s * 4f), 3f); });
+        if (a.Coin()) a.Container(0f, 0f, a.Coin(), k2); a.Both(s => { a.Box(k * 0.86f, s * 31f, 0f, s * -3f, s * 38f, 1.8f, s * 4f); a.Ramp(k * 0.8f, new Vector3(s * 34.6f, 0f, s * 9f), new Vector3(s * 34.6f, 1.8f, s * 4f), 3f); a.Crate(s * 32f, s * 0f, 1.1f, 1.8f); });
     }
 }

@@ -613,7 +613,7 @@ public class Heli : MonoBehaviour
     }
     public void Leave() { leaving = true; }
     public void Resume() { leaving = false; }
-    public bool Sees(Vector3 p) => !falling && Vector3.Distance(transform.position, p) < 250f && !Physics.Linecast(transform.position + Vector3.down * 2f, p + Vector3.up, 1 << 0);
+    public bool Sees(Vector3 p) => !falling && Vector3.Distance(transform.position, p) < 250f && Free(transform.position + Vector3.down * 2f, p + Vector3.up); static bool Free(Vector3 a, Vector3 b) { Vector3 d = b - a; float m = d.magnitude; return m < 1f || !Physics.Raycast(a, d / m, m - 0.95f, 1 << 0); }   // (stops short of him: the capsule he walks with lies on the same layer as the walls, and hid him from the helicopter)
 
     public void Damage(float e, Human attacker = null)
     {

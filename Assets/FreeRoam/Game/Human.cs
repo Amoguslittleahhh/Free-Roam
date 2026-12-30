@@ -76,7 +76,7 @@ public partial class Human : MonoBehaviour
         All.Add(h); return h;
     }
 
-    void OnDestroy() { All.Remove(this); near.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); if (plain) owners.Remove(plain); }
+    void OnDestroy() { BeltOff(); All.Remove(this); near.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); if (plain) owners.Remove(plain); }
 
     Material Mat(Color c, float sm = 0.25f) => GameKit.Mat(c, sm);
 

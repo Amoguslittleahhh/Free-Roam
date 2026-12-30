@@ -144,7 +144,7 @@ public partial class Hud
     // the arena from above, turned so that the player looks up; enemies only while they shoot or can be seen by somebody of his side
     void DrawArenaMap(Painter2D g, Rect r)
     {
-        var map = Arena.Map; var p = Player.I; if (map == null || !p) return; g.fillColor = Ui.A(Ui.Ink, 0.72f); Draw.Rect(g, 0f, 0f, r.width, r.height); g.Fill(); float k = r.width / (map.open ? 78f : 46f), a = -p.Yaw * Mathf.Deg2Rad, ca = Mathf.Cos(a), sa = Mathf.Sin(a); Vector3 o = p.Where - ArenaMap.O; Vector2 mid = new Vector2(r.width * 0.5f, r.height * 0.6f);
+        var map = Arena.Map; var p = Player.I; if (map == null || !p) return; g.fillColor = Ui.A(Ui.Ink, 0.72f); Draw.Rect(g, 0f, 0f, r.width, r.height); g.Fill(); float k = r.width / (map.open || map.Vast ? 78f : 46f), a = -p.Yaw * Mathf.Deg2Rad, ca = Mathf.Cos(a), sa = Mathf.Sin(a); Vector3 o = p.Where - ArenaMap.O; Vector2 mid = new Vector2(r.width * 0.5f, r.height * 0.6f);
         Vector2 T(float x, float z) { x -= o.x; z -= o.z; return mid + new Vector2(x * ca + z * sa, -(-x * sa + z * ca)) * k; } float R = r.width * 0.75f;
         g.fillColor = new Color(0.52f, 0.57f, 0.60f, 1f); foreach (var b in map.plan2) { var c = T(b.center.x, b.center.y); if ((c - mid).sqrMagnitude > R * R * 1.6f && b.width < 12f && b.height < 12f) continue; g.BeginPath(); g.MoveTo(Clip(T(b.xMin, b.yMin), r)); g.LineTo(Clip(T(b.xMin, b.yMax), r)); g.LineTo(Clip(T(b.xMax, b.yMax), r)); g.LineTo(Clip(T(b.xMax, b.yMin), r)); g.ClosePath(); g.Fill(); }
         foreach (var b in Arena.Flags) if (b != null) { var q = Clip(T(b.At.x, b.At.z - ArenaMap.O.z), r); g.fillColor = b.team == 0 ? Arena.Azure : Arena.Crimson; Draw.Rect(g, q.x - 6f, q.y - 6f, 12f, 12f); g.Fill(); }

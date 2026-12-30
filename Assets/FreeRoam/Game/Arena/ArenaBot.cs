@@ -67,16 +67,16 @@ public class ArenaBot : MonoBehaviour
         if (Arena.Mode == ArenaMode.Flag && Errand(now)) { speed = 5.8f; move = Along(goal); return; }
         if (now < holdT) { speed = 0f; return; }
         if (!hasGoal || now > goalT || (transform.position - goal).sqrMagnitude < 2.2f) { if (hasGoal && (role == Role.Anchor || role == Role.Marksman) && s > 0.55f && Random.value < 0.6f) holdT = now + Random.Range(1.5f, 5f); else if (hasGoal && Random.value < 0.3f) holdT = now + Random.Range(0.3f, 1.6f); Choose(now); }
-        move = Along(goal);
+        move = Along(goal); if (Arena.Map.Vast && now - seenAt > 5f && now - earT > 3f && !arms.Reloading && (goal - transform.position).sqrMagnitude > 15f * 15f) speed = 5.6f;   // nobody about and a long way to go: he runs
     }
     // somewhere worth going: where the others may be, the middle, a side way; those who lurk go round, those who anchor stay back
     void Choose(float now)
     {
         var P = Arena.Map.points; if (P.Count == 0) return; Vector3 best = P[Random.Range(0, P.Count)]; float bs = float.MinValue, own = f.team == 0 ? -1f : 1f; for (int i = 0; i < 7; i++)
         {
-            var q = P[Random.Range(0, P.Count)]; float d = (q - transform.position).magnitude; if (d < 5f) continue; Vector3 l = q - ArenaMap.O; float along = -l.z * own / Arena.Map.hz, wide = Mathf.Abs(l.x) / Arena.Map.hx, w = Random.Range(0f, 1.2f) - d * 0.012f; if (!Arena.Solo) w += level == BotLevel.Pro && role == Role.Anchor ? -Mathf.Abs(along + 0.15f) * 1.6f : role == Role.Entry ? along * 1.1f : along * 0.6f; if (role == Role.Lurker) w += wide * 0.9f; if (role == Role.Marksman) w -= Mathf.Abs(along) * 0.4f; if (now - earT < 8f) w -= (q - lastSeen).magnitude * 0.03f; if (w > bs) { bs = w; best = q; }
+            var q = P[Random.Range(0, P.Count)]; float d = (q - transform.position).magnitude; if (d < 5f) continue; Vector3 l = q - ArenaMap.O; float along = -l.z * own / Arena.Map.hz, wide = Mathf.Abs(l.x) / Arena.Map.hx, w = Random.Range(0f, 1.2f) - d * (Arena.Map.Vast ? 0.004f : 0.012f); if (!Arena.Solo) w += level == BotLevel.Pro && role == Role.Anchor ? -Mathf.Abs(along + 0.15f) * 1.6f : role == Role.Entry ? along * 1.1f : along * 0.6f; if (role == Role.Lurker) w += wide * 0.9f; if (role == Role.Marksman) w -= Mathf.Abs(along) * 0.4f; if (now - earT < 8f) w -= (q - lastSeen).magnitude * 0.03f; if (w > bs) { bs = w; best = q; }
         }
-        goal = best; hasGoal = true; goalT = now + 14f;
+        goal = best; hasGoal = true; goalT = now + (Arena.Map.Vast ? 30f : 14f);
     }
     // capture the flag: fetch theirs, carry it home, get ours back, or stay with ours
     bool Errand(float now)

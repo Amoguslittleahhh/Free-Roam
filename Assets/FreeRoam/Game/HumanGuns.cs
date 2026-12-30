@@ -440,9 +440,10 @@ public partial class Human
     static readonly Vector3 BeltOut = new Vector3(-0.80f, 0f, 0.60f), BeltAlong = new Vector3(0.60f, 0f, 0.80f); const int SHELLS = 6;
     [System.NonSerialized] public int SpareRounds = 1; Transform belt; GameObject spare, kept; readonly GameObject[] row = new GameObject[SHELLS]; float refillAt; int shellNo; string beltId;
     Quaternion BeltTurn(float s) => GunId == "p90" ? Quaternion.LookRotation(Vector3.Cross((BeltAlong * 0.92f - Vector3.up * 0.38f).normalized, BeltOut), BeltOut) : Quaternion.LookRotation(BeltAlong) * Quaternion.Euler(tube ? ShellTilt : GunId == "glock17" ? 70f : 50f, 0f, 0f);
+    readonly List<Mesh> beltMade = new List<Mesh>(); void BeltOff() { if (belt) Destroy(belt.gameObject); belt = null; foreach (var m in beltMade) if (m) Destroy(m); beltMade.Clear(); }   // its meshes are made for this waist and this gun: they go with it
     void BeltKit()
     {
-        if (belt) Destroy(belt.gameObject); belt = null; spare = kept = null; for (int i = 0; i < SHELLS; i++) row[i] = null; if (trunk == null || !Gun || !GunMag && !tube) return;
+        BeltOff(); spare = kept = null; for (int i = 0; i < SHELLS; i++) row[i] = null; if (trunk == null || !Gun || !GunMag && !tube) return;
         float s = H / 1.75f; belt = new GameObject("belt").transform; belt.SetParent(hips, false); belt.localScale = Vector3.one / hips.lossyScale.x;   /* the model is scaled to its stature, metal is not */ Quaternion inv = Quaternion.Inverse(trunk.hipRest); Vector3 size = new Vector3(0.022f, 0.05f, 0.05f); Mesh mesh = null;
         if (!tube) { foreach (var f in GunMag.GetComponentsInChildren<MeshFilter>()) if (mesh == null || f.sharedMesh.vertexCount > mesh.vertexCount) mesh = f.sharedMesh; size = mesh.bounds.size; }
         float thick = GunId == "p90" ? size.y : size.x, gap = tube ? 0.021f : 0.024f;   // room for the fingers behind it
@@ -452,7 +453,7 @@ public partial class Human
         var band = new Mesh { name = "belt" }; var bv = new List<Vector3>(); var bt = new List<int>(); Quaternion toBelt = Quaternion.Inverse(belt.rotation) * hips.rotation * inv; Vector3 mid = belt.InverseTransformPoint(hips.position);
         for (int i = 0; i < WAIST; i++) { float a = i * 2f * Mathf.PI / WAIST, d = (trunk.waist[i] + trunk.waist[(i + 1) % WAIST] + trunk.waist[(i + WAIST - 1) % WAIST]) / 3f * H + 0.005f; for (int k = 0; k < 4; k++) bv.Add(mid + toBelt * (new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * (d - (k == 0 || k == 3 ? 0.012f : 0f)) + Vector3.up * (0.045f * H + (k < 2 ? -0.019f : 0.019f)))); }
         for (int i = 0; i < WAIST; i++) for (int k = 0; k < 3; k++) { int a = i * 4 + k, b = (i + 1) % WAIST * 4 + k; bt.Add(a); bt.Add(a + 1); bt.Add(b + 1); bt.Add(a); bt.Add(b + 1); bt.Add(b); bt.Add(a); bt.Add(b + 1); bt.Add(a + 1); bt.Add(a); bt.Add(b); bt.Add(b + 1); }
-        band.SetVertices(bv); band.SetTriangles(bt, 0); band.RecalculateNormals(); band.normals = System.Array.ConvertAll(band.vertices, q => (q - mid - toBelt * Vector3.up * Vector3.Dot(toBelt * Vector3.up, q - mid)).normalized); band.RecalculateBounds(); GameKit.Render(belt, "band", band, cloth);
+        band.SetVertices(bv); band.SetTriangles(bt, 0); band.RecalculateNormals(); band.normals = System.Array.ConvertAll(band.vertices, q => (q - mid - toBelt * Vector3.up * Vector3.Dot(toBelt * Vector3.up, q - mid)).normalized); band.RecalculateBounds(); beltMade.Add(band); GameKit.Render(belt, "band", band, cloth);
         if (tube)
         {
             for (int i = 0; i < SHELLS; i++) { var t = Casings.Loose("12ga"); t.SetParent(belt, false); t.localPosition = ShellAt(i); t.localRotation = Quaternion.identity; row[i] = t.gameObject; }
@@ -466,7 +467,7 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
     static Vector3 KeptAt => BeltAlong * -KeptBack - BeltOut * (0.175f - Mathf.Sqrt(0.175f * 0.175f - KeptBack * KeptBack)); public static float KeptBack = 0.138f;   // far enough behind the next one for a hand between them
     Vector3 ShellAt(int i) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f; return Quaternion.Inverse(BeltTurn(1f)) * (BeltAlong * x - BeltOut * (x * x * 3.2f)); }   // the row follows the waist
     GameObject Copy(Vector3 at) { var g = Instantiate(GunMag.gameObject, belt, false); g.name = "spare"; g.transform.localPosition = at + GunMagRest - GunMagMid; g.transform.localRotation = Quaternion.identity; g.SetActive(true); foreach (var r in g.GetComponentsInChildren<Renderer>(true)) r.enabled = true; return g; }
-    static void Plate(Transform on, Vector3 along, Vector3 outward, Vector3 at, Vector3 size, Material m) { var mb = new GameKit.MB(); mb.Box(-size * 0.5f, size * 0.5f, 1, 1, true, true); var t = new GameObject("clip").transform; t.SetParent(on, false); t.localPosition = at; t.localRotation = Quaternion.LookRotation(outward, Vector3.Cross(outward, along)); GameKit.Render(t, "part", mb.ToMesh(), m); }
+    void Plate(Transform on, Vector3 along, Vector3 outward, Vector3 at, Vector3 size, Material m) { var mb = new GameKit.MB(); mb.Box(-size * 0.5f, size * 0.5f, 1, 1, true, true); var t = new GameObject("clip").transform; t.SetParent(on, false); t.localPosition = at; t.localRotation = Quaternion.LookRotation(outward, Vector3.Cross(outward, along)); var clip = mb.ToMesh(); beltMade.Add(clip); GameKit.Render(t, "part", clip, m); }
     // what hangs on the belt just now
     void BeltShow(bool taken)
     {

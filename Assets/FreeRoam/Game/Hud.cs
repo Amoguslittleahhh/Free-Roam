@@ -123,7 +123,7 @@ public partial class Hud : MonoBehaviour
     void Keys(Keyboard kb, Player p)
     {
         bool esc = kb.escapeKey.wasPressedThisFrame;
-        if (esc || kb.pKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame)
+        if (esc || kb.pKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame && !Arena.On)
         {
             if (Open == Page.Arena) { if (esc) ArenaBack(); }
             else if (Open == Page.Form) { if (esc && paper != null) { Ui.SndBack(); Answer(paper.escape); } }

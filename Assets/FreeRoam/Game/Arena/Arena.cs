@@ -132,10 +132,15 @@ public class Arena : MonoBehaviour
     static Vector3 Place(Fighter f)
     {
         float Near(Vector3 q) { float m = 1e9f; foreach (var o in All) if (o.Up && Foe(f, o)) m = Mathf.Min(m, (o.At - q).sqrMagnitude); return m; } bool Free(Vector3 q) { foreach (var o in All) if (o != f && o.h && !o.down && (o.At - q).sqrMagnitude < 0.9f) return false; return true; }
+        if (!Solo && Map.Vast && Live && Mode != ArenaMode.Flag)
+        {   // a very large arena: not the whole way from the base again, but near his own people, 25 to 60 m from the others and out of their sight
+            Vector3 b = default; float bs = -1e9f; for (int i = 0; i < 40; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; float e = Mathf.Sqrt(Near(q)); if (e < 25f || !Free(q)) continue; float own = 60f; foreach (var o in All) if (o != f && o.Up && o.team == f.team) own = Mathf.Min(own, (o.At - q).magnitude); float v = -Mathf.Abs(Mathf.Min(e, 200f) - 40f) - own * 0.5f; foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up)) { v -= 50f; break; } if (v > bs) { bs = v; b = q; } } if (bs > -1e8f) return b;
+        }
         if (!Solo) { var l = f.team == 0 ? Map.blue : Map.red; pick.Clear(); foreach (var q in l) if (Free(q) && Near(q) > 11f * 11f) pick.Add(q); if (pick.Count > 0) return pick[Random.Range(0, pick.Count)]; }
         Vector3 best = Map.blue[0]; float bd = -1f; for (int i = 0; i < 14 && Map.points.Count > 0; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; if (!Free(q)) continue; float d = Mathf.Min(Near(q), 900f) * Random.Range(0.7f, 1f); foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up)) { d *= 0.3f; break; } if (d > bd) { bd = d; best = q; } } return best;
     }
-    public static bool Sees(Vector3 a, Vector3 b) => !Physics.Linecast(a, b, 1 << 0, QueryTriggerInteraction.Ignore);
+    // nothing between two points. The capsule the player walks with lies on the layer of the walls and round his own head and chest: it is looked through, or nobody could ever see him
+    public static bool Sees(Vector3 a, Vector3 b) { Vector3 d = (b - a).normalized; for (int i = 0; i < 4; i++) { if (!Physics.Linecast(a, b, out var h, 1 << 0, QueryTriggerInteraction.Ignore)) return true; if (!(h.collider is CharacterController)) return false; a = h.point + d * 0.05f; if (Vector3.Dot(b - a, d) <= 0f) return true; } return false; }
     static void Spawn(Fighter f)
     {
         Vector3 at = Place(f), to = ArenaMap.O - at; to.y = 0f; float yaw = to.sqrMagnitude > 1f ? Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg : 0f; f.down = false; f.bornAt = Time.time; f.hurtAt = -99f; f.nades = 2; f.h.Revive(); f.h.LastAttacker = null;
@@ -226,7 +231,7 @@ public class Arena : MonoBehaviour
         for (int i = nades.Count - 1; i >= 0; i--)
         {
             var g = nades[i]; if (Time.time < g.at) continue; nades.RemoveAt(i); if (!g.t) continue; Vector3 p = g.t.position + Vector3.up * 0.15f; Destroy(g.t.gameObject); Effects.Explosion(p); Synth.At(Synth.Explosion(), p, 1f, 1.15f, 8f, 500f); Noise(g.by, 60f); if (!Live) continue; blast = true;
-            foreach (var f in All.ToArray()) { if (!f.Up || f.Safe || f != g.by && !Foe(g.by, f) && !Set.ownFire) continue; Vector3 c = f.h.Center; float d = Vector3.Distance(c, p); if (d > REACH || !Sees(p, c) && !Sees(p, f.h.HeadPos)) continue; f.h.LastAttacker = g.by.h; f.h.Damage(Mathf.Lerp(130f, 15f, d / REACH), g.by.h); if (f.h.Dead && f.h.Ragdolled) f.h.Ragdoll((c - p).normalized * 90f + Vector3.up * 40f, c); } blast = false;
+            foreach (var f in All.ToArray()) { if (!Live) break; if (!f.Up || f.Safe || f != g.by && !Foe(g.by, f) && !Set.ownFire) continue; Vector3 c = f.h.Center; float d = Vector3.Distance(c, p); if (d > REACH || !Sees(p, c) && !Sees(p, f.h.HeadPos)) continue; f.h.LastAttacker = g.by.h; f.h.Damage(Mathf.Lerp(130f, 15f, d / REACH), g.by.h); if (f.h.Dead && f.h.Ragdolled) f.h.Ragdoll((c - p).normalized * 90f + Vector3.up * 40f, c); } blast = false;
         }
     }
 

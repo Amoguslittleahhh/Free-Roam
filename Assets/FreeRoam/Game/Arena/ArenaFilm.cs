@@ -23,7 +23,8 @@ public static class ArenaFilm
     static bool Go() { if (Hud.MenuOpen) return !skip; t += Mathf.Min(Time.unscaledDeltaTime, 0.05f); if (Time.unscaledTime - since < 1.2f) return !skip; var kb = Keyboard.current; var m = Mouse.current; if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) || m != null && m.leftButton.wasPressedThisFrame) skip = true; return !skip; }
     static float S(float len) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / len));
     // not inside a wall and not behind one
-    static void Shoot(Vector3 from, Vector3 to, float f) { if (Physics.SphereCast(to, 0.18f, (from - to).normalized, out var h, Vector3.Distance(from, to), 1 << 0, QueryTriggerInteraction.Ignore)) from = to + (from - to).normalized * Mathf.Max(0.6f, h.distance); at = from; look = to; fov = f; }
+    static readonly RaycastHit[] met = new RaycastHit[24];   // (the capsule he walks with is no wall)
+    static void Shoot(Vector3 from, Vector3 to, float f) { Vector3 d = (from - to).normalized; float far = Vector3.Distance(from, to), near = far; int n = Physics.SphereCastNonAlloc(to, 0.18f, d, met, far, 1 << 0, QueryTriggerInteraction.Ignore); for (int i = 0; i < n; i++) if (!(met[i].collider is CharacterController)) near = Mathf.Min(near, met[i].distance); if (near < far) from = to + d * Mathf.Max(0.6f, near); at = from; look = to; fov = f; }
 
     // ---------- while he chooses: the arena from above, slowly turning ----------
     public static void Wait() { if (!On) { Start(true); t = Random.value * 60f; } Circle(); }
