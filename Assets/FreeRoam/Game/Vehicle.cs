@@ -458,7 +458,7 @@ public class Vehicle : MonoBehaviour
         Resting = nobody && rb.IsSleeping(); if (Resting) return;
         using var span = Hitch.Span("cars");
         float dt = Time.fixedDeltaTime; if (tank) { tank.Step(dt); PedestrianContact(dt); Settle(nobody, dt); return; }
-        float mu = Mathf.Lerp(1.0f, 0.7f, DayNight.Wetness), mu0 = mu;   // tyre-road friction: ~1.0 dry asphalt, ~0.7 wet
+        float mu = Weather.GripAt(transform.position), mu0 = mu;   // tyre-road friction: ~1.0 dry asphalt, ~0.7 wet
         if (Wrecked) { throttle = 0f; }
         steerSmooth = Mathf.MoveTowards(steerSmooth, steer, dt * (PlayerDriving ? 3.5f : 2.5f));
         float v = rb.linearVelocity.magnitude;
@@ -645,7 +645,7 @@ public class Vehicle : MonoBehaviour
         if (Resting && driver == null && Health >= 400f && !Burning && !SirenOn) { if (restDrawn) return; restDrawn = true; } else restDrawn = false;   // nothing moves or glows on a parked car: drawn once, then left alone
         if (tank) tank.Draw(Time.deltaTime); else if (!Crushed) { foreach (var w in W) w.angle = Mathf.Repeat(w.angle + w.spin * Mathf.Rad2Deg * Time.deltaTime, 360f); if (heavy ? heavy.Near : shown > 1) PlaceWheels(); }
         // lamps: headlights at dusk and night, brake lights brighten under braking
-        bool night = DayNight.Night01 > 0.3f || DayNight.Rain01 > 0.6f;
+        bool night = DayNight.Night01 > 0.3f || Weather.LightsOn;
         bool occupied = driver != null || PlayerDriving;
         bool braking = (gear > 0 ? brake : throttle) > 0.1f;
         if (Rider) occupied = true; int lamps = !occupied || Wrecked ? 0 : 1 | (night ? 2 : 0) | (braking ? 4 : 0); bool change = lamps != lampsWere; lampsWere = lamps;   // materials are written only when a lamp switches
@@ -767,7 +767,7 @@ public class Vehicle : MonoBehaviour
     static readonly List<Vector3> afoot = new List<Vector3>(); static float afootAt = -1f;
     bool SomebodyNear()
     {
-        if (afootAt != Time.fixedTime) { afootAt = Time.fixedTime; afoot.Clear(); foreach (var h in Human.All) if (h && !h.Seated && !h.Dead && !h.Ragdolled) afoot.Add(h.transform.position); }
+        if (afootAt != Time.fixedTime) { afootAt = Time.fixedTime; afoot.Clear(); foreach (var h in Human.All) if (h && (!h.Seated || h.Bike) && !h.Dead && !h.Ragdolled) afoot.Add(h.transform.position); }
         Vector3 p = transform.position; float r = S.L * 0.5f + 2f; foreach (var q in afoot) if ((q - p).sqrMagnitude < r * r) return true; return false;
     }
     static readonly Collider[] near = new Collider[24];
@@ -781,13 +781,13 @@ public class Vehicle : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             var h = Human.Of(near[i]);
-            if (h == null || h.Dead || h.Ragdolled || h == driver || h.Seated || Time.time < h.StruckUntil) continue;
+            if (h == null || h.Dead || h.Ragdolled || h == driver || h.Seated && !h.Bike || Time.time < h.StruckUntil) continue;
             if (h.IsPlayer && Rides.In == transform) continue;   // he is aboard
             Vector3 pv = Kinematic ? vel : rb.GetPointVelocity(h.Center);
             Vector3 rel = pv - h.Velocity;
             if (Vector3.Dot(rel, h.Center - transform.position) <= 0f) continue;   // moving away from them
             h.StruckUntil = Time.time + 0.5f;   // one contact is one blow (a nudge at walking pace hurt again for each limb in every physics step, and killed)
-            h.HitByVehicle(pv, h.Center, S.mass);
+            if (h.Bike) h.Bike.Struck(pv, S.mass); else h.HitByVehicle(pv, h.Center, S.mass);
             if (h.Dead) { if (PlayerDriving && !h.IsPlayer) Stats.Kill(h.IsCop); }
             else if (!h.Ragdolled && h.Walker) h.Walker.SetFree(transform.position, 1.5f);   // only nudged: they hurry out of the way
             if (!Kinematic) rb.linearVelocity -= rel * (h.Mass / (S.mass + h.Mass));

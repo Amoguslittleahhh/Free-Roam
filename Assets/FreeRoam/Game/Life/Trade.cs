@@ -5,7 +5,7 @@ using UnityEngine;
 // What is sold where, for how much, and what buying it does. Interiors call Open at a counter; as long as a building has no inside, the same counter is reached at its street door.
 public static class Trade
 {
-    public static bool Sells(PlaceKind k) => k == PlaceKind.GunDealer || k == PlaceKind.Hospital || k == PlaceKind.Convenience || k == PlaceKind.Hawker || k == PlaceKind.Mall || k == PlaceKind.Clothes || k == PlaceKind.Outfitter || k == PlaceKind.Petrol || k == PlaceKind.Workshop || k == PlaceKind.Bank || k == PlaceKind.Hotel;
+    public static bool Sells(PlaceKind k) => k == PlaceKind.GunDealer || k == PlaceKind.Hospital || k == PlaceKind.Convenience || k == PlaceKind.Hawker || k == PlaceKind.Mall || k == PlaceKind.Clothes || k == PlaceKind.Outfitter || k == PlaceKind.Petrol || k == PlaceKind.Workshop || k == PlaceKind.Bank || k == PlaceKind.Hotel || k == PlaceKind.Cycles;
 
     static Place near; static float nearT; static Interact.Spot door, boot; static Vehicle bootOf; static int regular;   // regular: dollars spent at dealers so far; they show their better goods to people they know
     static bool greeted; static readonly PlaceKind[] basics = { PlaceKind.Hospital, PlaceKind.GunDealer }; static readonly Place[] stand = new Place[2];
@@ -52,6 +52,7 @@ public static class Trade
             case PlaceKind.Workshop: Workshop(p, 0); break;
             case PlaceKind.Bank: Counter(p, 0); break;
             case PlaceKind.Hotel: Hotel(p); break;
+            case PlaceKind.Cycles: Cycles.Shop(p); break;   // (CYCLES)
             case PlaceKind.Mall: Hud.List(p.name, "Five floors, air-conditioned", () => new List<Hud.Offer>
             {
                 Go("Food court", "Hawker dishes under one roof", Ico.Food, () => Open(p, "food")), Go("Fashion", "Sets of clothes, caps, jackets", Ico.Shirt, () => Open(p, "clothes")), Go("Sports and outdoor", "Helmets, pads, shoes, bags", Ico.Shoe, () => Open(p, "sports")),

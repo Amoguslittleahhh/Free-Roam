@@ -28,7 +28,7 @@ public class Player : MonoBehaviour
     // first person: the SAR-21 has its own hand-made view, everything else is seen with the body's own eyes (BodyView)
     public bool ArtistOn => FirstPerson && arms != null && arms.Cur != null && arms.Cur.d.model == "sar21";
     public bool Raised => ArtistOn || BodyView.On ? Aiming : body.Aiming;   // does it look like a threat? (seen with his own eyes a gun in the hand is always held ready; that alone threatens nobody)
-    public float Yaw => yaw; public bool Steady { get; private set; }
+    public float Yaw => yaw; public float Pitch => pitch; public bool Steady { get; private set; }
     Vehicle entering; public bool Entering => entering != null;
     float qDown = -1f;   // when Q went down: a tap takes the next gun, holding opens the wheel
     KeyControl[] digits; Keyboard digitsOf;
@@ -101,10 +101,12 @@ public class Player : MonoBehaviour
         if (body.Center.y > -7.5f) { if (cc.enabled && cc.isGrounded && Rides.In == null && Time.time > firmT) { firmT = Time.time + 1f; firm = transform.position; } }
         else { MoveTo(firm + Vector3.up * 0.3f, yaw); return; }   // through a gap in the ground: back to where he last stood firmly
         if (body.Ragdolled) { entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; return; }
+        if (Cycle.Mine) { if (kb.vKey.wasPressedThisFrame) SetFirstPerson(!FirstPerson); Cycle.Mine.Drive(this, kb); body.Gear(Time.deltaTime); return; }   // (CYCLES)
         if (!cc.enabled && car == null && climbT < 0f)
         {   // just got up from a knock-down: the controller follows the body
             Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
         }
+        if (car == null && Jobs.Now != null && Jobs.Now.Holds) { moveVel = Vector3.zero; vy = -1f; body.Velocity = Vector3.zero; body.Grounded = true; body.Aiming = aiming = false; arms.Tick(); body.Gear(Time.deltaTime); return; }   // (WORK: hands and feet belong to the job, it reads the keys itself)
         if (kb.vKey.wasPressedThisFrame && car == null) SetFirstPerson(!FirstPerson);
         if (kb.eKey.wasPressedThisFrame && !Entering && Interact.Look(this) is Interact.Spot use) { use.use(this); return; }   // a door, a counter, a person; otherwise E is for cars like F
         if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { if (car != null) { ExitCar(); return; } else TryEnter(); }   // after leaving a car (perhaps tumbling out at speed) nothing else moves the body this frame
@@ -118,6 +120,7 @@ public class Player : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (climbT >= 0f) { Climbing(dt); return; }
+        if (Creative.Air(this, kb, dt)) { moveVel = Vector3.zero; vy = 0f; PickGun(kb, mouse); arms.Tick(); body.Gear(dt); return; }   // (WORK: flying in creative mode)
         if (body.Busy) { moveVel = Vector3.zero; body.Velocity = Vector3.zero; body.Intent = 0f; return; }   // getting up off the ground
         Vector2 inp = new Vector2((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0), (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
         int dm = DbgMove.HasValue ? Mathf.RoundToInt(DbgMove.Value.z) : -1;
@@ -301,6 +304,7 @@ public class Player : MonoBehaviour
             float d = Vector3.Distance(transform.position, v.DoorPoint); if (d < bd) { bd = d; best = v; }
             d = Vector3.Distance(transform.position, v.transform.position); if (d < bd - 0.5f) { bd = d + 0.5f; best = v; }
         }
+        if (Cycles.TryRide(this, best ? bd : 9f)) return;   // (CYCLES)
         if (best == null) return;
         if (best.Velocity.magnitude > 4f) return;   // (a bus on its route is moved without its physics body, whose own speed is zero)
         if (best.driver != null)
@@ -357,6 +361,10 @@ public class Player : MonoBehaviour
         cc.enabled = true;
         yaw = v.transform.eulerAngles.y;
     }
+    // (CYCLES) stepped off a bicycle; thrown off one; lying in the road after a car
+    public void Dismounted(float yawDeg) { cc.enabled = true; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; }
+    public void Thrown(Vector3 vel, float secs) { if (body.Dead) return; body.Ragdoll(Vector3.zero, body.Center); Down(secs); }
+    public void Down(float secs = 3f) { cc.enabled = false; if (arms.model) arms.model.gameObject.SetActive(true); if (!body.Dead && body.Ragdolled) StartCoroutine(GetUp(secs)); }
     System.Collections.IEnumerator GetUp(float t) { yield return new WaitForSeconds(t); while (body.Ragdolled && !body.Dead && body.hips.GetComponent<Rigidbody>().linearVelocity.sqrMagnitude > 0.3f) yield return new WaitForSeconds(0.3f); body.Recover(); }
 
     void Drive(Keyboard kb)
@@ -382,10 +390,12 @@ public class Player : MonoBehaviour
     {
         if (cam == null) return;
         if (Hud.TitleCamera(cam)) return;
+        if (Jobs.Now != null && Jobs.Now.View(cam)) { followed = false; return; }   // (WORK: seen from a crane, from a drone)
         float dt = Time.deltaTime; if (dt <= 0f) return;   // paused: nothing has moved
         // the view's own recoil spring: up fast, back slowly; part of the climb stays and is the shooter's to hold down
         for (int n = Mathf.Max(1, Mathf.CeilToInt(dt / 0.008f)), i = 0; i < n; i++) { float h = dt / n; viewV += (-260f * view - 24f * viewV) * h; view += viewV * h; }
         if (climb > 0.001f) { float c = climb * (1f - Mathf.Exp(-22f * dt)); climb -= c; pitch = Mathf.Clamp(pitch - c, -70f, 80f); }
+        if (Cycle.Mine) { Cycle.Mine.View(ref yaw, ref pitch, Time.time - lastMouse, dt); if (FirstPerson) return; }   // (CYCLES: BodyView puts the eye into the head once it has been posed)
         if (FirstPerson && car == null && !body.Ragdolled)
         {
             // the eyes: 0.935 of the height above the feet, kerbs and stairs smoothed out. Of the head's own swing a third is left: the eye takes the rest out by itself, a camera cannot
@@ -423,7 +433,7 @@ public class Player : MonoBehaviour
             dipCam = Mathf.Lerp(dipCam, body.LandDip, 1f - Mathf.Exp(-20f * dt)); runCam = Mathf.MoveTowards(runCam, Mathf.InverseLerp(4.5f, 6.5f, body.Velocity.magnitude), dt / 0.6f); float run = Mathf.SmoothStep(0f, 1f, runCam), a = Mathf.SmoothStep(0f, 1f, aimCam);
             pivot = follow + Vector3.up * (body.H * 0.92f - dipCam * 0.16f);
             side = Quaternion.Euler(0, yaw, 0) * Vector3.right * Mathf.Lerp(0.38f, 0.52f, a);
-            dist = Mathf.Lerp(2.9f + 0.35f * run, 1.35f, a);
+            dist = Mathf.Lerp(2.9f + 0.35f * run, 1.35f, a); if (Cycle.Mine) { dist = 3.7f + 0.05f * Cycle.Mine.Speed; side *= 0.35f; }   // (CYCLES)
             ignoreRoot = transform; camDist = dist;
         }
         camDist = Mathf.Lerp(camDist, dist, 1f - Mathf.Exp(-8f * dt));
@@ -451,13 +461,13 @@ public class Player : MonoBehaviour
     // put down somewhere else, on his feet (a door, a lift, a train)
     public void MoveTo(Vector3 at, float yawDeg)
     {
-        if (car != null) ExitCar(); entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; if (body.Ragdolled) body.Recover(); transform.SetParent(Game.Root, true); body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
+        if (car != null) ExitCar(); if (Cycle.Mine) Cycle.Mine.Leave(true); entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; if (body.Ragdolled) body.Recover(); transform.SetParent(Game.Root, true); body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
     }
 
     // after Wasted/Busted
     public void Respawn(Vector3 at)
     {
-        entering = null; climbT = -1f; FrameGen.Cut();
+        entering = null; climbT = -1f; FrameGen.Cut(); if (Cycle.Mine) Cycle.Mine.Leave(true);
         if (car != null) { car.PlayerDriving = false; car.SirenOn = car.Siren = false; car.throttle = 0f; car.steer = 0f; car.Park(); car = null; transform.SetParent(Game.Root, true); }   // nobody is on the pedals any more
         var old = body;
         var look = new Human.Look { female = false, height = 1.76f, skin = new Color(0.82f, 0.64f, 0.48f), hair = new Color(0.05f, 0.04f, 0.035f), top = new Color(0.16f, 0.2f, 0.18f), bottom = new Color(0.14f, 0.15f, 0.2f), shoes = new Color(0.1f, 0.1f, 0.1f), player = true };

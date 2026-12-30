@@ -5,12 +5,12 @@ using UnityEngine;
 public class Dish
 {
     public enum Sort { Meal, Snack, Drink, Medicine }
-    public string id, name, story; public Sort sort; public int cents; public float fill, health, stamina; public int minutes;   // fill: share of a full stomach; health: points; stamina: share of the bar; minutes: how long it takes at the table
+    public string id, name, story; public Sort sort; public int cents; public float fill, health, stamina, boost; public int minutes;   // fill: share of a full stomach; health: points; stamina: share of the bar; boost: seconds of unlimited stamina; minutes: how long it takes at the table
     public string Effect
     {
         get
         {
-            string s = ""; void Add(string t) => s += (s == "" ? "" : ", ") + t; if (fill > 0f) Add("fills " + Mathf.RoundToInt(fill * 100f) + "%"); if (stamina > 0f) Add("stamina +" + Mathf.RoundToInt(stamina * 100f) + "%"); if (health > 0f) Add("health +" + Mathf.RoundToInt(health)); return s;
+            string s = ""; void Add(string t) => s += (s == "" ? "" : ", ") + t; if (boost > 0f) Add("unlimited stamina for " + Food.Time(boost)); if (fill > 0f) Add("fills " + Mathf.RoundToInt(fill * 100f) + "%"); if (stamina > 0f && boost <= 0f) Add("stamina +" + Mathf.RoundToInt(stamina * 100f) + "%"); if (health > 0f) Add("health +" + Mathf.RoundToInt(health)); return s;
         }
     }
 }
@@ -20,6 +20,8 @@ public static class Food
     static Dish M(string id, string name, float price, float fill, int min, string story, float stamina = 0f, float health = 0f) => new Dish { id = id, name = name, sort = Dish.Sort.Meal, cents = Mathf.RoundToInt(price * 100f), fill = fill, minutes = min, story = story, stamina = stamina, health = health };
     static Dish D(string id, string name, float price, float fill, float stamina, string story, float health = 0f) => new Dish { id = id, name = name, sort = Dish.Sort.Drink, cents = Mathf.RoundToInt(price * 100f), fill = fill, minutes = 5, stamina = stamina, story = story, health = health };
     static Dish S(string id, string name, float price, float fill, string story, float stamina = 0f) => new Dish { id = id, name = name, sort = Dish.Sort.Snack, cents = Mathf.RoundToInt(price * 100f), fill = fill, minutes = 5, stamina = stamina, story = story };
+    static Dish E(string id, string name, float price, float secs, string story) => new Dish { id = id, name = name, sort = Dish.Sort.Drink, cents = Mathf.RoundToInt(price * 100f), fill = 0.03f, minutes = 3, stamina = 1f, boost = secs, story = story };
+    public static string Time(float s) => s < 90f && s % 60f != 0f || s < 60f ? Mathf.CeilToInt(s) + " s" : s % 60f < 1f ? Mathf.RoundToInt(s / 60f) + " min" : Mathf.FloorToInt(s / 60f) + " min " + Mathf.RoundToInt(s % 60f) + " s";
     static Dish P(string id, string name, float price, float health, float stamina, string story) => new Dish { id = id, name = name, sort = Dish.Sort.Medicine, cents = Mathf.RoundToInt(price * 100f), health = health, stamina = stamina, story = story };
 
     public static readonly Dish[] All =
@@ -60,7 +62,9 @@ public static class Food
         S("bento", "Chilled bento", 5.90f, 0.48f, "Teriyaki chicken, a minute in the microwave."),
         D("water", "Water, half a litre", 1.00f, 0.02f, 0.30f, "What the body really wants in this heat."),
         D("isotonic", "Isotonic drink", 1.80f, 0.04f, 0.60f, "Salt and sugar for people who run."),
-        D("energy", "Energy drink", 3.50f, 0.03f, 1.00f, "Fills the stamina bar at once. Do not make it a habit."),
+        E("energy", "Kilat energy drink", 3.30f, 60f, "250 ml, tastes of melted sweets. You do not get tired for a minute, and then you do."),
+        E("energymax", "Harimau Max", 4.90f, 120f, "Half a litre with a tiger on it. Two minutes without getting tired. One a day, says the label."),
+        E("energylite", "Kilat Zero, no sugar", 2.60f, 45f, "The slim silver can. Shorter, cheaper, and it tastes of nothing in particular."),
         D("soya", "Soya milk", 1.50f, 0.08f, 0.20f, "Cold from the fridge, less sweet if you ask."),
         // from the pharmacy
         P("painkillers", "Painkillers", 8.50f, 15f, 0.25f, "Takes the edge off. Two tablets, then wait."),
@@ -70,8 +74,8 @@ public static class Food
     static readonly Dictionary<string, Dish> byId = new Dictionary<string, Dish>();
     public static Dish Of(string id) { if (byId.Count == 0) foreach (var d in All) byId[d.id] = d; return id != null && byId.TryGetValue(id, out var x) ? x : null; }
     public static readonly string[] Hawker = { "chickenrice", "laksa", "nasilemak", "prata", "ckt", "hokkien", "bakchormee", "wantonmee", "caifan", "briyani", "fishsoup", "meegoreng", "satay", "carrotcake", "rojak", "popiah", "icekacang", "chendol", "kopi", "kopipeng", "tehtarik", "sugarcane", "limejuice", "water" };
-    public static readonly string[] Shelf = { "onigiri", "sandwich", "bento", "cupnoodles", "kayatoast", "currypuff", "banana", "chocolate", "crisps", "water", "isotonic", "energy", "soya" };
-    public static readonly string[] Vending = { "water", "isotonic", "energy", "soya", "chocolate", "crisps" };
+    public static readonly string[] Shelf = { "onigiri", "sandwich", "bento", "cupnoodles", "kayatoast", "currypuff", "banana", "chocolate", "crisps", "water", "isotonic", "energylite", "energy", "energymax", "soya" };
+    public static readonly string[] Vending = { "water", "isotonic", "energylite", "energy", "energymax", "soya", "chocolate", "crisps" };
     public static readonly string[] Pharmacy = { "painkillers", "plasters", "firstaid" };
 
     // the sound of it: three bites, or two swallows

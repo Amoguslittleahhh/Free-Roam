@@ -112,6 +112,14 @@ public class PropInstancer : MonoBehaviour
         return k;
     }
 
+    // A thing made by the program itself (street furniture, see StreetThings): make(level) builds it for level 0, 1 .. dist.Length; dist: metres from which the next level is used; draw: not drawn beyond.
+    public static void Define(string key, System.Func<int, Forge> make, float[] dist, float draw)
+    {
+        if (kinds.TryGetValue(key, out var had) && had != null) return; int n = dist.Length + 1; var k = new Kind { lods = new Mesh[n], lodDist = dist, maxDist = draw / (GraphicsTier.Integrated ? 0.75f : 1f) }; Material[] mats = null;
+        for (int i = 0; i < n; i++) { k.lods[i] = make(i).Mesh(key + "_" + i, ref mats); if (i == 0) { k.mats = mats; k.radius = k.lods[0].bounds.extents.magnitude; foreach (var q in mats) q.enableInstancing = true; } } kinds[key] = k;
+    }
+    public static bool Has(string key) => Get(key) != null;
+
     public static bool Add(string key, Vector3 p, Quaternion r, float scale)
     {
         var k = Get(key); if (k == null) return false;
@@ -169,6 +177,7 @@ public class PropInstancer : MonoBehaviour
         Note(k, L, shadows.ToString(), n); var mesh = k.lods[L]; var mats = k.far != null && L == k.lods.Length - 1 ? k.far : k.mats;
         for (int s = 0; s < mesh.subMeshCount && s < mats.Length; s++)
         {
+            if (mesh.GetSubMesh(s).indexCount == 0) continue;
             var rp = new RenderParams(mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = shadows, receiveShadows = true, worldBounds = bounds };
             for (int c = 0; c < n; c += 1023) Graphics.RenderMeshInstanced(rp, mesh, s, k.drawn, Mathf.Min(1023, n - c), from + c);
         }

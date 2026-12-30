@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum PlaceKind { Flats, Condo, Office, Hospital, Police, GunDealer, Convenience, Hawker, Mall, Clothes, Outfitter, Station, School, FireStation, Hotel, Petrol, Workshop, Bank, Temple, Library, Gym, Camp, Depot }
+public enum PlaceKind { Flats, Condo, Office, Hospital, Police, GunDealer, Convenience, Hawker, Mall, Clothes, Outfitter, Station, School, FireStation, Hotel, Petrol, Workshop, Bank, Temple, Library, Gym, Camp, Depot, Cycles }
 
 // A building one can use. The city registers them while it is built; the map, the jobs, the interiors and everybody's home look them up here.
 public class Place

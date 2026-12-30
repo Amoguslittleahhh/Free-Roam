@@ -13,8 +13,8 @@ public static partial class City
     public const float GREEN_W = 2.2f, CYCLE0 = 2.2f, CYCLE1 = 4.2f, FOOT0 = 4.5f, FOOT1 = 7.5f, FOOTLO = 4.9f, FOOTHI = 7.0f;   // FOOTLO..FOOTHI: where people walk
     public const bool LeftHandTraffic = true;
     public enum Kind { Buildings, Park, Parking, Plaza, Yard, Camp }
-    // buildings: what stands on the block, for the map; walls: what one cannot walk through at street level (the pillars and the lift lobby of a block of flats, not the open deck between them)
-    public class Block { public int i, j; public Kind kind; public Area area; public float x0, z0, x1, z1; public readonly List<Bounds> buildings = new List<Bounds>(); public readonly List<Rect> walls = new List<Rect>(); }
+    // drives: where cars drive in over the kerb, in metres along a side; buildings: what stands on the block, for the map; walls: what one cannot walk through at street level (the pillars and the lift lobby of a block of flats, not the open deck between them)
+    public class Block { public int i, j; public Kind kind; public Area area; public float x0, z0, x1, z1; public readonly List<Bounds> buildings = new List<Bounds>(); public readonly List<Rect> walls = new List<Rect>(); public readonly List<(int side, float from, float to)> drives = new List<(int, float, float)>(); }
     public static Block[,] Blocks;
     public static readonly List<Vector3> Lamps = new List<Vector3>();       // lamp head positions
     public static readonly List<Vector3> ParkingSpots = new List<Vector3>(); // xyz, w = heading in degrees packed in a parallel list
@@ -32,7 +32,7 @@ public static partial class City
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {   // Domain Reload can be off: statics would keep destroyed objects from the last Play
         BusStops.Clear(); shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); holes.Clear(); cellars.Clear(); edges.Clear(); edge = null; details.Clear(); detailNext = 0; TankSpots.Clear(); BusBays.Clear();
-        LampMat = asphaltM = walkM = grassM = paintW = paintY = paintM = waterM = null; slab = drum = null; root = null; HospitalDoor = PoliceDoor = GunShopDoor = PlayerStart = Vector3.zero; wetAt = 0f; ResetPlan();
+        stripM = markM = null; ringSolid = null; plots.Clear(); LampMat = asphaltM = walkM = grassM = paintW = paintY = paintM = waterM = null; drum = null; root = null; HospitalDoor = PoliceDoor = GunShopDoor = PlayerStart = Vector3.zero; wetAt = 0f; ResetPlan();
     }
 
     public static float Road(int k) => -HALF + k * P;                         // centre line of road k (k = 0..N)
@@ -83,7 +83,7 @@ public static partial class City
         walkM = CityArt.Ground("Paving", 1, new Color(0.80f, 0.84f, 1.02f), 2.4f, Pbr("Paving", 2.4f, 2.4f, walkM));
         grassM = CityArt.Ground("Grass", 2, Color.white, 1.4f, Pbr("Grass", 3f, 3f, grassM));
         paintW = CityArt.Ground("Asphalt", 4, new Color(0.74f, 0.74f, 0.71f), 3f, paintW); paintY = CityArt.Ground("Asphalt", 4, new Color(0.78f, 0.50f, 0.055f), 3f, paintY);
-        paintM = CityArt.Paint(); waterM = GameKit.Mat(new Color(0.022f, 0.050f, 0.050f), 0.965f, 0f, key: "water"); LampMat = GameKit.Glow(new Color(0.95f, 0.92f, 0.85f), Color.black); LampMat.name = "lamps";
+        StreetMaterials(); paintM = CityArt.Paint(); waterM = GameKit.Mat(new Color(0.022f, 0.050f, 0.050f), 0.965f, 0f, key: "water"); LampMat = GameKit.Glow(new Color(0.95f, 0.92f, 0.85f), Color.black); LampMat.name = "lamps";
         WindowMats.Add(CityArt.Letters(true));   // signs light up with the windows
     }
 
@@ -116,50 +116,8 @@ public static partial class City
     }
 
     // ---------- pavements ----------
-    // a block's own ground: a raised slab with rounded kerb corners (5 m radius, so turning cars clear them) and a solid of the same shape; steps to a basement leave a hole in it
-    static Mesh slab; static readonly List<Rect> holes = new List<Rect>(), cellars = new List<Rect>();   // cellars: rooms under the pavement (the solid ground is left out there)
-    static void Pavement(Work o)
-    {
-        var b = o.b; var outline = Rounded(b.x0, b.z0, b.x1, b.z1, CORNER_R, 6); var top = o.c[walkM]; int n = outline.Count, first = top.Count; bool cut = false; foreach (var h in holes) cut |= h.Overlaps(Rect.MinMaxRect(b.x0, b.z0, b.x1, b.z1));
-        void Up(float x, float z) { top.v.Add(new Vector3(x, KERB, z)); top.n.Add(Vector3.up); top.uv.Add(new Vector2(x / 2.4f, z / 2.4f)); }
-        if (!cut)
-        {
-            Up((b.x0 + b.x1) * 0.5f, (b.z0 + b.z1) * 0.5f); foreach (var q in outline) Up(q.x, q.y);
-            for (int q = 0; q < n; q++) { top.t.Add(first); top.t.Add(first + 1 + (q + 1) % n); top.t.Add(first + 1 + q); }
-        }
-        else
-        {
-            float R = CORNER_R; int seg = n / 4; for (int k = 0; k < 4; k++)
-            {   // a fan in each corner, and the cross between them in rectangles around the hole
-                int at = top.Count; Up(k < 2 ? b.x1 - R : b.x0 + R, k == 0 || k == 3 ? b.z0 + R : b.z1 - R); for (int i = 0; i < seg; i++) Up(outline[k * seg + i].x, outline[k * seg + i].y); for (int i = 0; i < seg - 1; i++) { top.t.Add(at); top.t.Add(at + 2 + i); top.t.Add(at + 1 + i); }
-            }
-            foreach (var r in new[] { Rect.MinMaxRect(b.x0 + R, b.z0, b.x1 - R, b.z1), Rect.MinMaxRect(b.x0, b.z0 + R, b.x0 + R, b.z1 - R), Rect.MinMaxRect(b.x1 - R, b.z0 + R, b.x1, b.z1 - R) }) foreach (var q in Around(r, holes)) top.Flat(q.xMin, q.yMin, q.xMax, q.yMax, KERB, 2.4f);
-        }
-        int last = top.Count, lastT = top.t.Count, firstT = 0; for (int i = 0; i < top.t.Count; i++) if (top.t[i] >= first) { firstT = i; break; }
-        var k2 = o.c[paintM]; var stone = CityArt.Code(KERBSTONE, 0f);
-        for (int q = 0; q < n; q++)
-        {
-            Vector2 p0 = outline[q], p1 = outline[(q + 1) % n]; Vector3 nrm = new Vector3(p1.y - p0.y, 0, -(p1.x - p0.x)).normalized, A = new Vector3(p0.x, 0, p0.y), B = new Vector3(p1.x, 0, p1.y);
-            k2.Quad(A, A + Vector3.up * KERB, B + Vector3.up * KERB, B, nrm, stone, stone, stone, stone);
-        }
-        var go = new GameObject("pavement"); go.transform.SetParent(o.t, false); go.isStatic = true; var mc = go.AddComponent<MeshCollider>();
-        if (!cut)
-        {   // the same convex slab under every block, prepared once
-            Vector3 mid = new Vector3((b.x0 + b.x1) * 0.5f, 0f, (b.z0 + b.z1) * 0.5f); go.transform.position = mid;
-            if (!slab)
-            {
-                slab = new Mesh { name = "pavement slab" }; var sv = new List<Vector3>(); foreach (var q in outline) { sv.Add(new Vector3(q.x - mid.x, KERB, q.y - mid.z)); sv.Add(new Vector3(q.x - mid.x, -0.5f, q.y - mid.z)); }
-                var st = new List<int>(); for (int q = 1; q < n - 1; q++) { st.Add(0); st.Add(2 * q + 2); st.Add(2 * q); } slab.SetVertices(sv); slab.SetTriangles(st, 0);
-            }
-            mc.convex = true; mc.sharedMesh = slab;
-        }
-        else
-        {   // the slab as it is drawn, with its kerb faces
-            var sv = new List<Vector3>(); var st = new List<int>(); for (int i = first; i < last; i++) sv.Add(top.v[i]); for (int i = firstT; i < lastT; i++) st.Add(top.t[i] - first);
-            for (int q = 0; q < n; q++) { int at = sv.Count; Vector2 p0 = outline[q], p1 = outline[(q + 1) % n]; sv.Add(new Vector3(p0.x, -0.1f, p0.y)); sv.Add(new Vector3(p0.x, KERB, p0.y)); sv.Add(new Vector3(p1.x, KERB, p1.y)); sv.Add(new Vector3(p1.x, -0.1f, p1.y)); st.Add(at); st.Add(at + 1); st.Add(at + 2); st.Add(at); st.Add(at + 2); st.Add(at + 3); }
-            var m = new Mesh { name = "pavement with steps" }; m.SetVertices(sv); m.SetTriangles(st, 0); mc.sharedMesh = m;
-        }
-    }
+    // the ground of a block itself: StreetGround.cs. Steps to a basement leave a hole in it
+    static readonly List<Rect> holes = new List<Rect>(), cellars = new List<Rect>();   // cellars: rooms under the pavement (the solid ground is left out there)
     // a rectangle without the holes in it, as rectangles
     static List<Rect> Around(Rect r, List<Rect> cuts)
     {
@@ -179,8 +137,9 @@ public static partial class City
     static void BuildBlock(Block b)
     {
         var o = new Work { b = b, t = new GameObject($"lot_{b.i}_{b.j}").transform }; o.t.SetParent(root, false); int places = Places.All.Count;
-        Fill(o);        // the buildings (CityDistricts)
-        Pavement(o); Kerbside(o, places); Poles(o); o.c.Emit(o.t, o.t.name);
+        Fill(o); b.drives.AddRange(o.gaps); plots.Clear();        // the buildings (CityDistricts)
+        for (int k = 0; k < 4; k++) if (Metro.Keeps(b, k)) o.gaps.Add((k, -2f, BLOCK + 2f));   // (TRANSIT: the stairs, lifts, lamps and racks of a station stand on this green strip)
+        Kerbside(o, places); Poles(o); Pavement(o); PathSigns(o); o.c.Emit(o.t, o.t.name);
     }
 
     // does the railway run above the street on this side of the block?
@@ -403,6 +362,7 @@ public static partial class City
                     }
                     Line(-0.12f, a + 11f, b - 11f); Line(0.12f, a + 11f, b - 11f);
                     for (float d = a + 14f; d < b - 14f; d += 6f) { Line(-LANE, d, d + 2f); Line(LANE, d, d + 2f); }
+                    CrossRoad(c, axis, k, s, rc, a, b, Y);
                     // zebra crossings (stripes 0.5 m, 3 m long), stop lines 1.5 m before them, at both ends of the segment
                     for (int e = 0; e < 2; e++)
                     {
@@ -421,11 +381,12 @@ public static partial class City
                         else c[paintW].Flat(sl, rc + lo, sl + 0.3f, rc + hi, Y);
                     }
                     // yellow kerb lines: no parking on city streets
-                    if (axis == 1) { c[paintY].Flat(rc - ROAD / 2 + 0.2f, a + 9f, rc - ROAD / 2 + 0.3f, b - 9f, Y); c[paintY].Flat(rc + ROAD / 2 - 0.3f, a + 9f, rc + ROAD / 2 - 0.2f, b - 9f, Y); }
-                    else { c[paintY].Flat(a + 9f, rc - ROAD / 2 + 0.2f, b - 9f, rc - ROAD / 2 + 0.3f, Y); c[paintY].Flat(a + 9f, rc + ROAD / 2 - 0.3f, b - 9f, rc + ROAD / 2 - 0.2f, Y); }
+                    if (axis == 1) { c[paintY].Flat(rc - ROAD / 2 + 0.44f, a + 9f, rc - ROAD / 2 + 0.54f, b - 9f, Y); c[paintY].Flat(rc + ROAD / 2 - 0.54f, a + 9f, rc + ROAD / 2 - 0.44f, b - 9f, Y); }
+                    else { c[paintY].Flat(a + 9f, rc - ROAD / 2 + 0.44f, b - 9f, rc - ROAD / 2 + 0.54f, Y); c[paintY].Flat(a + 9f, rc + ROAD / 2 - 0.54f, b - 9f, rc + ROAD / 2 - 0.44f, Y); }
                 }
             }
         }
+        for (int i = 0; i <= N; i++) for (int j = 0; j <= N; j++) if (BoxJunction(i, j)) YellowBox(pieces[Mathf.Min(3, i * 4 / N) + Mathf.Min(3, j * 4 / N) * 4], Road(i), Road(j), Y);
         for (int i = 0; i < 16; i++) pieces[i].Emit(t, "roads" + i, false);
     }
 
@@ -448,7 +409,7 @@ public static partial class City
         for (int i = 0; i < b.walls.Count; i++) { var r = b.walls[i]; if (p.x > r.xMin - pad && p.x < r.xMax + pad && p.z > r.yMin - pad && p.z < r.yMax + pad) return true; }
         return false;
     }
-    // a random point on a pavement, 1.5-2.5 m in from the kerb (where people walk), within a distance band of 'near'
+    // a random point on a footpath, within a distance band of 'near'
     public static Vector3 SidewalkPoint(Vector3 near, float minD, float maxD, out Block blk, out int side)
     {
         for (int tries = 0; tries < 40; tries++)

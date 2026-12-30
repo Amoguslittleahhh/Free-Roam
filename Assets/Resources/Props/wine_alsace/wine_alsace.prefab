@@ -1,0 +1,126 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3658301361258975312
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8042645805097523205}
+  - component: {fileID: 7990295686489788363}
+  - component: {fileID: 3290360882679369674}
+  - component: {fileID: 6753559410705538027}
+  m_Layer: 0
+  m_Name: wine_alsace
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8042645805097523205
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3658301361258975312}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &7990295686489788363
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3658301361258975312}
+  m_Mesh: {fileID: 4300000, guid: ad9ad9deaf1c56c4ba5c50126c5fe5a6, type: 2}
+--- !u!23 &3290360882679369674
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3658301361258975312}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 4613457400453467174, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  - {fileID: 2015179227245865243, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  - {fileID: -6619894964248908728, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  - {fileID: -3407833440326503939, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6753559410705538027
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3658301361258975312}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4f1fdf3bb81e3c4bb02fb8fbc91b0b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PropLods
+  lods:
+  - {fileID: 4300000, guid: ad9ad9deaf1c56c4ba5c50126c5fe5a6, type: 2}
+  - {fileID: 4300000, guid: ad9ad9deaf1c56c4ba5c50126c5fe5a6, type: 2}
+  - {fileID: 4300000, guid: ad9ad9deaf1c56c4ba5c50126c5fe5a6, type: 2}
+  forceLod: 000000000300000005000000i
+  lodDistance:
+  - 2.5
+  - 7.290078
+  drawDistance: 23.195704
+  radius: 0.1733421
+  materials:
+  - {fileID: 4613457400453467174, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  - {fileID: 2015179227245865243, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  - {fileID: -6619894964248908728, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  - {fileID: -3407833440326503939, guid: 2641b71d5db55fb438e8145030c2ec55, type: 3}
+  farMesh: {fileID: 0}
+  farMaterial: {fileID: 0}
+  farFrom: 0

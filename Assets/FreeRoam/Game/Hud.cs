@@ -19,6 +19,7 @@ public partial class Hud : MonoBehaviour
     static readonly Queue<(string, Note)> queue = new Queue<(string, Note)>(); static float hitT; static bool hitHead; static readonly HashSet<string> hinted = new HashSet<string>();
     public static void Toast(string s, Note kind = Note.Info) { queue.Enqueue((s, kind)); }
     public static void HitMarker(bool head) { hitT = Time.unscaledTime; hitHead = head; }
+    public static void Fresh() { if (I) I.shownMoney = -1f; }   // (WORK: another life, another purse: no counting up or down)
 
     VisualElement hud, radarBox, status, starRow, gunRow, prompt, feed, hint, dash, heat, pages, big, fader, corner; Label street, district, promptKey, promptText, clockL, tempL, unitL, carL, gearL, gunName, gunMode, heatL, packL, bigL, bigSub, moneyDelta, wayL;
     NumberLabel money, mag, reserve, speed; CityMap radar; IconEl weather, damageIcon; readonly IconEl[] stars = new IconEl[5];
@@ -175,7 +176,7 @@ public partial class Hud : MonoBehaviour
 
     void Gun(Player p)
     {
-        var s = p.arms.Cur; bool show = s != null && p.car == null; Ui.Show(gunRow, show); if (!show) return;
+        var s = p.arms.Cur; bool show = s != null && p.car == null && !Cycle.Mine; Ui.Show(gunRow, show); if (!show) return;
         if (gunShown != s.d.name) { gunShown = s.d.name; gunName.text = s.d.name; SetGunPic(gunPic, s.d); Ui.Show(gunPic, !s.d.melee); Ui.Show(gunPic.parent.ElementAt(1), !s.d.melee); }
         bool gun = !s.d.melee, reloading = p.arms.Reloading; string mode = gun ? s.Mode : ""; bool hot = false;
         void Warm(float barrelC, float moa, float heat01, bool packOn, float packLeft, int packs)
@@ -218,7 +219,7 @@ public partial class Hud : MonoBehaviour
     {
         if (now < promptT) return; promptT = now + 0.12f;
         string key = null, what = null;
-        if (p.car == null && !Game.Over && !p.Entering)
+        if (p.car == null && !Game.Over && !p.Entering && !Cycle.Mine)
         {
             if (Interact.Look(p) is Interact.Spot spot) { key = "E"; what = spot.text(); }
             else
@@ -248,7 +249,7 @@ public partial class Hud : MonoBehaviour
     void Aim(Player p, float now, float dt)
     {
         var d = p.arms.Cur?.d; float a = 0f, g = 6f;
-        if (d != null && p.car == null && !Game.Over && GameSettings.Crosshair && !WheelOpen)
+        if (d != null && p.car == null && !Cycle.Mine && !Game.Over && GameSettings.Crosshair && !WheelOpen)
         {
             if (p.ArtistOn && p.fp && p.fp.Artist) { var i = p.fp.Artist.Info(); a = i.melee ? 0.5f : i.crossAlpha; g = i.crossGapPx * 1080f / Mathf.Max(1f, UnityEngine.Screen.height); }
             else

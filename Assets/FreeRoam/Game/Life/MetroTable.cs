@@ -37,6 +37,12 @@ public static partial class Metro
         after = two; return best;
     }
 
+    // the first train that opens its doors here at least 'after' seconds from now
+    public static float Eta(int station, int dir, float after) { float a = Eta(station, dir, out _), every = Lap / EACH; while (a < after) a += every; return a; }
+    // from leaving a station to leaving the next one
+    public static float Seconds(int station, int dir) { int n = Stations.Count, to = ((station + dir) % n + n) % n; return dir > 0 ? Mathf.Repeat(leave[to] - leave[station], Lap) : Mathf.Repeat(arrive[station] - arrive[to], Lap); }
+    static float Until(Train t, int station) { float r = Mathf.Repeat(t.dir > 0 ? clock + t.phase : MEET - clock - t.phase, Lap); return t.dir > 0 ? Mathf.Repeat(arrive[station] - r, Lap) : Mathf.Repeat(r - leave[station], Lap); }
+
     // ---------- on the rails ----------
     // the inner track is shorter in the corners than the middle of the deck, the outer one longer: metres along a track from metres along the line, and back
     static float Beside(int track) => track == 0 ? -TRACK : TRACK;

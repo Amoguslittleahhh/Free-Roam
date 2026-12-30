@@ -76,7 +76,7 @@ public static class Phone
     static readonly (string name, PlaceKind[] kinds, Ico icon)[] sorts =
     {
         ("Food", new[] { PlaceKind.Hawker, PlaceKind.Convenience, PlaceKind.Mall }, Ico.Food), ("Clothes and sports", new[] { PlaceKind.Clothes, PlaceKind.Outfitter, PlaceKind.Mall }, Ico.Shirt), ("Health and police", new[] { PlaceKind.Hospital, PlaceKind.Police, PlaceKind.FireStation }, Ico.Hospital),
-        ("MRT and buses", new[] { PlaceKind.Station, PlaceKind.Depot }, Ico.Train), ("Cars", new[] { PlaceKind.Workshop, PlaceKind.Petrol }, Ico.Wrench), ("Bank, hotel, sights", new[] { PlaceKind.Bank, PlaceKind.Hotel, PlaceKind.Library, PlaceKind.Temple, PlaceKind.Gym }, Ico.Cash),
+        ("MRT and buses", new[] { PlaceKind.Station, PlaceKind.Depot }, Ico.Train), ("Bicycles and scooters", new[] { PlaceKind.Cycles }, Ico.Bike), ("Cars", new[] { PlaceKind.Workshop, PlaceKind.Petrol }, Ico.Wrench), ("Bank, hotel, sights", new[] { PlaceKind.Bank, PlaceKind.Hotel, PlaceKind.Library, PlaceKind.Temple, PlaceKind.Gym }, Ico.Cash),
     };
     static void Around(List<Line> l)
     {

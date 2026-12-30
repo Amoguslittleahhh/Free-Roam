@@ -38,6 +38,7 @@ public class BodyView : MonoBehaviour
         if (!p || !p.FirstPerson || p.car || !p.body || p.body.Dead || p.body.Ragdolled) { if (shown && shown.head) shown.head.localScale = Vector3.one; Hide(false); if (glass != null) Ui.Show(glass, false); scoped = false; ads = 0f; zoom = 1f; return; }
         Match(); float dt = Time.deltaTime; var b = p.body; var cam = p.cam; if (dt <= 0f || !cam) return;
         if (b.head.localScale.x > 0.01f) b.head.localScale = Vector3.one * 0.001f;
+        if (Cycle.Mine) { Cycle.Mine.Eye(p, cam, p.Yaw, p.Pitch); if (shade) shade.position = b.head.position + Vector3.up * 0.09f; cam.fieldOfView = GameSettings.Fov; off = Vector3.zero; ads = 0f; return; }   // (CYCLES)
         Quaternion flat = Quaternion.Euler(0f, p.Yaw, 0f), look = cam.transform.rotation; float s = b.H / 1.75f;
 
         // the eye goes with the body's lean, not with every nod of the head

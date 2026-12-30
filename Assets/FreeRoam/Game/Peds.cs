@@ -184,9 +184,10 @@ public class Ped : MonoBehaviour
     {
         var d = Dest; Dest = null; planT = Time.time + Random.Range(60f, 140f);
         if (d.open || d.kind == PlaceKind.Hawker) { if (Peds.JoinLine(d, this)) { line = d; mode = Mode.Stand; standTill = Time.time + 120f; } else if (!Sit(Peds.FreeSeat(d.counter, 22f), Random.Range(40f, 120f), true)) return; return; }
+        if (Weather.Seeks(who) && d.kind == PlaceKind.Flats) { line = null; standTill = Time.time + Random.Range(35f, 90f); Go(d.door + d.outward * Random.Range(0.8f, 3.2f) + Vector3.Cross(Vector3.up, d.outward) * Random.Range(-4.5f, 4.5f), Mode.Stand); return; }   // (WORK) under the block until it lets up
         goal = d.door; line = null; Go(d.door, Mode.Leave); goalPlace = d;
     }
-    Place goalPlace;
+    Place goalPlace; float wetT;
 
     // ---------- every quarter of a second ----------
     void Think()
@@ -211,6 +212,8 @@ public class Ped : MonoBehaviour
             foreach (var o in Peds.People) { if (!o || o == h || o.Seated || o.Dead) continue; Vector3 r = o.transform.position - p; float m2 = r.x * r.x + r.z * r.z; if (m2 > near || Vector3.Dot(r, fw) < 0.2f) continue; if (lead && o == lead.h) continue; var ow = o.Walker; near = m2; float other = ow && ow.mode == Mode.Walk && ow.b == b ? ow.off + ow.dodge : InFrom(o.transform.position); dodgeTo = Mathf.Abs(other - off) > 0.75f ? 0f : other >= off ? -0.65f : 0.65f; }
             if (P && !P.car) { Vector3 r = P.transform.position - p; float m2 = r.x * r.x + r.z * r.z; if (m2 < near && Vector3.Dot(r, fw) > 0.1f) { float other = InFrom(P.transform.position); if (Mathf.Abs(other - off) < 0.8f) dodgeTo = other >= off ? -0.75f : 0.75f; } }
         }
+        // (WORK) no umbrella and it pours: to the nearest roof
+        if (calm && mode == Mode.Walk && Dest == null && !lead && !h.IsCop && Weather.Seeks(who) && now > wetT) { wetT = now + 20f; Dest = Weather.Refuge(p); if (Dest != null && Dest.block == b) Head(); }
         // rain and sun, the phone
         if (calm && !OnPhone && h.Holding != Human.Thing.Film)
         {
@@ -521,7 +524,7 @@ public static class Peds
     static readonly string[] bump = { "Eh, watch it lah!", "Oi, careful!", "Excuse me!", "Walk properly can?", "Aiyo, slow down.", "Eh hello, got eyes or not?", "Sorry ah... no wait, you should be sorry." };
     static void Shoulders(Player p, float dt)
     {
-        if (p.car || p.body.Ragdolled || p.body.Dead) return; Vector3 at = p.transform.position, pv = p.body.Velocity; pv.y = 0f; float now = Time.time;
+        if (p.car || Cycle.Mine || p.body.Ragdolled || p.body.Dead) return; Vector3 at = p.transform.position, pv = p.body.Velocity; pv.y = 0f; float now = Time.time;
         for (int i = People.Count - 1; i >= 0; i--)
         {
             var h = People[i]; if (!h || h.Dead || h.Seated || h.Ragdolled || !h.Walker) continue; Vector3 d = h.transform.position - at; if (Mathf.Abs(d.y) > 1.2f) continue; d.y = 0f; float m2 = d.sqrMagnitude; if (m2 > 0.55f * 0.55f) continue; float m = Mathf.Sqrt(m2); Vector3 n = m > 0.02f ? d / m : h.transform.right; h.Walker.Shove(n * Mathf.Min(0.55f - m, 4f * dt));

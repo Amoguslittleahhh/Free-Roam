@@ -7,7 +7,7 @@ using UnityEngine;
 // How bright each corner of each surface is comes from the lamps of its room, worked out here once and stored in the mesh (see Shade), so a lit room costs no more to draw than a dark one. Nothing in this file needs the engine to run.
 public partial class Shell
 {
-    public const int MATTE = 0, GLOSS = 1, LAMP = 2, TEXT = 3, PANE = 4, SCREEN = 5, LAYERS = 6;
+    public const int MATTE = 0, GLOSS = 1, LAMP = 2, TEXT = 3, PANE = 4, SCREEN = 5, PRINT = 6, SHADE = 7, LAYERS = 8;   // (INSIDE: PRINT, SHADE)
     public const float LIFT = 0.05f;   // the floor lies this much above the ground that is drawn under the building
     public struct Gap { public float a, b, lo, hi; public bool glass; }   // an opening in a wall from a to b, lo to hi above the floor
     public struct Solid { public Vector3 lo, hi; public bool wall, door; }   // door: stops the player, but no bullet, no officer and no line of sight
@@ -51,13 +51,13 @@ public partial class Shell
 
     // ---------- colours ----------
     // Each colour is a column of a small picture; the height in the picture says how brightly it is lit.
-    public static readonly List<Color32> Inks = new List<Color32>(); static readonly Dictionary<int, int> inkOf = new Dictionary<int, int>(); public const int INKS = 1024, RAMP = 16; public static float Hour = 12f; public static bool NewInk;
+    public static readonly List<Color32> Inks = new List<Color32>(); static readonly Dictionary<int, int> inkOf = new Dictionary<int, int>(); public const int INKS = 2048, RAMP = 16; public static float Hour = 12f; public static bool NewInk;
     public static void ResetInks() { Inks.Clear(); inkOf.Clear(); NewInk = false; Hour = 12f; }
     static float Ink(Color c)
     {
-        Color32 q = c; q.r = (byte)Mathf.Min(255, (q.r + 1) / 3 * 3); q.g = (byte)Mathf.Min(255, (q.g + 1) / 3 * 3); q.b = (byte)Mathf.Min(255, (q.b + 1) / 3 * 3); int key = q.r << 16 | q.g << 8 | q.b; if (!inkOf.TryGetValue(key, out int i))
+        Color32 q = c; q.r = (byte)Mathf.Min(255, (q.r + 1) / 3 * 3); q.g = (byte)Mathf.Min(255, (q.g + 1) / 3 * 3); q.b = (byte)Mathf.Min(255, (q.b + 1) / 3 * 3); q.a = (byte)Skin(c); int key = q.a << 24 | q.r << 16 | q.g << 8 | q.b; /* INSIDE: what it is made of */ if (!inkOf.TryGetValue(key, out int i))
         {
-            if (Inks.Count >= INKS) { int best = 0, bd = int.MaxValue; for (int k = 0; k < Inks.Count; k++) { int dr = Inks[k].r - q.r, dg = Inks[k].g - q.g, db = Inks[k].b - q.b, d = dr * dr + dg * dg + db * db; if (d < bd) { bd = d; best = k; } } i = best; }
+            if (Inks.Count >= INKS) { int best = 0, bd = int.MaxValue; for (int k = 0; k < Inks.Count; k++) { int dr = Inks[k].r - q.r, dg = Inks[k].g - q.g, db = Inks[k].b - q.b, d = dr * dr + dg * dg + db * db + (Inks[k].a != q.a ? 100000 : 0); if (d < bd) { bd = d; best = k; } } i = best; }
             else { i = Inks.Count; Inks.Add(q); NewInk = true; } inkOf[key] = i;
         }
         return (i * 4 + 2) / (INKS * 4f);
@@ -94,6 +94,7 @@ public partial class Shell
     // a box; under: its lower face, too
     public void Box(Color c, float x0, float y0, float z0, float x1, float y1, float z1, int layer = MATTE, bool under = false)
     {
+        if (Soft(c, x0, y0, z0, x1, y1, z1, layer, under)) return;   // INSIDE: rounded edges (InteriorsSkins.cs)
         Vector3 P(float x, float y, float z) => W(x, y, z); float u = Ink(c); Near(P((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f));
         Flat4(layer, u, P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0)); Flat4(layer, u, P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), P(x0, y0, z1)); Flat4(layer, u, P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)); Flat4(layer, u, P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), P(x0, y0, z0));
         Flat4(layer, u, P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0)); if (under) Flat4(layer, u, P(x0, y0, z1), P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1));
@@ -139,6 +140,7 @@ public partial class Shell
     float Y0 => f.o.y;
     public void Floor(float x0, float z0, float x1, float z1, Lay lay, Color c, float y = 0f)
     {
+        if (lay <= Lay.Concrete) { Paved(x0, z0, x1, z1, lay, c, y); return; }   // INSIDE: joints and boards are drawn by the shader (InteriorsSkins.cs)
         if (lay == Lay.Plain || lay == Lay.Concrete) { Sheet(MATTE, c, new Vector3(x0, y, z0), new Vector3(x1 - x0, 0f, 0f), new Vector3(0f, 0f, z1 - z0), 1.2f); return; }
         float w = x1 - x0, d = z1 - z0, sx = lay == Lay.Planks ? 0.16f : lay == Lay.Carpet ? 1f : 0.6f, sz = lay == Lay.Planks ? 1.5f : sx; if (lay != Lay.Planks) while (w * d / (sx * sz) > 1500f) { sx *= 2f; sz *= 2f; } else while (w * d / (sx * sz) > 1500f) sx *= 1.5f;
         int nx = Mathf.Max(1, Mathf.RoundToInt(w / sx)), nz = Mathf.Max(1, Mathf.RoundToInt(d / sz)); sx = w / nx; sz = d / nz; float a = lay == Lay.Planks ? 0.10f : lay == Lay.Carpet ? 0.05f : 0.035f; float[] tint = { Ink(c * (1f - a)), Ink(c), Ink(c * (1f + a)), Ink(c * (1f - a * 0.5f)) }; Near(W((x0 + x1) * 0.5f, y + 0.1f, (z0 + z1) * 0.5f));
@@ -151,7 +153,7 @@ public partial class Shell
             }
         }
     }
-    public void Ceiling(float x0, float z0, float x1, float z1, float y, Color c) => Sheet(MATTE, c, new Vector3(x0, y, z1), new Vector3(x1 - x0, 0f, 0f), new Vector3(0f, 0f, z0 - z1), 1.7f);
+    public void Ceiling(float x0, float z0, float x1, float z1, float y, Color c) { int was = As(CeilingSkin); Sheet(MATTE, c, new Vector3(x0, y, z1), new Vector3(x1 - x0, 0f, 0f), new Vector3(0f, 0f, z0 - z1), 1.7f); As(was); }
     public static Gap Way(float mid, float width = 0.95f, float h = 2.1f) => new Gap { a = mid - width * 0.5f, b = mid + width * 0.5f, lo = 0f, hi = h };
     public static Gap Window(float mid, float width, float lo, float hi) => new Gap { a = mid - width * 0.5f, b = mid + width * 0.5f, lo = lo, hi = hi, glass = true };
     public static Gap[] Row(float a, float b, float lo, float hi, float width, float pitch)

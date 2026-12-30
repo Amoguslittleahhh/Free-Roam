@@ -38,7 +38,7 @@ public static class Exposure
     // may he be served? False when there is a gun in sight: the first time a warning, then the alarm. (Shops ask this before they open the counter.)
     public static bool Served(Vector3 counter)
     {
-        if (Now < State.Handgun) return true; float now = Time.time; if (now - warnT > 40f && !InHand) { warnT = now; Hud.Toast("\"We don't serve anybody with a gun. Put it away or go.\"", Hud.Note.Bad); return false; }
+        if (Now < State.Handgun || Creative.On) return true; float now = Time.time; if (now - warnT > 40f && !InHand) { warnT = now; Hud.Toast("\"We don't serve anybody with a gun. Put it away or go.\"", Hud.Note.Bad); return false; }
         if (now - alarmT > 60f) { alarmT = now; Crime.Alarm(counter, InHand ? 2 : 1, 5f); Hud.Toast("The shopkeeper has pressed the alarm", Hud.Note.Police); } else Hud.Toast("Nobody serves you here", Hud.Note.Bad); return false;
     }
 

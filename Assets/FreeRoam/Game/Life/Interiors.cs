@@ -16,7 +16,7 @@ public static partial class Interiors
     public static int Unit { get; private set; } = -1; // the flat or hotel room on that storey, -1 = in the corridor or an ordinary room
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {
-        Inside = null; Floor = 0; Unit = -1; cur = coming = null; fromUnit = -1; leftovers = -1; held.Clear(); inDoor = null; doorAt = null; doorT = lookT = lightT = 0f; mats = null; inks = glow = null; lamps = null; rain = null; farWas = 0f; hold = -1; matteE = -1f; Train = null; Electronics = null; Shell.ResetInks(); ResetPeople(); ResetPaths(); Lifts.Reset();
+        Inside = null; Floor = 0; Unit = -1; cur = coming = null; fromUnit = -1; leftovers = -1; held.Clear(); inDoor = null; doorAt = null; doorT = lookT = lightT = 0f; mats = null; inks = null; lamps = null; rain = null; farWas = 0f; hold = -1; matteE = -1f; Train = null; Electronics = null; Shell.ResetInks(); ResetPeople(); ResetPaths(); Lifts.Reset();
     }
 
     // ---------- where one can go in ----------
@@ -167,22 +167,27 @@ public static partial class Interiors
     }
 
     // ---------- light ----------
-    static Material[] mats; static Texture2D inks, glow; static Light[] lamps; static readonly Shell.Lamp[] lit = new Shell.Lamp[3]; static readonly float[] bright = new float[3]; static readonly Shell.Lamp[] best = new Shell.Lamp[3]; static float matteE = -1f, level, lightT; static ParticleSystemRenderer rain; static float farWas;
+    static Material[] mats; static Texture2D inks; static Light[] lamps; static readonly Shell.Lamp[] lit = new Shell.Lamp[3]; static readonly float[] bright = new float[3]; static readonly Shell.Lamp[] best = new Shell.Lamp[3]; static float matteE = -1f, level, lightT; static ParticleSystemRenderer rain; static float farWas;
     static int idE; static readonly Vector3[] six = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back }; static readonly Color[] sixC = new Color[6]; static readonly Color warm = new Color(1f, 0.965f, 0.90f);
+    static readonly Material[] loose = new Material[Shell.LAYERS]; static Color32[] inkPx;
+    static Material Indoor(string name, float smooth, float mode, float bake)
+    {
+        var sh = Shader.Find("FreeRoam/Indoor"); if (sh == null || !sh.isSupported) return new Material(GameKit.Mat(Color.white, smooth, 0f, inks)) { name = name }; var m = new Material(sh) { name = name, enableInstancing = true };
+        CityArt.Bind(m); m.SetTexture("_InkTex", inks); m.SetTexture("_PrintTex", Resources.Load<Texture2D>("Art/goods")); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Mode", mode); m.SetFloat("_Bake", bake); m.SetColor(idE, Color.black); return m;
+    }
     static void Mats()
     {
-        if (mats != null && mats[0]) return; idE = Shader.PropertyToID("_EmissionColor"); inks = new Texture2D(Shell.INKS * 4, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "indoor colours" }; glow = new Texture2D(Shell.INKS * 4, Shell.RAMP, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "indoor light" };
-        var letters = Resources.Load<Texture2D>("Art/letters"); mats = new[] { GameKit.Mat(Color.white, 0.10f, 0f, inks, glow, Color.black, "indoors matte"), GameKit.Mat(Color.white, 0.55f, 0f, inks, glow, Color.black, "indoors gloss"), GameKit.Glow(Color.white, Color.black), GameKit.Glow(Color.white, Color.black, letters, letters), GameKit.Transparent(new Color(0.62f, 0.74f, 0.76f, 0.10f), 0.92f), GameKit.Mat(Color.white, 0.4f, 0f, inks, glow, Color.black, "indoors screen") };
-        mats[2].name = "indoors lamp"; mats[3].name = "indoors letters"; mats[3].SetFloat("_Smoothness", 0.2f); mats[4].name = "indoors glass"; matteE = -1f; Shell.NewInk = true;
+        if (mats != null && mats[0]) return; idE = Shader.PropertyToID("_EmissionColor"); inks = new Texture2D(Shell.INKS, 1, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "indoor colours" }; inkPx = new Color32[Shell.INKS];
+        var letters = Resources.Load<Texture2D>("Art/letters"); var sh = Shader.Find("FreeRoam/IndoorShade"); mats = new[] { Indoor("indoors matte", 0.10f, 0f, 1f), Indoor("indoors gloss", 0.62f, 0f, 1f), GameKit.Glow(Color.white, Color.black), GameKit.Glow(Color.white, Color.black, letters, letters), GameKit.Transparent(new Color(0.62f, 0.74f, 0.76f, 0.10f), 0.92f), Indoor("indoors screen", 0.4f, 0f, 1f), Indoor("indoors prints", 0.35f, 1f, 1f), sh ? new Material(sh) : GameKit.Transparent(Color.clear) };
+        mats[2].name = "indoors lamp"; mats[3].name = "indoors letters"; mats[3].SetFloat("_Smoothness", 0.2f); mats[4].name = "indoors glass"; mats[7].name = "indoors shade"; matteE = -1f; Shell.NewInk = true;
+        loose[0] = Indoor("loose matte", 0.12f, 0f, 0f); loose[1] = Indoor("loose gloss", 0.70f, 0f, 0f); loose[2] = GameKit.Glow(Color.white, new Color(1f, 0.94f, 0.80f) * 2f); loose[3] = GameKit.Mat(Color.white, 0.25f, 0f, letters, key: "loose letters"); loose[4] = GameKit.Transparent(new Color(0.80f, 0.90f, 0.92f, 0.16f), 0.95f); loose[5] = Indoor("loose screen", 0.4f, 0f, 1f); loose[5].SetColor(idE, Color.white * 0.8f); loose[6] = Indoor("loose prints", 0.40f, 1f, 0f); loose[7] = mats[7];
     }
-    // the colours used so far go into the two small pictures: how they look, and how they shine at each strength of light
+    // the materials of single things that do not carry a room's light (food, targets, what somebody holds)
+    public static Material Loose(int layer) { Ink(); return loose[layer]; }
+    // the colours used so far go into a small picture; their alpha says what they are made of
     static void Ink()
     {
-        Mats(); if (!Shell.NewInk) return; Shell.NewInk = false; int w = Shell.INKS * 4; var a = new Color32[w * 2]; var e = new Color32[w * Shell.RAMP]; for (int i = 0; i < Shell.Inks.Count; i++)
-        {
-            Color c = Shell.Inks[i], l = c.linear; for (int k = 0; k < 4; k++) { int x = i * 4 + k; a[x] = a[x + w] = Shell.Inks[i]; for (int j = 0; j < Shell.RAMP; j++) { Color q = (l * (j / (Shell.RAMP - 1f))).gamma; q.a = 1f; e[x + j * w] = q; } }
-        }
-        inks.SetPixels32(a); inks.Apply(false); glow.SetPixels32(e); glow.Apply(false);
+        Mats(); if (!Shell.NewInk) return; Shell.NewInk = false; for (int i = 0; i < Shell.Inks.Count; i++) inkPx[i] = Shell.Inks[i]; inks.SetPixels32(inkPx); inks.Apply(false);
     }
     internal static Material[] Skins() { Ink(); return mats; } internal static void LightNow() => lightT = 0f;
     public static float Bright = 1.15f;   // how light the rooms look, whatever the time of day: 1 = like a well-lit shop
@@ -193,7 +198,7 @@ public static partial class Interiors
         {
             lightT = now + 0.2f; Mats(); float ev = 1.6f; var st = VolumeManager.instance.stack; if (st != null) { var g = st.GetComponent<ColorAdjustments>(); if (g != null && g.active && g.postExposure.value > 0.1f) ev = g.postExposure.value; } float full = Bright / Mathf.Pow(2f, ev);
             RenderSettings.ambientProbe.Evaluate(six, sixC); float sky = 0f; foreach (var c in sixC) sky += (c.r * 0.3f + c.g * 0.55f + c.b * 0.15f) / 6f; level = full; float e = Mathf.Max(full * 0.35f, full - Mathf.Max(0f, sky) * 0.8f);
-            if (Mathf.Abs(e - matteE) > matteE * 0.01f || matteE < 0f) { matteE = e; mats[0].SetColor(idE, warm * e); mats[1].SetColor(idE, warm * e); mats[2].SetColor(idE, warm * full * 1.7f); mats[3].SetColor(idE, Color.white * e * 0.75f); mats[5].SetColor(idE, Color.white * full * 1.25f); }
+            if (Mathf.Abs(e - matteE) > matteE * 0.01f || matteE < 0f) { matteE = e; mats[0].SetColor(idE, warm * e); mats[1].SetColor(idE, warm * e); mats[6].SetColor(idE, warm * e); mats[2].SetColor(idE, warm * full * 1.7f); mats[3].SetColor(idE, Color.white * e * 0.75f); mats[5].SetColor(idE, Color.white * full * 1.25f); }
         }
         if (Lifts.Riding || cur == null) { Lamps(false); return; } Lamps(true); Rainy(false); if (now >= lookT) { lookT = now + 0.25f; Nearest(p.transform.position + Vector3.up * 1.4f, cur.s); }
         float dt = Time.unscaledDeltaTime; for (int i = 0; i < 3; i++)
@@ -238,8 +243,8 @@ public static partial class Interiors
 
         IEnumerator Work()
         {
-            var plan = s.Plan(); while (true) { bool more; try { more = plan.MoveNext(); } catch (Exception e) { Debug.LogException(e); break; } if (!more) break; yield return null; }
-            if (s.solids.Count == 0) s.Ground(); s.Lid(); go = new GameObject("rooms " + p.name + " " + floor); go.SetActive(false); go.transform.SetParent(Game.Root, false); Ink(); yield return null;
+            var plan = s.Plan(); while (true) { bool more; Shell.Bare(); try { more = plan.MoveNext(); } catch (Exception e) { Debug.LogException(e); break; } if (!more) break; yield return null; }
+            Shell.Bare(); if (s.solids.Count == 0) s.Ground(); s.Shades(); s.Lid(); go = new GameObject("rooms " + p.name + " " + floor); go.SetActive(false); go.transform.SetParent(Game.Root, false); Ink(); yield return null;
             for (int i = 0; i < Shell.LAYERS; i++)
             {
                 if (s.mb[i].Count == 0) continue; var m = City.ToMesh(s.mb[i], "rooms " + i, false); meshes.Add(m); var r = GameKit.Render(go.transform, "layer " + i, m, mats[i], false).GetComponent<MeshRenderer>(); r.lightProbeUsage = LightProbeUsage.Off; s.mb[i] = null; yield return null;

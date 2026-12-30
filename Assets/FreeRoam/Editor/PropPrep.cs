@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 // scaled to the real object's height, with Mesh LODs. Unlit materials (KHR_materials_unlit) become lit ones so the sun lights them.
 public static class PropPrep
 {
-    public class Cfg { public string file; public float height; public bool alphaClip; public float yaw; public string[] drop = new string[0]; public float groundCut; public int maxTris; public float cull = 0.03f; public bool centerPivot; public float lod1 = 20f, lod2 = 60f, draw = 120f; }
+    public class Cfg { public string file; public float height; public bool alphaClip; public float yaw; public string[] drop = new string[0]; public float groundCut; public int maxTris; public float cull = 0.03f; public bool centerPivot; public string[] only; public float lod1 = 20f, lod2 = 60f, draw = 120f; }
     public static readonly Dictionary<string, Cfg> Props = new Dictionary<string, Cfg>
     {
         // heights of the real things
@@ -25,13 +25,87 @@ public static class PropPrep
                 { "Bench",    new Cfg { file = "Props/Bench",     height = 0.82f, maxTris = 16000 } },
     };
 
+    // models from Poly Haven (CC0; Assets/PolyHaven/<name>/<name>.gltf) are in real size already; how much of them is drawn follows from that size
+    // several files hold a whole set: name of the piece, file, the nodes that make it up
+    static readonly Dictionary<string, (string set, string[] nodes)> Pieces = new Dictionary<string, (string, string[])>
+    {
+        { "aircon_unit", ("exterior_aircon_unit", new[] { "exterior_aircon_unit" }) },
+        { "aircon_unit_rusted", ("exterior_aircon_unit", new[] { "exterior_aircon_unit_rusted" }) },
+        { "bananas_bunch", ("bananas", new[] { "bananas_bunch" }) },
+        { "banana_single", ("bananas", new[] { "bananas_a" }) },
+        { "anthurium_a", ("anthurium_botany_01", new[] { "anthurium_botany_01_a" }) },
+        { "anthurium_b", ("anthurium_botany_01", new[] { "anthurium_botany_01_b" }) },
+        { "anthurium_c", ("anthurium_botany_01", new[] { "anthurium_botany_01_c" }) },
+        { "calathea_a", ("calathea_orbifolia_01", new[] { "calathea_orbifolia_01_a" }) },
+        { "calathea_b", ("calathea_orbifolia_01", new[] { "calathea_orbifolia_01_b" }) },
+        { "calathea_c", ("calathea_orbifolia_01", new[] { "calathea_orbifolia_01_c" }) },
+        { "fern_a", ("fern_02", new[] { "fern_02_a" }) },
+        { "fern_b", ("fern_02", new[] { "fern_02_b" }) },
+        { "fern_c", ("fern_02", new[] { "fern_02_c" }) },
+        { "fern_d", ("fern_02", new[] { "fern_02_d" }) },
+        { "shrub_02_a", ("shrub_02", new[] { "shrub_02_a" }) },
+        { "shrub_02_b", ("shrub_02", new[] { "shrub_02_b" }) },
+        { "shrub_02_c", ("shrub_02", new[] { "shrub_02_c" }) },
+        { "shrub_02_d", ("shrub_02", new[] { "shrub_02_d" }) },
+        { "shrub_03_a", ("shrub_03", new[] { "shrub_03_a" }) },
+        { "shrub_03_b", ("shrub_03", new[] { "shrub_03_b" }) },
+        { "shrub_03_c", ("shrub_03", new[] { "shrub_03_c" }) },
+        { "shrub_03_d", ("shrub_03", new[] { "shrub_03_d" }) },
+        { "pachira_a", ("pachira_aquatica_01", new[] { "pachira_aquatica_01_bark_a", "pachira_aquatica_01_leaves_a" }) },
+        { "pachira_b", ("pachira_aquatica_01", new[] { "pachira_aquatica_01_bark_b", "pachira_aquatica_01_leaves_b" }) },
+        { "pachira_c", ("pachira_aquatica_01", new[] { "pachira_aquatica_01_bark_c", "pachira_aquatica_01_leaves_c" }) },
+        { "pachira_d", ("pachira_aquatica_01", new[] { "pachira_aquatica_01_bark_d", "pachira_aquatica_01_leaves_d" }) },
+        { "periwinkle_1", ("periwinkle_plant", new[] { "periwinkle_plant_01_LOD0" }) },
+        { "periwinkle_2", ("periwinkle_plant", new[] { "periwinkle_plant_02_LOD0" }) },
+        { "periwinkle_3", ("periwinkle_plant", new[] { "periwinkle_plant_03_LOD0" }) },
+        { "sorrel_a", ("shrub_sorrel_01", new[] { "shrub_sorrel_01_a" }) },
+        { "sorrel_b", ("shrub_sorrel_01", new[] { "shrub_sorrel_01_b" }) },
+        { "sorrel_c", ("shrub_sorrel_01", new[] { "shrub_sorrel_01_c" }) },
+        { "food_milk_carton", ("long_life_food", new[] { "long_life_food_milk" }) },
+        { "food_can_tomatoes", ("long_life_food", new[] { "long_life_food_tomatoes" }) },
+        { "food_can_beans", ("long_life_food", new[] { "long_life_food_beans" }) },
+        { "food_can_sardines", ("long_life_food", new[] { "long_life_food_sardines" }) },
+        { "bun", ("hamburger_buns", new[] { "hamburger_buns_01" }) },
+        { "football_ball", ("football", new[] { "football_inflated" }) },
+        { "trash_can", ("metal_trash_can", new[] { "metal_trash_can", "metal_trash_can_lid", "metal_trash_can_handle_left", "metal_trash_can_handle_right" }) },
+        { "airduct_single", ("modular_airduct_rectangular_01", new[] { "modular_airduct_rectangular_01_single_01" }) },
+        { "airduct_triple", ("modular_airduct_rectangular_01", new[] { "modular_airduct_rectangular_01_tripple_01" }) },
+        { "airduct_corner", ("modular_airduct_rectangular_01", new[] { "modular_airduct_rectangular_01_corner_01" }) },
+        { "airduct_bend", ("modular_airduct_rectangular_01", new[] { "modular_airduct_rectangular_01_bend_01" }) },
+        { "airduct_fan", ("modular_airduct_circular_01", new[] { "modular_airduct_circular_fan" }) },
+        { "outdoor_chair", ("outdoor_table_chair_set_01", new[] { "outdoor_table_chair_set_01_chair_01" }) },
+        { "outdoor_table", ("outdoor_table_chair_set_01", new[] { "outdoor_table_chair_set_01_table" }) },
+        { "pillow", ("throw_pillows_01", new[] { "throw_pillows_01_pillow01" }) },
+        { "rollershutter", ("rollershutter_door", new[] { "rollershutter_door" }) },
+        { "rollershutter_graffiti", ("rollershutter_door", new[] { "rollershutter_door_graffiti" }) },
+        { "fluorescent_light", ("mounted_fluorescent_lights", new[] { "mounted_fluorescent_lights_a" }) },
+        { "teapot", ("tea_set_01", new[] { "tea_set_01_teapot_01", "tea_set_01_teapot_01_lid" }) },
+        { "teacup", ("tea_set_01", new[] { "tea_set_01_cup_small_01" }) },
+        { "saucer", ("tea_set_01", new[] { "tea_set_01_saucer_circular_03" }) },
+        { "plate_round", ("tea_set_01", new[] { "tea_set_01_plate_large_circular_03" }) },
+        { "wine_bordeaux", ("wine_bottles_01", new[] { "wine_bottles_01_bordeaux" }) },
+        { "wine_alsace", ("wine_bottles_01", new[] { "wine_bottles_01_alsace" }) },
+        { "wine_burgundy", ("wine_bottles_01", new[] { "wine_bottles_01_burgundy" }) },
+        { "wine_champagne", ("wine_bottles_01", new[] { "wine_bottles_01_champagne" }) },
+    };
+    public static string[] PieceNames() { var l = new List<string>(Pieces.Keys); return l.ToArray(); }
+    static Cfg Haven(string key)
+    {
+        if (Pieces.TryGetValue(key, out var pc)) { var c = Haven(pc.set, pc.nodes); if (c != null) c.only = pc.nodes; return c; } return Haven(key, null);
+    }
+    static Cfg Haven(string key, string[] only)
+    {
+        string p = "Assets/PolyHaven/" + key + "/" + key + ".gltf"; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (!g) return null; var inst = Object.Instantiate(g); var b = new Bounds(); bool any = false; foreach (var r in inst.GetComponentsInChildren<Renderer>(true)) { if (only != null && System.Array.IndexOf(only, r.name) < 0) continue; if (!any) b = r.bounds; else b.Encapsulate(r.bounds); any = true; } Object.DestroyImmediate(inst);
+        float m = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)); if (key == "steel_frame_shelves_01") m = 2.14f; return new Cfg { file = p, height = key == "steel_frame_shelves_01" ? 2.14f : 0f, centerPivot = !(key.Contains("plant") || key.Contains("shrub") || key.Contains("fern")), alphaClip = key.Contains("plant") || key.Contains("shrub") || key.Contains("fern") || key.Contains("pachira") || key.Contains("anthurium") || key.Contains("calathea"), maxTris = key.Contains("crate") ? 25000 : m < 0.5f ? 5000 : m < 1.2f ? 9000 : 14000, lod1 = Mathf.Clamp(m * 7f, 2.5f, 25f), lod2 = Mathf.Clamp(m * 22f, 7f, 70f), draw = Mathf.Clamp(m * 70f, 20f, 190f) };
+    }
+
     [MenuItem("Tools/Free Roam/Prepare props")]
     public static void All() { foreach (var k in Props.Keys) Prep(k); }
 
     public static string Prep(string key)
     {
-        var cfg = Props[key];
-        var src = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Sketchfab/" + cfg.file + ".glb");
+        var cfg = Props.TryGetValue(key, out var known) ? known : Haven(key); if (cfg == null) return key + ": unknown";
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>(cfg.file.StartsWith("Assets/") ? cfg.file : "Assets/Sketchfab/" + cfg.file + ".glb");
         if (src == null) return key + ": no model";
         var inst = Object.Instantiate(src);
         var V = new List<Vector3>(); var N = new List<Vector3>(); var T = new List<Vector4>(); var UV = new List<Vector2>();
@@ -40,7 +114,7 @@ public static class PropPrep
         {
             foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
             {
-                Mesh m = null; var M = r.transform.localToWorldMatrix;
+                if (cfg.only != null && System.Array.IndexOf(cfg.only, r.name) < 0) continue; Mesh m = null; var M = r.transform.localToWorldMatrix;
                 if (r is MeshRenderer) { var mf = r.GetComponent<MeshFilter>(); if (mf) m = mf.sharedMesh; }
                 else if (r is SkinnedMeshRenderer sk) { m = new Mesh(); sk.BakeMesh(m, true); }
                 if (m == null) continue;
@@ -68,7 +142,7 @@ public static class PropPrep
         // bounds of the used vertices; the base (pivot) is the centroid of the lowest 25 cm of geometry (a tree's trunk foot)
         var used = new HashSet<int>(); foreach (var l in subs.Values) foreach (var i in l) used.Add(i);
         float y0 = float.MaxValue, y1 = float.MinValue; foreach (var i in used) { y0 = Mathf.Min(y0, V[i].y); y1 = Mathf.Max(y1, V[i].y); }
-        float s0 = cfg.height / (y1 - y0);
+        float s0 = cfg.height > 0f ? cfg.height / (y1 - y0) : 1f;
         Vector3 foot = Vector3.zero; int nf = 0; foreach (var i in used) if (V[i].y < y0 + 0.25f / s0) { foot += V[i]; nf++; }
         foot /= Mathf.Max(nf, 1); foot.y = y0;
         if (cfg.centerPivot) { float ax0 = float.MaxValue, ax1 = float.MinValue, az0 = float.MaxValue, az1 = float.MinValue; foreach (var i in used) { ax0 = Mathf.Min(ax0, V[i].x); ax1 = Mathf.Max(ax1, V[i].x); az0 = Mathf.Min(az0, V[i].z); az1 = Mathf.Max(az1, V[i].z); } foot = new Vector3((ax0 + ax1) * 0.5f, y0, (az0 + az1) * 0.5f); }
@@ -217,7 +291,7 @@ public static class PropPrep
         var b = go.GetComponent<Renderer>().bounds;
         var cam = new GameObject("pc").AddComponent<Camera>(); var lg = new GameObject("pl").AddComponent<Light>(); lg.type = LightType.Directional; lg.transform.rotation = Quaternion.Euler(45, -30, 0); lg.intensity = 1.5f;
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.65f, 0.75f); cam.fieldOfView = 30f;
-        cam.transform.position = b.center + Quaternion.Euler(-10f, yaw, 0) * Vector3.forward * (b.extents.magnitude * 4f); cam.transform.LookAt(b.center); cam.farClipPlane = 1000f;
+        cam.transform.position = b.center + Quaternion.Euler(-10f, yaw, 0) * Vector3.forward * (b.extents.magnitude * 4f); cam.transform.LookAt(b.center); cam.nearClipPlane = 0.01f; cam.farClipPlane = 1000f;
         var rt = new RenderTexture(640, 640, 24); cam.targetTexture = rt; cam.Render();
         RenderTexture.active = rt; var tex = new Texture2D(640, 640, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 640, 640), 0, 0); tex.Apply(); RenderTexture.active = null;
         File.WriteAllBytes(outPng, tex.EncodeToPNG());

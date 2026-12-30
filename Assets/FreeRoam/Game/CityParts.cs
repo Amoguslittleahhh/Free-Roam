@@ -52,7 +52,9 @@ public static partial class City
     {
         public readonly Dictionary<Material, GameKit.MB> parts = new Dictionary<Material, GameKit.MB>(); readonly Dictionary<Material, GameKit.MB> little = new Dictionary<Material, GameKit.MB>();
         public GameKit.MB this[Material m] => Get(parts, m);
-        public GameKit.MB Small(Material m) => Get(little, m);      // things too small to be seen from far away: drawn only within DETAIL metres
+        public GameKit.MB Small(Material m) => Get(near ? parts : little, m);      // things too small to be seen from far away: drawn only within DETAIL metres
+        public readonly FrontMesh front = new FrontMesh(); public bool near;          // walls with windows (CityFront.cs); near: this is one of the small parts near the player
+        public void Clear() { foreach (var q in parts.Values) { q.v.Clear(); q.n.Clear(); q.uv.Clear(); q.t.Clear(); } front.v.Clear(); }
         static GameKit.MB Get(Dictionary<Material, GameKit.MB> d, Material m) { if (!d.TryGetValue(m, out var mb)) d[m] = mb = new GameKit.MB(); return mb; }
 
         // One renderer for each material, and one shape without materials that throws the shadow of everything solid (one draw for each shadow cascade).
@@ -65,6 +67,7 @@ public static partial class City
                     var r = GameKit.Render(parent, kv.Key.name, m, kv.Key, false, true).GetComponent<MeshRenderer>(); Occlusion.Block(r); if (kv.Key.renderQueue < 2450) verts += kv.Value.Count;
                     if (pass == 1) details.Add(new Detail { r = r, at = m.bounds.center, on = true });
                 }
+            if (front.v.Count > 0) { var r = GameKit.Render(parent, "front", ToMesh(front.v, name + " front"), FrontMat(), false, true).GetComponent<MeshRenderer>(); Occlusion.Block(r); verts += front.v.Count; }
             if (verts == 0 || !shadow) return; var a = new NativeArray<VertS>(verts, Allocator.Temp, NativeArrayOptions.UninitializedMemory); shadowTris.Clear(); int at = 0; Vector3 lo = Vector3.one * 1e9f, hi = -lo;
             for (int pass = 0; pass < 2; pass++)
                 foreach (var kv in pass == 0 ? parts : little)
@@ -72,6 +75,7 @@ public static partial class City
                     if (kv.Key.renderQueue >= 2450) continue; var q = kv.Value; for (int i = 0; i < q.v.Count; i++) { a[at + i] = new VertS { p = q.v[i], n = Pack(q.n[i]) }; lo = Vector3.Min(lo, q.v[i]); hi = Vector3.Max(hi, q.v[i]); }
                     for (int i = 0; i < q.t.Count; i++) shadowTris.Add(q.t[i] + at); at += q.v.Count;
                 }
+            for (int i = 0; i < front.v.Count; i++) { var p = front.v[i]; a[at + i] = new VertS { p = p.p, n = p.n }; lo = Vector3.Min(lo, p.p); hi = Vector3.Max(hi, p.p); } Quads(shadowTris, front.v.Count, at);
             var b = new Bounds(); b.SetMinMax(lo, hi); var s = new Mesh { name = name + " shadow" }; s.SetVertexBufferParams(verts, POS, NOR); s.SetVertexBufferData(a, 0, 0, verts, 0, QUICK); a.Dispose(); Finish(s, shadowTris, verts, b);
             GameKit.Render(parent, "shadow", s, GameKit.Mat(Color.white, key: "shadow2"), true, true).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
         }
@@ -83,6 +87,7 @@ public static partial class City
     static readonly List<Detail> details = new List<Detail>(); static int detailNext; const float DETAIL = 260f;
     static void ShowDetails(Vector3 eye, float zoom)
     {
+        ShowParts(eye);
         int n = details.Count; float far = DETAIL * Mathf.Max(1f, zoom); for (int k = n / 20 + 1; k > 0 && n > 0; k--)
         {
             detailNext = (detailNext + 1) % n; var d = details[detailNext]; if (!d.r) continue; float dx = d.at.x - eye.x, dz = d.at.z - eye.z, lim = d.on ? far + 15f : far; bool on = dx * dx + dz * dz < lim * lim; if (on == d.on) continue; d.on = on; d.r.enabled = on;
@@ -111,7 +116,7 @@ public static partial class City
 
     // ---------- a piece of ground seen from the street ----------
     // x runs to the right along the street, z away from it, y up from the pavement; 0,0,0 is the middle of the street edge. Faces: 0 the street side, 1 the right, 2 the back, 3 the left.
-    class Site
+    partial class Site
     {
         public readonly Work o; public readonly Chunk c; public readonly Block b; public readonly Matrix4x4 m; public readonly float w, d; public readonly Vector3 inw, right; public readonly Rect rect; public readonly int side;
         public Site(Work work, Rect r, int s)
@@ -126,20 +131,17 @@ public static partial class City
         // a part of this ground; turn: which of its faces is its own street side
         public Site Part(float x0, float z0, float x1, float z1, int turn = 0) => new Site(o, Area(x0, z0, x1, z1), side + turn);
         public Site Turn(int turn) => new Site(o, rect, side + turn);
-        // cars drive in from the street between x0 and x1: no tree or lamp post there, and the kerb is lowered to a darker crossing
+        // cars drive in from the street between x0 and x1: no tree or lamp post there, and the kerb is lowered (STREETS: the crossing itself is laid by City.Pavement, StreetGround.cs)
         public void Drive(float x0, float x1)
         {
             float mid = side == 0 ? rect.center.x - b.x0 : side == 1 ? rect.center.y - b.z0 : side == 2 ? b.x1 - rect.center.x : b.z1 - rect.center.y; o.gaps.Add((side, mid + x0, mid + x1));
-            Flat(new Color(0.40f, 0.40f, 0.395f), x0, -WALK + 0.05f, x1, 0f, 0.012f); Quad(new Color(0.40f, 0.40f, 0.395f), new Vector3(x0, -KERB, -WALK - 0.5f), new Vector3(x0, 0.012f, -WALK + 0.06f), new Vector3(x1, 0.012f, -WALK + 0.06f), new Vector3(x1, -KERB, -WALK - 0.5f));
-            var g = new GameObject("solid"); g.transform.SetParent(o.t, false); g.isStatic = true; float tilt = Mathf.Atan2(KERB, 0.5f) * Mathf.Rad2Deg; g.transform.SetPositionAndRotation(P((x0 + x1) * 0.5f, -KERB * 0.5f, -WALK - 0.25f), Quaternion.LookRotation(inw) * Quaternion.Euler(-tilt, 0f, 0f));   // a short ramp up the kerb
-            var q = g.AddComponent<BoxCollider>(); q.center = new Vector3(0f, -0.05f, 0f); q.size = new Vector3(x1 - x0, 0.1f, 0.52f);
         }
         // is this face at the edge of the block (a street, not a neighbour)?
         public bool Open(int face) { int s = (side + face) & 3; return s == 0 ? rect.yMin < b.z0 + WALK + 0.2f : s == 1 ? rect.xMax > b.x1 - WALK - 0.2f : s == 2 ? rect.yMax > b.z1 - WALK - 0.2f : rect.xMin < b.x0 + WALK + 0.2f; }
 
         // ----- shapes -----
         GameKit.MB Q(bool small) => small ? c.Small(paintM) : c[paintM];
-        static void Tint(GameKit.MB q, int from, Color k, float gloss) { var u = CityArt.Code(k, gloss); for (int i = from; i < q.uv.Count; i++) q.uv[i] = u; }
+        static void Tint(GameKit.MB q, int from, Color k, float gloss) { var u = Ink(k, gloss); for (int i = from; i < q.uv.Count; i++) q.uv[i] = u; }
         public void Box(Color k, float x0, float y0, float z0, float x1, float y1, float z1, float gloss = 0f, bool under = false, bool small = false)
         { var q = Q(small); int n = q.uv.Count; q.Box(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), 1f, 1f, true, under, 0f, m); Tint(q, n, k, gloss); }
         // a band around a building: only its four outer sides, so that nothing of it is seen from the rooms within
@@ -153,7 +155,7 @@ public static partial class City
         { var q = Q(small); int n = q.uv.Count; bool turned = side % 2 == 1; q.Sphere(P(x, y, z), turned ? new Vector3(rz, ry, rx) : new Vector3(rx, ry, rz), seg); Tint(q, n, k, gloss); }
         // any four corners, clockwise as seen from outside
         public void Quad(Color k, Vector3 a, Vector3 b1, Vector3 c1, Vector3 d1, float gloss = 0f, bool small = false)
-        { var u = CityArt.Code(k, gloss); Vector3 A = P(a.x, a.y, a.z), B = P(b1.x, b1.y, b1.z), C = P(c1.x, c1.y, c1.z), D = P(d1.x, d1.y, d1.z), n = Vector3.Cross(B - A, C - A); if (n.sqrMagnitude < 1e-8f) n = Vector3.Cross(C - A, D - A); Q(small).Quad(A, B, C, D, n.normalized, u, u, u, u); }
+        { var u = Ink(k, gloss); Vector3 A = P(a.x, a.y, a.z), B = P(b1.x, b1.y, b1.z), C = P(c1.x, c1.y, c1.z), D = P(d1.x, d1.y, d1.z), n = Vector3.Cross(B - A, C - A); if (n.sqrMagnitude < 1e-8f) n = Vector3.Cross(C - A, D - A); Q(small).Quad(A, B, C, D, n.normalized, u, u, u, u); }
         // the two lower corners of an upright rectangle on a face, left and right as one stands before it; u: x on the faces 0 and 2, z on 1 and 3
         void Foot(int face, float u0, float u1, float at, out Vector3 l, out Vector3 r, out Vector3 n)
         {
@@ -169,24 +171,21 @@ public static partial class City
         void Upright(GameKit.MB q, int face, float u0, float y0, float u1, float y1, float at, Vector2 t0, Vector2 t1)
         { Foot(face, u0, u1, at, out var l, out var r, out var n); Vector3 a = Vector3.up * y0, b1 = Vector3.up * y1; q.Quad(l + a, l + b1, r + b1, r + a, n, t0, new Vector2(t0.x, t1.y), t1, new Vector2(t1.x, t0.y)); }
         // a flat coloured rectangle on a face: painted windows, doors, stripes
-        public void Pane(Color k, int face, float u0, float y0, float u1, float y1, float at, float gloss = 0f, bool small = false) { var u = CityArt.Code(k, gloss); Upright(Q(small), face, u0, y0, u1, y1, at, u, u); }
+        public void Pane(Color k, int face, float u0, float y0, float u1, float y1, float at, float gloss = 0f, bool small = false) { var u = Ink(k, gloss); Upright(Q(small), face, u0, y0, u1, y1, at, u, u); }
         public void Flat(Color k, float x0, float z0, float x1, float z1, float y, float gloss = 0f, bool small = false) { if (y > 0.019f && y < 0.04f) y += 0.008f; var q = Q(small); int n = q.uv.Count; foreach (var r in Open(Area(x0, z0, x1, z1), y)) q.Flat(r.xMin, r.yMin, r.xMax, r.yMax, KERB + y); Tint(q, n, k, gloss); }
         // ground painted or laid on the pavement leaves the steps to a basement free (dig before you pave: see Dealer)
-        static readonly List<Rect> one = new List<Rect>(); static List<Rect> Open(Rect r, float y) { if (y < 0.1f) foreach (var h in holes) if (h.Overlaps(r)) return Around(r, holes); one.Clear(); one.Add(r); return one; }
+        static List<Rect> Open(Rect r, float y) { var one = new List<Rect>(1); if (y < 0.1f) foreach (var h in holes) if (h.Overlaps(r)) return Around(r, holes); one.Add(r); return one; }
         // layers from below: painted yards (0.012-0.018), asphalt, grass, asphalt laid on grass (give 0.025), then paths and lines (0.02-0.04 in Flat, which come out a little higher)
         public void Ground(Material g, float x0, float z0, float x1, float z1, float y = 0f) { if (y == 0f) y = g == asphaltM ? 0.019f : 0.022f; foreach (var r in Open(Area(x0, z0, x1, z1), y)) c[g].Flat(r.xMin, r.yMin, r.xMax, r.yMax, KERB + y, 3f); }
         // photographed curtain wall or brickwork on all four sides
         public void Facade(Material f, float x0, float y0, float z0, float x1, float y1, float z1, float off = 0f) => c[f].Box(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), GameKit.BAY * 8f, GameKit.FLOOR * 8f, false, false, off, m);
 
-        // rows of windows cut from the photographed facade: frames, curtains and, after dark, the lights of whoever is at home
-        public void Windows(int face, float u0, float u1, float at, float y, int floors, float step, int n, float ww = 1.7f, float wh = 1.35f)
+        // rows of windows in a wall that is already there: each its own frame, panes and a room behind (Front.shader), and near by a sill
+        public void Windows(int face, float u0, float u1, float at, float y, int floors, float step, int n, float ww = 1.7f, float wh = 1.35f, Glaze g = Glaze.Home, Color? frame = null, Color? rim = null, int panes = 0, bool sills = true)
         {
-            if (n < 1) return; var q = c[WindowPane()]; float pitch = (u1 - u0) / n;
-            for (int f = 0; f < floors; f++) for (int i = 0; i < n; i++)
-            {
-                float mid = u0 + pitch * (i + 0.5f), px = (218f + 2048f / 6f * GameKit.Ri(0, 6)) / 2048f, py = 1f - (222f + 2048f / 6f * GameKit.Ri(0, 6)) / 2048f;
-                Upright(q, face, mid - ww * 0.5f, y + f * step, mid + ww * 0.5f, y + f * step + wh, at, new Vector2(px, py - 238f / 2048f) / PANE_UV, new Vector2(px + 248f / 2048f, py) / PANE_UV);
-            }
+            if (n < 1 || floors < 1) return; const float M = 0.06f; float pitch = (u1 - u0) / n; Color k = frame ?? new Color(0.72f, 0.73f, 0.72f), w1 = rim ?? new Color(0.80f, 0.79f, 0.76f); if (panes == 0) panes = Mathf.Max(1, Mathf.RoundToInt(ww / 0.8f)); var op = Op.At(g, M, ww, M, wh, panes);
+            for (int f = 0; f < floors; f++) for (int i = 0; i < n; i++) { float mid = u0 + pitch * (i + 0.5f); Front(face, mid - ww * 0.5f - M, y + f * step - M, mid + ww * 0.5f + M, y + f * step + wh + M, at, 1, 1, op, w1, k); }
+            if (sills) Sills(face, u0, y, u1, y + floors * step, at, n, floors, Op.Mid(g, pitch, ww, 0f, wh), w1);
         }
         // shop windows one can look into, about 4 m each; the door is near the right end of each (see Shop.shader). Returns the middle of the last unit's door.
         public float Shopfront(int face, float u0, float u1, float at, int first, float h = 3f, int units = 0)
@@ -210,7 +209,7 @@ public static partial class City
             {
                 float edge = e == 0 ? b0 - over : b2 + over; Vector3 outw = V(0f, 1f, e == 0 ? -1f : 1f);
                 Q4(tiles, V(a0 - over, y - drop + 0.12f, edge), V(a0 - over, y + h + 0.12f, mid), V(a1 + over, y + h + 0.12f, mid), V(a1 + over, y - drop + 0.12f, edge), outw, gloss);
-                Q4(wall * 0.8f, V(a0 - over, y - drop, edge), V(a0 - over, y + h, mid), V(a1 + over, y + h, mid), V(a1 + over, y - drop, edge), -outw, 0f);
+                Q4(Dim(wall, 0.8f), V(a0 - over, y - drop, edge), V(a0 - over, y + h, mid), V(a1 + over, y + h, mid), V(a1 + over, y - drop, edge), -outw, 0f);
                 Q4(wall, V(a0 - over, y - drop, edge), V(a0 - over, y - drop + 0.12f, edge), V(a1 + over, y - drop + 0.12f, edge), V(a1 + over, y - drop, edge), V(0f, 0f, e == 0 ? -1f : 1f), 0f);
                 float at = e == 0 ? a0 : a1, sg = e == 0 ? -1f : 1f; Vector3 g0 = V(at, y, b0), g1 = V(at, y + h, mid), g2 = V(at, y, b2); if (Vector3.Dot(Vector3.Cross(g1 - g0, g2 - g0), V(sg, 0f, 0f)) < 0f) { var t = g0; g0 = g2; g2 = t; }
                 Quad(wall, g0, g1, g2, g2);
@@ -237,7 +236,7 @@ public static partial class City
         }
         // a plain painted door with a frame
         public void Leaf(Color k, int face, float u, float at, float width = 0.95f, float h = 2.1f, float gloss = 0.3f, bool small = false)
-        { float s = face == 0 || face == 3 ? -1f : 1f; Pane(k * 0.55f, face, u - width * 0.5f - 0.07f, 0f, u + width * 0.5f + 0.07f, h + 0.07f, at + s * 0.02f, gloss, small); Pane(k, face, u - width * 0.5f, 0f, u + width * 0.5f, h, at + s * 0.032f, gloss, small); }
+        { float s = face == 0 || face == 3 ? -1f : 1f; Pane(Dim(k, 0.55f), face, u - width * 0.5f - 0.07f, 0f, u + width * 0.5f + 0.07f, h + 0.07f, at + s * 0.02f, gloss, small); Pane(k, face, u - width * 0.5f, 0f, u + width * 0.5f, h, at + s * 0.032f, gloss, small); }
 
         // ----- solid things -----
         public BoxCollider Solid(float x0, float y0, float z0, float x1, float y1, float z1, Hard h = Hard.Scenery) { Vector3 p = P(x0, y0, z0), q = P(x1, y1, z1); return o.Box(Vector3.Min(p, q), Vector3.Max(p, q), h); }
@@ -293,9 +292,9 @@ public static partial class City
     }
 
     // ---------- colours (as the eye sees them) ----------
-    static readonly Color CONCRETE = new Color(0.57f, 0.565f, 0.54f), PALE = new Color(0.74f, 0.73f, 0.70f), KERBSTONE = new Color(0.47f, 0.465f, 0.45f), ROOF = new Color(0.34f, 0.335f, 0.33f), SOIL = new Color(0.38f, 0.29f, 0.21f), STEEL = new Color(0.55f, 0.57f, 0.59f), POLE = new Color(0.33f, 0.345f, 0.355f),
-        DARK = new Color(0.075f, 0.078f, 0.085f), GLASS = new Color(0.09f, 0.13f, 0.155f), PAINT = new Color(0.86f, 0.86f, 0.83f), HEDGE = new Color(0.17f, 0.29f, 0.10f), WHITE = new Color(0.89f, 0.89f, 0.87f), CREAM = new Color(0.89f, 0.85f, 0.74f), RED = new Color(0.70f, 0.11f, 0.09f), BLUE = new Color(0.10f, 0.23f, 0.52f),
-        JADE = new Color(0.10f, 0.40f, 0.26f), GOLD = new Color(0.80f, 0.60f, 0.18f), WOOD = new Color(0.45f, 0.30f, 0.18f), TERRACOTTA = new Color(0.60f, 0.27f, 0.17f), OLIVE = new Color(0.27f, 0.30f, 0.18f), WATER = new Color(0.10f, 0.36f, 0.44f), YELLOW = new Color(0.90f, 0.66f, 0.10f);
+    static readonly Color CONCRETE = Of(new Color(0.57f, 0.565f, 0.54f), Stuff.Raw), PALE = new Color(0.74f, 0.73f, 0.70f), KERBSTONE = new Color(0.47f, 0.465f, 0.45f), ROOF = new Color(0.34f, 0.335f, 0.33f), SOIL = new Color(0.38f, 0.29f, 0.21f), STEEL = new Color(0.55f, 0.57f, 0.59f), POLE = new Color(0.33f, 0.345f, 0.355f),
+        DARK = new Color(0.075f, 0.078f, 0.085f), GLASS = new Color(0.09f, 0.13f, 0.155f), PAINT = new Color(0.86f, 0.86f, 0.83f), HEDGE = Of(new Color(0.17f, 0.29f, 0.10f), Stuff.Leaves), WHITE = new Color(0.89f, 0.89f, 0.87f), CREAM = new Color(0.89f, 0.85f, 0.74f), RED = new Color(0.70f, 0.11f, 0.09f), BLUE = new Color(0.10f, 0.23f, 0.52f),
+        JADE = new Color(0.10f, 0.40f, 0.26f), GOLD = new Color(0.80f, 0.60f, 0.18f), WOOD = Of(new Color(0.45f, 0.30f, 0.18f), Stuff.Boards), TERRACOTTA = Of(new Color(0.60f, 0.27f, 0.17f), Stuff.RoofTiles), OLIVE = new Color(0.27f, 0.30f, 0.18f), WATER = new Color(0.10f, 0.36f, 0.44f), YELLOW = new Color(0.90f, 0.66f, 0.10f);
     static Material paintM; static Mesh drum;
     // the photographed wall whose windows are used one by one: its texture repeats every 18 x 19.2 m
     static readonly Vector2 PANE_UV = new Vector2(GameKit.BAY * 8f / 18f, GameKit.FLOOR * 8f / 19.2f);

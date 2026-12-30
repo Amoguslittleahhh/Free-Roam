@@ -1,0 +1,52 @@
+fileFormatVersion: 2
+guid: 607764a8a4b051d44aa2fe4b8b8abfaa
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 715df9372183c47e389bb6e19fbc3b52, type: 3}
+  editorImportSettings:
+    generateSecondaryUVSet: 0
+  importSettings:
+    nodeNameMethod: 1
+    animationMethod: 2
+    generateMipMaps: 1
+    texturesReadable: 0
+    defaultMinFilterMode: 9729
+    defaultMagFilterMode: 9729
+    anisotropicFilterLevel: 1
+  instantiationSettings:
+    mask: -1
+    layer: 0
+    skinUpdateWhenOffscreen: 1
+    lightIntensityFactor: 1
+    sceneObjectCreation: 2
+  assetDependencies:
+  - type: 0
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\hanging_picture_frame_01.bin
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\hanging_picture_frame_01.bin
+  - type: 1
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_artwork_nor_gl_1k.jpg
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_artwork_nor_gl_1k.jpg
+  - type: 1
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_diff_1k.jpg
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_arm_1k.jpg
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_arm_1k.jpg
+  - type: 1
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_artwork_diff_1k.jpg
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_artwork_diff_1k.jpg
+  - type: 1
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_artwork_roughness_1k.jpg
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_artwork_roughness_1k.jpg
+  - type: 1
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_nor_gl_1k.jpg
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_nor_gl_1k.jpg
+  - type: 1
+    originalUri: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_diff_1k.jpg
+    assetPath: Assets\PolyHaven\hanging_picture_frame_01\textures\hanging_picture_frame_01_diff_1k.jpg
+  reportItems: []

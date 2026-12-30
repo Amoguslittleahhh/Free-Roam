@@ -7,14 +7,14 @@ public static class Purse
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { coins = 0; spentCents = 0f; }
     public static int Coins { get => coins; set => coins = Mathf.Clamp(value, 0, 99); }
     public static long Have => Player.I ? Player.I.Money * 100L + coins : 0;
-    public static bool Can(int cents) => cents <= Have;
-    public static bool Pay(int cents) { if (cents < 0 || !Can(cents)) return false; Set(Have - cents); SaveGame.Soon(); spentCents += cents; int whole = (int)(spentCents / 100f); Stats.Spent += whole; spentCents -= whole * 100f; return true; }
+    public static bool Can(int cents) => cents <= Have || Creative.On;   // (in creative mode shops ask for nothing)
+    public static bool Pay(int cents) { if (cents < 0 || !Can(cents)) return false; if (Creative.On) return true; Set(Have - cents); SaveGame.Soon(); spentCents += cents; int whole = (int)(spentCents / 100f); Stats.Spent += whole; spentCents -= whole * 100f; return true; }
     public static void Get(int cents) => Set(Have + cents);
     static void Set(long all) { if (!Player.I) return; all = System.Math.Max(0L, System.Math.Min(all, int.MaxValue * 100L)); Player.I.Money = (int)(all / 100); coins = (int)(all % 100); }
     public static string S(int cents) => cents % 100 == 0 ? "$" + (cents / 100).ToString("N0") : "$" + (cents / 100).ToString("N0") + "." + (cents % 100).ToString("00");
     // from the pocket first, the rest from the bank card
     public static int Both => Player.I ? (int)System.Math.Min(int.MaxValue, (long)Player.I.Money + Bank.Balance) : 0;
-    public static bool PayBoth(int dollars) { if (dollars < 0 || dollars > Both) return false; SaveGame.Soon(); int cash = Mathf.Min(dollars, Player.I.Money); Player.I.Money -= cash; Bank.Balance -= dollars - cash; Stats.Spent += dollars; return true; }
+    public static bool PayBoth(int dollars) { if (Creative.On) return dollars >= 0; if (dollars < 0 || dollars > Both) return false; SaveGame.Soon(); int cash = Mathf.Min(dollars, Player.I.Money); Player.I.Money -= cash; Bank.Balance -= dollars - cash; Stats.Spent += dollars; return true; }
 }
 
 // Days as the game counts them (one lasts 48 minutes), and time that is slept, treated or sat away.

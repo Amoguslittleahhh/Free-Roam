@@ -191,7 +191,7 @@ public class CityMap : VisualElement
                 case PlaceKind.Mall: case PlaceKind.Station: from = 1.05f; break;
                 case PlaceKind.Petrol: case PlaceKind.Depot: case PlaceKind.Hawker: from = 1.6f; break;
                 case PlaceKind.Camp: from = 1.05f; near = false; break;
-                case PlaceKind.Workshop: case PlaceKind.Convenience: case PlaceKind.Clothes: case PlaceKind.Outfitter: case PlaceKind.Bank: from = 2.1f; break;
+                case PlaceKind.Workshop: case PlaceKind.Convenience: case PlaceKind.Clothes: case PlaceKind.Outfitter: case PlaceKind.Bank: from = 2.1f; break; case PlaceKind.Cycles: from = 1.6f; break;
                 case PlaceKind.FireStation: case PlaceKind.School: case PlaceKind.Library: case PlaceKind.Hotel: case PlaceKind.Temple: case PlaceKind.Gym: from = 2.1f; near = false; break;
                 case PlaceKind.Office: from = 3.2f; near = false; break;
                 default: continue;   // homes: there are hundreds
@@ -219,6 +219,7 @@ public class CityMap : VisualElement
         }
         bool hiding = Crime.Stars > 0 && !Crime.Seen; SearchRadius = hiding ? 40f + Crime.Stars * 25f : 0f; SearchAt = Crime.LastKnown;
         if (Nav.Target != null) Blips.Add(new Blip { at = Nav.Target.Value, icon = Ico.Pin, c = Ui.Amber, size = big ? 38f : 28f, keep = true });
+        Cycles.Marks((at, his) => Blips.Add(new Blip { at = at, icon = his ? Cycles.Icon : Ico.Pin, c = his ? Ui.Text : Ui.Green, size = his ? s : s * 0.8f }));   // (CYCLES)
         if (Hud.LastCar && Hud.LastCar != p.car && !Hud.LastCar.Wrecked) Blips.Add(new Blip { at = Hud.LastCar.transform.position, icon = Ico.Car, c = Ui.Text, size = s });
         Vector3 at0 = p.Where; float head = p.car ? p.car.transform.eulerAngles.y : p.FirstPerson && Camera.main ? Camera.main.transform.eulerAngles.y : p.transform.eulerAngles.y;
         Blips.Add(new Blip { at = at0, icon = Ico.Arrow, c = Ui.Text, size = big ? 30f : 24f, turn = head - Yaw, keep = true });

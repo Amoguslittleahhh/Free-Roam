@@ -55,7 +55,7 @@ public static class Taxis
     // a taxi to the kerb nearest to 'at' (the phone). False when one is already on its way or none can be found
     public static bool Call(Vector3 at)
     {
-        if (Busy || TaxiJob.Active) return false; WayTo w = new WayTo(at); Vehicle best = null; float bd = float.MaxValue; foreach (var v in Vehicle.All) { if (!Free(v) || v.ai.Turn != 0 && v.ai.ToJunction < Driver.STOP) continue; float d = w.Left(v.ai.Junction, v.ai.Heading, v.ai.ToJunction); if (d > 25f && d < bd) { bd = d; best = v; } }
+        if (Busy || TaxiJob.Active) return false; if (Weather.Rain > 0.55f && UnityEngine.Random.value < 0.45f) { Hud.Toast("Everybody wants a taxi in this rain", Hud.Note.Info); return false; } /* (WORK) */ WayTo w = new WayTo(at); Vehicle best = null; float bd = float.MaxValue; foreach (var v in Vehicle.All) { if (!Free(v) || v.ai.Turn != 0 && v.ai.ToJunction < Driver.STOP) continue; float d = w.Left(v.ai.Junction, v.ai.Heading, v.ai.ToJunction); if (d > 25f && d < bd) { bd = d; best = v; } }
         if (!best || bd > 700f) { best = Traffic.SpawnOnRoad(at, 90f, 240f, Vehicle.Type.Taxi, false, out _); if (!best) return false; }
         Engage(best, w); called = true; Hud.Toast("A taxi is on its way to " + Nav.Street(w.at), Hud.Note.Good); return true;
     }

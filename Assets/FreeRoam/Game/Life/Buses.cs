@@ -31,8 +31,8 @@ public class Errand : MonoBehaviour
 public static class Buses
 {
     public const int FARE = 200;            // cents
-    const float PACE = 5.6f;                // m/s over the whole loop, stops and red lights included: what the arrival times are worked out with
-    public class Halt { public City.BusStop stop; public int leg; public float s; public Vector3 at; }   // s: metres along the loop; at: where the bus's middle stands
+    public const float PACE = 5.6f;                // m/s over the whole loop, stops and red lights included: what the arrival times are worked out with
+    public class Halt { public City.BusStop stop; public string code; public int leg; public float s; public Vector3 at; }   // s: metres along the loop; at: where the bus's middle stands
     public class Route : IRoute
     {
         public string number; public Color paint; public readonly List<(Vector3 J, Vector3 dir)> legs = new List<(Vector3, Vector3)>(); public readonly List<Halt> halts = new List<Halt>(); public string there, back; public float Length => legs.Count * City.P; readonly Dictionary<int, int> index = new Dictionary<int, int>();
@@ -46,12 +46,12 @@ public static class Buses
             float best = float.MaxValue; Vector3 to = dir; foreach (var l in legs) { float d = (l.J - J).sqrMagnitude; if (d < best && d > 1f) { best = d; to = l.J - J; } } if (best == float.MaxValue) return dir; Vector3 a = new Vector3(Mathf.Sign(to.x), 0f, 0f), b = new Vector3(0f, 0f, Mathf.Sign(to.z)); bool fx = Mathf.Abs(to.x) > 1f, fz = Mathf.Abs(to.z) > 1f;
             if (fx && Vector3.Dot(a, dir) > -0.5f && (!fz || Mathf.Abs(to.x) >= Mathf.Abs(to.z) || Vector3.Dot(b, dir) < -0.5f)) return a; return fz && Vector3.Dot(b, dir) > -0.5f ? b : City.KeepSide(dir) * -1f;
         }
-        public string To(float s) => s < Length * 0.5f ? there : back;
+        public string To(float s) => s < Length * 0.5f ? there : back; public string Name => there + " and " + back + " loop";
         public Vector3 Point(float s, out Vector3 dir, out float u) { s = Mathf.Repeat(s, Length); int i = Mathf.Min((int)(s / City.P), legs.Count - 1); dir = legs[i].dir; u = s - i * City.P - City.P; return legs[i].J + dir * u + City.KeepSide(dir) * (City.LANE * 1.5f); }
     }
     public class Run
     {
-        public Route r; public float s; public bool tall; public Vehicle v; public Driver d; public BusModel m; public int next; public bool ordered, open; public float dwell, away, stood; public readonly List<Human> riders = new List<Human>(); public int leg = -1; public bool sign;
+        public Route r; public float s; public bool tall; public Vehicle v; public Driver d; public BusModel m; public int next; public bool ordered, open, rung; public float dwell, away, stood; public readonly List<Human> riders = new List<Human>(); public int leg = -1; public bool sign;
         public Halt Coming => r.halts.Count > 0 ? r.halts[next % r.halts.Count] : null;
     }
     public static readonly List<Route> Routes = new List<Route>(); public static readonly List<Run> Runs = new List<Run>(); static bool made; static float timer, boardT, waitT; static Run aboard; static Interact.Spot board, bell, sign; static Halt signAt; static string signText; static readonly List<(Human h, Halt at)> queue = new List<(Human, Halt)>();
@@ -83,7 +83,7 @@ public static class Buses
             for (int k = 0; k < r.legs.Count; k++)
             {
                 var (E, dir) = r.legs[k]; if (Vector3.Dot(r.legs[(k + 1) % r.legs.Count].dir, dir) < 0.5f || Vector3.Dot(r.legs[(k + r.legs.Count - 1) % r.legs.Count].dir, dir) < 0.5f) continue; int d = dir.x > 0.5f ? 0 : dir.x < -0.5f ? 1 : dir.z > 0.5f ? 2 : 3; Vector3 mid = E - dir * City.P * 0.5f; int road = City.NearestRoad(d < 2 ? E.z : E.x), seg = Mathf.FloorToInt(((d < 2 ? mid.x : mid.z) + City.HALF) / City.P);
-                if (!at.TryGetValue(d * 4096 + road * 64 + seg, out var l)) continue; foreach (int q in l) { taken.Add(q); var b = City.BusStops[q]; Vector3 stand = b.at - dir * (BusModel.DOOR_Z - 0.6f); r.halts.Add(new Halt { stop = b, leg = k, at = stand, s = k * City.P + City.P + Vector3.Dot(stand - E, dir) }); }
+                if (!at.TryGetValue(d * 4096 + road * 64 + seg, out var l)) continue; foreach (int q in l) { taken.Add(q); var b = City.BusStops[q]; Vector3 stand = b.at - dir * (BusModel.DOOR_Z - 0.6f); r.halts.Add(new Halt { stop = b, code = (10 + b.block.i).ToString("00") + b.block.j.ToString("00") + (dir.x + dir.z > 0f ? "1" : "9"), leg = k, at = stand, s = k * City.P + City.P + Vector3.Dot(stand - E, dir) }); }
             }
             r.halts.Sort((a, b) => a.s.CompareTo(b.s)); r.there = Nav.District(J(bk, bl)); r.back = Nav.District(J(bi, bj)); if (r.there == r.back) { r.there = Nav.Road(bl, false); r.back = Nav.Road(bj, false); } Routes.Add(r);
             for (int k = 0; k < 2; k++) { var run = new Run { r = r, s = r.Length * (k * 0.5f + n * 0.13f), tall = (n + k) % 2 == 0 }; run.next = NextHalt(r, run.s); Runs.Add(run); }
@@ -94,6 +94,11 @@ public static class Buses
 
     // seconds until the next bus of this route is at the stop
     public static float Eta(Route r, Halt h) { float best = float.MaxValue; foreach (var x in Runs) { if (x.r != r) continue; if (x.open && x.Coming == h) return 0f; float d = Mathf.Repeat(h.s - x.s, r.Length); best = Mathf.Min(best, d / PACE); } return best; }
+    // the first bus of its route that is at the stop at least 'after' seconds from now
+    public static float Eta(Halt h, float after) { var r = Of(h); float best = float.MaxValue, lap = r.Length / PACE; foreach (var x in Runs) { if (x.r != r) continue; float t = x.open && x.Coming == h ? 0f : Mathf.Repeat(h.s - x.s, r.Length) / PACE; while (t < after) t += lap; best = Mathf.Min(best, t); } return best; }
+    // the player's ride: the stop that comes next, whether the bus stands there with its doors open, how long until then, and whether somebody has rung the bell
+    public static int Ride(out bool at, out float seconds, out bool ringing) { at = ringing = false; seconds = 0f; var x = aboard; if (x == null || x.r.halts.Count == 0) return 0; at = x.open; ringing = x.rung; var h = x.Coming; seconds = at ? 0f : Mathf.Repeat(h.s - x.s, x.r.Length) / PACE; return x.next % x.r.halts.Count; }
+    static float rid; public static float RidTo(int next) { var x = aboard; return x == null ? rid : rid + (x.open ? 0f : Mathf.Repeat(x.r.halts[next % x.r.halts.Count].s - x.s, x.r.Length)); }
     static string In(float secs) => secs < 25f ? "now" : Mathf.Max(1, Mathf.RoundToInt(secs / 60f)) + " min";
     // the served stop nearest to a place, for the phone and the jobs
     public static Halt Near(Vector3 p, float within = 1e9f) { Halt best = null; float bd = within * within; foreach (var r in Routes) foreach (var h in r.halts) { float d = (h.stop.at - p).sqrMagnitude; if (d < bd) { bd = d; best = h; } } return best; }

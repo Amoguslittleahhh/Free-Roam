@@ -90,7 +90,7 @@ public static class Tanks
     }
 
     // ---------- somebody has taken one ----------
-    public static void Stolen(Tank t) { Stats.CarsStolen++; alert = true; stealT = Time.time + 1.2f; steals = 4; parked.Remove(t.v); column.Remove(t.v); army.Remove(t.v); if (!taken.Contains(t.v)) taken.Add(t.v); }
+    public static void Stolen(Tank t) { Stats.CarsStolen++; alert = !Creative.On; /* (WORK) */ stealT = Time.time + 1.2f; steals = 4; parked.Remove(t.v); column.Remove(t.v); army.Remove(t.v); if (!taken.Contains(t.v)) taken.Add(t.v); }
     static void Steal(Vector3 me, float now) { if (steals <= 0 || now < stealT) return; if (Crime.Stars >= 4) { steals = 0; return; } steals--; stealT = now + 2.5f; Crime.Alarm(me, 4, 0.3f); }
 
     // ---------- a column on the road ----------

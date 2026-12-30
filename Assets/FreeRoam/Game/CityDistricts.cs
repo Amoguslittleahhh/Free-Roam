@@ -72,6 +72,7 @@ public static partial class City
     // ---------- the buildings one can use, block by block ----------
     static bool Fixed(Work o)
     {
+        if (Viaduct(o)) return true;   // (TRANSIT: a park under the curves of the railway, Life/MetroPark.cs)
         Site S(int face) => Ground(o, face); const float H = 16.5f; var b = o.b;
         // half of a block: 0 the part at the street, 1 the part behind it (which looks at the street behind)
         Site Half(Site s, int k, float at = 15.5f) => k == 0 ? s.Part(-H, 0f, H, at) : s.Part(-H, at + 2f, H, 33f, 2);
@@ -84,7 +85,7 @@ public static partial class City
             case (10, 9): Mall(S(1), "Meridian Galleria", 6, 0); return true;
             case (13, 8): Hotel(S(0), "Hotel Frangipani", 19, new Color(0.80f, 0.74f, 0.62f)); return true;
             case (12, 12): Bank(Half(S(0), 0), "Keris Bank"); Shops(Half(S(0), 1), 6, (PlaceKind.Convenience, "Night Owl 24"), (PlaceKind.Clothes, "Orchid & Loom")); return true;
-            case (10, 11): Shops(Half(S(0), 0), 14, (PlaceKind.Convenience, "Corner 24"), (PlaceKind.Gym, "Iron House Gym")); Offices(Half(S(0), 1), "Tembusu House", 22); return true;
+            case (10, 11): Shops(Half(S(0), 0), 14, (PlaceKind.Convenience, "Corner 24"), (PlaceKind.Cycles, "Spoke & Crank"), (PlaceKind.Gym, "Iron House Gym")); Offices(Half(S(0), 1), "Tembusu House", 22); return true;
             case (11, 8): Offices(S(2), "One Hornbill Place", 44); return true;
             case (12, 11): Offices(S(1), "Straits Exchange", 38); return true;
             case (9, 9): Offices(S(0), "Kingfisher Tower", 31); return true;
@@ -99,7 +100,7 @@ public static partial class City
             case (7, 6): FireStation(S(3), "Civic District Fire Station"); return true;
             // Market Quarter
             case (6, 8): Hawker(Half(S(0), 0), "Market Street Food Centre"); Shops(Half(S(0), 1), 4, (PlaceKind.Clothes, "Kain & Co"), (PlaceKind.Convenience, "Sunrise Minimart")); return true;
-            case (7, 10): Shops(Half(S(1), 0), 5, (PlaceKind.Gym, "Kettle & Rope Gym"), (PlaceKind.Outfitter, "Trailhead Outdoor")); Shops(Half(S(1), 1), 4, (PlaceKind.Clothes, "Batik Lane")); return true;
+            case (7, 10): Shops(Half(S(1), 0), 5, (PlaceKind.Gym, "Kettle & Rope Gym"), (PlaceKind.Outfitter, "Trailhead Outdoor")); Shops(Half(S(1), 1), 4, (PlaceKind.Clothes, "Batik Lane"), (PlaceKind.Cycles, "Two Wheels Lim")); return true;
             case (5, 9): Temple(S(3), "Temple of the Long Bridge"); return true;
             case (8, 7): CarShop(S(0), "Quarter Mile Motors"); return true;
             case (6, 11): Mosque(S(0), "Masjid Seri Angsana"); return true;
@@ -112,7 +113,7 @@ public static partial class City
             case (12, 3): Mall(S(2), "Harbour Walk", 5, 1); return true;
             case (9, 1): Hotel(S(0), "The Quayside Hotel", 15, new Color(0.88f, 0.87f, 0.83f)); return true;
             case (7, 3): Hawker(Half(S(0), 0), "Satay Pier"); Shops(Half(S(0), 1), 6, (PlaceKind.Convenience, "Harbour Mart"), (PlaceKind.Outfitter, "Rampart Outfitters")); return true;
-            case (10, 4): Bank(Half(S(2), 0), "Straits Merchant Bank"); Shops(Half(S(2), 1), 8, (PlaceKind.Clothes, "Kebaya House")); return true;
+            case (10, 4): Bank(Half(S(2), 0), "Straits Merchant Bank"); Shops(Half(S(2), 1), 8, (PlaceKind.Clothes, "Kebaya House"), (PlaceKind.Cycles, "Quayside Cycles")); return true;
             case (14, 3): Petrol(S(1)); return true;
             // Dockside
             case (4, 3): BusDepot(S(1), "Dockside Bus Depot"); return true;
@@ -133,7 +134,7 @@ public static partial class City
             case (2, 11): PolicePost(o, "Westmere Neighbourhood Police Post"); return true;
             case (1, 13): Estate(S(0), Half(S(0), 1)); Hawker(Half(S(0), 1), "Westmere Hawker Centre"); return true;
             case (3, 10): School(S(1), "Westmere Secondary School", new Color(0.88f, 0.84f, 0.74f), new Color(0.70f, 0.32f, 0.18f)); return true;
-            case (3, 13): Estate(S(3), Half(S(3), 1)); Shops(Half(S(3), 1), 3, (PlaceKind.Convenience, "Ah Huat Minimart")); return true;
+            case (3, 13): Estate(S(3), Half(S(3), 1)); Shops(Half(S(3), 1), 3, (PlaceKind.Convenience, "Ah Huat Minimart"), (PlaceKind.Cycles, "Heng Heng Bicycle")); return true;
             case (0, 12): Mosque(S(1), "Masjid Kampong Merbau"); return true;
             // Tanglewood
             case (1, 19): Camp(S(1), true); return true;
@@ -153,7 +154,7 @@ public static partial class City
             case (19, 5): PolicePost(o, "Eastwater Neighbourhood Police Post"); return true;
             case (20, 9): Estate(S(0), Half(S(0), 1)); Hawker(Half(S(0), 1), "Eastwater Food Village"); return true;
             case (17, 10): FireStation(S(3), "Eastwater Fire Station"); return true;
-            case (19, 9): Estate(S(1), Half(S(1), 1)); Shops(Half(S(1), 1), 3, (PlaceKind.Convenience, "Pandan Mart")); return true;
+            case (19, 9): Estate(S(1), Half(S(1), 1)); Shops(Half(S(1), 1), 3, (PlaceKind.Convenience, "Pandan Mart"), (PlaceKind.Cycles, "Pandan Cycle")); return true;
             // Pearl Bay
             case (18, 14): Church(S(3)); return true;
             case (19, 12): Shops(Half(S(0), 0), 3, (PlaceKind.Convenience, "Pearl Mart"), (PlaceKind.Clothes, "Sarong Street")); Condo(Half(S(0), 1)); return true;
@@ -164,7 +165,7 @@ public static partial class City
             case (10, 19): PolicePost(o, "Northgate Neighbourhood Police Post"); return true;
             case (9, 20): Estate(S(0), Half(S(0), 1)); Hawker(Half(S(0), 1), "Northgate Hawker Centre"); return true;
             case (7, 21): School(S(0), "Northgate Secondary School", new Color(0.90f, 0.86f, 0.80f), new Color(0.55f, 0.15f, 0.20f)); return true;
-            case (6, 17): Estate(S(2), Half(S(2), 1)); Shops(Half(S(2), 1), 3, (PlaceKind.Convenience, "Koel Minimart")); return true;
+            case (6, 17): Estate(S(2), Half(S(2), 1)); Shops(Half(S(2), 1), 3, (PlaceKind.Convenience, "Koel Minimart"), (PlaceKind.Cycles, "Swee Huat Bicycle")); return true;
             case (11, 21): CarShop(S(0), "Northgate Motor Service"); return true;
             // The Terraces
             case (14, 19): Temple(S(1), "Hall of Five Winds"); return true;

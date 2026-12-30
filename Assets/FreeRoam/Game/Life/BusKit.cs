@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Building things of painted metal: like GameKit.MB, but the colour goes into the mesh (CityArt.Paint: one material for everything), so a whole bus or train car is one draw.
-public class Kit
+public partial class Kit
 {
     public readonly GameKit.MB mb = new GameKit.MB(); Vector2 code; int from; public Matrix4x4 at = Matrix4x4.identity;
     public Kit Of(Color c, float gloss = 0.74f) { Code(); code = CityArt.Code(c, gloss); return this; }

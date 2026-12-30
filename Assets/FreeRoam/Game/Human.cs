@@ -320,7 +320,7 @@ public partial class Human : MonoBehaviour
 
     public void Damage(float dmg, Human attacker)
     {
-        if (Dead || IsPlayer && PerfBench.Busy) return;   // (nobody dies in a benchmark)
+        if (Dead || IsPlayer && (PerfBench.Busy || Creative.On && Creative.Unhurt)) return;   // (nobody dies in a benchmark)
         Health -= dmg;
         if (Health <= 0f) { Health = 0f; Dead = true; Panic = 0f; Effects.Blood(Center, Vector3.up); if (!Seated) Ragdoll(Vector3.zero, Center); }
         OnHurt?.Invoke(this, dmg, attacker);   // after the death check, so a killing is reported as one
@@ -476,6 +476,7 @@ public partial class Human : MonoBehaviour
     // the seated pose on top of the clip: hips on the cushion, feet on the pedals, hands on the wheel
     void SeatPose(bool force)
     {
+        if (Bike) { BikePose(force); return; }   // (CYCLES: HumanCycle.cs)
         var model = anim.transform;
         {   // sit the pelvis on the seat cushion (the clip's own hip height differs from the car's seat)
             Vector3 want = transform.position + transform.up * 0.1f * H / 1.75f + (Wheel != null ? transform.forward * Mathf.Clamp((1.75f - H) * 0.45f, -0.04f, 0.10f) : Vector3.zero);   // short drivers slide the seat forward

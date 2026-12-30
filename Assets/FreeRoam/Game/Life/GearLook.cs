@@ -313,7 +313,7 @@ public static class GearLook
                 Layer(New(leather), shoes, p => p.y - (ground + 0.020f), (p, n) => 0.005f); Layer(New(rubber), shoes, p => ground + 0.026f - p.y, (p, n) => n.y < -0.5f ? 0.001f : 0.009f); float shaft = jAnkle.y + (safe ? 0.085f : 0.125f); Func<Vector3, float> calf = p => Mathf.Abs(p.x) > 0.3f ? -1f : Mathf.Min(shaft - p.y, p.y - 0.060f); Layer(New(leather), skin, calf, (p, n) => 0.0285f); Layer(New(rubber), skin, p => Mathf.Abs(p.x) > 0.3f ? -1f : 0.007f - Mathf.Abs(p.y - shaft + 0.006f), (p, n) => 0.0315f);
                 if (safe) Layer(New(rubber), shoes, p => Mathf.Min(p.z - (toe - 0.055f), p.y - (ground + 0.018f)), (p, n) => 0.0075f); break;
             }
-            case "backpack": case "duffel": case "guitar":
+            case "backpack": case "duffel": case "guitar": case "thermal":
             {
                 var strap = New(M("bag strap", 0x1C1E20)); float zb = Front(-0.12f, 0.12f, yArm - 0.16f, yArm + 0.02f, -1f) - under; var w = Only(iChest);
                 if (id != "duffel") foreach (int s in new[] { -1, 1 }) Layer(strap, top, p => Mathf.Min(0.021f - Mathf.Abs(p.x * s - Mathf.Lerp(xStrap + 0.012f, xStrap - 0.035f, Mathf.InverseLerp(yArm - 0.04f, jSh.y, p.y))), Mathf.Max(p.y - (yArm - 0.03f), -1f)), (p, n) => Mathf.Min(under, 0.026f) + 0.007f);
@@ -323,6 +323,10 @@ public static class GearLook
                 {
                     var c = new Vector3(0f, yArm - 0.095f, zb - 0.085f); Slab(mb, c, new Vector3(0.30f, 0.44f, 0.165f), 0.045f, back); var bag = New(M("backpack", 0x3B4A55)); Hard(bag, mb, w); mb = new GameKit.MB(); Slab(mb, c + new Vector3(0f, -0.075f, -0.095f), new Vector3(0.235f, 0.215f, 0.055f), 0.024f, back); foreach (int s in new[] { -1, 1 }) Slab(mb, c + new Vector3(s * 0.158f, -0.09f, 0.01f), new Vector3(0.105f, 0.17f, 0.045f), 0.018f, Quaternion.Euler(0f, s * 90f, 0f)); Hard(New(M("backpack pocket", 0x2D3841)), mb, w);
                     mb = new GameKit.MB(); mb.Cylinder(c + new Vector3(-0.035f, 0.235f, 0.05f), c + new Vector3(0.035f, 0.235f, 0.05f), 0.009f, 0.009f, 8); Hard(strap, mb, w);
+                }
+                else if (id == "thermal")
+                {   // (WORK) the box of the delivery riders: 40 cm each way, silver tape round the lid, a reflecting stripe
+                    var c = new Vector3(0f, yArm - 0.085f, zb - 0.165f); Slab(mb, c, new Vector3(0.40f, 0.42f, 0.32f), 0.028f, back); Hard(New(M("thermal bag", 0x0F7F74, 0.34f)), mb, w); mb = new GameKit.MB(); Slab(mb, c + new Vector3(0f, 0.222f, 0f), new Vector3(0.412f, 0.030f, 0.332f), 0.012f, back); foreach (int s in new[] { -1, 1 }) mb.Cylinder(c + new Vector3(s * 0.15f, 0.236f, -0.166f), c + new Vector3(s * 0.15f, -0.20f, -0.166f), 0.007f, 0.007f, 8); Hard(New(M("thermal trim", 0x16191B, 0.25f)), mb, w); mb = new GameKit.MB(); Slab(mb, c + new Vector3(0f, -0.075f, -0.1605f), new Vector3(0.36f, 0.040f, 0.006f), 0.002f, back); foreach (int s in new[] { -1, 1 }) Slab(mb, c + new Vector3(s * 0.2005f, -0.075f, 0f), new Vector3(0.28f, 0.040f, 0.006f), 0.002f, Quaternion.Euler(0f, 90f, 0f)); Hard(New(M("thermal stripe", 0xD9DEDF, 0.75f)), mb, w);
                 }
                 else if (id == "duffel")
                 {

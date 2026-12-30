@@ -164,7 +164,7 @@ public class Driver : MonoBehaviour
     // ---------- looking around: 25 times a second, a different physics step for each driver ----------
     void Decide(Vector3 pos, Vector3 fw, float speed, float step)
     {
-        me = v.Road; var all = Traffic.Bodies(); float hl = v.S.L * 0.5f, hw = v.S.W * 0.5f, sp = Mathf.Max(0f, speed), v0 = Cruise; Reason = Why.Go;
+        me = v.Road; var all = Traffic.Bodies(); float hl = v.S.L * 0.5f, hw = v.S.W * 0.5f, sp = Mathf.Max(0f, speed), v0 = Chasing ? Cruise : Cruise * Weather.PaceAt(pos);   /* (WORK: wet roads) */ Reason = Why.Go;
         if (round) v0 = Mathf.Min(v0, 4.5f);
         // corners at a comfortable 2.4 m/s2 sideways
         float vc = turn == 0 ? 99f : Mathf.Max(3.6f, Mathf.Sqrt(2.4f * R)) + (Chasing ? 3f : 0f), before = -E0 - u; if (turn != 0 && u < end && before < 0f) v0 = Mathf.Min(v0, vc);

@@ -34,6 +34,7 @@ public class Gear
     public static readonly Bag[] Bags =
     {
         new Bag { id = "backpack", name = "Backpack",    price = 70,  ammo = 1f,   food = 10, shortGun = true, note = "Room for food and ammunition. A pistol or a submachine gun disappears in it, a rifle does not." },
+        new Bag { id = "thermal",  name = "Insulated delivery bag", price = 48, ammo = 0.5f, food = 12, note = "A foil-lined box for the back. Food stays hot, ice stays cold, rain stays out: what delivery riders carry." },   // (WORK)
         new Bag { id = "duffel",   name = "Duffel bag",  price = 60,  ammo = 1.5f, food = 8,  longGun = true, shortGun = true, note = "Takes any gun, unseen, and the most ammunition." },
         new Bag { id = "guitar",   name = "Guitar case", price = 120, ammo = 0.5f, food = 2,  longGun = true, shortGun = true, note = "A long gun fits where the guitar was. Nobody looks twice at a musician." },
     };
@@ -59,6 +60,7 @@ public class Gear
         new Outfit { name = "Denim jacket",       note = "Blue on blue, with a rust cap.", top = C(0xCFCBC0), bottom = C(0x34507A), shoes = C(0x8A5A3A), jacket = C(0x4A6C98), cap = C(0x9A4A2A), trousers = true, price = 150 },
         new Outfit { name = "Courier",            note = "Teal polo and cap. You could be delivering anything.", top = C(0x1E8C8A), bottom = C(0x2F3338), shoes = C(0x26282B), cap = C(0x1A7876), trousers = true, price = 65 },
         new Outfit { name = "Grey suit jacket",   note = "Slate jacket, white shirt. Doors open.", top = C(0xE4E4E2), bottom = C(0x50555C), shoes = C(0x20140E), jacket = C(0x50555C), trousers = true, price = 260 },
+        new Outfit { name = "Raincoat",           note = "Yellow, light, with a hood under the cap. Keeps the rain off and leaves both hands free.", top = C(0x2F3338), bottom = C(0x2F3338), shoes = C(0x3A3F47), jacket = C(0xE3B41C), cap = C(0xE3B41C), trousers = true, price = Weather.PONCHO },   // (WORK: Weather looks for this name)
     };
 
     // ---------- what he has ----------
@@ -127,7 +129,7 @@ public class Gear
         int level = hunger > 0.32f ? 0 : hunger > 0.28f ? warned : hunger > 0.03f ? 1 : 2; if (level > warned) Hud.Toast(level == 1 ? "You are hungry. Stamina comes back slowly now." : "You are starving. Eat something soon.", Hud.Note.Bad); if (level == 1 && level > warned && FoodCount > 0) Hud.Hint("eat", "B", "Eat what you carry", "I", "Everything you carry"); warned = level;
 
         // stamina: weight costs more of it, an empty stomach gives it back slowly (the player's own code fills and empties the bar; this only bends it)
-        float d = p.Stamina - lastStam; if (lastStam >= 0f && d != 0f) { float k = d < 0f ? Weight * 0.015f - (HasRun ? 0.12f : 0f) : hunger < 0.3f ? -0.65f : 0f; if (Mathf.Abs(d) < 0.2f) p.Stamina = Mathf.Clamp01(p.Stamina + d * k); } lastStam = p.Stamina;
+        float d = p.Stamina - lastStam; if (lastStam >= 0f && d != 0f) { float k = d < 0f ? Weight * 0.015f - (HasRun ? 0.12f : 0f) : hunger < 0.3f ? -0.65f : Boost.Slumping ? -0.5f : 0f; if (Mathf.Abs(d) < 0.2f) p.Stamina = Mathf.Clamp01(p.Stamina + d * k); } Boost.Tick(p, dt); lastStam = p.Stamina;
     }
     static readonly Wear[] took = { Wear.Body, Wear.Legs, Wear.Head, Wear.Feet };
     bool HasRun => worn.TryGetValue(Wear.Feet, out var f) && f.run > 0f;
@@ -142,7 +144,7 @@ public class Gear
     public void Pack(string id, int n = 1) { food[id] = Count(id) + n; if (food[id] <= 0) food.Remove(id); }
     public void Consume(Dish d)
     {
-        if (d == null) return; if (d.fill > 0f) { gut = Mathf.Min(gut + d.fill, 1.1f); if (d.fill > 0.09f) Meals++; } gutHealth += d.health; var p = Player.I; if (d.stamina > 0f && p) { p.Stamina = Mathf.Clamp01(p.Stamina + d.stamina); lastStam = p.Stamina; } Food.Sound(d);
+        if (d == null) return; if (d.fill > 0f) { gut = Mathf.Min(gut + d.fill, 1.1f); if (d.fill > 0.09f) Meals++; } gutHealth += d.health; var p = Player.I; if (d.stamina > 0f && p) { p.Stamina = Mathf.Clamp01(p.Stamina + d.stamina); lastStam = p.Stamina; } if (d.boost > 0f && p) { Boost.Drink(p, d.boost); lastStam = p.Stamina; } Food.Sound(d);
     }
     public bool Use(string id) { if (Count(id) <= 0) return false; Pack(id, -1); Consume(Food.Of(id)); return true; }
     // key B: the thing that suits his hunger best, without waste

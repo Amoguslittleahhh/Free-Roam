@@ -65,13 +65,13 @@ public static class Crime
 
     public static void Report(Kind k, Vector3 at, Human perp)
     {
-        if (perp == null || !perp.IsPlayer || Game.Over) return; if (toldAt == Time.frameCount && toldOf == k && (toldWhere - at).sqrMagnitude < 4f) return; toldAt = Time.frameCount; toldOf = k; toldWhere = at;   // (a blow is reported by the fist and by the one who got it)
+        if (perp == null || !perp.IsPlayer || Game.Over || Creative.On) return; if (toldAt == Time.frameCount && toldOf == k && (toldWhere - at).sqrMagnitude < 4f) return; toldAt = Time.frameCount; toldOf = k; toldWhere = at;   // (a blow is reported by the fist and by the one who got it)
         int lvl = Level(k); if (lvl == 0) return; Charges.Note(k);
         if (lvl >= 2) { violentAt = Time.time; Surrendering = false; perp.HandsUp = false; }
         bool heard = k == Kind.Gunshot || k == Kind.Explosion; float now = Time.time, far = Interiors.Inside != null ? 0.28f : 1f;
         // police: sight within 60 m (30 m at night), or hearing gunfire within 250 m (through the walls of a house: 70). An officer who is attacked knows it anyway.
         if (k == Kind.AssaultCop || k == Kind.KillCop || k == Kind.ThreatenCop) { Raise(lvl, at, true); return; }
-        float sight = DayNight.Night01 > 0.5f ? 30f : 60f;
+        float sight = (DayNight.Night01 > 0.5f ? 30f : 60f) * Weather.Sight;
         foreach (var h in Peds.People)
         {
             if (h == null || !h.IsCop || h.Dead || h.Ragdolled) continue; float d = Vector3.Distance(h.transform.position, at);
@@ -90,7 +90,7 @@ public static class Crime
     // somebody decides to phone the police (also from Exposure: a gun seen)
     public static void Begin(Human h, int level, Vector3 where, string what, float after)
     {
-        if (!h || h.Dead || calls.Count >= 4 || CallOf(h) != null) return; var p = Player.I; float s = Time.time + after;
+        if (!h || h.Dead || calls.Count >= 4 || CallOf(h) != null || Creative.On) return; var p = Player.I; float s = Time.time + after;
         calls.Add(new Call { who = h, level = level, where = where, what = what, starts = s, ends = s + Random.Range(9f, 16f), outfit = p ? p.gear.outfit : 0, car = p ? p.car : null });
     }
     public static Call CallOf(Human h) { foreach (var c in calls) if (c.who == h) return c; return null; }
@@ -101,7 +101,7 @@ public static class Crime
     static void Drop(int i) { var c = calls[i]; calls.RemoveAt(i); if (c.mark) Object.Destroy(c.mark.gameObject); if (c.who && !c.who.Dead && c.who.Walker) c.who.Walker.EndCall(); }
 
     // a shopkeeper's alarm button: no phone to talk away, the police know in a few seconds
-    static float alarmAt; static Vector3 alarmPos; static int alarmLevel; public static void Alarm(Vector3 at, int level, float delay) { if (alarmAt > 0f) return; alarmAt = Time.time + delay; alarmPos = at; alarmLevel = level; }
+    static float alarmAt; static Vector3 alarmPos; static int alarmLevel; public static void Alarm(Vector3 at, int level, float delay) { if (alarmAt > 0f || Creative.On) return; alarmAt = Time.time + delay; alarmPos = at; alarmLevel = level; }
     static void Phones()
     {
         float now = Time.time, dt = Time.deltaTime; if (alarmAt > 0f && now > alarmAt) { alarmAt = 0f; Raise(alarmLevel, alarmPos, false); Hud.Toast("The alarm has reached the police", Hud.Note.Police); }
@@ -142,6 +142,7 @@ public static class Crime
 
     static void Raise(int lvl, Vector3 at, bool seen)
     {
+        if (Creative.On) return;
         int before = Stars; float now = Time.time; bool more = Stars >= lvl && lvl >= 3 && now - raisedAt > 6f;
         Stars = Mathf.Clamp(Mathf.Max(Stars, lvl) + (more ? 1 : 0), 0, 5); if (now - heatAt > 1.5f || now < heatAt || lvl > heatOf) { heatAt = now; heatOf = lvl; Heat = Mathf.Min(Heat + lvl, 60f); } LastKnown = at;   // (every round of a magazine used to add to the fine)
         if (seen) { LastSeen = now; lost = 0f; Look(); }
@@ -233,7 +234,7 @@ public static class Crime
         // is he seen by any officer (on foot, in a car or in the helicopter)? looked at ten times a second
         if (now >= sightT)
         {
-            sightT = now + 0.1f; bool other = Disguised && Exposure.Now < Exposure.State.Handgun; float sight = (DayNight.Night01 > 0.5f ? 45f : 90f) * (other ? 0.2f : 1f), sight2 = ins != null ? 14f * 14f : sight * sight; bool eye = false;
+            sightT = now + 0.1f; bool other = Disguised && Exposure.Now < Exposure.State.Handgun; float sight = (DayNight.Night01 > 0.5f ? 45f : 90f) * (other ? 0.2f : 1f) * Weather.Sight, sight2 = ins != null ? 14f * 14f : sight * sight; bool eye = false;
             foreach (var c in Cops) if (c && !c.h.Dead && !c.h.Ragdolled && !c.Out && (c.h.transform.position - pp).sqrMagnitude < sight2 && (ins == null || Mathf.Abs(c.transform.position.y - pp.y) < 2f) && CanSee(c.h, pp)) { eye = true; break; }
             if (!eye && ins == null) foreach (var u in units) if (u && u.person && !u.person.Dead && (u.transform.position - pp).sqrMagnitude < sight2 * 0.64f && CanSee(u.person, pp)) { eye = true; break; }
             if (!eye && ins == null && !other && heli && heli.Sees(pp)) eye = true;

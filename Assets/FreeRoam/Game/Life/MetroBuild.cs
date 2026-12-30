@@ -12,7 +12,7 @@ public static partial class Metro
 
     public class Station
     {
-        public int id; public string name; public float s; public Vector3 at, along, outward; public Place place; public readonly Platform[] sides = new Platform[2];   // sides[0]: trains anticlockwise (inner track), sides[1]: clockwise (outer track)
+        public int id; public string name; public string code => CODE + (id + 1); public float s; public Vector3 at, along, outward; public Place place; public readonly Platform[] sides = new Platform[2];   // sides[0]: trains anticlockwise (inner track), sides[1]: clockwise (outer track)
         public GameObject go, near; public bool shown = true;
         public Vector3 Point(float x, float y, float z) => at + outward * x + Vector3.up * y + along * z;   // x: outward from the middle of the deck, z: along the line
     }

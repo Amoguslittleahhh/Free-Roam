@@ -24,7 +24,7 @@ public static class Interact
     // the spot on offer this frame (null: none)
     public static Spot Look(Player p)
     {
-        if (at == Time.frameCount) return Current; at = Time.frameCount; if (RushGame.On) return Current = null;   /* his hands are full */ Spot best = null; float bd = float.MaxValue; Vector3 me = p.Where;
+        if (at == Time.frameCount) return Current; at = Time.frameCount; if (RushGame.On || Cycle.Mine) return Current = null;   /* his hands are full */ Spot best = null; float bd = float.MaxValue; Vector3 me = p.Where;
         void Try(Spot s) { if (s == null || (p.car && !s.inCar) || s.when != null && !s.when()) return; Vector3 d = s.Pos - me; if (Mathf.Abs(d.y) > 2.2f) return; d.y = 0f; float m = d.magnitude; if (m > s.radius) return; m /= s.radius; if (m < bd) { bd = m; best = s; } }
         for (int i = spots.Count - 1; i >= 0; i--) { if (spots[i].gone) { spots.RemoveAt(i); continue; } Try(spots[i]); }
         foreach (var f in finders) Try(f(p)); return Current = best;

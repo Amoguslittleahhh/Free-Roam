@@ -19,6 +19,13 @@ public static partial class Metro
 
     // ---------- what others may ask ----------
     public static bool Riding => ride != null;
+    public const string CODE = "LP", LINE = "Loop Line"; public static Color LineColor => LineRed;
+    static float rid;   // metres ridden since the card was held to the gate
+    // where trains of a direction are going, seen from a station: the next of the four big stops that is not just round the corner, and the one before it on the way. ahead: the train has yet to come to this station
+    public static string Towards(int id, int dir, bool ahead = false) { int n = Stations.Count; if (n < 4) return ""; int a = ahead ? id : id + dir, b = a + dir; if (((b % 2) + 2) % 2 != 0) b += dir; string S(int i) => Stations[((i % n) + n) % n].name; return S(b) + " via " + S(a); }
+    // the player's ride: the station that comes next (or where the train stands), and how long until its doors open. Returns the direction
+    public static int Ride(out int next, out bool at, out float seconds) { next = 0; at = false; seconds = 0f; if (ride == null) return 1; at = ride.stop >= 0; next = at ? ride.stop : Next(ride); seconds = at ? 0f : Until(ride, next); return ride.dir; }
+    public static float RidTo(int next) => rid + (ride == null || ride.stop == next ? 0f : Mathf.Repeat((Stations[next].s - ride.s) * ride.dir, Length));
     // where the player's train is going: "Loop Line, next station Central" (empty: he is not in one)
     public static string Status => ride == null ? "" : ride.stop >= 0 ? "Loop Line, " + Stations[ride.stop].name : "Loop Line, next station " + Stations[Next(ride)].name;
     public static Station Nearest(Vector3 p) { Station b = null; float bd = float.MaxValue; foreach (var s in Stations) { float x = s.at.x - p.x, z = s.at.z - p.z, d = x * x + z * z; if (d < bd) { bd = d; b = s; } } return b; }

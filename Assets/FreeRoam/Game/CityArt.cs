@@ -39,7 +39,11 @@ public static class CityArt
     }
 
     // One material for everything the city's builders paint, cast or glaze: the colour travels in the mesh (Code), so a block needs one draw for all of it. (Ground.shader, mode 5; 1.4 = as bright as the colour asked for)
-    public static Material Paint() => Ground("Concrete", 5, new Color(1.4f, 1.4f, 1.4f), 1.9f, GameKit.Mat(new Color(0.6f, 0.6f, 0.58f), 0.2f, key: "paint"));
+    public static Material Paint()
+    {   // (BUILDINGS: Paint.shader knows what a colour is made of, see City.Of; Ground.shader, mode 5, is what it falls back to)
+        if (cache.TryGetValue("paint", out var c) && c) return c; var src = Resources.Load<Material>("PBR/Concrete/Concrete"); var m = src ? New("Paint", "paint") : null; if (m) { Copy(src, m); return m; }
+        return Ground("Concrete", 5, new Color(1.4f, 1.4f, 1.4f), 1.9f, GameKit.Mat(new Color(0.6f, 0.6f, 0.58f), 0.2f, key: "paint"));
+    }
     // gloss 0 = rough wall, 0.5 = lacquer or metal, 0.9 = glass
     public static Vector2 Code(Color k, float gloss) { Color32 c = k; return new Vector2(c.r * 256 + c.g, c.b * 256 + Mathf.Clamp(Mathf.RoundToInt(gloss * 255f), 0, 255)); }
 
