@@ -162,7 +162,7 @@ public partial class Hud : MonoBehaviour
         Ui.Show(starRow, Crime.Stars > 0); for (int i = 0; i < 5; i++) { bool on = i < Crime.Stars; stars[i].Set(on ? Ico.Star : Ico.StarEmpty, on ? (blink ? Ui.A(Ui.Text, 0.35f) : Ui.Amber) : Ui.A(Ui.Text, 0.4f)); }
 
         Gun(p); Carried(p, now); Bars(p, now); Dash(p); Prompt(p, now); Feed(); Instruments(dt);
-        hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
+        hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; if (Arena.On && ArenaFilm.On) hurtFlash = low = 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
         Aim(p, now, dt); Ui.Show(aim, !ArenaFilm.On); ArenaLive(p);
         if (WheelOpen) TickWheel(p); TickTalk(p, Keyboard.current);
         if (p.car && !p.car.Rider && p.car != LastCar) LastCar = p.car;   // (not the taxi he was only a passenger in)

@@ -27,7 +27,8 @@ public class Arena : MonoBehaviour
     public class Fighter
     {
         public string name; public Human h; public Arsenal arms; public ArenaBot bot; public int team, kills, deaths, caps, heads, gun, nades; public float diedAt = -99f, bornAt, hurtAt = -99f; public bool down; public Fighter by; public GunDef with; public bool Me => bot == null;
-        public Vector3 At => h ? h.transform.position : Vector3.zero; public bool Up => h && !down && !h.Dead; public bool Safe => Time.time - bornAt < 1.5f; public Color Col => team == 0 ? Azure : Crimson;
+        public Vector3 At => h ? h.transform.position : Vector3.zero; public bool Up => h && !down && !h.Dead; public bool fired; public bool Safe => !fired && Time.time - bornAt < 2.5f;   // Safe: just come back: nobody can hurt him until he shoots or 2.5 s are over
+        public Color Col => team == 0 ? Azure : Crimson;
     }
     public class Banner { public int team; public Vector3 home; public Fighter with; public Transform t; public Material cloth; public bool away; public float dropAt; public Vector3 At => t.position; }
     public class News { public Fighter who, by; public string gun; public bool head; public float at; public string text; public Color col; }
@@ -88,7 +89,7 @@ public class Arena : MonoBehaviour
             f.bot = f.h.gameObject.AddComponent<ArenaBot>(); f.bot.Init(f, (BotLevel)Set.level[slot], Set.guns[slot], i); All.Add(f); Spawn(f); Progress = 0.25f + 0.75f * (i + 1) / n; yield return null;
         }
         if (Mode == ArenaMode.Flag) { Flags[0] = Flag(0, Map.blueFlag); Flags[1] = Flag(1, Map.redFlag); }
-        yield return null; Left = Set.minutes * 60f; Hud.ArenaLoading(false); busy = false; Time.timeScale = 1f; FrameGen.Cut(); Free(true); while (Picking) { ArenaFilm.Wait(); yield return null; } ArenaFilm.Stop(); Arm(Me); if (Set.film) yield return ArenaFilm.Opening(); p.SetFirstPerson(fp); for (int c = 3; c > 0; c--) { Hud.ArenaCall(c.ToString(), Name(Mode) + ". " + Map.name); Ui.SndMove(); yield return new WaitForSeconds(0.8f); } foreach (var f in All) f.bornAt = Time.time; Live = true; Hud.ArenaCall("Go", ""); Ui.SndOk();
+        yield return null; Left = Set.minutes * 60f; Hud.ArenaLoading(false); busy = false; Time.timeScale = 1f; FrameGen.Cut(); Free(true); while (Picking) { ArenaFilm.Wait(); yield return null; } ArenaFilm.Stop(); Arm(Me); if (Set.film) yield return ArenaFilm.Opening(); p.SetFirstPerson(true); for (int c = 3; c > 0; c--) { Hud.ArenaCall(c.ToString(), Name(Mode) + ". " + Map.name); Ui.SndMove(); yield return new WaitForSeconds(0.8f); } foreach (var f in All) { f.bornAt = Time.time; f.fired = false; } Live = true; Hud.ArenaCall("Go", ""); Ui.SndOk();
     }
 
     // ---------- every frame (Game.Update, in place of the city) ----------
@@ -136,21 +137,23 @@ public class Arena : MonoBehaviour
         {   // a very large arena: not the whole way from the base again, but near his own people, 25 to 60 m from the others and out of their sight
             Vector3 b = default; float bs = -1e9f; for (int i = 0; i < 40; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; float e = Mathf.Sqrt(Near(q)); if (e < 25f || !Free(q)) continue; float own = 60f; foreach (var o in All) if (o != f && o.Up && o.team == f.team) own = Mathf.Min(own, (o.At - q).magnitude); float v = -Mathf.Abs(Mathf.Min(e, 200f) - 40f) - own * 0.5f; foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up)) { v -= 50f; break; } if (v > bs) { bs = v; b = q; } } if (bs > -1e8f) return b;
         }
-        if (!Solo) { var l = f.team == 0 ? Map.blue : Map.red; pick.Clear(); foreach (var q in l) if (Free(q) && Near(q) > 11f * 11f) pick.Add(q); if (pick.Count > 0) return pick[Random.Range(0, pick.Count)]; }
+        if (!Solo) { var l = f.team == 0 ? Map.blue : Map.red; pick.Clear(); foreach (var q in l) if (Free(q) && Near(q) > 11f * 11f) pick.Add(q); if (!Live && pick.Count > 0) return pick[Random.Range(0, pick.Count)];
+            // his base, unless somebody stands there waiting for him: then anywhere in his half that the others do not see
+            bool Seen(Vector3 q) { foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up * 1.2f)) return true; return false; } pick.RemoveAll(Seen); if (pick.Count > 0) return pick[Random.Range(0, pick.Count)];
+            Vector3 b = default; float bs = 0f, own = f.team == 0 ? -1f : 1f; for (int i = 0; i < 40; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; if ((q.z - ArenaMap.O.z) * own < Map.hz * 0.2f || !Free(q)) continue; float e = Mathf.Min(Mathf.Sqrt(Near(q)), 40f) * (Seen(q) ? 0.25f : 1f); if (e > bs) { bs = e; b = q; } } if (bs > 0f) return b; }
         Vector3 best = Map.blue[0]; float bd = -1f; for (int i = 0; i < 14 && Map.points.Count > 0; i++) { var q = Map.points[Random.Range(0, Map.points.Count)]; if (!Free(q)) continue; float d = Mathf.Min(Near(q), 900f) * Random.Range(0.7f, 1f); foreach (var o in All) if (o.Up && Foe(f, o) && Sees(o.h.HeadPos, q + Vector3.up)) { d *= 0.3f; break; } if (d > bd) { bd = d; best = q; } } return best;
     }
     // nothing between two points. The capsule the player walks with lies on the layer of the walls and round his own head and chest: it is looked through, or nobody could ever see him
     public static bool Sees(Vector3 a, Vector3 b) { Vector3 d = (b - a).normalized; for (int i = 0; i < 4; i++) { if (!Physics.Linecast(a, b, out var h, 1 << 0, QueryTriggerInteraction.Ignore)) return true; if (!(h.collider is CharacterController)) return false; a = h.point + d * 0.05f; if (Vector3.Dot(b - a, d) <= 0f) return true; } return false; }
     static void Spawn(Fighter f)
     {
-        Vector3 at = Place(f), to = ArenaMap.O - at; to.y = 0f; float yaw = to.sqrMagnitude > 1f ? Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg : 0f; f.down = false; f.bornAt = Time.time; f.hurtAt = -99f; f.nades = 2; f.h.Revive(); f.h.LastAttacker = null;
+        Vector3 at = Place(f), to = ArenaMap.O - at; to.y = 0f; float yaw = to.sqrMagnitude > 1f ? Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg : 0f; f.down = false; f.fired = false; f.bornAt = Time.time; f.hurtAt = -99f; f.nades = 2; f.h.Revive(); f.h.LastAttacker = null;
         if (f.Me)
         {
-            var p = Player.I; p.MoveTo(at + Vector3.up * 0.06f, yaw); p.Stamina = 1f; slideT = -1f; Arm(f); p.SetFirstPerson(fp);
+            var p = Player.I; p.MoveTo(at + Vector3.up * 0.06f, yaw); p.Stamina = 1f; slideT = -1f; Arm(f); p.SetFirstPerson(true);   // a match is played through his own eyes only
         }
         else { f.h.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); f.bot.Reborn(); Arm(f); }
     }
-    static bool fp = true;
     static void Arm(Fighter f)
     {
         var a = f.arms; if (!f.Me) f.gun = f.bot.PickGun(); var d = Mode == ArenaMode.Snipers ? Guns.AWM : Rack[Mathf.Clamp(f.gun, 0, Rack.Length - 1)]; a.slots.RemoveAll(s => !s.d.melee); a.reloadEnd = 0f; if (a.slots.Count == 0) a.Give(Guns.Fists, 0);
@@ -170,7 +173,7 @@ public class Arena : MonoBehaviour
     static void Hurt(Human who, float dmg, Human by)
     {
         if (!On) return; var f = Of(who); if (f == null || f.down) return; f.hurtAt = Time.time; var a = by ? Of(by) : null; if (a == f) a = null; if (a != null) f.bot?.Hit(a); if (!who.Dead) return;
-        f.down = true; f.diedAt = Time.time; f.deaths++; if (Live) lastFell = f; f.by = a; f.with = blast ? null : a?.arms.Cur?.d; bool head = lastHead && a != null && !blast; lastHead = false; if (f.Me) { fp = Player.I.FirstPerson; Free(Live); }
+        f.down = true; f.diedAt = Time.time; f.deaths++; if (Live) lastFell = f; f.by = a; f.with = blast ? null : a?.arms.Cur?.d; bool head = lastHead && a != null && !blast; lastHead = false; if (f.Me) Free(Live);
         bool own = a != null && !Foe(a, f); if (own) { a.kills--; if (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) Score[a.team] = Mathf.Max(0, Score[a.team] - 1); Say(a.name + (a.Me ? " have" : " has") + " hit one of their own side", a.Col); } else if (a != null) { a.kills++; if (head) a.heads++; if (Live) { if (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) Score[a.team]++; } if (a.Me) { Ui.SndOk(); Hud.ArenaKill(f.name, head); if (f.bot.level == BotLevel.Adaptive) Adapt = Mathf.Clamp(Adapt + 0.04f, 0f, 1f); } else if (f.Me && a.bot.level == BotLevel.Adaptive) Adapt = Mathf.Clamp(Adapt - 0.055f, 0f, 1f); }
         Feed.Add(new News { who = f, by = a, gun = blast ? "Grenade" : a != null ? a.arms.Cur?.d.name : "", head = head, at = Time.time }); if (Feed.Count > 6) Feed.RemoveAt(0); foreach (var b in Flags) if (b != null && b.with == f) Drop(b);
         if (Live && (Mode == ArenaMode.Deathmatch || Mode == ArenaMode.Snipers) && (Score[0] >= Set.Goal || Score[1] >= Set.Goal)) End();
@@ -182,7 +185,7 @@ public class Arena : MonoBehaviour
     {
         var t = new GameObject("flag").transform; t.SetParent(I.transform, false); t.position = at; var pole = new GameKit.MB(); pole.Cylinder(Vector3.zero, Vector3.up * 2.4f, 0.025f, 0.02f, 8); pole.Cylinder(Vector3.zero, Vector3.up * 0.06f, 0.28f, 0.24f, 16); GameKit.Render(t, "pole", pole.ToMesh("pole"), GameKit.Mat(new Color(0.72f, 0.73f, 0.75f), 0.6f, 0.5f, key: "flagpole"));
         var cloth = new GameKit.MB(); for (int i = 0; i < 8; i++) { float a = i * 0.13f, b = a + 0.13f; static float w(float x) => Mathf.Sin(x * 7f) * 0.05f * x; for (int s = 0; s < 2; s++) { Vector3 p0 = new Vector3(w(a), 1.65f, a), p1 = new Vector3(w(a), 2.35f, a), p2 = new Vector3(w(b), 2.35f, b), p3 = new Vector3(w(b), 1.65f, b); if (s == 0) cloth.Quad(p0, p1, p2, p3, Vector3.left, Vector2.zero, Vector2.up, Vector2.one, Vector2.right); else cloth.Quad(p3, p2, p1, p0, Vector3.right, Vector2.zero, Vector2.up, Vector2.one, Vector2.right); } }
-        Color c = team == 0 ? new Color(0.10f, 0.30f, 0.80f) : new Color(0.80f, 0.10f, 0.07f); var dye = GameKit.Glow(c, c * 0.5f); GameKit.Render(t, "cloth", cloth.ToMesh("cloth"), dye); return new Banner { team = team, home = at, t = t, cloth = dye };
+        Color c = team == 0 ? new Color(0.10f, 0.30f, 0.80f) : new Color(0.80f, 0.10f, 0.07f); var dye = GameKit.Glow(c * 0.85f, c * 0.22f); dye.SetFloat("_Smoothness", 0.05f); /* cloth: with a gloss it mirrored the sky and looked white */ GameKit.Render(t, "cloth", cloth.ToMesh("cloth"), dye); return new Banner { team = team, home = at, t = t, cloth = dye };
     }
     static void Drop(Banner b) { var f = b.with; b.with = null; b.dropAt = Time.time; b.t.SetParent(I.transform, true); b.t.rotation = Quaternion.identity; b.t.position = ArenaMap.Ground(f.At); Say((b.team == 0 ? "Your" : "Their") + " flag was dropped", b.team == 0 ? Azure : Crimson); }
     static void Carry()
@@ -216,14 +219,14 @@ public class Arena : MonoBehaviour
     // ---------- what can be heard ----------
     public struct Sound { public Fighter who; public Vector3 at; public float r, t; } public static readonly List<Sound> noises = new List<Sound>();
     public static void Noise(Fighter f, float r) { if (f == null) return; if (noises.Count > 24) noises.RemoveAt(0); noises.Add(new Sound { who = f, at = f.At, r = r, t = Time.time }); }
-    public static void Shot(Human h) { Noise(Of(h), 70f); }
+    public static void Shot(Human h) { var f = Of(h); if (f != null) f.fired = true; Noise(f, 70f); }
 
     // ---------- grenades ----------
     class Nade { public Transform t; public Rigidbody rb; public Fighter by; public float at; } static readonly List<Nade> nades = new List<Nade>(); static bool blast; static Mesh nadeMesh; const float FUSE = 2.6f, REACH = 7.5f;
     public static void Throw(Fighter f, Vector3 from, Vector3 vel)
     {
         if (!nadeMesh) { var mb = new GameKit.MB(); mb.Sphere(Vector3.zero, new Vector3(0.032f, 0.042f, 0.032f), 10); mb.Cylinder(Vector3.up * 0.036f, Vector3.up * 0.062f, 0.012f, 0.012f, 8); mb.Box(new Vector3(0.006f, 0.0f, -0.007f), new Vector3(0.04f, 0.06f, 0.007f)); nadeMesh = mb.ToMesh("grenade"); }
-        var g = GameKit.Render(I.transform, "grenade", nadeMesh, GameKit.Mat(new Color(0.20f, 0.25f, 0.16f), 0.35f, key: "grenade")); g.transform.position = from; g.layer = Human.RAGDOLL; var c = g.AddComponent<SphereCollider>(); c.radius = 0.04f; if (f.Me) Physics.IgnoreCollision(c, Player.I.cc); c.material = new PhysicsMaterial { bounciness = 0.35f, dynamicFriction = 0.6f, staticFriction = 0.6f }; var rb = g.AddComponent<Rigidbody>(); rb.mass = 0.4f; rb.angularDamping = 2.5f; rb.linearDamping = 0.05f; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.linearVelocity = vel; rb.angularVelocity = Random.insideUnitSphere * 9f; nades.Add(new Nade { t = g.transform, rb = rb, by = f, at = Time.time + FUSE }); Synth.At(Synth.Click(), from, 0.5f, 1.3f); f.h.PunchAnim();
+        var g = GameKit.Render(I.transform, "grenade", nadeMesh, GameKit.Mat(new Color(0.20f, 0.25f, 0.16f), 0.35f, key: "grenade")); g.transform.position = from; g.layer = Human.RAGDOLL; var c = g.AddComponent<SphereCollider>(); c.radius = 0.04f; if (f.Me) Physics.IgnoreCollision(c, Player.I.cc); c.material = new PhysicsMaterial { bounciness = 0.35f, dynamicFriction = 0.6f, staticFriction = 0.6f }; var rb = g.AddComponent<Rigidbody>(); rb.mass = 0.4f; rb.angularDamping = 2.5f; rb.linearDamping = 0.05f; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.linearVelocity = vel; rb.angularVelocity = Random.insideUnitSphere * 9f; nades.Add(new Nade { t = g.transform, rb = rb, by = f, at = Time.time + FUSE }); Synth.At(Synth.Click(), from, 0.5f, 1.3f); f.h.PunchAnim(); f.fired = true;
     }
     public static bool NadeNear(Vector3 p, out Vector3 at) { foreach (var n in nades) if (n.t && (n.t.position - p).sqrMagnitude < 6.5f * 6.5f) { at = n.t.position; return true; } at = default; return false; }
     static void Grenades(float dt)

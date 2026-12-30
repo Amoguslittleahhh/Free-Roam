@@ -310,7 +310,9 @@
 .ar-with { margin: 0 10px 0 10px; color: rgba(238, 242, 236, 0.7); font-size: 17px; }
 .ar-low { position: absolute; left: 36px; bottom: 34px; }
 .ar-map { width: 260px; height: 260px; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
-.ar-hprow { height: 48px; }
+.ar-hprow { height: 56px; padding: 0 18px 0 12px; background-color: rgba(11, 16, 18, 0.80); border-radius: 8px; align-self: flex-start; }
+.in-match .status .gun-row { background-color: rgba(11, 16, 18, 0.80); }
+.in-match .gun-name, .in-match .gun-mode, .in-match .reserve { color: #EEF2EC; }
 .ar-hp { font-size: 44px; min-width: 84px; }
 .ar-bar { width: 190px; height: 12px; margin-right: 26px; }
 .ar-nades { font-size: 21px; }
@@ -331,7 +333,7 @@
 .ar-rowhead { height: 32px; color: rgba(238, 242, 236, 0.66); font-size: 17px; }
 .ar-me { background-color: #40341A; border-radius: 4px; }
 .ar-c1 { flex-grow: 1; flex-basis: 0; } .ar-c2 { width: 130px; color: rgba(238, 242, 236, 0.7); } .ar-c3 { width: 84px; -unity-text-align: middle-right; }
-.ar-mark { position: absolute; left: 0; top: 0; width: 300px; height: 26px; -unity-text-align: middle-center; font-size: 18px; }
+.ar-mark { position: absolute; left: 0; top: 0; translate: -50% -100%; padding: 1px 9px 1px 9px; -unity-text-align: middle-center; font-size: 18px; background-color: rgba(11, 16, 18, 0.66); border-radius: 5px; }
 .ar-load { background-color: #0B1012; }
 .ar-track { width: 520px; margin-top: 22px; }
 .ar-note { margin: 0 10px 14px 10px; min-height: 44px; }

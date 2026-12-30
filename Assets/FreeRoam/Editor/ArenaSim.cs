@@ -41,6 +41,9 @@ public static class ArenaSim
     }
     public static string End() { on = watch = false; Application.logMessageReceived -= Log; Time.captureDeltaTime = 0f; Keys(); Mouse(Vector2.zero); Arena.DbgPick = Player.DbgFire = false; if (Player.I) { if (main != null) Player.I.StopCoroutine(main); if (eye != null) Player.I.StopCoroutine(eye); } if (Arena.On) Arena.Exit(); var s = new StringBuilder("==== " + Status + "\n"); foreach (var k in found.OrderByDescending(x => x.Value)) s.Append(k.Value + " x " + k.Key + "\n"); Write(s.ToString()); return s.ToString(); }
 
+    // how far the player's hands fall short of the gun, at most and on average, since the last call (in cm)
+    static float mL, mR, sL, sR; static int mn; static void Gauge() { var b = Player.I ? Player.I.body : null; if (!b) return; mL = Mathf.Max(mL, b.MissL); mR = Mathf.Max(mR, b.MissR); sL += b.MissL; sR += b.MissR; mn++; }
+    public static string Miss() { EditorApplication.update -= Gauge; EditorApplication.update += Gauge; string s = "left " + (mL * 100f).ToString("0.0") + " avg " + (sL / Mathf.Max(1, mn) * 100f).ToString("0.0") + ", right " + (mR * 100f).ToString("0.0") + " avg " + (sR / Mathf.Max(1, mn) * 100f).ToString("0.0"); mL = mR = sL = sR = 0f; mn = 0; return s; }
     // ---------- hands ----------
     static void Keys(params Key[] k) { var kb = Keyboard.current; if (kb != null) InputSystem.QueueStateEvent(kb, new KeyboardState(k)); }
     static void Mouse(Vector2 d, bool l = false, bool rt = false) { var m = UnityEngine.InputSystem.Mouse.current; if (m == null) return; var s = new MouseState { delta = d, position = new Vector2(400, 300) }; if (l) s = s.WithButton(MouseButton.Left); if (rt) s = s.WithButton(MouseButton.Right); InputSystem.QueueStateEvent(m, s); }
@@ -62,7 +65,7 @@ public static class ArenaSim
     static float actT, padT; static Key[] act = new Key[0];
     static void Play()
     {
-        var p = Player.I; var me = Arena.Me; if (me == null || !me.Up || dummy || Hud.MenuOpen) { Player.DbgFire = false; return; } if (Time.time > actT) { actT = Time.time + R(0.2f, 1.3f); var k = new List<Key> { P(0.8f) ? Key.W : Key.S }; if (P(0.45f)) k.Add(P(0.5f) ? Key.A : Key.D); if (P(0.55f)) k.Add(Key.LeftShift); if (P(0.2f)) k.Add(Key.LeftCtrl); if (P(0.18f)) k.Add(Key.Space); if (P(0.07f)) k.Add(Key.G); if (P(0.05f)) k.Add(Key.R); if (P(0.03f)) k.Add(Key.X); if (P(0.03f)) k.Add(Key.V); act = k.ToArray(); if (P(0.35f)) Set(p, "yaw", (float)Get(p, "yaw") + R(-120f, 120f)); }
+        var p = Player.I; var me = Arena.Me; if (me == null || !me.Up || dummy || Hud.MenuOpen) { Player.DbgFire = false; return; } if (Time.time > actT) { actT = Time.time + R(0.2f, 1.3f); var k = new List<Key> { P(0.8f) ? Key.W : Key.S }; if (P(0.45f)) k.Add(P(0.5f) ? Key.A : Key.D); if (P(0.55f)) k.Add(Key.LeftShift); if (P(0.2f)) k.Add(Key.LeftCtrl); if (P(0.18f)) k.Add(Key.Space); if (P(0.07f)) k.Add(Key.G); if (P(0.05f)) k.Add(Key.R); if (P(0.03f)) k.Add(Key.X); if (P(0.05f)) k.Add(Key.V); act = k.ToArray(); if (P(0.35f)) Set(p, "yaw", (float)Get(p, "yaw") + R(-120f, 120f)); }
         Arena.Fighter foe = null; float bd = 60f * 60f; foreach (var f in Arena.All) if (f.Up && Arena.Foe(f, me)) { float d = (f.At - me.At).sqrMagnitude; if (d < bd && Arena.Sees(p.body.HeadPos, f.h.Center)) { bd = d; foe = f; } } if (foe != null) { Look(foe.h.Center + UnityEngine.Random.insideUnitSphere * 0.35f); Player.DbgFire = Time.frameCount % 14 < 10; } else Player.DbgFire = false; Keys(act); Mouse(Vector2.zero, false, foe != null && bd > 100f);
     }
 
@@ -75,7 +78,7 @@ public static class ArenaSim
         var end = new WaitForEndOfFrame(); while (on)
         {
             yield return null; if (!watch || !Arena.On || Arena.Map == null || Arena.Me == null) continue; if (drive) Play(); if (!Arena.Live) continue; var m = Arena.Map; float dt = Time.deltaTime; var set = Arena.Set;
-            if (Time.timeScale != 1f && !Hud.MenuOpen) Tell("the clock runs wrong in a match", Time.timeScale.ToString()); if (Player.I.Paused && !Arena.Picking) Tell("he cannot move in a running match", ""); if (Hud.MenuOpen) continue;
+            if (Time.timeScale != 1f && !Hud.MenuOpen) Tell("the clock runs wrong in a match", Time.timeScale.ToString()); if (Arena.Me.Up && !Player.I.FirstPerson) Tell("not seen through his own eyes", ""); if (Player.I.Paused && !Arena.Picking) Tell("he cannot move in a running match", ""); if (Hud.MenuOpen) continue;
             int[] sum = new int[2], caps = new int[2];
             foreach (var f in Arena.All)
             {

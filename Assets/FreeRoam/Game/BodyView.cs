@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 [DefaultExecutionOrder(50)]   // after the body has been posed
 public class BodyView : MonoBehaviour
 {
-    public static BodyView I; Player p; Human shown; float ads, zoom = 1f, power; Vector3 off, mid; bool has, scoped, hidden; VisualElement glass; Transform shade;
+    public static BodyView I; Player p; Human shown; public static Vector3 ReloadEye = new Vector3(0f, -0.09f, -0.04f); float ads, zoom = 1f, power; Vector3 off, mid; bool has, scoped, hidden; VisualElement glass; Transform shade;
     public static bool On => I && I.enabled && I.shown;
     public static float Ads => On ? I.ads : 0f;                 // 0 hip, 1 looking over the sights
     public static float Zoom => On ? I.zoom : 1f; public static float SensScale => On ? 1f / I.zoom : 1f;
@@ -54,6 +54,7 @@ public class BodyView : MonoBehaviour
             to = Vector3.Lerp(Vector3.ClampMagnitude(hip, 0.30f) * b.AimWeight, aimed, want); if (power == 0f && sg.scope) power = sg.mag;
         }
         else { ads = 0f; }
+        if (gun) to += ReloadEye * b.ReloadWeight * (1f - want);   // he looks down a little at what his hands do
         off = Vector3.Lerp(off, to, 1f - Mathf.Exp(-(ads > 0f ? Mathf.Lerp(14f, 34f, ads) : 12f) * dt));
 
         // breathing: the longer the gun is up the more it wanders; holding the breath (Shift) steadies it and costs air

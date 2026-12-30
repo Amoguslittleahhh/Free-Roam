@@ -105,7 +105,7 @@ public class Player : MonoBehaviour
         {   // just got up from a knock-down: the controller follows the body
             Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
         }
-        if (kb.vKey.wasPressedThisFrame && car == null) SetFirstPerson(!FirstPerson);
+        if (kb.vKey.wasPressedThisFrame && car == null && !Arena.On) SetFirstPerson(!FirstPerson);
         if (!Arena.On && kb.eKey.wasPressedThisFrame && !Entering && Interact.Look(this) is Interact.Spot use) { use.use(this); return; }   // a door, a counter, a person; otherwise E is for cars like F
         if (!Arena.On && (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame)) { if (car != null) { ExitCar(); return; } else TryEnter(); }   // after leaving a car (perhaps tumbling out at speed) nothing else moves the body this frame
         if (!entering) entering = null; else if (entering.Wrecked || (entering.DoorPoint - transform.position).sqrMagnitude > 9f) entering = null;   // gone, burnt out, or no longer at this door
@@ -177,7 +177,7 @@ public class Player : MonoBehaviour
             if (wantUp && !wasUp) raisedAt = Time.time + (arms.Cur.d.handgun ? 0.17f : 0.23f);
             if (wantUp && mouse.leftButton.isPressed) holdUp = Time.time + 0.7f; if (Time.time < holdUp && !sprint && !arms.Cur.d.melee) wantUp = true;   /* after a shot from the hip the gun stays up a moment */
             if (BodyView.On && !sprint && !arms.Cur.d.melee) wantUp = true;   // seen with his own eyes the gun is carried ready in front of him; it goes down for a sprint
-            wasUp = wantUp; if (wantUp) body.Aiming = true; if (BodyView.On) body.AimPoint = transform.position + Vector3.up * body.H * 0.93f + Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward * 250f;   // the barrel follows the view of this very frame
+            body.EyesRun = sprint; wasUp = wantUp; if (wantUp) body.Aiming = true; if (BodyView.On) body.AimPoint = transform.position + Vector3.up * body.H * 0.93f + Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward * 250f;   // the barrel follows the view of this very frame
             bool trig = (mouse.leftButton.isPressed && !Hud.WheelOpen && Cursor.lockState == CursorLockMode.Locked && !sprint) || DbgFire;
             if (trig && (arms.Cur.d.melee || Time.time >= raisedAt && (body.AimWeight > 0.85f || DbgFire)) && (aiming || arms.Cur.d.melee || mouse.leftButton.isPressed || DbgFire))
             {
