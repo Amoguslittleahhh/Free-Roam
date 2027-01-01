@@ -37,24 +37,34 @@ public partial class Shell
     void Doorway(int k, bool drawn, Color leaf)
     {
         bool mine = Mine(k), open = !mine && OpenFlat(p, floor, k); int h = Hash(p.id, floor * 7 + 1, k); string no = At(k).Unit; if (!drawn) { Box(leaf * 0.6f, -0.53f, 0f, -0.02f, 0.53f, 2.15f, 0f); Box(leaf, -0.47f, 0f, -0.035f, 0.47f, 2.1f, -0.02f); Box(Steel, 0.36f, 0.95f, -0.08f, 0.41f, 1.08f, -0.035f, GLOSS); }
-        Text(no, mine ? CityArt.GREEN : CityArt.WHITE, 0f, 2.36f, -0.045f, 0, 0.09f, 0.9f); Box(mine ? new Color(0.24f, 0.42f, 0.34f) : Any(new[] { new Color(0.36f, 0.27f, 0.20f), new Color(0.30f, 0.32f, 0.36f), new Color(0.46f, 0.20f, 0.18f) }), -0.32f, 0f, -0.62f, 0.32f, 0.015f, -0.22f);
+        if (!drawn || mine) Text(no, mine ? CityArt.GREEN : CityArt.WHITE, 0f, drawn ? 2.28f : 2.36f, -0.055f, 0, 0.09f, 0.9f); if (!drawn) Box(mine ? new Color(0.24f, 0.42f, 0.34f) : Any(new[] { new Color(0.36f, 0.27f, 0.20f), new Color(0.30f, 0.32f, 0.36f), new Color(0.46f, 0.20f, 0.18f) }), -0.32f, 0f, -0.62f, 0.32f, 0.015f, -0.22f);
         if (open)
         {   // the wooden door stands open behind its grille: a warm room, a sofa, a lamp
             Quad(new Color(0.62f, 0.50f, 0.36f), new Vector3(-0.47f, 0.02f, -0.045f), new Vector3(-0.47f, 2.1f, -0.045f), new Vector3(0.47f, 2.1f, -0.045f), new Vector3(0.47f, 0.02f, -0.045f), SCREEN); Box(new Color(0.40f, 0.30f, 0.22f), -0.47f, 0.02f, -0.05f, 0.47f, 0.32f, -0.046f); Box(new Color(0.34f, 0.40f, 0.42f), -0.40f, 0.30f, -0.052f, 0.12f, 0.72f, -0.047f); Box(new Color(1f, 0.90f, 0.66f), 0.22f, 1.15f, -0.052f, 0.40f, 1.38f, -0.047f, SCREEN); Box(new Color(0.80f, 0.72f, 0.58f), -0.30f, 1.25f, -0.052f, 0.06f, 1.62f, -0.047f);
         }
-        if (open || h % 10 < 7) { Color g = h % 3 == 0 ? White * 0.95f : h % 3 == 1 ? new Color(0.24f, 0.30f, 0.28f) : new Color(0.45f, 0.36f, 0.24f); for (int i = 0; i <= 8; i++) { float x = -0.47f + i * 0.1175f; Box(g, x - 0.008f, 0.04f, -0.10f, x + 0.008f, 2.08f, -0.085f); } foreach (float y in new[] { 0.04f, 0.9f, 1.05f, 2.04f }) Box(g, -0.48f, y, -0.105f, 0.48f, y + 0.035f, -0.08f, MATTE, true); }
-        for (int i = 0; i < h / 11 % 4; i++) Shoes(0.62f + i % 2 * 0.24f, -0.34f - i / 2 * 0.3f, 0); if (h / 7 % 3 == 0) Plant(-0.78f, -0.24f, 0.9f, false);
+        if (!drawn && (open || h % 10 < 7)) { Color g = h % 3 == 0 ? White * 0.95f : h % 3 == 1 ? new Color(0.24f, 0.30f, 0.28f) : new Color(0.45f, 0.36f, 0.24f); for (int i = 0; i <= 8; i++) { float x = -0.47f + i * 0.1175f; Box(g, x - 0.008f, 0.04f, -0.10f, x + 0.008f, 2.08f, -0.085f); } foreach (float y in new[] { 0.04f, 0.9f, 1.05f, 2.04f }) Box(g, -0.48f, y, -0.105f, 0.48f, y + 0.035f, -0.08f, MATTE, true); }
+        if (!drawn) for (int i = 0; i < h / 11 % 4; i++) Shoes(0.62f + i % 2 * 0.24f, -0.34f - i / 2 * 0.3f, 0); if (!drawn && h / 7 % 3 == 0) Plant(-0.78f, -0.24f, 0.9f, false);
         doors[k] = (W(0f, 0f, -0.75f), YawOf(2)); int unitNo = k; Spot(0f, -0.65f, 1.0f, () => mine ? "Go in: " + no + ", your home" : open ? "The door is open. Look in" : "Knock at " + no, q => Interiors.AtFlat(p, floor, unitNo));
     }
 
+    // The foot of the tower and every storey of it are laid out alike (SlabPlan; x counts from the spot before the lifts): the wall of the shafts at SX, the lobby before it SZ deep, the running lift further in
+    const float SX = -SlabPlan.W + SlabPlan.SHAFT - SlabPlan.DOORX, SZ = SlabPlan.LOBBY;
+    void SlabLifts(float h)
+    {
+        float z = SlabPlan.LIFT1 - SlabPlan.ZF, w = SlabPlan.LIFTW * 0.5f + 0.01f; Hard(SX - 0.02f, -0.4f, -0.1f, -SX, 0f, SZ + 0.1f, true); Hard(SX - 0.14f, 0f, -0.1f, SX, h, z - w, true); Hard(SX - 0.14f, 0f, z + w, SX, h, SZ, true); Hard(SX - 0.14f, 2.12f, z - w, SX, h, z + w, true); Hard(SX, 0f, SZ, -SX, h, SZ + 0.14f, true);
+        var a0 = Put(SX, z, 3); var c = Put(0f, 0.75f); lift = (f.o, Mathf.RoundToInt(Yaw(f.z) / 90f), false); f = c; landing = W(0f, 0f, -0.95f); f = a0;
+        Box(Dark, SX - 0.34f, 0f, z - w - 0.4f, SX - 0.02f, 2.5f, z - w); Box(Dark, SX - 0.34f, 0f, z + w, SX - 0.02f, 2.5f, z + w + 0.4f); Box(Dark, SX - 0.34f, 2.1f, z - w, SX - 0.02f, 2.5f, z + w, MATTE, true); Box(Dark, SX - 0.34f, -0.12f, z - w, SX - 0.02f, -0.002f, z + w); Box(Steel, SX - 0.15f, -0.01f, z - w, SX, 0.004f, z + w, GLOSS);   // the shaft's edge behind the doors
+        liftDoor = W(SX, 0f, z - SlabPlan.LIFTW * 0.5f);
+    }
+    public Vector3? liftDoor;   // the painted doors of that lift, which are left out while the real ones stand there (City.OpenDoor)
     IEnumerator Corridor()
     {
         if (Slab)
-        {   // the open corridor of a housing block is drawn from outside already: floor, parapet, doors, windows. The lift tower stands at its middle
-            float h = p.floorH - 0.25f, U = (R - L) / 6f; ceiling = h; Hard(L, -0.4f, -0.1f, R, 0f, 1.6f, true); Hard(-2.6f, -0.4f, -1.45f, 2.6f, 0f, 0f, true); Hard(L, 0f, 0f, -2.6f, 1f, 0.12f, true); Hard(2.6f, 0f, 0f, R, 1f, 0.12f, true); Hard(L, 0f, 0f, L + 0.18f, h, 1.6f, true); Hard(R - 0.18f, 0f, 0f, R, h, 1.6f, true); Hard(L, 0f, 1.48f, R, h, 1.6f, true);
-            Light(L, 0f, R, 1.5f, 0f, h, 5.5f, 1.2f); Ceiling(L + 0.18f, 0f, R - 0.18f, 1.5f, h, White); Floor(L + 0.18f, 0.12f, R - 0.18f, 1.5f, Lay.Concrete, new Color(0.62f, 0.60f, 0.56f)); Floor(-2.6f, 0f, 2.6f, 0.12f, Lay.Concrete, new Color(0.62f, 0.60f, 0.56f)); Color t = new Color(0.80f, 0.79f, 0.75f); WallX(-0.12f, -2.6f, 2.6f, h, 0.12f, t, t, Way(-1.35f, 0.9f), Way(1.35f, 0.9f)); LiftDoor(-1.35f, 0f, 2, true, true); LiftDoor(1.35f, 0f, 2, false, false); var w0 = Put(0f, 0f, 2); Text("LEVEL " + (floor + 1), CityArt.WHITE, 0f, 1.75f, -0.02f, 0, 0.14f, 1.3f); f = w0; yield return null;
-            for (int k = 0; k < 6; k++) { var w = Put(L + k * U + 1.025f, 1.48f); Doorway(k, true, White); f = w; if (rnd.Next(3) == 0 && Mathf.Abs(L + (k + 0.6f) * U) > 3.4f) Plant(L + (k + 0.6f) * U, 0.34f, Rnd(0.7f, 1.1f)); if (k == 2) yield return null; }
-            entry = W(0f, 0f, 0.8f); if (rnd.Next(2) == 0) { float x = (rnd.Next(2) == 0 ? -1f : 1f) * Rnd(5f, 11f); Person(x, 0.55f, rnd.Next(2) * 2, rnd.Next(2) == 0 ? Who.Elder : Who.Guest); } yield break;
+        {   // the lift lobby, the bridge and the open corridor of a housing block are drawn from outside already, with parapets, doors and windows: here is what carries and stops one, the light, and what can be done at the doors
+            float h = p.floorH - 0.25f, xb = -SX + SlabPlan.GAP, zw = SlabPlan.ZW - SlabPlan.ZF; ceiling = h; SlabLifts(h); entry = landing.Value; entryYaw = Yaw(f.x);
+            Hard(SX, 0f, -0.1f, -SX, 1.05f, 0.14f, true); Hard(-SX - 0.18f, 0f, zw, -SX, 1.05f, SZ, true); Hard(-SX, -0.4f, -0.1f, R, 0f, zw + 0.1f, true); Hard(-SX, 0f, -0.1f, R, 1.02f, 0.13f, true); Hard(-SX, 0f, zw - 0.12f, xb, 1.02f, zw + 0.02f, true); Hard(xb, 0f, zw - 0.02f, R, h, zw + 0.1f, true); Hard(R - 0.18f, 0f, 0f, R, h, zw, true);
+            Light(SX, 0f, -SX, SZ, 0f, h, 5f, 1.1f, false); Light(-SX, 0f, R, zw, 0f, h, 5f, 1.2f, false); Spot(-0.55f, SZ - 0.7f, 1.0f, "Take the stairs", q => Interiors.ChooseFloor(p, floor, fl => Interiors.Go(p, fl, -1, true))); yield return null;
+            for (int k = 0; k < 6; k++) { var w = Put(xb + k * SlabPlan.U + SlabPlan.DOOR0 + SlabPlan.DOORW * 0.5f, zw); Doorway(k, true, White); f = w; } if (rnd.Next(2) == 0) Person(Rnd(6f, 26f), 0.55f, rnd.Next(2) * 2, rnd.Next(2) == 0 ? Who.Elder : Who.Guest); yield break;
         }
         if (p.kind == PlaceKind.Flats)
         {   // a walk-up: a corridor behind the front rooms' windows, stairs at its end
@@ -92,7 +102,7 @@ public partial class Shell
     {
         if (Slab)
         {   // the foot of the lift tower: one steps out straight into the void deck
-            Hard(-2.6f, -0.5f, -0.25f, 2.6f, 0f, 3.8f, true); float g = p.groundH; Hard(-2.6f, 0f, -0.2f, -1.8f, g, -0.08f, true); Hard(-0.9f, 0f, -0.2f, 2.6f, g, -0.08f, true); Hard(-2.6f, 0f, -0.2f, -2.15f, g, 3.8f, true); Hard(-0.55f, 0f, -0.2f, 2.6f, g, 3.8f, true); Hard(-2.15f, 0f, 1.25f, -0.55f, g, 3.8f, true); lift = (W(-1.35f, 0f, 0.55f), Mathf.RoundToInt(Yaw(f.z) / 90f), false); landing = W(-1.35f, 0f, -1.2f); entry = landing.Value; walkOut = true; Light(-2.6f, -1.5f, 2.6f, 1.5f, 0f, 2.6f, 9f, 1f, false); yield break;
+SlabLifts(p.groundH); walkOut = true; entry = landing.Value; Light(SX, 0f, -SX, SZ, 0f, 2.6f, 9f, 1f, false); yield break;
         }
         if (p.kind == PlaceKind.Flats)
         {   // the stairwell of a walk-up: letterboxes, a notice board, somebody's bicycle
@@ -167,7 +177,8 @@ public partial class Shell
     {
         hasDoor = true; bool mine = Mine(unit); if (Slab)
         {
-            float U = (R - L) / 6f, x0 = L + unit * U; low = -0.4f; Hard(x0 - 0.2f, -0.4f, 1.4f, x0 + U + 0.2f, 0f, D + 0.2f, true); var k = Put(x0, 1.5f); float pitch = (R - L - 0.8f) / 12f, w0 = 0.4f + pitch * (unit * 2 + 0.5f) - unit * U; yield return null; Long(U, D - 1.5f, 1.025f, One(Window(3.6f, 1.9f, 0.95f, 2.15f)), new[] { Window(w0, 1.7f, 0.95f, 2.3f), Window(w0 + pitch, 1.7f, 0.95f, 2.3f) }, mine); f = k; yield break;
+            // as the building stands: behind the lift tower and its bridge six homes side by side, their front walls along the corridor (SlabPlan)
+            float U = SlabPlan.U, x0 = L + SlabPlan.TOWER + SlabPlan.GAP + unit * U, zw = SlabPlan.ZW - SlabPlan.ZF, deep = D - zw; low = -0.4f; Hard(x0 - 0.2f, -0.4f, zw - 0.3f, x0 + U + 0.2f, 0f, D + 0.2f, true); var k = Put(x0, zw); yield return null; Home(U, deep, SlabPlan.DOOR0 + SlabPlan.DOORW * 0.5f, mine); f = k; yield break;
         }
         if (p.kind == PlaceKind.Flats) { M = 0.55f; float U = (r - l) / 6f, z0 = a + 1.72f; Ground(); var k = Put(l + unit * U, z0); yield return null; Studio(U, D - 0.67f - z0, new[] { Window(U * 0.5f, U - 1.0f, 0.95f, 2.25f) }, mine); f = k; yield break; }
         Inner(out _, out _, out float Z0, out float Z1); float m = (Z0 + Z1) * 0.5f; UnitSpan(unit, out float a0, out float a1, out bool front); Ground(); float w = a1 - a0; var q = front ? Put(a1, m - 0.97f, 2) : Put(a0, m + 0.97f); float d = front ? m - 0.97f - Z0 : Z1 - m - 0.97f; yield return null;
@@ -186,17 +197,21 @@ public partial class Shell
     }
     void SafeBox(float x, float z, int rot) { var k = Put(x, z, rot); Block(new Color(0.25f, 0.28f, 0.30f), -0.24f, 0f, 0f, 0.24f, 0.56f, 0.44f); Box(new Color(0.32f, 0.35f, 0.38f), -0.20f, 0.05f, -0.015f, 0.20f, 0.51f, 0f, GLOSS); Rod(Steel, 0.05f, 0.3f, -0.05f, 0.05f, 0.3f, -0.015f, 0.045f, -1f, 12, GLOSS); Box(Steel, -0.12f, 0.24f, -0.05f, -0.09f, 0.36f, -0.015f, GLOSS); f = k; }
 
-    // three rooms, 5.5 x 9 m: living room in front, bath and kitchen on the left behind it, the bedroom on the right
-    void Long(float w, float d, float door, Gap[] front, Gap[] back, bool mine)
+    // Two rooms, 4.4 x 9.1 m: the living room behind the corridor window, on the left behind it the kitchen and the bath with its louvres, on the right the bedroom
+    void Home(float w, float d, float door, bool mine)
     {
-        var t = Pick(); const float h = 2.7f; float x0 = 0.12f, x1 = w - 0.12f, z0 = 0.2f, z1 = d - 0.2f, p1 = 4.3f, bx = 1.55f, hx = 2.5f, bz = 6.5f; ceiling = h; Color c = t.wall;
-        Room(x0, z0, x1, p1, h, t.lay, t.floor, White, 3f); Room(x0, p1, hx, z1, h, Lay.Tiles, new Color(0.72f, 0.70f, 0.66f), White, 2.4f); Room(hx, p1, x1, z1, h, t.lay, t.floor, White, 3.6f);
-        WallX(z0 - 0.1f, 0f, w, h, 0.1f, c, c, front); WallX(z1, 0f, w, h, 0.1f, c, c, back); WallZ(0f, z0, z1, h, 0.12f, c, c); WallZ(x1, z0, z1, h, 0.12f, c, c); WallX(p1, x0, x1, h, 0.1f, c, c, Way((bx + 0.08f + hx) * 0.5f, 0.82f)); WallZ(bx, p1 + 0.1f, bz, h, 0.08f, new Color(0.80f, 0.86f, 0.86f), c, Way(5.35f, 0.75f)); WallX(bz, x0, bx + 0.08f, h, 0.08f, new Color(0.80f, 0.86f, 0.86f), c); WallZ(hx, p1 + 0.1f, z1, h, 0.1f, c, c, Way(5.2f, 0.85f)); Way0(door, mine ? new Color(0.24f, 0.42f, 0.38f) : Teak);
-        // living room
-        Rug(3.8f, 2.35f, 2.4f, 1.7f, Color.Lerp(t.sofa, t.spread, 0.5f)); Sofa(3.9f, p1 - 0.90f, 0, 2.1f, t.sofa); Table(3.85f, 2.35f, 0, 0.95f, 0.5f, 0.40f, t.wood, Dark); Television(3.7f, z0 + 0.42f, 2, 0.88f); Table(0.62f, 3.3f, 0, 0.72f, 0.95f, 0.74f, t.wood, Dark); Chair(0.62f, 2.5f, 2, t.wood, Dark); Chair(1.24f, 3.35f, 1, t.wood, Dark); Picture(4.2f, 1.45f, p1, 0, 1.1f, 0.7f, Any(packs)); Picture(x0, 1.4f, 3.2f, 3, 0.6f, 0.8f, Any(packs)); Plant(x1 - 0.28f, z0 + 0.3f, 1.3f); Rod(Steel, 1.95f, h - 0.5f, 2.2f, 1.95f, h, 2.2f, 0.02f, -1f, 6); for (int i = 0; i < 3; i++) { float q = i * 2.094f + 0.4f; Quad(Pine, new Vector3(1.95f, h - 0.49f, 2.2f), new Vector3(1.95f + Mathf.Cos(q - 0.13f) * 0.6f, h - 0.49f, 2.2f + Mathf.Sin(q - 0.13f) * 0.6f), new Vector3(1.95f + Mathf.Cos(q + 0.13f) * 0.6f, h - 0.49f, 2.2f + Mathf.Sin(q + 0.13f) * 0.6f), new Vector3(1.95f, h - 0.49f, 2.2f)); }   // a ceiling fan
-        // bath, kitchen, bedroom
-        Toilet(x0 + 0.64f, 4.92f, 3); Basin(1.22f, p1 + 0.1f + 0.44f, 2); Shower(x0, bz - 0.84f, 0, 0.82f); Kitchen(x0 + 0.58f, bz + 0.12f, 3, z1 - bz - 0.14f, t.kitchen, true); Bed(x1 - 2.12f, 7.2f, 1, 1.5f, t.spread, t.wood); SideTable(x1 - 0.42f, 6.15f, 1, t.wood); Wardrobe(4.35f, p1 + 0.1f + 0.6f, 2, 1.8f, t.wood); SafeBox(hx + 0.1f + 0.45f, z1 - 0.32f, 3); Picture(x1, 1.5f, 7.2f, 1, 0.8f, 0.5f, Any(packs));
-        if (mine) Own(x1 - 2.4f, 7.2f, x0 + 1.0f, z1 - 0.4f, 4.35f, p1 + 1.05f, hx + 1.0f, z1 - 0.45f); else { SitOn(3.5f, p1 - 0.72f, 0, rnd.Next(2) == 0 ? Who.Elder : Who.Guest); if (rnd.Next(2) == 0) Person(1.9f, 7.4f, 3, Who.Guest); }
+        var t = Pick(); const float h = 2.7f; float x0 = 0.12f, x1 = w - 0.12f, z0 = 0.14f, z1 = d - 0.16f, p1 = 3.95f, bx = 1.62f, kz = 6.45f; ceiling = h; Color c = t.wall, wet = new Color(0.82f, 0.87f, 0.86f); int h0 = Style;
+        Room(x0, z0, x1, p1, h, t.lay, t.floor, White, 3f); Room(x0, p1, bx, kz, h, Lay.Tiles, new Color(0.72f, 0.70f, 0.66f), White, 2.4f); Room(x0, kz, bx, z1, h, Lay.Tiles, new Color(0.60f, 0.66f, 0.66f), White, 2.4f); Room(bx, p1, x1, z1, h, t.lay, t.floor, White, 3.6f);
+        Gap front = Window(2.82f, 1.9f, 0.95f, 2.2f), rear = Window(w - 1.45f, 2.0f, 0.95f, 2.25f), louvre = Window(0.725f, 0.65f, 1.35f, 2.1f); WallX(z0 - 0.1f, 0f, w, h, 0.1f, c, c, front); WallX(z1, 0f, w, h, 0.1f, c, c, louvre, rear); WallZ(0f, z0, z1, h, 0.12f, c, c); WallZ(x1, z0, z1, h, 0.12f, c, c);
+        WallX(p1, bx, x1, h, 0.1f, c, c, Way(bx + 0.63f, 0.82f)); WallZ(bx, p1, z1, h, 0.1f, wet, c); WallX(kz, x0, bx, h, 0.08f, wet, wet, Way(1.20f, 0.70f)); Box(c, x0, 2.35f, p1, bx, h, p1 + 0.1f, MATTE, true); Way0(door, mine ? new Color(0.24f, 0.42f, 0.38f) : Teak);
+        // the living room: a sofa across from the television, the table by the kitchen
+        Rug(2.62f, 1.55f, 1.9f, 1.7f, Color.Lerp(t.sofa, t.spread, 0.5f)); Sofa(x1 - 0.90f, 1.52f, 1, 1.9f, t.sofa); Table(2.30f, 1.55f, 1, 0.95f, 0.5f, 0.40f, t.wood, Dark); Television(x0 + 0.42f, 1.95f, 3, 1.1f); Table(x1 - 0.62f, p1 - 0.42f, 0, 1.15f, 0.70f, 0.74f, t.wood, Dark); Chair(x1 - 0.95f, p1 - 1.02f, 2, t.wood, Dark); Chair(x1 - 0.32f, p1 - 1.02f, 2, t.wood, Dark); Plant(x1 - 0.26f, z0 + 0.26f, 1.2f); Shoes(1.72f, z0 + 0.20f, 2); Fan(2.05f, 1.95f, h);
+        Picture(x1, 1.45f, 1.52f, 1, 1.1f, 0.7f, Any(packs)); Picture(x1 - 0.62f, 1.35f, p1, 0, 0.8f, 0.55f, Any(packs)); Picture(x0, 1.35f, 3.35f, 3, 0.55f, 0.75f, Any(packs)); Curtains(2.82f, 2.1f, 0.85f, 2.35f, z0 + 0.02f, 2, Color.Lerp(t.spread, White, 0.45f)); Mug(x1 - 0.85f, 0.74f, p1 - 0.45f, Any(packs)); if (!Prop("ceramic_vase_01", x1 - 0.45f, 0.74f, p1 - 0.35f, 0f, 0.6f)) Mug(x1 - 0.45f, 0.74f, p1 - 0.35f, White); if (h0 % 3 == 0) Prop("boombox", x0 + 0.24f, 0f, 2.95f, 90f);
+        // kitchen and bath
+        Kitchen(x0 + 0.58f, p1 + 0.16f, 3, kz - p1 - 0.22f, t.kitchen, true); Toilet(x0 + 0.64f, kz + 0.62f, 3); Basin(bx - 0.62f, z1 - 0.44f, 0); Shower(x0, z1 - 0.86f, 0, 0.72f); Box(new Color(0.84f, 0.84f, 0.80f), bx - 0.05f, 1.62f, kz + 0.35f, bx, 1.66f, kz + 1.05f, GLOSS, true); for (int i = 0; i < 2; i++) Box(Any(packs), bx - 0.03f, 1.20f, kz + 0.38f + i * 0.34f, bx - 0.01f, 1.62f, kz + 0.66f + i * 0.34f);   // towels
+        // the bedroom
+        float bedz = z1 - 1.02f; Bed(x1 - 2.06f, bedz, 1, 1.4f, t.spread, t.wood); SideTable(x1 - 0.42f, bedz - 1.02f, 1, t.wood); Wardrobe(x1 - 0.82f, p1 + 0.1f + 0.6f, 2, 1.45f, t.wood); SafeBox(bx + 0.1f + 0.46f, 6.35f, 3); Picture(x1, 1.5f, bedz, 1, 0.9f, 0.55f, Any(packs)); Curtains(w - 1.45f, 2.2f, 0.85f, 2.4f, z1 - 0.02f, 0, t.spread); AirCon(x1 - 0.9f, 2.25f, p1 + 0.1f, 2); Rug(2.25f, 6.0f, 0.8f, 1.3f, Color.Lerp(t.spread, White, 0.3f));
+        if (mine) Own(x1 - 2.35f, bedz - 0.9f, x0 + 1.0f, kz - 0.5f, x1 - 0.82f, p1 + 1.1f, bx + 1.05f, 6.35f); else { SitOn(x1 - 0.72f, 1.25f, 1, rnd.Next(2) == 0 ? Who.Elder : Who.Guest); if (rnd.Next(2) == 0) Person(x0 + 1.05f, p1 + 1.2f, 1, Who.Guest); }
     }
     // one room and a bath, for the condominiums and walk-ups: the window takes the whole far side
     void Studio(float w, float d, Gap[] back, bool mine)

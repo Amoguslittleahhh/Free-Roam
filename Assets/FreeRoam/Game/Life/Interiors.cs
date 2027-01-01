@@ -72,7 +72,7 @@ public static partial class Interiors
     // the rooms r become the ones he is in
     static void Open(Rooms r)
     {
-        if (cur != null) cur.Close(); Unhold(); cur = r; Inside = r.p; Floor = r.floor; Unit = r.unit; r.Open(); View(r.s.dark); lookT = 0f;
+        if (cur != null) cur.Close(); Unhold(); cur = r; Inside = r.p; Floor = r.floor; Unit = r.unit; r.Open(); City.OpenDoor(r.s.liftDoor.HasValue ? r.s.liftDoor.Value - Vector3.up * Shell.LIFT : (Vector3?)null); View(r.s.dark); lookT = 0f;
     }
     // out into the street, by the door
     static void Out(Player p)
@@ -83,7 +83,7 @@ public static partial class Interiors
     public static void Leave()
     {
         if (hold == Time.frameCount) return;   // (he has just been put to bed here: see WardBed)
-        if (coming != null) { coming.Drop(); coming = null; } if (cur != null) cur.Close(); cur = null; Unhold(); Inside = null; Floor = 0; Unit = -1; Lifts.Gone(); View(false); Lamps(false); Rainy(true);
+        if (coming != null) { coming.Drop(); coming = null; } if (cur != null) cur.Close(); cur = null; Unhold(); Inside = null; Floor = 0; Unit = -1; City.OpenDoor(null); Lifts.Gone(); View(false); Lamps(false); Rainy(true);
     }
     // for the lift: the storey it leaves is taken away, the building stays the one he is in
     internal static void Dismiss() { if (cur != null) { cur.HandOver(held); cur.Close(); } cur = null; Unit = -1; }
