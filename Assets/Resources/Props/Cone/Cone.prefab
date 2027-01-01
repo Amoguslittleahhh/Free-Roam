@@ -108,7 +108,7 @@ MonoBehaviour:
   - {fileID: 4300000, guid: 260af0a2cc1e6e24aaec6d888c49322e, type: 2}
   - {fileID: 4300000, guid: 260af0a2cc1e6e24aaec6d888c49322e, type: 2}
   - {fileID: 4300000, guid: 260af0a2cc1e6e24aaec6d888c49322e, type: 2}
-  forceLod: 000000000300000005000000i
+  forceLod: 000000000000000000000000i
   lodDistance:
   - 20
   - 60
@@ -117,3 +117,6 @@ MonoBehaviour:
   materials:
   - {fileID: 2100000, guid: e4f411a41be69334097c35aad2057456, type: 2}
   - {fileID: 2100000, guid: 7362e5c47f689cc408afb8b37f96d98c, type: 2}
+  farMesh: {fileID: 0}
+  farMaterial: {fileID: 0}
+  farFrom: 0

@@ -59,13 +59,13 @@ public class CityMap : VisualElement
     public struct Blip { public Vector3 at; public Ico icon; public Color c; public float size, turn; public bool keep; }   // keep: stays on the rim when it is off the map
     static readonly Color32 land = new Color32(24, 34, 32, 255), road = new Color32(72, 82, 90, 255), walk = new Color32(30, 38, 43, 255), park = new Color32(36, 66, 50, 255), lot = new Color32(38, 46, 52, 255), plaza = new Color32(46, 52, 54, 255), yard = new Color32(47, 45, 42, 255), army = new Color32(48, 58, 38, 255), sea = new Color32(20, 44, 62, 255), shore = new Color32(44, 50, 53, 255), line = new Color32(128, 136, 138, 255), rail = new Color32(226, 120, 176, 255);
     static Texture2D pic; static float E => City.HALF + 46f;   // the painted picture shows a strip of what lies beyond the last roads
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { pic = null; sheet = null; Only = null; Buses = true; marks.Clear(); marked = -1; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { pic = null; if (sheet) { sheet.Release(); UnityEngine.Object.DestroyImmediate(sheet); } sheet = null; Only = null; Buses = true; marks.Clear(); marked = -1; }
 
     public Vector2 Center; public float Scale = 2f, Yaw; public bool Vector; public float Rim = 14f;
     public readonly List<Blip> Blips = new List<Blip>(); public float SearchRadius; public Vector3 SearchAt;
     float sin, cos;
 
-    public CityMap(string cls) { Ui.Cls(this, cls); generateVisualContent += G; }
+    public CityMap(string cls) { Ui.Cls(this, cls); generateVisualContent += G; RegisterCallback<DetachFromPanelEvent>(_ => Free()); }
     float was = float.NaN; Vector2 wasC; float wasS, wasY;
     // painted anew only when something on it has moved by a visible amount
     public void Refresh()

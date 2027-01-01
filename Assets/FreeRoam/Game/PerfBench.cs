@@ -46,7 +46,7 @@ public class PerfBench : MonoBehaviour
         if (System.Array.IndexOf(a, "-prof") >= 0) { UnityEngine.Profiling.Profiler.logFile = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".raw")); UnityEngine.Profiling.Profiler.enableBinaryLog = true; UnityEngine.Profiling.Profiler.maxUsedMemory = 1 << 29; UnityEngine.Profiling.Profiler.enabled = true; }
         Shots = System.Array.IndexOf(a, "-shots") >= 0; await Awaitable.WaitForSecondsAsync(3f); 
         { var ap = RenderSettings.ambientProbe; Debug.Log("light: " + RenderSettings.ambientMode + " probe " + ap[0, 0] + " " + ap[1, 0] + " " + ap[2, 0] + " sky colour " + RenderSettings.ambientSkyColor + " reflection " + RenderSettings.customReflectionTexture + " " + RenderSettings.defaultReflectionMode + " sun " + RenderSettings.sun?.intensity + " gpu " + SystemInfo.graphicsDeviceName + " desktop " + Screen.currentResolution + " mode " + Screen.fullScreenMode + " screen " + Screen.width + "x" + Screen.height + " camera " + Camera.main.pixelWidth + " quality " + QualitySettings.names[QualitySettings.GetQualityLevel()]); }
-        Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); Application.Quit();
+        Run(a[i + 1], float.Parse(a[i + 2], System.Globalization.CultureInfo.InvariantCulture), a[i + 3]); I.file = Path.GetFullPath(Path.Combine(Application.dataPath, "../" + a[i + 3] + ".csv")); while (Busy) await Awaitable.NextFrameAsync(); if (System.Array.IndexOf(a, "-memlist") >= 0) Debug.Log(MemList.Text()); Application.Quit();
     }
     readonly ProfilerRecorder[] rec = new ProfilerRecorder[what.Length];
 
@@ -68,9 +68,17 @@ public class PerfBench : MonoBehaviour
         var p = Player.I; string c = Name(at); int h = cases[at].IndexOf('#'); if (h > 0) { string o = cases[at].Substring(h + 1); Flip = 0.6f; Before = old => Tune.Set(old ? "" : o); } else if (Flip == 0.6f) { Flip = 0f; Before = null; }   /* "walk#ssao=0": with and without by turns */ Tune.Set(cases[at].Contains("@") ? cases[at].Substring(cases[at].IndexOf('@') + 1) : ""); t = -Settle; if (Flip <= 0f) Before?.Invoke(cases[at].EndsWith("!")); Random.InitState(1234); Crime.Clear(); Player.DbgAim = null; Player.DbgMove = null; Player.DbgThrottle = -1f; shooting = false; if (!cases[at].Contains("hour=")) DayNight.Hours = 11f; DayNight.Rain01 = DayNight.Wetness = 0f;
         if (p.car && c != "drive") { var old = p.car; old.rb.detectCollisions = true; old.rb.linearVelocity = Vector3.zero; p.ExitCar(); Destroy(old.gameObject); }
         if (Match(c)) { var q = new ArenaSetup { map = c.Length > 5 ? c[5] - '0' : 1, mates = 4, foes = 5 }; for (int i = 0; i < 16; i++) q.level[i] = (int)BotLevel.Hard; Arena.Begin(q); return; } if (Arena.On) Arena.Exit();   // "arena1": a shooting match on the second map
-        if (c != "drive") { p.cc.enabled = false; p.transform.position = new Vector3(City.Road(8) + 9f, City.KERB + 0.05f, City.Road(8) + 30f); p.cc.enabled = true; Yaw(c == "stand" ? 215f : 0f); if (c != "fight") p.Equip(2); }
+        if (c != "drive") { p.cc.enabled = false; p.transform.position = new Vector3(City.Road(8) + 9f, City.KERB + 0.05f, City.Road(8) + 30f); p.cc.enabled = true; Yaw(c == "stand" ? 215f : 0f); if (c != "fight") p.Equip(2); Elsewhere(p, c); }
         else { lap = 0; car = Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(City.Road(5), 0.05f, City.Road(8) + 10f), 0f); car.rb.detectCollisions = false; p.EnterCar(car); }   // it passes through the others: the same trip every time
     }
+    // "night": the same walk after dark; "hawker", "estate", "park", "oldtown", "mall", "train": one walks to and fro there
+    static Vector3 spotAt; void Elsewhere(Player p, string c)
+    {
+        if (Interiors.Inside != null) Interiors.Leave(); DayNight.Hours = c == "night" ? 21f : 12f; Vector3? to = null; Place First(PlaceKind k) { foreach (var q in Places.All) if (q.kind == k) return q; return null; }
+        if (c == "hawker") { var q = First(PlaceKind.Hawker); to = q.counter + q.outward * 3f; } else if (c == "estate") { var q = First(PlaceKind.Flats); to = q.door + q.outward * 5f; } else if (c == "park") to = new Vector3(City.Road(16) + 31f, City.KERB, City.Road(16) + 31f); else if (c == "oldtown") to = new Vector3(City.Road(6) + 9f, City.KERB, City.Road(14) + 9f); else if (c == "train") to = Metro.Stations[0].sides[1].top + Vector3.up * 0.1f;
+        else if (c == "mall") { var q = First(PlaceKind.Mall); p.MoveTo(q.door + Vector3.up * 0.1f, 0f); Interiors.Enter(q); return; } if (to.HasValue) p.MoveTo(to.Value + Vector3.up * 0.1f, 0f); long M = 1048576; Debug.Log("memory at " + c + ": used " + UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / M + " reserved " + UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / M + " mono " + UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / M + " graphics " + UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / M);
+    }
+    static bool There(string c) => c == "hawker" || c == "estate" || c == "park" || c == "oldtown" || c == "mall" || c == "train";
     static readonly Vector2Int[] loop = { new Vector2Int(5, 11), new Vector2Int(11, 11), new Vector2Int(11, 5), new Vector2Int(5, 5) };
     void Act()
     {
@@ -78,6 +86,7 @@ public class PerfBench : MonoBehaviour
         var p = Player.I; p.body.Health = 100f; p.Stamina = 1f; string c = Name(at); if (Flip <= 0f && frames % 30 == 0) Before?.Invoke(cases[at].EndsWith("!")); DayNight.Rain01 = Tune.Rain; if (Tune.Rain > 0f) DayNight.Wetness = 1f;
         if (Match(c)) { if (Arena.Live) { Player.DbgMove = new Vector3(0f, 1f, 0f); Yaw(Mathf.Sin(Mathf.Max(0f, t) * 0.5f) * 170f); } return; }
         if (c == "walk" || c == "sprint") { Player.DbgMove = new Vector3(0f, 1f, c == "walk" ? 1f : 2f); }
+        else if (c == "night") Player.DbgMove = new Vector3(0f, 1f, 1f); else if (There(c)) { Yaw(Mathf.Repeat(t, 16f) * 22.5f + Mathf.Sin(t * 0.9f) * 40f); Player.DbgMove = new Vector3(0f, 1f, 1f); }
         else if (c == "turn") Yaw(Mathf.Sin(Mathf.Max(0f, t) * 2.2f) * 200f);   // up to 440 degrees a second
         else if (c == "drive")
         {

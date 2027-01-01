@@ -11,7 +11,7 @@ public static class MapArt
         park = C(0x1F4D39), lawn = C(0x2A6147), tree = C(0x3D8A60), treeDark = C(0x2C6B4A), path = C(0x7C7862), pond = C(0x1F5C78), tarmac = C(0x323D43), bay = C(0x5F6E74), plaza = C(0x4A5150), yard = C(0x3F3B33), camp = C(0x36452C), shadow = C(0x05090B, 120);
     static Mesh city, fine; static Material ink; static readonly int idVP = Shader.PropertyToID("_MapVP"), idHalf = Shader.PropertyToID("_Half"), idTint = Shader.PropertyToID("_Tint");
     static Mesh rail; static readonly List<(Transit.Line line, Mesh mesh)> buses = new List<(Transit.Line, Mesh)>(); static CommandBuffer cmd; static MaterialPropertyBlock block; static float railOf = -1f;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { city = fine = rail = null; ink = null; buses.Clear(); cmd = null; block = null; railOf = -1f; Drawn = 0; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { foreach (var m in new[] { city, fine, rail }) if (m) Object.DestroyImmediate(m); foreach (var (_, m) in buses) if (m) Object.DestroyImmediate(m); if (ink) Object.DestroyImmediate(ink); city = fine = rail = null; ink = null; buses.Clear(); cmd = null; block = null; railOf = -1f; Drawn = 0; }
     public static bool Ready => city && ink; public static int Drawn;   // Drawn: how many pictures were made so far (tests)
 
     // ---------- the pen ----------

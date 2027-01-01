@@ -108,7 +108,7 @@ MonoBehaviour:
   - {fileID: 4300000, guid: bd4c808c07a6a0f498bc35ae847ac308, type: 2}
   - {fileID: 4300000, guid: bd4c808c07a6a0f498bc35ae847ac308, type: 2}
   - {fileID: 4300000, guid: bd4c808c07a6a0f498bc35ae847ac308, type: 2}
-  forceLod: 000000000300000005000000i
+  forceLod: 000000000200000004000000i
   lodDistance:
   - 6.248275
   - 19.637434
