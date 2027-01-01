@@ -370,7 +370,9 @@ public static partial class City
         s.Near(-H, 0f, 12.4f, H, 5f, 20.6f, q => { for (int k = 0; k < 6; k++) { float x = -13.6f + k * 5.4f; q.AirCon(2, x, 2.7f, 12.45f); q.Pipe(new Color(0.60f, 0.58f, 0.52f), 2, x + 1.6f, 0f, 5.6f, 12.45f); q.Rod(DARK, new Vector3(x, 4.6f - k % 2 * 0.4f, 12.6f), new Vector3(x + 5.4f, 4.4f + k % 2 * 0.2f, 12.6f), 0.014f, 4); } }, 40f);
     }
     // shophouses are 5.56 m wide and 12.39 m deep; behind their front pillars runs the five-foot way, which can be walked from end to end
-    static readonly string[] trades = { "TIAN AN MEDICAL HALL", "SIN HUP TAILORS", "RAJU TEXTILES", "NAM SENG TEA", "LUCKY FRAMES", "CHOP GUAN LEE RICE", "AL-AMIN PERFUMES", "PEONY FLORIST", "OLD TOWN BARBER", "ANG CLOCKMAKER", "RATTAN & CANE", "MERANTI BOOKS", "TWO SISTERS BAKERY", "KIAN SENG LANTERNS", "BATIK CORNER", "DEEPA JEWELLERS", "GOLDEN CARP AQUARIUM", "PAPER & INK", "TAI SING HARDWARE", "THE SPICE ROOM", "MEI LING BRIDAL", "SERENE YOGA", "KOPI & TOAST" };
+    static readonly (string name, int sells)[] trades = { ("TIAN AN MEDICAL HALL", 5), ("SIN HUP TAILORS", 2), ("RAJU TEXTILES", 2), ("NAM SENG TEA", 3), ("LUCKY FRAMES", 7), ("CHOP GUAN LEE RICE", 0), ("AL-AMIN PERFUMES", 5), ("PEONY FLORIST", 10), ("OLD TOWN BARBER", 8), ("ANG CLOCKMAKER", 7), ("RATTAN & CANE", 9), ("MERANTI BOOKS", 1), ("TWO SISTERS BAKERY", 11), ("KIAN SENG TOYS", 12), ("BATIK CORNER", 2), ("DEEPA JEWELLERS", 7), ("GOLDEN CARP FRUITS", 4), ("PAPER & INK", 1), ("TAI SING HARDWARE", 9), ("THE SPICE ROOM", 0), ("MEI LING BRIDAL", 2), ("SERENE CLINIC", 8), ("KOPI & TOAST", 3) };   // what each sells: see CityArt.ShopOf
+    // what stands behind the glass of a house (its own model is an empty room), and the tube under the ceiling of the five-foot way
+    static void ShopOf(Site s, float x, int sells, int i) { var m = CityArt.Shop(); if (m) { float id = CityArt.ShopOf(sells, i) * 4f; s.Upright(s.c[m], 0, x - 1.86f, 0.02f, x + 1.86f, 2.42f, 2.93f, new Vector2(id + 0.14f, 0f), new Vector2(id + 3.86f, 2.42f)); } s.Glow(x - 0.6f, 1.55f, x + 0.6f, 1.63f, 2.95f); }
     static void ShophouseRow(Site s, (PlaceKind kind, string name) shop = default)
     {
         const float W = 5.56f, D = 12.39f, H = 9.5f, zc = D * 0.5f; int n = Mathf.FloorToInt(s.w / W); if (PropPrefab("Shophouse") == null || n < 1) { Lots(s, 1, 0f, 2, 4); return; }
@@ -378,12 +380,12 @@ public static partial class City
         for (int k = 0; k < n; k++)
         {   // every house in its own colours and with its own name on the board over the shop
             float x = -half + (k + 0.5f) * W; Place(s.o.t, "Shophouse~" + (1 + (first + k * step) % PropInstancer.LIVERIES), s.P(x, 0f, zc), yaw, 1f, 0.03f); if (k == named) continue;
-            s.Write(trades[(first + k * 7) % trades.Length], new[] { CityArt.RED, CityArt.GREEN, CityArt.BLACK, CityArt.BLUE }[(first + k) % 4], 0, x, 2.71f, 0.53f, 0.27f, 3.3f, false);
+            var t = trades[(first + k * 7) % trades.Length]; s.Write(t.name, new[] { CityArt.RED, CityArt.GREEN, CityArt.BLACK, CityArt.BLUE }[(first + k) % 4], 0, x, 2.71f, 0.53f, 0.27f, 3.3f, true); ShopOf(s, x, t.sells, first + k);
         }
         var solid = s.Solid(-half + 0.1f, 0f, zc - 3.2f, half - 0.1f, 2.6f, zc + 6.05f, Hard.Brick); s.Solid(-half + 0.1f, 2.6f, 0.3f, half - 0.1f, 6f, zc + 6.05f, Hard.Brick); s.Solid(-half + 0.1f, 6f, zc - 3.4f, half - 0.1f, 7.4f, zc + 3.4f, Hard.Brick); s.Solid(-half + 0.1f, 7.4f, zc - 1.2f, half - 0.1f, 8.7f, zc + 1.2f, Hard.Brick);
         for (int k = 0; k <= n; k++) { float x = -half + k * W, a = Mathf.Max(x - 0.8f, -half + 0.08f), b = Mathf.Min(x + 0.72f, half - 0.08f); s.Solid(a, 0f, zc - 5.9f, b, 2.6f, zc - 5.25f, Hard.Brick); s.Solid(a, 0f, zc - 3.75f, b, 2.6f, zc - 3.2f, Hard.Brick); }   // the pillars at the street and beside the shop windows
-        s.Mass(-half, 0f, half, D, H, false); var r = s.Area(-half + 0.5f, 3.2f, half - 0.5f, D - 0.5f); Occlusion.Solids.Add(new Bounds(new Vector3(r.center.x, 3.4f, r.center.y), new Vector3(r.width, 6.8f, r.height)));   // what it hides for certain: the core behind the five-foot way, up to the eaves
-        if (shop.name == null) return; string name = Unique(shop.name, s); float m = n % 2 == 1 ? 0f : W * 0.5f; s.Write(name.ToUpperInvariant(), CityArt.RED, 0, m, 2.71f, 0.52f, 0.30f, 3.5f, true, 3.7f); s.Door(0, m, zc - 3.24f, 1.6f, 2.2f, WOOD);
+        NightGlow.Shops.Add(s.Area(-half + 0.5f, 2.6f, half - 0.5f, 3.2f)); s.Mass(-half, 0f, half, D, H, false); var r = s.Area(-half + 0.5f, 3.2f, half - 0.5f, D - 0.5f); Occlusion.Solids.Add(new Bounds(new Vector3(r.center.x, 3.4f, r.center.y), new Vector3(r.width, 6.8f, r.height)));   // what it hides for certain: the core behind the five-foot way, up to the eaves
+        if (shop.name == null) return; string name = Unique(shop.name, s); float m = n % 2 == 1 ? 0f : W * 0.5f; s.Write(name.ToUpperInvariant(), CityArt.RED, 0, m, 2.71f, 0.52f, 0.30f, 3.5f, true, 3.7f); ShopOf(s, m, shop.kind == PlaceKind.Clothes ? 2 : 0, first);
         s.Add(shop.kind, name, m, zc - 4.4f, m - W * 0.5f + 0.2f, zc - 3.2f, m + W * 0.5f - 0.2f, D - 0.3f, 2, solid);
     }
 }

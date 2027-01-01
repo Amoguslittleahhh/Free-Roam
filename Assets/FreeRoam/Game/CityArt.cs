@@ -90,6 +90,18 @@ public static class CityArt
         return openShops[((i % openShops.Length) + openShops.Length) % openShops.Length];
     }
 
+    // the number of a shop that is never shut and keeps a given trade (the shader's list: 0 groceries, 1 books, 2 clothes, 3 food, 4 fruit, 5 medicine, 7 small things, 8 a waiting room, 9 tools, 10 flowers, 11 bread, 12 toys)
+    static readonly int[] TRADE = { 3, 0, 11, 2, 3, 7, 3, 10, 7, 1, 0, 8, 4, 7, 3, 2, 5, 3, 6, 12, 3, 9, 9, 7, 3, 9, 8, 4, 3, 8, 9, 3 }; static readonly Dictionary<int, List<int>> byTrade = new Dictionary<int, List<int>>();
+    public static int ShopOf(int trade, int i)
+    {
+        if (byTrade.Count == 0)
+        {
+            float F(float x) => x - Mathf.Floor(x); float H(float x, float y) { float px = F(x * 0.1031f), py = F(y * 0.1030f), q = px * (py + 33.33f) + py * (px + 33.33f); px += q; py += q; return F((px + py) * px); } OpenShop(0);
+            foreach (int id in openShops) { float c = F(H(id + 41.71f, 11f + 41.71f) * 7.13f) * 32f, r = c - Mathf.Floor(c); if (r < 0.2f || r > 0.8f) continue; int k = TRADE[Mathf.Clamp((int)c, 0, 31)]; if (!byTrade.TryGetValue(k, out var l)) byTrade[k] = l = new List<int>(); l.Add(id); }   // (not close to the next one: the graphics chip rounds a little differently)
+        }
+        return byTrade.TryGetValue(trade, out var of) ? of[((i % of.Count) + of.Count) % of.Count] : OpenShop(i);
+    }
+
     // ---------- the sky, as in Sky.shader ----------
     static readonly Vector3 bR = new Vector3(0.0487f, 0.1134f, 0.278f); const float bM = 0.085f;
     static float Mass(float y) { y = Mathf.Max(y, 0f); return 1f / (y + 0.50572f * Mathf.Pow(Mathf.Max(96.07995f - Mathf.Acos(Mathf.Min(y, 1f)) * Mathf.Rad2Deg, 0.1f), -1.6364f)); }

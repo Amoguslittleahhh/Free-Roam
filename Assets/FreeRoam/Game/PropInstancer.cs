@@ -129,7 +129,7 @@ public class PropInstancer : MonoBehaviour
         for (int i = 0; i < k.mats.Length; i++)
         {
             string n = pl.materials[i].name.Replace("Project3", ""), pic = k.mats[i].HasTexture("baseColorTexture") && k.mats[i].GetTexture("baseColorTexture") ? k.mats[i].GetTexture("baseColorTexture").name : ""; Color? to = null, was = rose;
-            if (n == "Text") { Object.Destroy(k.mats[i]); k.mats[i] = null; continue; }
+            var box = k.lods[0].GetSubMesh(i).bounds; if (n == "Text" || box.max.z < 3.26f && box.max.y < 2.7f && box.min.y > -0.1f && box.max.z > 0f && box.min.x > -2.2f && box.max.x < 2.2f) /* the names, and the empty room behind the shop front that is put before it */ { Object.Destroy(k.mats[i]); k.mats[i] = null; continue; }
             if (n == "Signboard" || n == "Interior_Wall") { k.mats[i].SetTexture("baseColorTexture", null); k.mats[i].SetColor("baseColorFactor", n == "Signboard" ? Rgb(236, 232, 220) : Rgb(214, 212, 204)); continue; }
             if (pic is "t1" or "t2" or "t10" or "t11") { to = wall; was = blue; } else if (pic is "t6" or "t7") to = shut; else if (pic is "t4" or "t5" or "t8" or "t9" or "t12" or "t13" or "t14" or "t33" or "t34") to = trim;
             if (to == null) { Object.Destroy(k.mats[i]); k.mats[i] = plain.mats[i]; continue; }   // the rest looks the same in every house

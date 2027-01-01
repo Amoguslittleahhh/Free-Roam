@@ -72,7 +72,8 @@ public class PerfBench : MonoBehaviour
         else { lap = 0; car = Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(City.Road(5), 0.05f, City.Road(8) + 10f), 0f); car.rb.detectCollisions = false; p.EnterCar(car); }   // it passes through the others: the same trip every time
     }
     // "night": the same walk after dark; "hawker", "estate", "park", "oldtown", "mall", "train": one walks to and fro there
-    static Vector3 spotAt; void Elsewhere(Player p, string c)
+    public static float Sight;   // the camera's limit under test ("far=1300"), 0: as the game sets it
+    void Elsewhere(Player p, string c)
     {
         if (Interiors.Inside != null) Interiors.Leave(); DayNight.Hours = c == "night" ? 21f : 12f; Vector3? to = null; Place First(PlaceKind k) { foreach (var q in Places.All) if (q.kind == k) return q; return null; }
         if (c == "hawker") { var q = First(PlaceKind.Hawker); to = q.counter + q.outward * 3f; } else if (c == "estate") { var q = First(PlaceKind.Flats); to = q.door + q.outward * 5f; } else if (c == "park") to = new Vector3(City.Road(16) + 31f, City.KERB, City.Road(16) + 31f); else if (c == "oldtown") to = new Vector3(City.Road(6) + 9f, City.KERB, City.Road(14) + 9f); else if (c == "train") to = Metro.Stations[0].sides[1].top + Vector3.up * 0.1f;

@@ -168,7 +168,7 @@ public static partial class City
             }
             l = P(l.x, l.y, l.z); r = P(r.x, r.y, r.z); n = Dir(n);
         }
-        void Upright(GameKit.MB q, int face, float u0, float y0, float u1, float y1, float at, Vector2 t0, Vector2 t1)
+        public void Upright(GameKit.MB q, int face, float u0, float y0, float u1, float y1, float at, Vector2 t0, Vector2 t1)
         { Foot(face, u0, u1, at, out var l, out var r, out var n); Vector3 a = Vector3.up * y0, b1 = Vector3.up * y1; q.Quad(l + a, l + b1, r + b1, r + a, n, t0, new Vector2(t0.x, t1.y), t1, new Vector2(t1.x, t0.y)); }
         // a flat coloured rectangle on a face: painted windows, doors, stripes
         public void Pane(Color k, int face, float u0, float y0, float u1, float y1, float at, float gloss = 0f, bool small = false) { var u = Ink(k, gloss); Upright(Q(small), face, u0, y0, u1, y1, at, u, u); }

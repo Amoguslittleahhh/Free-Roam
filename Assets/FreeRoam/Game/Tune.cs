@@ -10,7 +10,7 @@ public static class Tune
     public static float Rain; static float keepScale;
     public static string Set(string opts)
     {
-        Rain = 0f; keepScale = 0f; GraphicsTier.Upscaler = ""; PerfMarks.Set(false);         GraphicsTier.ApplyQuality(); var p = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!p) return "no pipeline";
+        Rain = 0f; PerfBench.Sight = 0f; keepScale = 0f; GraphicsTier.Upscaler = ""; PerfMarks.Set(false);         GraphicsTier.ApplyQuality(); var p = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset; if (!p) return "no pipeline";
         var ao = Feature(p); if (ao) ao.SetActive(true); if (Object.FindAnyObjectByType<StreetReflection>(FindObjectsInactive.Include) is StreetReflection sr) sr.enabled = true; foreach (var v in Object.FindObjectsByType<Volume>()) v.enabled = true; p.supportsCameraOpaqueTexture = true; p.supportsHDR = true; p.supportsMainLightShadows(true);
         var cam = Camera.main; var d = cam.GetUniversalAdditionalCameraData(); d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; cam.cullingMask = ~0; Occlusion.On = true;
         foreach (var r in hidden) if (r) r.enabled = true; hidden.Clear(); foreach (var r in castOff) if (r) r.shadowCastingMode = ShadowCastingMode.On; castOff.Clear(); if (props) props.enabled = true;
@@ -37,7 +37,7 @@ public static class Tune
                 case "hdr": p.supportsHDR = on; break;
                 case "prime": if (p.scriptableRenderer is UniversalRenderer u) u.depthPrimingMode = on ? DepthPrimingMode.Auto : DepthPrimingMode.Disabled; break;
                 case "lod": QualitySettings.meshLodThreshold = x; break;
-                case "far": cam.farClipPlane = x; break;
+                case "far": cam.farClipPlane = PerfBench.Sight = x; break;
                 case "hide": Pick(a[1], r => { r.enabled = false; hidden.Add(r); }); if (i == 1) { props = Object.FindAnyObjectByType<PropInstancer>(); if (props) props.enabled = false; } break;   // 1 props, 2 cars, 3 people, 4 the rest of the city
                 case "cast": Pick(a[1], r => { if (r.shadowCastingMode == ShadowCastingMode.On) { r.shadowCastingMode = ShadowCastingMode.Off; castOff.Add(r); } }); break;
                 case "occ": Occlusion.On = on; break;

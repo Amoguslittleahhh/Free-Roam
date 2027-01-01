@@ -67,6 +67,13 @@ public class GraphicsTier : MonoBehaviour
     {
         if (on == Lean) return; bool was2 = Lean > 1; Lean = on; if (on > 0) { if (!resting) { resting = StreetReflection.Occlusion(); if (resting) resting.SetActive(false); } } else if (resting) { resting.SetActive(true); resting = null; } if (pipe != null) { var l = levels[Level]; pipe.shadowDistance = on > 0 ? Mathf.Min(42f, l.shadow) : l.shadow; pipe.shadowCascadeCount = on > 0 ? 1 : l.cascades; } if (was2 != on > 1) { ApplyScale(); Cut(); foreach (var v in Object.FindObjectsByType<UnityEngine.Rendering.Volume>()) if (v.profile && v.profile.TryGet<UnityEngine.Rendering.Universal.Bloom>(out var b)) b.active = on < 2; }
     }
+    // How far the camera looks. From a roof, a lift or a helicopter the whole city lies open, and towers must not be cut off in mid-air before the haze has taken them; between the houses the level's own limit is enough, as
+    // everything beyond is hidden. In heavy rain and smoke nothing is drawn that the air hides anyway (98 % of it, at 2 / density).
+    public static void Reach(float density)
+    {
+        var cam = GameKit.Cam; if (!cam || cam.farClipPlane < 100f || PerfBench.Sight > 0f) return; float want = Mathf.Lerp(levels[Level].far, 1750f, Mathf.InverseLerp(9f, 40f, cam.transform.position.y)); want = Mathf.Clamp(Mathf.Min(want, 2f / Mathf.Max(density, 1e-4f)), 200f, 1750f);
+        if (Mathf.Abs(want - cam.farClipPlane) > 40f) cam.farClipPlane = Mathf.Round(want / 50f) * 50f;
+    }
     static int Level => GameSettings.Graphics == GameSettings.Quality.Auto ? (Integrated ? 1 : 3) : (int)GameSettings.Graphics - 1;
 
     static float wanted = 1f;

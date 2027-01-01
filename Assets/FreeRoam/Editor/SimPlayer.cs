@@ -95,7 +95,7 @@ public static class SimPlayer
         var spots = (Get(typeof(Interact), "spots") as List<Interact.Spot>).Where(s => !s.gone && (s.Pos - Player.I.transform.position).sqrMagnitude < 60f * 60f && Mathf.Abs(s.Pos.y - Player.I.transform.position.y) < 1.5f).ToList();
         for (int i = 0; i < 4 && spots.Count > 0 && Interiors.Inside == q; i++)
         {
-            var s = Any(spots); if (s.gone) { spots.Remove(s); continue; } yield return WalkTo(s.Pos, s.radius * 0.8f, 14f); if (Interiors.Inside != q || !Free) break; Vector3 d = s.Pos - Player.I.transform.position; d.y = 0f; if (d.magnitude > s.radius + 0.2f) { Tell("cannot walk to something indoors: " + q.kind + " \"" + s.text() + "\"", q.name + " floor " + Interiors.Floor + " still " + d.magnitude.ToString("0.0") + " m away, spot " + s.Pos.ToString("0.0")); continue; }
+            var s = Any(spots); if (s.gone) { spots.Remove(s); continue; } yield return WalkTo(s.Pos, s.radius * 0.8f, 8f + (s.Pos - Player.I.transform.position).magnitude * 1.1f); if (Interiors.Inside != q || !Free) break; Vector3 d = s.Pos - Player.I.transform.position; d.y = 0f; if (d.magnitude > s.radius + 0.2f) { Tell("cannot walk to something indoors: " + q.kind + " \"" + s.text() + "\"", q.name + " floor " + Interiors.Floor + " still " + d.magnitude.ToString("0.0") + " m away, spot " + s.Pos.ToString("0.0")); continue; }
             Did("use \"" + s.text() + "\""); yield return Press(Key.E); yield return Wait(0.3f); for (int k = 0; k < 6 && Hud.Open != Hud.Page.None; k++) { Page(); yield return Wait(0.1f); } if (Hud.Open != Hud.Page.None) Hud.I.Show(Hud.Page.None); t = 0f; while (Interiors.Busy && t < 14f) { t += 1f / 30f; yield return null; } if (Interiors.Busy) Tell("the building stays busy", q.name);
         }
     }
