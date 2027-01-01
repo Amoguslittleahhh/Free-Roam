@@ -401,3 +401,13 @@
 .ar-locked .ar-lock { color: #FFB42E; font-size: 30px; letter-spacing: 6px; }
 .ar-locked .ar-gun { opacity: 0.25; } .ar-locked .ar-gunon { opacity: 1; }
 .ar-locked .ar-stats, .ar-locked .ar-foes, .ar-locked .ar-picktrack, .ar-locked .ar-picksec { opacity: 0.15; }
+
+/* the ride one is on */
+.trip { position: absolute; top: 30px; left: 50%; width: 900px; margin-left: -450px; background-color: rgba(11, 16, 18, 0.90); border-radius: 6px; padding: 12px 20px 12px 20px; }
+.trip-to { font-size: 23px; }
+.trip-fare { font-size: 19px; color: #76DC94; }
+.trip-next { font-size: 21px; color: #FFB42E; }
+.strip { height: 62px; margin: 8px 0 2px 0; }
+.strip-name { position: absolute; top: 34px; font-size: 16px; -unity-text-align: upper-center; color: rgba(238, 242, 236, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px 0 4px; }
+.strip-on { color: #FFB42E; -unity-font-style: bold; }
+.line-badge { font-size: 20px; padding: 3px 10px 3px 10px; border-radius: 4px; -unity-text-align: middle-center; min-width: 44px; }

@@ -58,7 +58,7 @@ public partial class Hud : MonoBehaviour
         damageIcon = new IconEl(Ico.Wrench, Ui.Amber, "damage"); dash.Add(damageIcon);
 
         var low = Ui.Box(hud, "low"); prompt = Ui.Box(low, "prompt"); talkSlot = Ui.Box(low, "talk-slot"); promptKey = Ui.Label(prompt, "", "keycap"); promptText = Ui.Label(prompt, "", "prompt-text"); Ui.Show(prompt, false);
-        hint = Ui.Box(corner, "hint"); Ui.Show(hint, false);
+        hint = Ui.Box(corner, "hint"); Ui.Show(hint, false); trip = new TripView(hud);
         BuildWheel(hud);
         big = Ui.Box(Ui.Root, "big"); bigL = Ui.Label(big, "", "big-text"); bigSub = Ui.Label(big, "", "big-sub"); Ui.Show(big, false);
         pages = Ui.Box(Ui.Root, "fill"); fader = Ui.Box(Ui.Root, "fill fader"); fader.style.opacity = 0f;
@@ -162,13 +162,13 @@ public partial class Hud : MonoBehaviour
         bool blink = Crime.Stars > 0 && !Crime.Seen && Mathf.Repeat(now, Mathf.Lerp(0.35f, 0.9f, Crime.SearchLeft01)) < Mathf.Lerp(0.17f, 0.45f, Crime.SearchLeft01);
         Ui.Show(starRow, Crime.Stars > 0); for (int i = 0; i < 5; i++) { bool on = i < Crime.Stars; stars[i].Set(on ? Ico.Star : Ico.StarEmpty, on ? (blink ? Ui.A(Ui.Text, 0.35f) : Ui.Amber) : Ui.A(Ui.Text, 0.4f)); }
 
-        Gun(p); Carried(p, now); Bars(p, now); Dash(p); Prompt(p, now); Feed(); Instruments(dt);
+        trip.Tick(alive, now); Gun(p); Carried(p, now); Bars(p, now); Dash(p); Prompt(p, now); Feed(); Instruments(dt);
         hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 1.6f); float low = p.body.Health < 35f && alive ? (1f - p.body.Health / 35f) * (0.55f + 0.25f * Mathf.Sin(now * 5f)) : 0f; if (Arena.On && ArenaFilm.On) hurtFlash = low = 0f; float edge = Mathf.Clamp01(Mathf.Max(hurtFlash, low)); if (Mathf.Abs(edge - lastEdge) > 0.01f || edge == 0f && lastEdge != 0f) { lastEdge = edge; hurtEdge.style.opacity = edge; }
         Aim(p, now, dt); Ui.Show(aim, !ArenaFilm.On); ArenaLive(p);
         if (WheelOpen) TickWheel(p); TickTalk(p, Keyboard.current);
         if (p.car && !p.car.Rider && p.car != LastCar) LastCar = p.car;   // (not the taxi he was only a passenger in)
     }
-    static int clockAt = -1; int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastStam;
+    TripView trip; static int clockAt = -1; int lastMoney, lastDeg = -999; float lastEdge, lastHealth, lastStam;
 
     void Hurt(Human who, float dmg, Human by)
     {

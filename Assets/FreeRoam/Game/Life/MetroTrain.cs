@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The cars of the Loop Line: 23 m long, 2.84 m wide, driverless, three to a train. Built once as shared meshes (front, middle and rear car); every train is made of the same ones. In a car's own space y = 0 is the floor, which lies level with the platforms,
+// The cars of the Loop Line: 23 m long, 2.84 m wide, driverless, six to a train and open from end to end. Built once as shared meshes (front, middle and rear car); every train is made of the same ones. In a car's own space y = 0 is the floor, which lies level with the platforms,
 // z points the way it travels, and the platforms are always on its left (-x): only the doors on that side move.
 public static partial class Metro
 {
-    public const float PITCH = 23.5f, DOORW = 0.70f, CARL = 11.45f, CARW = 1.42f, BOGIE = 7.85f;   // from car to car; half a doorway; half length and half width of a body; the bogies before and behind its middle
+    public const float PITCH = 23.5f, DOORW = 0.70f, CARL = 11.38f, CARW = 1.42f, BOGIE = 7.85f;   // from car to car; half a doorway; half length and half width of a body; the bogies before and behind its middle
+    public const int CARS = 6; const float WAYW = 0.80f, WAYH = 2.05f;   // half the width and the height of the way from car to car
     public static readonly float[] DoorZ = { -8.4f, -2.8f, 2.8f, 8.4f };
     static readonly float[] LedZ = { -4.3f, 4.3f }; const float SKIRT = -0.70f, BELT = 0.85f, TOPW = 1.95f, CANT = 2.15f, CEIL = 2.18f, INW = 1.30f, NOSE = 10.2f, DOORH = 2.02f;   // heights of the lower edge, the windows and the edge of the roof; ceiling; inner half width; where the nose begins; height of the doors
 
@@ -38,11 +39,11 @@ public static partial class Metro
                 k.Of(Band, 0.85f); if (!window) Out(k, s, a, b, BELT, TOPW); else { Out(k, s, a, w0, BELT, TOPW); Out(k, s, w1, b, BELT, TOPW); int m = Mathf.Max(1, Mathf.RoundToInt((w1 - w0) / 1.8f)); for (int q = 0; q < m; q++) { float p0 = Mathf.Lerp(w0, w1, q / (float)m), p1 = Mathf.Lerp(w0, w1, (q + 1f) / m); if (q > 0) { Out(k, s, p0 - 0.04f, p0 + 0.04f, BELT, TOPW); In(s, p0 - 0.04f, p0 + 0.04f, BELT, TOPW, CARW - 0.03f); } Pane(g, s * (CARW - 0.012f), p0 + (q > 0 ? 0.04f : 0f), p1 - (q < m - 1 ? 0.04f : 0f), BELT, TOPW); } }
                 k.Of(Body, 0.62f); Out(k, s, a, b, TOPW, DOORH);
                 // the lining: below, beside and above the window, and its deep sill
-                float ia = i == 0 ? z0 + (nose < 0 ? 0f : 0.10f) : a, ib = i == cuts.Count - 1 ? z1 - (nose > 0 ? 0f : 0.10f) : b; n.Of(Lining, 0.25f); In(s, ia, ib, 0f, BELT); In(s, ia, ib, TOPW, CEIL); if (!window) In(s, ia, ib, BELT, TOPW); else { In(s, ia, w0, BELT, TOPW); In(s, w1, ib, BELT, TOPW); float xa = s > 0 ? INW : -CARW + 0.02f, xb = s > 0 ? CARW - 0.02f : -INW; Up(n, xa, w0, xb, w1, BELT); Down(n, xa, w0, xb, w1, TOPW); n.Face(new Vector3(xa, BELT, w1), new Vector3(xa, TOPW, w1), new Vector3(xb, TOPW, w1), new Vector3(xb, BELT, w1)); n.Face(new Vector3(xb, BELT, w0), new Vector3(xb, TOPW, w0), new Vector3(xa, TOPW, w0), new Vector3(xa, BELT, w0)); }
+                float ia = i == 0 ? z0 + (nose < 0 ? 0f : 0.10f) : a, ib = i == cuts.Count - 1 ? z1 - (nose > 0 ? 0f : 0.10f) : b; n.Of(Lining, 0.5f); In(s, ia, ib, 0f, BELT); In(s, ia, ib, TOPW, CEIL); if (!window) In(s, ia, ib, BELT, TOPW); else { In(s, ia, w0, BELT, TOPW); In(s, w1, ib, BELT, TOPW); float xa = s > 0 ? INW : -CARW + 0.02f, xb = s > 0 ? CARW - 0.02f : -INW; Up(n, xa, w0, xb, w1, BELT); Down(n, xa, w0, xb, w1, TOPW); n.Face(new Vector3(xa, BELT, w1), new Vector3(xa, TOPW, w1), new Vector3(xb, TOPW, w1), new Vector3(xb, BELT, w1)); n.Face(new Vector3(xb, BELT, w0), new Vector3(xb, TOPW, w0), new Vector3(xa, TOPW, w0), new Vector3(xa, BELT, w0)); }
                 // the ends of the wall at the doorways
                 n.Of(new Color(0.60f, 0.62f, 0.63f), 0.5f); if (i > 0) { float xa = s > 0 ? INW : -CARW, xb = s > 0 ? CARW : -INW; n.Face(new Vector3(xb, 0f, a), new Vector3(xb, DOORH, a), new Vector3(xa, DOORH, a), new Vector3(xa, 0f, a)); } if (i < cuts.Count - 1) { float xa = s > 0 ? INW : -CARW, xb = s > 0 ? CARW : -INW; n.Face(new Vector3(xa, 0f, b), new Vector3(xa, DOORH, b), new Vector3(xb, DOORH, b), new Vector3(xb, 0f, b)); }
             }
-            foreach (float d in DoorZ) { float xa = s > 0 ? INW : -CARW + 0.02f, xb = s > 0 ? CARW - 0.02f : -INW; n.Of(Lining, 0.25f); In(s, d - DOORW, d + DOORW, DOORH, CEIL); Down(n, xa, d - DOORW, xb, d + DOORW, DOORH); n.Of(new Color(0.88f, 0.70f, 0.12f), 0.3f); Up(n, xa, d - DOORW, xb, d + DOORW, 0.003f); }
+            foreach (float d in DoorZ) { float xa = s > 0 ? INW : -CARW + 0.02f, xb = s > 0 ? CARW - 0.02f : -INW; n.Of(Lining, 0.5f); In(s, d - DOORW, d + DOORW, DOORH, CEIL); Down(n, xa, d - DOORW, xb, d + DOORW, DOORH); n.Of(new Color(0.88f, 0.70f, 0.12f), 0.3f); Up(n, xa, d - DOORW, xb, d + DOORW, 0.003f); }
             // the roof's flank
             for (int i = 0; i < roofLine.Length - 1; i++) { Vector2 p = roofLine[i], q = roofLine[i + 1]; k.Of(i < 3 ? Body : new Color(0.62f, 0.63f, 0.64f), i < 3 ? 0.62f : 0.2f); if (s > 0) k.Face(new Vector3(p.x, p.y, z0), new Vector3(q.x, q.y, z0), new Vector3(q.x, q.y, z1), new Vector3(p.x, p.y, z1)); else k.Face(new Vector3(-p.x, p.y, z1), new Vector3(-q.x, q.y, z1), new Vector3(-q.x, q.y, z0), new Vector3(-p.x, p.y, z0)); }
         }
@@ -65,15 +66,16 @@ public static partial class Metro
         for (int e = -1; e <= 1; e += 2)
         {
             if (nose == e) { Nose(k, n, g, txt, e); continue; } float z = e * CARL, zi = e * (CARL - 0.10f); k.Of(Body, 0.62f);
-            // a flat end with a door in it; the bellows between the cars
+            // an open end: one walks from car to car; the frame around the way through
             void Flat(Kit q, float x0, float y0, float x1, float y1, float at, int look) { if (look > 0) q.Face(new Vector3(x1, y0, at), new Vector3(x1, y1, at), new Vector3(x0, y1, at), new Vector3(x0, y0, at)); else q.Face(new Vector3(x0, y0, at), new Vector3(x0, y1, at), new Vector3(x1, y1, at), new Vector3(x1, y0, at)); }
-            Flat(k, -CARW, SKIRT, CARW, CANT, z, e); for (int i = 0; i < roofLine.Length - 1; i++) { Vector2 p = roofLine[i], q = roofLine[i + 1]; if (e > 0) k.Face(new Vector3(p.x, p.y, z), new Vector3(q.x, q.y, z), new Vector3(-q.x, q.y, z), new Vector3(-p.x, p.y, z)); else k.Face(new Vector3(-p.x, p.y, z), new Vector3(-q.x, q.y, z), new Vector3(q.x, q.y, z), new Vector3(p.x, p.y, z)); }
-            float b0 = e > 0 ? CARL : -CARL - 0.05f; k.Of(Kit.Rubber, 0.1f); for (int i = 0; i < 1; i++) { k.Box(-0.62f, -0.10f, b0, -0.50f, 2.12f, b0 + 0.05f); k.Box(0.50f, -0.10f, b0, 0.62f, 2.12f, b0 + 0.05f); k.Box(-0.62f, 2.0f, b0, 0.62f, 2.12f, b0 + 0.05f); }
-            n.Of(Lining, 0.25f); Flat(n, -INW, 0f, -0.50f, CEIL, zi, -e); Flat(n, 0.50f, 0f, INW, CEIL, zi, -e); Flat(n, -0.50f, 2.0f, 0.50f, CEIL, zi, -e); n.Of(new Color(0.66f, 0.68f, 0.69f), 0.6f); Flat(n, -0.50f, 0f, 0.50f, 0.95f, zi - e * 0.01f, -e); Flat(n, -0.50f, 1.80f, 0.50f, 2.0f, zi - e * 0.01f, -e); Flat(n, -0.50f, 0.95f, -0.34f, 1.80f, zi - e * 0.01f, -e); Flat(n, 0.34f, 0.95f, 0.50f, 1.80f, zi - e * 0.01f, -e); n.Of(new Color(0.10f, 0.12f, 0.13f), 0.93f); Flat(n, -0.34f, 0.95f, 0.34f, 1.80f, zi - e * 0.006f, -e); n.Of(Kit.Yellow, 0.4f).Box(0.27f, 0.98f, zi - e * 0.05f - 0.012f, 0.31f, 1.16f, zi - e * 0.05f + 0.012f);
+            Flat(k, -CARW, SKIRT, -WAYW, CANT, z, e); Flat(k, WAYW, SKIRT, CARW, CANT, z, e); Flat(k, -WAYW, SKIRT, WAYW, 0f, z, e); Flat(k, -WAYW, WAYH, WAYW, CANT, z, e); for (int i = 0; i < roofLine.Length - 1; i++) { Vector2 p = roofLine[i], q = roofLine[i + 1]; if (e > 0) k.Face(new Vector3(p.x, p.y, z), new Vector3(q.x, q.y, z), new Vector3(-q.x, q.y, z), new Vector3(-p.x, p.y, z)); else k.Face(new Vector3(-p.x, p.y, z), new Vector3(-q.x, q.y, z), new Vector3(q.x, q.y, z), new Vector3(p.x, p.y, z)); }
+            n.Of(Lining, 0.5f); Flat(n, -INW, 0f, -WAYW, CEIL, zi, -e); Flat(n, WAYW, 0f, INW, CEIL, zi, -e); Flat(n, -WAYW, WAYH, WAYW, CEIL, zi, -e);
+            n.Of(new Color(0.60f, 0.62f, 0.63f), 0.5f); float za = Mathf.Min(z, zi) - 0.012f, zb = Mathf.Max(z, zi) + 0.012f; foreach (int s in new[] { -1, 1 }) n.Box(Mathf.Min(s * WAYW, s * (WAYW + 0.05f)), 0f, za, Mathf.Max(s * WAYW, s * (WAYW + 0.05f)), WAYH + 0.05f, zb, false); n.Box(-WAYW, WAYH, za, WAYW, WAYH + 0.05f, zb); n.Of(FloorC, 0.5f); Up(n, -WAYW, za, WAYW, zb, 0.004f);
+            n.Of(Kit.Yellow, 0.4f); foreach (int s in new[] { -1, 1 }) n.Rod(new Vector3(s * (WAYW + 0.10f), 0.75f, zi - e * 0.05f), new Vector3(s * (WAYW + 0.10f), 1.65f, zi - e * 0.05f), 0.016f, 7);
         }
 
         // ---------- inside ----------
-        float f0 = nose < 0 ? -NOSE - 0.9f : -CARL + 0.05f, f1 = nose > 0 ? NOSE + 0.9f : CARL - 0.05f; n.Of(FloorC, 0.35f); Up(n, -INW, f0, INW, f1, 0f); n.Of(new Color(0.40f, 0.43f, 0.45f), 0.35f); Up(n, -0.42f, z0 + 0.4f, 0.42f, z1 - 0.4f, 0.002f); foreach (float d in DoorZ) { Up(n, -INW, d - 0.62f, -0.42f, d + 0.62f, 0.002f); Up(n, 0.42f, d - 0.62f, INW, d + 0.62f, 0.002f); }
+        float f0 = nose < 0 ? -NOSE - 0.9f : -CARL + 0.05f, f1 = nose > 0 ? NOSE + 0.9f : CARL - 0.05f; n.Of(FloorC, 0.5f); Up(n, -INW, f0, INW, f1, 0f); n.Of(new Color(0.40f, 0.43f, 0.45f), 0.35f); Up(n, -0.42f, z0 + 0.4f, 0.42f, z1 - 0.4f, 0.002f); foreach (float d in DoorZ) { Up(n, -INW, d - 0.62f, -0.42f, d + 0.62f, 0.002f); Up(n, 0.42f, d - 0.62f, INW, d + 0.62f, 0.002f); }
         n.Of(new Color(0.90f, 0.90f, 0.88f), 0.25f); Down(n, -INW, f0, INW, f1, CEIL); n.Of(new Color(0.55f, 0.57f, 0.58f), 0.4f); n.Box(-0.16f, CEIL - 0.045f, z0 + 0.3f, 0.16f, CEIL, z1 - 0.3f); foreach (float x in new[] { -0.72f, 0.72f }) for (int i = 0; i < 6; i++) { float a = Mathf.Lerp(z0 + 0.35f, z1 - 0.35f, i / 6f) + 0.06f, b = Mathf.Lerp(z0 + 0.35f, z1 - 0.35f, (i + 1) / 6f) - 0.06f; Kit.Face(lit, new Vector3(x - 0.09f, CEIL - 0.008f, b), new Vector3(x - 0.09f, CEIL - 0.008f, a), new Vector3(x + 0.09f, CEIL - 0.008f, a), new Vector3(x + 0.09f, CEIL - 0.008f, b)); }
         // benches along the windows, a glass screen and a pole at each of their ends, the seats next to the doors in the colour of reserved ones
         for (int i = 0; i < cuts.Count; i++)
@@ -102,7 +104,7 @@ public static partial class Metro
 
         c.shell = k.ToMesh("metro car"); c.inside = n.ToMesh("metro inside"); c.glass = Kit.Plain(g, "metro glass"); c.tubes = Kit.Plain(lit, "metro lights"); c.names = Kit.Plain(txt, "metro signs");
         if (nose != 0) { var l = new GameKit.MB(); for (int s = -1; s <= 1; s += 2) { Vector3 p = NoseAt(s * 0.70f, 0.30f), q = NoseAt(s * 0.90f, 0.30f); float w = Mathf.Abs(q.x - p.x), z = (p.z + q.z) * 0.5f; Vector3 along = (q - p).normalized; var m = Matrix4x4.TRS(new Vector3((p.x + q.x) * 0.5f, 0.30f, z), Quaternion.LookRotation(Vector3.Cross(s > 0 ? -along : along, Vector3.up)), Vector3.one); if (nose < 0) m = Matrix4x4.Rotate(Quaternion.Euler(0f, 180f, 0f)) * m; l.Box(new Vector3(-0.13f, -0.055f, -0.03f), new Vector3(0.13f, 0.055f, 0.03f), 1f, 1f, true, true, 0f, m); } c.lamps = Kit.Plain(l, "metro lamps"); }
-        c.room.SetMinMax(new Vector3(-1.02f, -0.05f, nose < 0 ? -9.75f : -10.95f), new Vector3(1.02f, 0.6f, nose > 0 ? 9.75f : 10.95f));
+        c.room.SetMinMax(new Vector3(-1.02f, -0.05f, nose < 0 ? -9.75f : -PITCH * 0.5f - 0.5f), new Vector3(1.02f, 0.6f, nose > 0 ? 9.75f : PITCH * 0.5f + 0.5f));
         c.far = Far(nose); return c;
     }
 
@@ -146,15 +148,44 @@ public static partial class Metro
     {
         var kd = CarOf(nose); var c = new Car { nose = nose, kind = kd, Room = kd.room }; c.t = new GameObject("metro car").transform; c.t.SetParent(parent, false); var rb = c.t.gameObject.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;   // moved by the timetable
         c.near = new GameObject("near"); c.near.transform.SetParent(c.t, false); var T = c.near.transform; if (!tailLamp) { tailLamp = GameKit.Glow(new Color(0.5f, 0.03f, 0.02f), new Color(1f, 0.05f, 0.03f) * 2.2f); tailLamp.name = "metro tail"; }
-        GameKit.Render(T, "shell", kd.shell, CityArt.Paint(), true); GameKit.Render(T, "inside", kd.inside, CityArt.Paint(), false); GameKit.Render(T, "lights", kd.tubes, Kit.Light, false); GameKit.Render(T, "signs", kd.names, CityArt.Letters(true), false); GameKit.Render(T, "glass", kd.glass, Kit.Glass, false); if (kd.lamps) GameKit.Render(T, "lamps", kd.lamps, nose > 0 ? Kit.Light : tailLamp, false);
-        for (int i = 0; i < 2; i++) { var l = new GameObject("doors").transform; l.SetParent(T, false); GameKit.Render(l, "leaf", i == 0 ? kd.leafA : kd.leafB, CityArt.Paint(), false); GameKit.Render(l, "pane", i == 0 ? kd.paneA : kd.paneB, Kit.Glass, false); if (i == 0) c.leafA = l; else c.leafB = l; }
+        GameKit.Render(T, "shell", kd.shell, CityArt.Paint(), true); GameKit.Render(T, "inside", kd.inside, CityArt.Paint(), false); GameKit.Render(T, "lights", kd.tubes, Kit.Light, false); GameKit.Render(T, "signs", kd.names, CityArt.Letters(true), false); GameKit.Render(T, "glass", kd.glass, Clear, false); if (kd.lamps) GameKit.Render(T, "lamps", kd.lamps, nose > 0 ? Kit.Light : tailLamp, false);
+        for (int i = 0; i < 2; i++) { var l = new GameObject("doors").transform; l.SetParent(T, false); GameKit.Render(l, "leaf", i == 0 ? kd.leafA : kd.leafB, CityArt.Paint(), false); GameKit.Render(l, "pane", i == 0 ? kd.paneA : kd.paneB, Clear, false); if (i == 0) c.leafA = l; else c.leafB = l; }
         c.far = GameKit.Render(c.t, "far", kd.far, CityArt.Paint(), false); c.far.SetActive(false);
         // what one can bump into: floor, roof, walls between the doors, ends, benches; and the doors while they are shut
         c.hull = new GameObject("hull"); c.hull.transform.SetParent(c.t, false); c.shut = new GameObject("doors shut"); c.shut.transform.SetParent(c.hull.transform, false); void Box(GameObject on, float x0, float y0, float z0, float x1, float y1, float z1) { var b = on.AddComponent<BoxCollider>(); b.center = new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f); b.size = new Vector3(x1 - x0, y1 - y0, z1 - z0); }
-        float L = CARL; Box(c.hull, -CARW, -0.40f, -L, CARW, 0f, L); Box(c.hull, -CARW, CEIL, -L, CARW, 2.72f, L); Box(c.hull, INW, 0f, -L, CARW, CEIL, L); Box(c.hull, -INW, 0f, nose > 0 ? NOSE : L - 0.12f, INW, CEIL, L); Box(c.hull, -INW, 0f, -L, INW, CEIL, nose < 0 ? -NOSE : -L + 0.12f);
+        float L = CARL, M = PITCH * 0.5f + 0.25f; Box(c.hull, -CARW, -0.40f, nose < 0 ? -L : -M, CARW, 0f, nose > 0 ? L : M); Box(c.hull, -CARW, CEIL, -L, CARW, 2.72f, L); Box(c.hull, INW, 0f, -L, CARW, CEIL, L); if (nose > 0) Box(c.hull, -INW, 0f, NOSE, INW, CEIL, L); if (nose < 0) Box(c.hull, -INW, 0f, -L, INW, CEIL, -NOSE);
+        foreach (int e in new[] { -1, 1 }) if (nose != e) foreach (int q in new[] { -1, 1 }) { float xa = Mathf.Min(q * WAYW, q * INW), xb = Mathf.Max(q * WAYW, q * INW), zA = Mathf.Min(e * (L - 0.12f), e * M), zB = Mathf.Max(e * (L - 0.12f), e * M); Box(c.hull, xa, 0f, zA, xb, CEIL, zB); }   // the sides of the way through
         float at = -L; for (int i = 0; i <= DoorZ.Length; i++) { float to = i < DoorZ.Length ? DoorZ[i] - DOORW : L; Box(c.hull, -CARW, 0f, at, -INW, CEIL, to); if (i < DoorZ.Length) { Box(c.shut, -CARW, 0f, to, -INW - 0.02f, CEIL, DoorZ[i] + DOORW); at = DoorZ[i] + DOORW; } }
         for (int s = -1; s <= 1; s += 2) { float a = 0f, b = 0f; bool any = false; void Flush() { if (any) Box(c.hull, s > 0 ? 0.86f : -INW, 0f, a, s > 0 ? INW : -0.86f, 0.86f, b); any = false; } foreach (var (p, _) in kd.seats) { if (p.x * s < 0f) continue; if (any && p.z - b > 0.6f) Flush(); if (!any) { any = true; a = p.z - 0.26f; } b = p.z + 0.26f; } Flush(); }
         c.hull.SetActive(false); return c;
     }
+
+    // ---------- the way from one car into the next ----------
+    // Bellows outside, grey pleats inside, a plate to walk on. Drawn straight once; in a bend every copy is bent so that each of its ends stays on its own car
+    class Joint { public Transform t; public Mesh m; public Vector3[] now; public float bent = -99f; } static Vector3[] bellows; static Mesh bellowsMesh; const float GAP = PITCH - 2f * CARL;
+    static Joint NewJoint(Car front)
+    {
+        if (!bellowsMesh)
+        {   // z: 0 at the front car .. -GAP at the next
+            var k = new Kit(); const int N = 9; float Zig(int i) => i % 2 == 0 ? 0f : 0.045f; for (int i = 0; i < N; i++)
+            {
+                float a = -GAP * i / N, b = -GAP * (i + 1) / N; for (int o = 0; o < 2; o++)
+                {
+                    float p = o == 0 ? WAYW + Zig(i) : WAYW + 0.22f - Zig(i), q = o == 0 ? WAYW + Zig(i + 1) : WAYW + 0.22f - Zig(i + 1), hp = o == 0 ? WAYH + Zig(i) : WAYH + 0.20f - Zig(i), hq = o == 0 ? WAYH + Zig(i + 1) : WAYH + 0.20f - Zig(i + 1), y = o == 0 ? 0f : -0.20f; k.Of(o == 0 ? new Color(0.50f, 0.52f, 0.54f) : Kit.Rubber, 0.45f);
+                    void F(Vector3 A, Vector3 B, Vector3 C, Vector3 D) { if (o == 0) k.Face(A, B, C, D); else k.Face(D, C, B, A); }
+                    F(new Vector3(-p, y, a), new Vector3(-q, y, b), new Vector3(-q, hq, b), new Vector3(-p, hp, a)); F(new Vector3(q, y, b), new Vector3(p, y, a), new Vector3(p, hp, a), new Vector3(q, hq, b)); F(new Vector3(-p, hp, a), new Vector3(-q, hq, b), new Vector3(q, hq, b), new Vector3(p, hp, a));
+                    if (o == 1) k.Face(new Vector3(-p, y, a), new Vector3(-q, y, b), new Vector3(q, y, b), new Vector3(p, y, a));
+                }
+            }
+            k.Of(new Color(0.46f, 0.48f, 0.50f), 0.55f).Face(new Vector3(-WAYW - 0.05f, 0.002f, -GAP), new Vector3(-WAYW - 0.05f, 0.002f, 0f), new Vector3(WAYW + 0.05f, 0.002f, 0f), new Vector3(WAYW + 0.05f, 0.002f, -GAP)); bellowsMesh = k.ToMesh("metro bellows"); bellows = bellowsMesh.vertices;
+        }
+        var j = new Joint { m = Object.Instantiate(bellowsMesh), now = new Vector3[bellows.Length] }; j.m.MarkDynamic(); j.m.bounds = new Bounds(new Vector3(0f, 1f, -GAP * 0.5f), new Vector3(5f, 4f, 4f)); j.t = GameKit.Render(front.near.transform, "bellows", j.m, CityArt.Paint(), false).transform; j.t.localPosition = new Vector3(0f, 0f, -CARL); return j;
+    }
+    static void Bend(Joint j, Transform front, Transform next)
+    {
+        float a = Mathf.DeltaAngle(front.eulerAngles.y, next.eulerAngles.y); if (Mathf.Abs(a - j.bent) < 0.15f) return; j.bent = a; Vector3 end = j.t.InverseTransformPoint(next.TransformPoint(0f, 0f, CARL)); Quaternion turn = Quaternion.Inverse(front.rotation) * next.rotation;
+        for (int i = 0; i < bellows.Length; i++) { Vector3 v = bellows[i]; float t = -v.z / GAP; v.z = 0f; j.now[i] = Vector3.LerpUnclamped(v, end + turn * v, t); } j.m.SetVertices(j.now);
+    }
+    static Material clear; static Material Clear { get { if (!clear) { clear = GameKit.Transparent(new Color(0.80f, 0.90f, 0.90f, 0.07f), 0.97f); clear.name = "clear glass"; } return clear; } }   // (the trains of the Loop Line have no tint in their windows)
     static void ShowDoors(Car c, float open) { float o = Mathf.SmoothStep(0f, 1f, open), away = -Mathf.SmoothStep(0f, 1f, open * 4f) * 0.042f; c.leafA.localPosition = new Vector3(away, 0f, -o * (DOORW - 0.05f)); c.leafB.localPosition = new Vector3(away, 0f, o * (DOORW - 0.05f)); }
 }

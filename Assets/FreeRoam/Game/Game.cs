@@ -30,7 +30,7 @@ public class Game : MonoBehaviour
         p.Money = 400;   // a newcomer's savings: enough for a used pistol or a week of chicken rice, not both
         // a car waiting at the kerb next to the player
         Vehicle.Create(Traffic.Root, Vehicle.Type.Sports, new Vector3(start.x0 + 14f, 0.05f, start.z0 - City.ROAD * 0.5f + City.LANE * 1.5f), 90f);
-        inst.Setup(); Trade.Init(); Household.Init(); Cycles.Init(); Jobs.Init(); Phone.Init(); Tutorial.Init(); SaveGame.Init();   // (MONEY; the saved game last: it sets down where he is after everything else has been read)
+        inst.Setup(); Trade.Init(); Household.Init(); Cycles.Init(); Jobs.Init(); Fares.Init(); Phone.Init(); Tutorial.Init(); SaveGame.Init();   // (MONEY; the saved game last: it sets down where he is after everything else has been read)
         Interiors.Init();   // (WORLD: doors, lifts, where one wakes up)
         Creative.Init();   // (WORK: before the title page looks for a saved game)
         Hud.Create(Root);   // last: it applies the saved settings to everything above

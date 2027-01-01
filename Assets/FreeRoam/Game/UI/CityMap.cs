@@ -88,7 +88,7 @@ public class CityMap : VisualElement
     }
     // the elevated line runs in a loop above four roads
     static void Railway(System.Action<float, float, float, float, Color32> fill, float h)
-    { float a = City.Road(City.METRO_A), b = City.Road(City.METRO_B); fill(a - h, a - h, b + h, a + h, rail); fill(a - h, b - h, b + h, b + h, rail); fill(a - h, a + h, a + h, b - h, rail); fill(b - h, a + h, b + h, b - h, rail); }
+    { float a = City.Road(City.METRO_A), b = City.Road(City.METRO_B); if (Metro.Length > 1f) { for (float s = 0f; s < Metro.Length; s += Mathf.Max(0.8f, h * 0.6f)) { var q = Metro.Line(s, 0f, out _); fill(q.x - h, q.z - h, q.x + h, q.z + h, rail); } return; } fill(a - h, a - h, b + h, a + h, rail); fill(a - h, b - h, b + h, b + h, rail); fill(a - h, a + h, a + h, b - h, rail); fill(b - h, a + h, b + h, b - h, rail); }
 
     public static void Paint()
     {

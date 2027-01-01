@@ -30,7 +30,6 @@ public class Errand : MonoBehaviour
 // near him it drives: pulls in at its stops, opens its doors, people get on and off, and he can ride along for $2 or take the wheel.
 public static class Buses
 {
-    public const int FARE = 200;            // cents
     public const float PACE = 5.6f;                // m/s over the whole loop, stops and red lights included: what the arrival times are worked out with
     public class Halt { public City.BusStop stop; public string code; public int leg; public float s; public Vector3 at; }   // s: metres along the loop; at: where the bus's middle stands
     public class Route : IRoute
@@ -98,7 +97,7 @@ public static class Buses
     public static float Eta(Halt h, float after) { var r = Of(h); float best = float.MaxValue, lap = r.Length / PACE; foreach (var x in Runs) { if (x.r != r) continue; float t = x.open && x.Coming == h ? 0f : Mathf.Repeat(h.s - x.s, r.Length) / PACE; while (t < after) t += lap; best = Mathf.Min(best, t); } return best; }
     // the player's ride: the stop that comes next, whether the bus stands there with its doors open, how long until then, and whether somebody has rung the bell
     public static int Ride(out bool at, out float seconds, out bool ringing) { at = ringing = false; seconds = 0f; var x = aboard; if (x == null || x.r.halts.Count == 0) return 0; at = x.open; ringing = x.rung; var h = x.Coming; seconds = at ? 0f : Mathf.Repeat(h.s - x.s, x.r.Length) / PACE; return x.next % x.r.halts.Count; }
-    static float rid; public static float RidTo(int next) { var x = aboard; return x == null ? rid : rid + (x.open ? 0f : Mathf.Repeat(x.r.halts[next % x.r.halts.Count].s - x.s, x.r.Length)); }
+    static float rid, sWas; public static float RidTo(int next) { var x = aboard; return x == null ? rid : rid + (x.open ? 0f : Mathf.Repeat(x.r.halts[next % x.r.halts.Count].s - x.s, x.r.Length)); }
     static string In(float secs) => secs < 25f ? "now" : Mathf.Max(1, Mathf.RoundToInt(secs / 60f)) + " min";
     // the served stop nearest to a place, for the phone and the jobs
     public static Halt Near(Vector3 p, float within = 1e9f) { Halt best = null; float bd = within * within; foreach (var r in Routes) foreach (var h in r.halts) { float d = (h.stop.at - p).sqrMagnitude; if (d < bd) { bd = d; best = h; } } return best; }
@@ -108,12 +107,12 @@ public static class Buses
     public static void Tick(Player p)
     {
         if (!made) { if (City.Blocks == null || Traffic.Rush) return; Plan(); } float dt = Time.deltaTime; Vector3 me = p.Where; BusJob.Tick(p, dt);
-        if (aboard != null && (Rides.In == null || !aboard.v || Rides.In != aboard.v.transform)) { if (aboard.m) aboard.m.Aboard(false); aboard = null; }
+        if (aboard != null && (Rides.In == null || !aboard.v || Rides.In != aboard.v.transform)) { if (aboard.m) aboard.m.Aboard(false); aboard = null; Fares.Void(); }
         timer -= dt; bool look = timer <= 0f; if (look) timer = 0.25f;
         foreach (var x in Runs)
         {
             if (!x.v) { x.s = Mathf.Repeat(x.s + PACE * dt, x.r.Length); if (look) { x.next = NextHalt(x.r, x.s); Appear(x, me); } continue; }
-            Drive(x, me, dt);
+            Drive(x, me, dt); if (x == aboard) { float ds = Mathf.Repeat(x.s - sWas, x.r.Length); if (ds < 60f) rid += ds; sWas = x.s; }
         }
         if (look) { Queue(me); Board(me); }
     }
@@ -186,16 +185,15 @@ public static class Buses
     static Interact.Spot Offer(Player p)
     {
         if (p.car) return null; if (aboard != null) return Inside(p);
-        if (board == null) { board = new Interact.Spot { radius = 2.4f, text = () => boardRun == null ? "" : "Board bus " + boardRun.r.number + " to " + boardRun.r.To(boardRun.s) + ", " + Purse.S(FARE), use = q => Enter(q, boardRun) }; sign = new Interact.Spot { radius = 2.2f, text = () => signText ?? "", use = q => Times(signAt) }; }
+        if (board == null) { board = new Interact.Spot { radius = 2.4f, text = () => boardRun == null ? "" : "Board bus " + boardRun.r.number + " to " + boardRun.r.To(boardRun.s) + ", from " + Purse.S(Fares.For(0f, false, boardRun.r.number)), use = q => Enter(q, boardRun) }; sign = new Interact.Spot { radius = 2.2f, text = () => signText ?? "", use = q => Times(signAt) }; }
         foreach (var x in Runs) if (x.v && x.open && x.m.DoorsOpen && (x.v.DoorPoint - p.transform.position).sqrMagnitude < 8f) { boardRun = x; board.at = x.v.DoorPoint; return board; }
         if (signAt == null || (signAt.stop.at - p.transform.position).sqrMagnitude > 9f || Time.frameCount % 60 == 0) { signAt = Near(p.transform.position, 3.4f); if (signAt != null) { var r = Of(signAt); signText = "Bus " + r.number + " to " + r.To(signAt.s) + ": " + In(Eta(r, signAt)) + ". Timetable"; } } if (signAt == null) return null; sign.at = signAt.stop.at + City.KeepSide(signAt.stop.travel) * 0.6f; return sign;
     }
     static Run boardRun;
     static void Enter(Player p, Run x)
     {
-        if (x == null || !x.v || !x.open) return; if (!Purse.Pay(FARE)) { Hud.Toast("The fare is " + Purse.S(FARE), Hud.Note.Bad); return; }
+        if (x == null || !x.v || !x.open) return; if (!Fares.TapIn(x.r.number, false)) return; rid = 0f; sWas = x.s;
         Vector3 at = x.v.transform.InverseTransformPoint(x.v.DriverSeat()); at = new Vector3(-0.70f, at.y - x.v.S.hipY + BusModel.FLOOR + 0.03f, 4.45f); x.m.Aboard(true); aboard = x; Rides.Board(p, x.v.transform, at, x.v.transform.eulerAngles.y + 180f, x.m.Room); Synth.At(Synth.Click(), p.transform.position, 0.6f, 1.4f); if (x.dwell > 2.5f) x.dwell = 2.5f;
-        Hud.Toast("Bus " + x.r.number + ", " + Purse.S(FARE) + " paid", Hud.Note.Money);
     }
     // what E does aboard: off at a stop; between stops it says which one comes next
     static Interact.Spot Inside(Player p)
@@ -206,15 +204,11 @@ public static class Buses
     static string BellText() { var x = aboard; if (x == null) return ""; if (x.open) return "Get off: " + (x.Coming?.stop.name ?? ""); if (x.d && x.d.Stuck > 12f) return "Ask the driver to let you out here"; return "Next stop: " + (x.Coming?.stop.name ?? "") + ". Ring the bell"; }
     static void Out(Run x)
     {
-        var p = Player.I; Vector3 at = x.v.DoorPoint - x.v.transform.right * 0.15f; at = Peds.Flat(at) + Vector3.up * 0.05f; float yaw = x.v.transform.eulerAngles.y - 90f; Rides.Leave(); if (p) p.MoveTo(at, yaw); if (x.m) x.m.Aboard(false); aboard = null;
+        var p = Player.I; Vector3 at = x.v.DoorPoint - x.v.transform.right * 0.15f; at = Peds.Flat(at) + Vector3.up * 0.05f; float yaw = x.v.transform.eulerAngles.y - 90f; Fares.TapOut(rid); Rides.Leave(); if (p) p.MoveTo(at, yaw); if (x.m) x.m.Aboard(false); aboard = null;
     }
     static void Times(Halt h)
     {
-        if (h == null) return; Hud.List(h.stop.name, "Bus stop. Fare " + Purse.S(FARE) + ", pay the driver.", () =>
-        {
-            var l = new List<Hud.Offer>(); foreach (var r in Routes) foreach (var o in r.halts) if ((o.stop.at - h.stop.at).sqrMagnitude < 4f) { string via = ""; int k = r.halts.IndexOf(o); for (int i = 1; i <= 5 && i < r.halts.Count; i++) via += (i > 1 ? ", " : "") + r.halts[(k + i) % r.halts.Count].stop.name; string t = In(Eta(r, o)); l.Add(new Hud.Offer { name = "Bus " + r.number + " to " + r.To(o.s), note = "Next stops: " + via, price = t == "now" ? "Arriving" : t, icon = Ico.Bus, tint = Color.Lerp(r.paint, Color.white, 0.35f), close = true }); }
-            return l;
-        });
+        Transit.Show(Transit.Of(h));
     }
 }
 

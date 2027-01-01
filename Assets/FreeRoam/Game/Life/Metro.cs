@@ -1,20 +1,19 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The Loop Line at work: eight driverless trains on their timetable (MetroTable), the doors of trains and platforms, the fare gates and lifts, people who wait, get on and get off near the player, and the player himself, who pays $1.90, walks in, rides standing, and
+// The Loop Line at work: eight driverless trains of six open cars on their timetable (MetroTable), the doors of trains and platforms, the fare gates and lifts, people who wait, get on and get off near the player, and the player himself, who holds his card to the gate (Fares), walks in, rides standing, walks through the whole train, and
 // walks out wherever he likes. What stands still is in MetroBuild, the cars are in MetroTrain. Everything follows one clock that stands still when the game does.
 public static partial class Metro
 {
-    public const int FARE = 190;   // cents, for a ride of any length
     class Rider { public Human h; public int car, seat; public bool up; }
-    class Train { public int id, dir, track, stop = -1, was = -1; public float phase, s, v, since, left, open, drawn = -1f; public bool chimed, letOut, far; public readonly Car[] cars = new Car[3]; public readonly List<Rider> riders = new List<Rider>(); public AudioSource hum, whine; }
+    class Train { public int id, dir, track, stop = -1, was = -1; public float phase, s, v, since, left, open, drawn = -1f; public bool chimed, letOut, far; public readonly Car[] cars = new Car[CARS]; public readonly Joint[] joints = new Joint[CARS - 1]; public readonly List<Rider> riders = new List<Rider>(); public AudioSource hum, whine; }
     static readonly List<Train> trains = new List<Train>(); static float clock; static bool ready;
     static Train ride, told; static int rideCar; static bool paid; static float landingAt = -9f, guardT, trackT, crowdT, boardT; static Station here; static string ledText; static Mesh ledMesh;
-    static Interact.Spot gateSpot, liftSpot, nextSpot; static Platform spotOf; static bool spotUp; static int spotCar;
+    static Interact.Spot gateSpot, liftSpot, infoSpot; static Platform spotOf; static bool spotUp;
     class Waiting { public Human h; public Platform pf; public Vector3 spot; public bool walking; } static readonly List<Waiting> waiting = new List<Waiting>(); static readonly List<Human> leaving = new List<Human>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {   // Domain Reload can be off: statics would keep destroyed objects from the last Play
-        Stations.Clear(); trains.Clear(); legs.Clear(); clock = 0f; ready = false; ride = told = null; rideCar = 0; paid = false; landingAt = -9f; guardT = trackT = crowdT = boardT = 0f; here = null; ledText = null; ledMesh = null; gateSpot = liftSpot = nextSpot = null; spotOf = null; waiting.Clear(); leaving.Clear(); for (int i = 0; i < kinds.Length; i++) kinds[i] = null; tailLamp = null;
+        Stations.Clear(); trains.Clear(); legs.Clear(); clock = 0f; ready = false; ride = told = null; rideCar = 0; paid = false; landingAt = -9f; guardT = trackT = crowdT = boardT = 0f; here = null; ledText = null; ledMesh = null; gateSpot = liftSpot = infoSpot = null; spotOf = null; waiting.Clear(); leaving.Clear(); for (int i = 0; i < kinds.Length; i++) kinds[i] = null; tailLamp = clear = null; bellowsMesh = null; rid = 0f;
     }
 
     // ---------- what others may ask ----------
@@ -35,7 +34,7 @@ public static partial class Metro
     static void Trains(Transform top)
     {
         if (Stations.Count < 8) return; Schedule();
-        for (int d = 0; d < 2; d++) for (int i = 0; i < EACH; i++) { var t = new Train { id = trains.Count, dir = d == 0 ? 1 : -1, track = d, phase = i * Lap / EACH }; var root = new GameObject("train " + t.id).transform; root.SetParent(top, false); for (int c = 0; c < 3; c++) t.cars[c] = NewCar(root, 1 - c); trains.Add(t); }
+        for (int d = 0; d < 2; d++) for (int i = 0; i < EACH; i++) { var t = new Train { id = trains.Count, dir = d == 0 ? 1 : -1, track = d, phase = i * Lap / EACH }; var root = new GameObject("train " + t.id).transform; root.SetParent(top, false); for (int c = 0; c < CARS; c++) { t.cars[c] = NewCar(root, c == 0 ? 1 : c == CARS - 1 ? -1 : 0); if (c > 0) t.joints[c - 1] = NewJoint(t.cars[c - 1]); } trains.Add(t); }
     }
 
     // ---------- every frame (Game.Update) ----------
@@ -52,27 +51,30 @@ public static partial class Metro
     static void Move(Train t, Player p, Vector3 me, Vector3 eye, float dt)
     {
         Where(t.dir, clock + t.phase, out t.s, out t.v, out t.stop, out t.since, out t.left); t.open = t.stop < 0 ? 0f : Mathf.Min(Mathf.Clamp01((t.since - 0.8f) / 1.5f), Mathf.Clamp01((t.left - 1.2f) / 1.6f));
-        Vector3 mid = Line(t.s, 0f, out _); float dx = mid.x - eye.x, dz = mid.z - eye.z, d2 = dx * dx + dz * dz; bool mine = t == ride, far = d2 > 420f * 420f && !mine; if (far && (Time.frameCount + t.id * 3) % 12 != 0) return;   // (far away five times a second is enough)
+        Vector3 mid = Line(t.s, 0f, out _); float dx = mid.x - eye.x, dz = mid.z - eye.z, d2 = dx * dx + dz * dz; bool mine = t == ride, far = d2 > 480f * 480f && !mine; if (far && (Time.frameCount + t.id * 3) % 12 != 0) return;   // (far away five times a second is enough)
         float zoom = Mathf.Max(1f, p.Zoom), reach = 130f * zoom; bool door = t.drawn != t.open;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < CARS; i++)
         {
             var c = t.cars[i]; Pose(t.dir, t.s, i, out var at, out var turn); c.t.SetPositionAndRotation(at, turn); float e = (at - eye).sqrMagnitude, r = c.isNear ? reach + 8f : reach; bool near = e < r * r || mine; if (near != c.isNear) { c.isNear = near; c.near.SetActive(near); c.far.SetActive(!near); if (near) ShowDoors(c, t.open); }
             bool solid = mine || me.y > 6f && (at - me).sqrMagnitude < 48f * 48f; if (solid != c.solid) { c.solid = solid; c.hull.SetActive(solid); } if (door) { if (near) ShowDoors(c, t.open); bool shut = t.open < 0.5f; if (c.shut.activeSelf != shut) c.shut.SetActive(shut); }
         }
-        t.drawn = t.open; bool close = d2 < 90f * 90f; if (t.stop >= 0) { var pf = Stations[t.stop].sides[t.track]; pf.open = t.open; pf.fed = Time.frameCount; }
-        Vector3 ear = t.cars[1].t.position; if (t.stop != t.was) { if (t.stop >= 0) { t.chimed = t.letOut = false; } if (mine) Tell(t, true); t.was = t.stop; }
+        for (int i = 0; i < CARS - 1; i++) if (t.cars[i].isNear) Bend(t.joints[i], t.cars[i].t, t.cars[i + 1].t);
+        t.drawn = t.open; bool close = d2 < 140f * 140f; if (t.stop >= 0) { var pf = Stations[t.stop].sides[t.track]; pf.open = t.open; pf.fed = Time.frameCount; }
+        Vector3 ear = t.cars[0].t.position; foreach (var c in t.cars) if ((c.t.position - eye).sqrMagnitude < (ear - eye).sqrMagnitude) ear = c.t.position; if (t.stop != t.was) { if (t.stop >= 0) { t.chimed = t.letOut = false; } if (mine) Tell(t, true); t.was = t.stop; }
         if (t.stop >= 0 && close && !t.chimed && t.left < 4.6f) { t.chimed = true; foreach (var c in t.cars) { var q = c.t.TransformPoint(-1.4f, 2f, DoorZ[1]); if ((q - eye).sqrMagnitude < 26f * 26f) { Synth.Play(Sounds.chime, q, 0.5f, 1f, 3f, 40f); } } }
         Noise(t, ear, eye, mine);
-        if (!mine) return;
+        if (!mine) return; rid += Mathf.Abs(t.v) * dt;
         // the one the player stands in: carried along; at a platform with open doors he may step out, and nobody is caught between them
-        var car = t.cars[rideCar]; Rides.Moved(car.t, t.open <= 0.02f); if (Rides.In != car.t) { ride = null; return; } Vector3 l = car.t.InverseTransformPoint(p.transform.position); if (t.open > 0.3f && l.x < -CARW - 0.10f) { Rides.Leave(); ride = null; }
+        var car = t.cars[rideCar]; Rides.Moved(car.t, t.open <= 0.02f); if (Rides.In != car.t) { ride = null; return; } Vector3 l = car.t.InverseTransformPoint(p.transform.position);
+        int to = l.z > PITCH * 0.5f + 0.05f ? rideCar - 1 : l.z < -PITCH * 0.5f - 0.05f ? rideCar + 1 : rideCar; if (to != rideCar && to >= 0 && to < CARS) { rideCar = to; Rides.Adopt(p, t.cars[to].t, t.cars[to].Room); return; }   // he has walked on into the next car
+        if (t.open > 0.3f && l.x < -CARW - 0.10f) { Rides.Leave(); ride = null; }
     }
     // a hum from the wheels and, while it speeds up or slows down, the whine of its motors
     static void Noise(Train t, Vector3 at, Vector3 eye, bool mine)
     {
         bool on = (at - eye).sqrMagnitude < 170f * 170f; if (!on) { if (t.hum && t.hum.isPlaying) { t.hum.Stop(); t.whine.Stop(); } return; }
-        if (!t.hum) { var g = t.cars[1].t.gameObject; t.hum = Synth.Loop(g, Synth.City(), 0f, 9f, 190f); t.whine = Synth.Loop(g, Synth.Motor(), 0f, 7f, 120f); t.hum.dopplerLevel = t.whine.dopplerLevel = 0.3f; } else if (!t.hum.isPlaying) { t.hum.Play(); t.whine.Play(); }
-        float v = Mathf.Abs(t.v); t.hum.volume = Mathf.Clamp01(0.05f + v / VMAX) * (mine ? 0.55f : 0.9f); t.hum.pitch = 0.75f + v * 0.045f; t.whine.pitch = 0.22f + v * 0.075f; t.whine.volume = v < 0.2f ? 0f : (mine ? 0.10f : 0.16f) * Mathf.Clamp01(v / 3f) * (v > VMAX - 0.3f ? 0.35f : 1f);
+        if (!t.hum) { var g = new GameObject("sound"); g.transform.SetParent(t.cars[0].t.parent, false); t.hum = Synth.Loop(g, Synth.City(), 0f, 9f, 190f); t.whine = Synth.Loop(g, Synth.Motor(), 0f, 7f, 120f); t.hum.dopplerLevel = t.whine.dopplerLevel = 0.3f; } else if (!t.hum.isPlaying) { t.hum.Play(); t.whine.Play(); }
+        t.hum.transform.position = at; float v = Mathf.Abs(t.v); t.hum.volume = Mathf.Clamp01(0.05f + v / VMAX) * (mine ? 0.55f : 0.9f); t.hum.pitch = 0.75f + v * 0.045f; t.whine.pitch = 0.22f + v * 0.075f; t.whine.volume = v < 0.2f ? 0f : (mine ? 0.10f : 0.16f) * Mathf.Clamp01(v / 3f) * (v > VMAX - 0.3f ? 0.35f : 1f);
     }
 
     // ---------- the player gets on ----------
@@ -81,7 +83,7 @@ public static partial class Metro
     {
         if (me.y < FLOOR - 1f || Rides.In || !OnFoot(p)) return; foreach (var t in trains)
         {
-            if (t.stop < 0 || t.open < 0.05f) continue; for (int i = 0; i < 3; i++)
+            if (t.stop < 0 || t.open < 0.05f) continue; for (int i = 0; i < CARS; i++)
             {
                 var c = t.cars[i]; Vector3 l = c.t.InverseTransformPoint(me); if (Mathf.Abs(l.z) > CARL || l.y < -0.5f || l.y > 1.2f || Mathf.Abs(l.x) > CARW) { Squeeze(p, t, c, l); continue; }
                 if (l.x > -INW + 0.06f || t.open < 0.5f) { ride = t; rideCar = i; paid = true; Rides.Adopt(p, c.t, c.Room); Tell(t, true); return; } Squeeze(p, t, c, l);
@@ -109,7 +111,7 @@ public static partial class Metro
     {
         here = Nearest(me); foreach (var st in Stations)
         {
-            float x = st.at.x - eye.x, z = st.at.z - eye.z, d2 = x * x + z * z; bool show = d2 < (st.shown ? 128f * 128f : 120f * 120f); if (show != st.shown) { st.shown = show; st.near.SetActive(show); } if (!show && st != here) continue;
+            float x = st.at.x - eye.x, z = st.at.z - eye.z, al = x * st.along.x + z * st.along.z; al -= Mathf.Clamp(al, -PLAT + 10f, PLAT - 10f); float ac = x * st.outward.x + z * st.outward.z, d2 = al * al + ac * ac; bool show = d2 < (st.shown ? 128f * 128f : 120f * 120f); if (show != st.shown) { st.shown = show; st.near.SetActive(show); } if (!show && st != here) continue;
             foreach (var pf in st.sides)
             {
                 if (pf.fed < Time.frameCount - 1) pf.open = 0f;
@@ -119,16 +121,16 @@ public static partial class Metro
                 float l = Mathf.MoveTowards(pf.liftOpen, Time.time < pf.liftTill ? 1f : 0f, dt / 1.1f); if (l != pf.liftOpen) { pf.liftOpen = l; float o = Mathf.SmoothStep(0f, 1f, l) * 0.60f; pf.liftA.localPosition = new Vector3(0f, 0f, -o); pf.liftB.localPosition = new Vector3(0f, 0f, o); }
             }
         }
-        boardT -= dt; if (boardT <= 0f && here != null) { boardT = 1f; if ((here.at - eye).sqrMagnitude < 75f * 75f && eye.y > 7f) foreach (var pf in here.sides) Board(here, pf); }
+        boardT -= dt; if (boardT <= 0f && here != null) { boardT = 1f; if ((here.at - eye).sqrMagnitude < 110f * 110f && eye.y > 7f) foreach (var pf in here.sides) Board(here, pf); }
         if (here == null || p.car) return;
         // in the paid area without having paid?
         Vector3 q = here.go.transform.InverseTransformPoint(me); float ax = Mathf.Abs(q.x); bool up = q.y > FLOOR - 0.6f && q.y < FLOOR + 3f && Mathf.Abs(q.z) < PLAT; if (up && ax > BACK + 0.15f && ax < OUT + 0.3f) landingAt = Time.time;
-        if (me.y < 4f && ride == null) paid = false; else if (up && ax < BACK - 0.35f && !paid && ride == null) { paid = true; if (Time.time - landingAt < 2.5f) { Hud.Toast("You went through without paying", Hud.Note.Bad); Crime.Report(Crime.Kind.Theft, me, p.body); } }
+        if (me.y < 4f && ride == null) { if (paid && Fares.Inside) Fares.Void(); paid = false; } else if (up && ax < BACK - 0.35f && !paid && ride == null) { paid = true; if (Time.time - landingAt < 2.5f) { Hud.Toast("You went through without paying", Hud.Note.Bad); Crime.Report(Crime.Kind.Theft, me, p.body); } }
     }
     static string Mins(float s) => s < 1f ? "DOORS OPEN" : s < 25f ? "ARRIVING" : Mathf.Max(1, Mathf.RoundToInt(s / 60f)) + " MIN";
     static void Board(Station st, Platform pf)
     {
-        int dir = pf.track == 0 ? 1 : -1; float a = Eta(st.id, dir, out float b); int next = ((st.id + dir) % Stations.Count + Stations.Count) % Stations.Count; string one = "LOOP LINE VIA " + Stations[next].name, two = Mins(a) + "   THEN " + Mins(b), all = one + "|" + two; if (all == pf.timesText && pf.times) return; pf.timesText = all;
+        int dir = pf.track == 0 ? 1 : -1; float a = Eta(st.id, dir, out float b); int next = ((st.id + dir) % Stations.Count + Stations.Count) % Stations.Count; string one = Towards(st.id, dir).ToUpperInvariant(), two = Mins(a) + "   THEN " + Mins(b), all = one + "|" + two; if (all == pf.timesText && pf.times) return; pf.timesText = all;
         var m = new GameKit.MB(); foreach (float z in BoardZ) foreach (float e in new[] { -1f, 1f }) { Vector3 right = new Vector3(-e, 0f, 0f), n = new Vector3(0f, 0f, e), at = new Vector3(pf.sx * BOARDX, FLOOR + 2.68f, z + e * 0.054f); CityArt.Write(m, one, CityArt.BLACK, at, right, n, 0.105f, 1.38f, 1.38f); CityArt.Write(m, two, CityArt.BLACK, at - Vector3.up * 0.19f, right, n, 0.105f, 1.38f, 1.38f); }
         if (pf.times) { var f = pf.times.GetComponent<MeshFilter>(); Object.Destroy(f.sharedMesh); f.sharedMesh = Kit.Plain(m, "train times"); } else pf.times = Kit.Emit(m, st.near.transform, "times", Kit.Led, null);
     }
@@ -137,30 +139,25 @@ public static partial class Metro
     {
         if (p.car || here == null) return null; if (gateSpot == null)
         {
-            gateSpot = new Interact.Spot { radius = 1.5f, text = () => spotOf == null ? "" : !spotUp ? "Tap out" : paid ? "Go through the gate" : "Tap in, " + Purse.S(FARE), use = Tap }; liftSpot = new Interact.Spot { radius = 1.5f, text = () => !spotUp ? "Lift to the street" : paid ? "Lift to the platform" : "Lift to the platform, " + Purse.S(FARE), use = TakeLift }; nextSpot = new Interact.Spot { radius = 2f, text = () => "Go through to the next car", use = Through };
+            gateSpot = new Interact.Spot { radius = 1.5f, text = () => spotOf == null ? "" : !spotUp ? "Tap out" : paid ? "Go through the gate" : "Tap in, from " + Purse.S(Fares.For(0f)), use = Tap }; liftSpot = new Interact.Spot { radius = 1.5f, text = () => !spotUp ? "Lift to the street" : paid ? "Lift to the platform" : "Lift to the platform, tap in from " + Purse.S(Fares.For(0f)), use = TakeLift };
         }
-        Vector3 me = p.transform.position; if (ride != null)
-        {
-            float z = ride.cars[rideCar].t.InverseTransformPoint(me).z; int to = z > 9.9f ? rideCar - 1 : z < -9.9f ? rideCar + 1 : -1; if (to < 0 || to > 2) return null; spotCar = to; nextSpot.at = me; return nextSpot;
-        }
+        Vector3 me = p.transform.position; if (ride != null) return null;
         if (Mathf.Abs(me.x - here.at.x) > 40f || Mathf.Abs(me.z - here.at.z) > 40f) return null; Interact.Spot best = null; float bd = 1.5f * 1.5f; foreach (var pf in here.sides)
         {
             float d = (pf.gate - me).sqrMagnitude; if (d < bd && pf.gateOpen < 0.5f) { bd = d; best = gateSpot; spotOf = pf; spotUp = Mathf.Abs(here.go.transform.InverseTransformPoint(me).x) > BACK + 0.05f; gateSpot.at = pf.gate; }
             d = (pf.liftDown - me).sqrMagnitude; if (d < bd) { bd = d; best = liftSpot; spotOf = pf; spotUp = true; liftSpot.at = pf.liftDown; } d = (pf.liftUp - me).sqrMagnitude; if (d < bd) { bd = d; best = liftSpot; spotOf = pf; spotUp = false; liftSpot.at = pf.liftUp; }
         }
+        if (best == null) foreach (var pf in here.sides) { float d = (pf.foot - me).sqrMagnitude; if (d < 9f) { if (infoSpot == null) infoSpot = new Interact.Spot { radius = 3f, text = () => here == null ? "" : here.name + " MRT: trains, stops and fares", use = q => Transit.Show(Transit.Of(here)) }; infoSpot.at = pf.foot; return infoSpot; } }
         return best;
     }
-    static bool Fare() { if (paid) return true; if (!Purse.Pay(FARE)) { Hud.Toast("The fare is " + Purse.S(FARE), Hud.Note.Bad); return false; } paid = true; Hud.Toast("Fare " + Purse.S(FARE), Hud.Note.Money); return true; }
-    static void Tap(Player p) { var pf = spotOf; if (pf == null || spotUp && !Fare()) return; pf.gateTill = Time.time + 4f; Synth.At(Synth.Tinkle(), pf.gate + Vector3.up, 0.5f, 0.45f, 2f, 25f); }
+    // the card at the gate: on the way in it must hold the lowest fare, on the way out the ride is charged by its length (Fares: the card fares of Singapore)
+    static bool Fare() { if (paid) return true; if (!Fares.TapIn(LINE, true)) return false; rid = 0f; paid = true; return true; }
+    static void Out_() { if (paid && Fares.Inside) Fares.TapOut(rid); rid = 0f; }
+    static void Tap(Player p) { var pf = spotOf; if (pf == null || spotUp && !Fare()) return; if (!spotUp) { Out_(); paid = false; } pf.gateTill = Time.time + 4f; Synth.At(Synth.Tinkle(), pf.gate + Vector3.up, 0.5f, 0.45f, 2f, 25f); }
     static void TakeLift(Player p)
     {
-        var pf = spotOf; bool up = spotUp; if (pf == null || up && !Fare()) return; Synth.At(Synth.Tinkle(), p.transform.position + Vector3.up, 0.4f, 0.4f, 2f, 25f); Hud.Fade(() => { var q = Player.I; if (!q || q.car || q.body.Dead) return; Vector3 o = pf.st.outward * pf.sx; q.MoveTo((up ? pf.liftUp : pf.liftDown) + Vector3.up * 0.05f, Quaternion.LookRotation(up ? -o : pf.st.along).eulerAngles.y); });
+        var pf = spotOf; bool up = spotUp; if (pf == null || up && !Fare()) return; if (!up) { Out_(); paid = false; } Synth.At(Synth.Tinkle(), p.transform.position + Vector3.up, 0.4f, 0.4f, 2f, 25f); Hud.Fade(() => { var q = Player.I; if (!q || q.car || q.body.Dead) return; Vector3 o = pf.st.outward * pf.sx; q.MoveTo((up ? pf.liftUp : pf.liftDown) + Vector3.up * 0.05f, Quaternion.LookRotation(up ? -o : pf.st.along).eulerAngles.y); });
     }
-    static void Through(Player p)
-    {
-        var t = ride; if (t == null || spotCar < 0 || spotCar > 2) return; bool ahead = spotCar < rideCar; rideCar = spotCar; var c = t.cars[rideCar]; Rides.Board(p, c.t, new Vector3(0f, 0.02f, ahead ? c.Room.min.z + 0.5f : c.Room.max.z - 0.5f), c.t.eulerAngles.y + (ahead ? 0f : 180f), c.Room); Synth.At(Synth.Thud(), p.transform.position, 0.3f, 1.4f, 2f, 20f);
-    }
-
     // ---------- nobody walks on the tracks ----------
     // the point of the line nearest to p, and how far outward of the middle of the deck it lies
     static void Beside(Vector3 p, out float s, out float x)
@@ -183,20 +180,20 @@ public static partial class Metro
     const float GONE = 150f;
     static void Crowd(Player p, Vector3 me)
     {
-        bool about = here != null && (me - here.at).sqrMagnitude < 85f * 85f; for (int i = leaving.Count - 1; i >= 0; i--) if (!leaving[i] || leaving[i].Dead) leaving.RemoveAt(i);
+        bool about = here != null && (me - here.at).sqrMagnitude < 105f * 105f; for (int i = leaving.Count - 1; i >= 0; i--) if (!leaving[i] || leaving[i].Dead) leaving.RemoveAt(i);
         for (int i = waiting.Count - 1; i >= 0; i--) { var w = waiting[i]; if (!w.h || w.h.Dead) { waiting.RemoveAt(i); continue; } if ((w.h.transform.position - me).sqrMagnitude > GONE * GONE) { waiting.RemoveAt(i); Peds.Drop(w.h); return; } }
         if (Crime.Stars >= 3 && about && me.y > 8f) for (int i = waiting.Count - 1; i >= 0; i--) { var w = waiting[i]; waiting.RemoveAt(i); Off(w.h, w.pf, 3.6f); }   // they do not stay beside somebody the police shoot at
         foreach (var t in trains)
         {
-            for (int i = t.riders.Count - 1; i >= 0; i--) if (!t.riders[i].h) t.riders.RemoveAt(i); float d2 = (t.cars[1].t.position - me).sqrMagnitude; bool mine = t == ride; if (d2 > 110f * 110f && !mine) { if (t.riders.Count > 0) { Peds.Drop(t.riders[0].h); t.riders.RemoveAt(0); return; } continue; }
-            if (d2 < 80f * 80f && t.riders.Count < (mine ? 4 : 3) && Budget.Free && Peds.Afoot < Peds.Target + 24 && !Traffic.Rush && (t.stop < 0 || mine)) { int c = mine ? rideCar : 1; if (t.riders.Count >= 3) c = Random.Range(0, 3); var h = Human.Create(t.cars[c].t, t.cars[c].t.position, Human.RandomLook(), "Passenger"); Peds.Watch(h); if (!Sit(t, c, h, Vector3.zero)) Peds.Drop(h); return; }
+            for (int i = t.riders.Count - 1; i >= 0; i--) if (!t.riders[i].h) t.riders.RemoveAt(i); float d2 = float.MaxValue; int by = 0; for (int n = 0; n < CARS; n++) { float e = (t.cars[n].t.position - me).sqrMagnitude; if (e < d2) { d2 = e; by = n; } } bool mine = t == ride; if (d2 > 110f * 110f && !mine) { if (t.riders.Count > 0) { Peds.Drop(t.riders[0].h); t.riders.RemoveAt(0); return; } continue; }
+            if (d2 < 80f * 80f && t.riders.Count < (mine ? 9 : 5) && Budget.Free && Peds.Afoot < Peds.Target + 24 && !Traffic.Rush && (t.stop < 0 || mine)) { int c = mine ? rideCar : by; if (t.riders.Count >= 3) c = Mathf.Clamp(c + Random.Range(-1, 2), 0, CARS - 1); var h = Human.Create(t.cars[c].t, t.cars[c].t.position, Human.RandomLook(), "Passenger"); Peds.Watch(h); if (!Sit(t, c, h, Vector3.zero)) Peds.Drop(h); return; }
             if (t.stop < 0 || t.open < 0.9f || !about || Stations[t.stop] != here) continue; var pf = here.sides[t.track];
             if (!t.letOut) { t.letOut = true; int n = Random.Range(0, 3); foreach (var r in t.riders) if (n > 0 && !r.h.Dead && !r.up) { n--; Alight(t, r, pf); } }
             if (t.since > 5f && t.left > 9f) foreach (var w in waiting) if (w.pf == pf && !w.walking && !w.h.Ragdolled) { w.walking = true; GetOn(t, w); break; }
         }
         if (!about || Traffic.Rush || !Budget.Free || waiting.Count >= 5 || Peds.Afoot > Peds.Target + 22 || Crime.Stars >= 3 || Random.value > 0.2f) return;
         // somebody comes to wait: out of the lift if the player can see it
-        var side = here.sides[Random.Range(0, 2)]; int k = 0; foreach (var w in waiting) if (w.pf == side) k++; if (k >= 3) return; float dz = DoorZ[Random.Range(0, DoorZ.Length)] + (Random.value < 0.5f ? -1.15f : 1.15f); Vector3 spot = here.Point(side.sx * (EDGE + Random.Range(0.95f, 1.35f)), FLOOR, dz + Random.Range(-1, 2) * PITCH); foreach (var w in waiting) if ((w.spot - spot).sqrMagnitude < 0.8f) return; if ((spot - me).sqrMagnitude < 4f) return;
+        var side = here.sides[Random.Range(0, 2)]; int k = 0; foreach (var w in waiting) if (w.pf == side) k++; if (k >= 3) return; float dz = DoorZ[Random.Range(0, DoorZ.Length)] + (Random.value < 0.5f ? -1.15f : 1.15f); Vector3 spot = here.Point(side.sx * (EDGE + Random.Range(0.95f, 1.35f)), FLOOR, dz + (Mathf.Clamp(Mathf.RoundToInt(Vector3.Dot(me - here.at, here.along) / PITCH + (CARS - 1) * 0.5f) + Random.Range(-1, 2), 0, CARS - 1) - (CARS - 1) * 0.5f) * PITCH); foreach (var w in waiting) if ((w.spot - spot).sqrMagnitude < 0.8f) return; if ((spot - me).sqrMagnitude < 4f) return;
         bool seen = me.y > 7f && Traffic.InView(spot, (spot - me).magnitude, 90f); if (seen && side.liftOpen > 0f) return; Vector3 from = seen ? side.liftUp + here.outward * (side.sx * 1.7f) : spot; var man = Human.Create(Peds.Root, from, Human.RandomLook(), "Passenger"); Peds.Watch(man); var q = new Waiting { h = man, pf = side, spot = spot }; waiting.Add(q); Vector3 look = -here.outward * side.sx; man.transform.rotation = Quaternion.LookRotation(look);
         if (seen) { side.liftTill = Time.time + 4.5f; q.walking = true; Errand.Go(man, side.liftUp, () => Errand.Go(man, spot, () => { q.walking = false; if (man) man.transform.rotation = Quaternion.LookRotation(look); }, 1.3f, FLOOR), 1.0f, FLOOR); }
     }
@@ -214,7 +211,7 @@ public static partial class Metro
     static float DoorNear(float z) { float b = DoorZ[0]; foreach (float d in DoorZ) if (Mathf.Abs(d - z) < Mathf.Abs(b - z)) b = d; return b; }
     static void GetOn(Train t, Waiting w)
     {
-        int car = 0; float bd = float.MaxValue; for (int i = 0; i < 3; i++) { float d = Mathf.Abs(t.cars[i].t.InverseTransformPoint(w.h.transform.position).z); if (d < bd) { bd = d; car = i; } } var c = t.cars[car]; float dz = DoorNear(c.t.InverseTransformPoint(w.h.transform.position).z); var h = w.h;
+        int car = 0; float bd = float.MaxValue; for (int i = 0; i < CARS; i++) { float d = Mathf.Abs(t.cars[i].t.InverseTransformPoint(w.h.transform.position).z); if (d < bd) { bd = d; car = i; } } var c = t.cars[car]; float dz = DoorNear(c.t.InverseTransformPoint(w.h.transform.position).z); var h = w.h;
         Errand.Go(h, c.t.TransformPoint(-1.95f, 0f, dz), () =>
         {
             if (!h) return; if (t.stop < 0 || t.open < 0.95f || t.left < 4f) { w.walking = false; return; } waiting.Remove(w); h.transform.SetParent(c.t, true);

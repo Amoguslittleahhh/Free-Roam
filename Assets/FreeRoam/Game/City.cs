@@ -159,7 +159,7 @@ public static partial class City
             // a litter bin by the crossing at the start of each side, a fire hydrant on alternate sides (roughly every 100 m of kerb)
             if (Free(side, 12.5f, 0.5f)) { var p = Edge(b, side, 12.5f, 0.85f); GameKit.Rf(0f, 360f); PropInstancer.Add("s_bin", p, face, 1f); o.Box(p + new Vector3(-0.25f, 0f, -0.25f), p + new Vector3(0.25f, 1f, 0.25f), Hard.Scenery); }
             if (side % 2 == 0 && Free(side, 32.2f, 0.4f)) { float turn = GameKit.Rf(0f, 360f); var p = Edge(b, side, broad ? 30.4f : 32.2f, 0.6f); if (Place(o.t, "Hydrant", p, turn, 1f, 0.03f) != null) o.Box(p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), Hard.Scenery); }
-            if (rail) continue;
+            if (rail) { Bed(17.4f, 21.0f, "NestFern", 0.9f, 1.15f); if (pick % 2 == 0) Bed(34.8f, 36.3f, "Heliconia", 0.75f, 1.15f); continue; }   // what grows in the shade of the deck
             // what grows between the trees: beds of low shrubs; what belongs to a street: a sign, racks, a post box, a railing by the crossing
             void Bed(float s0, float s1, string what, float step, float off) { if (!Free(side, s0, 0.3f) || !Free(side, s1, 0.3f) || !Free(side, (s0 + s1) * 0.5f, (s1 - s0) * 0.5f)) return; plots.Add((side, s0, s1, Lay.Bed)); int n = Mathf.Max(1, Mathf.RoundToInt((s1 - s0) / step)); for (int i = 0; i < n; i++) PropInstancer.Add(what, Edge(b, side, s0 + (i + 0.5f) * (s1 - s0) / n, off + ((i * 7 + pick) % 3 - 1) * 0.06f) + Vector3.up * 0.01f, Quaternion.Euler(0f, what == "Hedge" ? face.eulerAngles.y : (i * 97 + pick) % 360, 0f), 0.88f + (i * 5 + pick) % 5 * 0.05f); }
             string low = (pick >> 2) % 4 == 0 ? "Ixora" : (pick >> 2) % 4 == 1 ? "Hedge" : (pick >> 2) % 4 == 2 ? "Heliconia" : "Bougainvillea"; if (pick % 5 != 4) { Bed(17.4f, 21.0f, low, low == "Hedge" ? 1f : 0.75f, 1.15f); if (pick % 5 < 3) Bed(34.8f, 36.3f, low, low == "Hedge" ? 1f : 0.75f, 1.15f); }
@@ -234,7 +234,7 @@ public static partial class City
     {
         // gardens and parks: whatever grows there, each in its own size (the draws from the city's own chance stay as they were, or every building would change)
         bool shade = scale > 1f && GameKit.R.NextDouble() < 0.45; float turn = GameKit.Rf(0f, 360f), size = GameKit.Rf(0.85f, 1.15f); int pick = Mix(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z), 5);
-        string kind = shade ? pick % 3 == 0 ? "RainC" : pick % 3 == 1 ? "AngsanaB" : "Flame" : pick % 4 == 0 ? "Palm" : pick % 4 == 1 ? "Frangipani" : pick % 4 == 2 ? "SeaApple" : "Palm"; if (PropInstancer.Has(kind)) { Plant(o, kind, p, turn, size * (kind == "RainC" ? 0.72f : 1f)); return; }
+        string kind = shade ? pick % 3 == 0 ? "RainC" : pick % 3 == 1 ? "AngsanaB" : "Flame" : pick % 4 == 0 ? "Palm" : pick % 4 == 1 ? "Frangipani" : pick % 4 == 2 ? "SeaApple" : "Palm"; if (Metro.Over(p, 9.5f)) return; if (PropInstancer.Has(kind)) { Plant(o, kind, p, turn, size * (kind == "RainC" ? 0.72f : 1f)); return; }
         float h = GameKit.Rf(3.2f, 4.5f) * scale, r = GameKit.Rf(2.2f, 3.2f) * scale; var q = o.c[paintM]; int n = q.uv.Count; q.Cylinder(p, p + Vector3.up * h, 0.2f * scale, 0.14f * scale, 7, false); int m = q.uv.Count;
         // spreading umbrella crown, several overlapping lobes
         for (int i = 0; i < 6; i++) { float a = i * 1.047f + GameKit.Rf(0, 0.5f), d = i == 0 ? 0f : r * 0.55f; q.Sphere(p + new Vector3(Mathf.Cos(a) * d, h + GameKit.Rf(0.2f, 0.9f), Mathf.Sin(a) * d), new Vector3(r * 0.7f, r * 0.42f, r * 0.7f), 8); }
@@ -243,6 +243,7 @@ public static partial class City
 
     static void Lamp(Work o, Vector3 p, Vector3 toRoad, float H)
     {
+        if (Metro.Over(p, 5f)) return;
         bool low = H < 7f; float h = low ? 6.4f : 8.6f, reach = low ? 1.5f : 2.3f; PropInstancer.Add(low ? "s_lamp_low" : "s_lamp", p, Quaternion.LookRotation(toRoad), 1f); Lamps.Add(p + toRoad * (reach + 0.35f) + Vector3.up * (h + 0.30f)); o.Post(p, 0.14f, h);
     }
 
