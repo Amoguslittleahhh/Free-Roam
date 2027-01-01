@@ -14,18 +14,36 @@ public static partial class City
     const MeshUpdateFlags QUICK = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers;
     static readonly VertexAttributeDescriptor POS = new VertexAttributeDescriptor(VertexAttribute.Position), NOR = new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), TAN = new VertexAttributeDescriptor(VertexAttribute.Tangent, VertexAttributeFormat.SNorm8, 4), TEX = new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2);
 
-    static void Finish(Mesh m, List<int> tris, int verts, Bounds b)
+    static void Finish(Mesh m, List<int> tris, int verts, Bounds b, bool up = true)
     {
         int n = tris.Count;
         if (verts < 65000) { m.SetIndexBufferParams(n, IndexFormat.UInt16); var i = new NativeArray<ushort>(n, Allocator.Temp, NativeArrayOptions.UninitializedMemory); for (int k = 0; k < n; k++) i[k] = (ushort)tris[k]; m.SetIndexBufferData(i, 0, 0, n, QUICK); i.Dispose(); }
         else { m.SetIndexBufferParams(n, IndexFormat.UInt32); var i = new NativeArray<int>(n, Allocator.Temp, NativeArrayOptions.UninitializedMemory); for (int k = 0; k < n; k++) i[k] = tris[k]; m.SetIndexBufferData(i, 0, 0, n, QUICK); i.Dispose(); }
         m.subMeshCount = 1; m.SetSubMesh(0, new SubMeshDescriptor(0, n) { bounds = b, vertexCount = verts }, QUICK); m.bounds = b;
-        m.UploadMeshData(true);   // the copy in ordinary memory is not needed again
+        if (up) m.UploadMeshData(true);   // the copy in ordinary memory is not needed again
+    }
+    // The same mesh with two more detail levels: without the faces that are less than a screen point across from 150 m on, and from 330 m on (rails, ledges, frames, the edges of slabs). In a street of flats they were half of all
+    // triangles in view.
+    static readonly float[] THIN = { 0.13f, 0.28f }, FINE = { 150f, 330f }; static readonly List<int> coarse = new List<int>(); internal static long coarseOf, coarseTo;
+    static bool Coarser(Mesh m, GameKit.MB q, Bounds b)
+    {
+        int n = q.t.Count; if (n < 1500) return false; coarse.Clear(); coarse.AddRange(q.t); var from = new int[4]; from[1] = n;
+        for (int L = 0; L < 2; L++)
+        {
+            float thin = THIN[L], small = thin * thin * 5f; for (int k = 0; k + 2 < n; k += 3)
+            {
+                Vector3 p = q.v[q.t[k]], u = q.v[q.t[k + 1]] - p, w = q.v[q.t[k + 2]] - p; float two = Vector3.Cross(u, w).magnitude, longest = Mathf.Sqrt(Mathf.Max(u.sqrMagnitude, Mathf.Max(w.sqrMagnitude, (u - w).sqrMagnitude)));
+                if (two < thin * longest || two < small) continue; coarse.Add(q.t[k]); coarse.Add(q.t[k + 1]); coarse.Add(q.t[k + 2]);
+            }
+            from[L + 2] = coarse.Count; if (from[L + 2] == from[L + 1]) return false;   // nothing would be left
+        }
+        int c = from[3] - from[2]; coarseOf += n / 3; if (c > n * 0.8f) { coarseTo += n / 3; return false; } coarseTo += c / 3; Finish(m, coarse, q.v.Count, b, false);
+        m.lodCount = 3; for (int L = 0; L < 3; L++) m.SetLod(0, L, new MeshLodRange((uint)from[L], (uint)(from[L + 1] - from[L]))); m.UploadMeshData(true); return true;
     }
     static Bounds Around(List<Vector3> v) { Vector3 lo = v[0], hi = v[0]; for (int i = 1; i < v.Count; i++) { lo = Vector3.Min(lo, v[i]); hi = Vector3.Max(hi, v[i]); } var b = new Bounds(); b.SetMinMax(lo, hi); return b; }
 
     // tangents: only the photographed facades have a relief that needs them
-    internal static Mesh ToMesh(GameKit.MB q, string name, bool tangents)
+    internal static Mesh ToMesh(GameKit.MB q, string name, bool tangents, bool two = false)
     {
         int n = q.v.Count; var nor = q.Normals; var m = new Mesh { name = name };
         if (!tangents)
@@ -44,7 +62,7 @@ public static partial class City
             }
             m.SetVertexBufferParams(n, POS, NOR, TAN, TEX); m.SetVertexBufferData(a, 0, 0, n, 0, QUICK); a.Dispose();
         }
-        Finish(m, q.t, n, Around(q.v)); return m;
+        var b = Around(q.v); if (!two || !Coarser(m, q, b)) Finish(m, q.t, n, b); return m;
     }
 
     // ---------- a block's meshes ----------
@@ -63,8 +81,8 @@ public static partial class City
             int verts = 0; for (int pass = 0; pass < 2; pass++)
                 foreach (var kv in pass == 0 ? parts : little)
                 {
-                    if (kv.Value.Count == 0) continue; var m = ToMesh(kv.Value, name + " " + kv.Key.name, kv.Key.HasTexture("_BumpMap") && kv.Key.GetTexture("_BumpMap") && !kv.Key.HasFloat("_Mode"));
-                    var r = GameKit.Render(parent, kv.Key.name, m, kv.Key, false, true).GetComponent<MeshRenderer>(); Occlusion.Block(r); if (kv.Key.renderQueue < 2450) verts += kv.Value.Count;
+                    if (kv.Value.Count == 0) continue; var m = ToMesh(kv.Value, name + " " + kv.Key.name, kv.Key.HasTexture("_BumpMap") && kv.Key.GetTexture("_BumpMap") && !kv.Key.HasFloat("_Mode"), !near && pass == 0 && kv.Key.renderQueue < 2450);
+                    var r = GameKit.Render(parent, kv.Key.name, m, kv.Key, false, true).GetComponent<MeshRenderer>(); Occlusion.Block(r); if (m.lodCount > 1) { r.forceMeshLod = 0; bulk.Add(new Bulk { r = r, b = m.bounds }); } if (kv.Key.renderQueue < 2450) verts += kv.Value.Count;
                     if (pass == 1) details.Add(new Detail { r = r, at = m.bounds.center, on = true });
                 }
             if (front.v.Count > 0) { var r = GameKit.Render(parent, "front", ToMesh(front.v, name + " front"), FrontMat(), false, true).GetComponent<MeshRenderer>(); Occlusion.Block(r); verts += front.v.Count; }
@@ -85,8 +103,13 @@ public static partial class City
     // Lamp posts, benches, signals and the like are not drawn beyond this distance (at 260 m a lamp post is thinner than a pixel). A twentieth of them is looked at in each frame.
     class Detail { public MeshRenderer r; public Vector3 at; public bool on; }
     static readonly List<Detail> details = new List<Detail>(); static int detailNext; const float DETAIL = 260f;
+    struct Bulk { public MeshRenderer r; public Bounds b; public int level; } static readonly List<Bulk> bulk = new List<Bulk>(); static int bulkNext; public static bool AllFine;
     static void ShowDetails(Vector3 eye, float zoom)
     {
+        float z = Mathf.Max(1f, zoom); for (int k = bulk.Count / 15 + 1; k > 0 && bulk.Count > 0; k--)
+        {
+            bulkNext = (bulkNext + 1) % bulk.Count; var q = bulk[bulkNext]; if (!q.r) continue; float d = Mathf.Sqrt(q.b.SqrDistance(eye)); int want = AllFine ? 0 : d > FINE[1] * z - (q.level == 2 ? 10f : 0f) ? 2 : d > FINE[0] * z - (q.level > 0 ? 8f : 0f) ? 1 : 0; if (want == q.level) continue; q.level = want; bulk[bulkNext] = q; q.r.forceMeshLod = (short)want;
+        }
         ShowParts(eye);
         int n = details.Count; float far = DETAIL * Mathf.Max(1f, zoom); for (int k = n / 20 + 1; k > 0 && n > 0; k--)
         {

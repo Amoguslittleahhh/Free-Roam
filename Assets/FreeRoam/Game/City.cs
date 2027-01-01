@@ -31,7 +31,7 @@ public static partial class City
     static Transform root;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics()
     {   // Domain Reload can be off: statics would keep destroyed objects from the last Play
-        BusStops.Clear(); shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); holes.Clear(); cellars.Clear(); edges.Clear(); edge = null; details.Clear(); detailNext = 0; TankSpots.Clear(); BusBays.Clear();
+        BusStops.Clear(); shopLot = 0; shelterGlass = null; propPf.Clear(); pbrCache.Clear(); Blocks = null; Lamps.Clear(); ParkingSpots.Clear(); ParkingHeadings.Clear(); WindowMats.Clear(); holes.Clear(); cellars.Clear(); edges.Clear(); edge = null; details.Clear(); bulk.Clear(); bulkNext = 0; detailNext = 0; TankSpots.Clear(); BusBays.Clear();
         stripM = markM = null; ringSolid = null; plots.Clear(); LampMat = asphaltM = walkM = grassM = paintW = paintY = paintM = waterM = null; drum = null; root = null; HospitalDoor = PoliceDoor = GunShopDoor = PlayerStart = Vector3.zero; wetAt = 0f; ResetPlan();
     }
 
