@@ -5,7 +5,7 @@ using UnityEngine;
 public partial class Human
 {
     // where the pistol grip is, seen from the eye (right, up, ahead; metres)
-    static Vector3 HipOf(string id) => id switch { "glock17" => new Vector3(0.100f, -0.172f, 0.38f), "p90" => new Vector3(0.120f, -0.245f, 0.29f), "mp5" => new Vector3(0.125f, -0.315f, 0.29f), "r870" => new Vector3(0.115f, -0.215f, 0.25f), "awm" => new Vector3(0.125f, -0.260f, 0.23f), "ak47" => new Vector3(0.120f, -0.290f, 0.27f), _ => new Vector3(0.125f, -0.335f, 0.28f) };
+    static Vector3 HipOf(string id) => id switch { "glock17" => new Vector3(0.100f, -0.172f, 0.38f), "p90" => new Vector3(0.120f, -0.245f, 0.29f), "mp5" => new Vector3(0.125f, -0.315f, 0.29f), "r870" => new Vector3(0.115f, -0.215f, 0.25f), "awm" => new Vector3(0.125f, -0.260f, 0.23f), "ak47" => new Vector3(0.120f, -0.290f, 0.27f), "sar21" => new Vector3(0.115f, -0.262f, 0.30f), _ => new Vector3(0.125f, -0.335f, 0.28f) };
     Vector2 lag; float bobT, bobW, rollW; [System.NonSerialized] public Vector3 InView, SightInView; Quaternion eyeWas = Quaternion.identity; bool ownView, shMoved; Vector3 shR0, shL0, anchorR, anchorL;
 
     // ---------- a grenade: the support hand leaves the gun, comes up beside the head and throws; the gun goes down a little meanwhile ----------

@@ -48,7 +48,7 @@ public partial class Hud : MonoBehaviour
         status = Ui.Box(hud, "status"); var purse = purseBox = Ui.Box(status, "purse"); var top = Ui.Box(purse, "row end"); weather = new IconEl(Ico.Sun, Ui.Text, "s26 mr8"); top.Add(weather); tempL = Ui.Label(top, "", "temp shadow"); clockL = Ui.Label(top, "", "clock shadow");
         money = new NumberLabel(Ui.Label(purse, "", "money shadow"), v => "$" + v.ToString("N0")); moneyDelta = Ui.Label(status, "", "money-delta shadow");
         starRow = Ui.Box(status, "row end stars"); for (int i = 0; i < 5; i++) { stars[i] = new IconEl(Ico.StarEmpty, Ui.A(Ui.Text, 0.4f), "s34 ml6"); starRow.Add(stars[i]); }
-        gunRow = Ui.Box(status, "gun-row"); gunPic = Ui.Box(gunRow, "gun-pic"); var am = Ui.Box(gunRow, "row end base"); mag = new NumberLabel(Ui.Label(am, "", "mag shadow"), v => v < 0 ? "" : v.ToString()); reserve = new NumberLabel(Ui.Label(am, "", "reserve shadow"), v => v < 0 ? "" : Arena.On ? "/ \u221e" : "/ " + v);
+        gunRow = Ui.Box(status, "gun-row"); gunPic = Ui.Box(gunRow, "gun-pic"); var am = Ui.Box(gunRow, "row end base"); mag = new NumberLabel(Ui.Label(am, "", "mag shadow"), v => v < 0 ? "" : v.ToString()); reserve = new NumberLabel(Ui.Label(am, "", "reserve shadow"), v => v < 0 ? "" : Arena.On && v >= 900 ? "/ \u221e" : "/ " + v);
         gunName = Ui.Label(gunRow, "", "gun-name shadow"); gunMode = Ui.Label(gunRow, "", "gun-mode shadow");
         BuildCarried(status, hud);
         heat = Ui.Box(gunRow, "heat"); heatL = Ui.Label(heat, "", "heat-text shadow"); heatFill = Ui.Box(Ui.Box(heat, "heat-track"), "heat-fill"); packL = Ui.Label(heat, "", "heat-text shadow");
