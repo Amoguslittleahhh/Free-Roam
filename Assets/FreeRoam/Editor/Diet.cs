@@ -10,10 +10,10 @@ public static class Diet
 
     public static string Meshes()
     {
-        var o = new System.Text.StringBuilder(); var most = new Dictionary<string, int> { ["Cone"] = 5000, ["Shophouse"] = 90000, ["BlockOld"] = 120000, ["Plants"] = 80000, ["potted_plant_01"] = 45000, ["potted_plant_02"] = 45000, ["pachira_aquatica_01"] = 60000 };
+        var o = new System.Text.StringBuilder(); var most = new Dictionary<string, int> { ["Cone"] = 5000, ["Plants"] = 80000, ["potted_plant_01"] = 45000, ["potted_plant_02"] = 45000, ["pachira_aquatica_01"] = 60000 };
         foreach (var g in Resources.LoadAll<GameObject>("Props"))
         {
-            var p = g.GetComponent<PropLods>(); if (!p || p.lods == null || p.lods.Length == 0 || !p.lods[0] || p.lods[0].lodCount < 3) continue; var m = p.lods[0]; int max = most.TryGetValue(g.name, out int q) ? q : 24000, K = 0; while (K < m.lodCount - 2 && Tris(m, K) > max) K++; if (K == 0) continue;
+            var p = g.GetComponent<PropLods>(); if (!p || p.farMesh /* houses: their levels are chosen by number (PropInstancer), and close up every tile counts */ || p.lods == null || p.lods.Length == 0 || !p.lods[0] || p.lods[0].lodCount < 3) continue; var m = p.lods[0]; int max = most.TryGetValue(g.name, out int q) ? q : 24000, K = 0; while (K < m.lodCount - 2 && Tris(m, K) > max) K++; if (K == 0) continue;
             int before = m.vertexCount; var n = Lighter(m, K); EditorUtility.CopySerialized(n, m); Object.DestroyImmediate(n); EditorUtility.SetDirty(m); for (int i = 0; i < p.forceLod.Length; i++) if (p.forceLod[i] > 0) p.forceLod[i] = Mathf.Max(0, p.forceLod[i] - K); EditorUtility.SetDirty(p); PrefabUtility.SavePrefabAsset(g); o.Append(g.name + " " + before + " -> " + m.vertexCount + " corners\n");
         }
         AssetDatabase.SaveAssets(); return o.ToString();

@@ -1,5 +1,18 @@
 # Free Roam — game to-do (updated 2026-12-23)
 
+## The 17 city wishes (branch `better-city`, night of 1-2 January 2027)
+The shooting match (branch `arena`) is merged in here. Each wish and what was built:
+- 1 interface: printed city map in the radar and on the map page with MRT and bus lines, stations and the way to go; trip panel during a ride. 5 where a train or bus goes: trip panel with next stop, line map in the train, bus times in every shelter (`StopBoards`).
+- 2, 3 MRT: one train of six cars joined by bellows that bend in curves, one can walk through (`Metro*.cs`, `CARS`, `RC`, `PLAT`), clear glass. 4 fares after the Singapore distance table, tap in and out (`Fares`, `Buses`).
+- 6 looks: office towers with real curtain walls, fins, crowns and roof plant (`CityTowers`), goods in shop windows by trade, leaves, parks and plazas, light maps at night (`NightGlow`), dressed rooms (`InteriorsDress`), hawker stalls with kitchens and diners (`CityHawker`, `Stalls`).
+- 7 flats: homes, corridors, lift lobbies and lifts stand where the building has them (`InteriorsHomes`). 8 food: 24 dishes, order, carry the tray, sit, eat, return the tray (`DishLook`, `Meals`).
+- 15, 16 dealers: chalk owls and a mail lead there (`Clues`), a shooting lane with a scored target in the cellar (`Range`).
+- 9-14 bicycles, energy drinks, creative mode, cycling map, jobs, weather: built earlier on this branch.
+- Memory: `Diet` (editor, run by hand: `All`, `Bodies`, `FarCars`), `CarFar.Make`, `FarBodies` (light bodies beyond 9 and 22 m), `MemList` (`-memlist` with the benchmark lists what fills the graphics memory).
+- Benchmark scenes of the city: `-perfbench walk,night,hawker,estate,park,oldtown,train,mall 14 name -size 2880x1800`.
+- Play-throughs by a simulated player: `SimPlayer.Begin(seed, seconds, "mix")`, results in `_work/sim`.
+
+
 Original open-world city game in the style of a crime sandbox, built from code at Play (`Assets/FreeRoam/FreeRoamBootstrap.cs` → `Assets/FreeRoam/Game/Game.cs`). Goal: as real-life accurate as possible (real physics, anatomy, measurements). Where something can't be made realistic by code, use downloaded models (Sketchfab, CC-BY only, credited in `CREDITS.md`).
 
 ## State
