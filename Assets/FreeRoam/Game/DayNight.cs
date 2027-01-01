@@ -90,8 +90,8 @@ public class DayNight : MonoBehaviour
         Color zen = CityArt.Sky(Vector3.up, toSun), side = (CityArt.Sky((sr + Vector3.up * 0.55f).normalized, toSun) + CityArt.Sky((-sf + Vector3.up * 0.45f).normalized, toSun)) * 0.5f, low = (CityArt.Sky((sr + Vector3.up * 0.10f).normalized, toSun) + CityArt.Sky((-sf + Vector3.up * 0.10f).normalized, toSun)) * 0.5f;
         Color White(Color c, float k) { float l = c.r * 0.3f + c.g * 0.55f + c.b * 0.15f; return Color.Lerp(c, new Color(l * 1.06f, l, l * 0.95f), k); }
         float cw = Mathf.Lerp(0.42f, 0.92f, Mathf.InverseLerp(0.2f, 1f, Cloud)), dim = Mathf.Lerp(1f, 0.55f, gloom);
-        Color glow = new Color(0.030f, 0.026f, 0.024f) * Night01, bounce = new Color(1f, tr.g / peak, tr.b / peak) * (day ? sun.intensity * Mathf.Clamp01(toSun.y) * 0.13f : 0f);
-        RenderSettings.ambientSkyColor = White(Color.Lerp(zen, side, 0.45f), cw) * dim + glow + new Color(0.006f, 0.008f, 0.014f) * Night01;
+        Color glow = new Color(0.080f, 0.069f, 0.062f) * Night01, bounce = new Color(1f, tr.g / peak, tr.b / peak) * (day ? sun.intensity * Mathf.Clamp01(toSun.y) * 0.13f : 0f);
+        RenderSettings.ambientSkyColor = White(Color.Lerp(zen, side, 0.45f), cw) * dim + glow + new Color(0.016f, 0.018f, 0.026f) * Night01;
         RenderSettings.ambientEquatorColor = White(Color.Lerp(side, low, 0.5f), cw) * 0.80f * dim + glow * 1.2f + bounce * 0.6f;
         RenderSettings.ambientGroundColor = White(side, 0.8f) * 0.24f * dim + glow * 0.8f + bounce;
         RenderSettings.fogColor = Color.Lerp(White(low, Mathf.Lerp(0.25f, 0.9f, gloom)) * Mathf.Lerp(0.95f, 0.58f, gloom), White(low, 0.6f) * new Color(1.02f, 0.97f, 0.86f), haze * 0.8f * (1f - Rain01)) + new Color(0.034f, 0.026f, 0.019f) * Night01 + new Color(0.30f, 0.33f, 0.40f) * flash;
@@ -125,13 +125,13 @@ public class DayNight : MonoBehaviour
         // the nearest lamp heads get real lights; the rest only glow
         near.Clear();
         foreach (var p in City.Lamps) { float d = (p - c).sqrMagnitude; if (d < 120f * 120f) near.Add((d, p)); }
-        near.Sort(byDist);
+        near.Sort(byDist); NightGlow.Tick(near.Count > lampPool.Count ? Mathf.Sqrt(near[lampPool.Count - 1].Item1) + 6f : 60f);
         for (int i = 0; i < lampPool.Count; i++)
         {
             var l = lampPool[i];
             bool use = on && i < near.Count;
             l.enabled = use;
-            if (use) { l.transform.position = near[i].Item2; l.intensity = 20f; }
+            if (use) { l.transform.position = near[i].Item2; l.intensity = 62f; }
         }
     }
 

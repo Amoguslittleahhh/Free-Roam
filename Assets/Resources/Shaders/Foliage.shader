@@ -77,6 +77,7 @@ Shader "FreeRoam/Foliage"
                 AmbientOcclusionFactor f = GetScreenSpaceAmbientOcclusion(inputData.normalizedScreenSpaceUV); so = f.indirectAmbientOcclusion; sd = f.directAmbientOcclusion;
             #endif
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.ws), i.ws, half4(1, 1, 1, 1)); half3 sky = SampleSH(n); if (leaf) { sky = lerp(sky, SampleSH(half3(0, 1, 0)), 0.30); ao = max(ao, 0.42); } half3 o = c * sky * ao * so + Lit(l, n, v, c, leaf) * lerp(0.45, 1.0, ao) * sd; if (leaf) o += c * l.color * half3(0.085, 0.090, 0.040) * saturate(l.direction.y * 1.4) * so;   // what comes through the whole crown: from below it is never black
+                o += c * FRGlow(float3(i.ws.x, min(i.ws.y, 7.5), i.ws.z), half3(0, 1, 0)) * (leaf ? 0.75 * smoothstep(12.0, 5.0, i.ws.y) : 0.8);
             #if defined(_ADDITIONAL_LIGHTS)
                 uint pixelLightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(pixelLightCount)

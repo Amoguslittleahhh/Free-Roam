@@ -25,6 +25,16 @@ float4 FRNoise(float2 uv) { return SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex,
 float FRHash(float2 p) { p = frac(p * float2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x); }
 float3 FRHash3(float2 p) { return float3(FRHash(p), FRHash(p + 17.17), FRHash(p + 41.71)); }
 
+// what the street lamps and shop windows beyond the real lights throw on a surface (NightGlow.cs); _FRGlowSize: 1 / metres of the map, reach of the real lights, on
+TEXTURE2D(_FRGlowMap); SAMPLER(sampler_FRGlowMap); float4 _FRGlowSize;
+half3 FRGlow(float3 ws, half3 n)
+{
+    [branch] if (_FRNight < 0.02 || _FRGlowSize.z < 0.5 || ws.y > 14.0) return 0;
+    half2 g = SAMPLE_TEXTURE2D_LOD(_FRGlowMap, sampler_FRGlowMap, ws.xz * _FRGlowSize.x + 0.5, 0).rg; float2 d = ws.xz - _WorldSpaceCameraPos.xz; half away = smoothstep(_FRGlowSize.y * 0.55, _FRGlowSize.y, sqrt(dot(d, d)));
+    half lamp = g.r * (0.35 + 0.65 * away) * (0.42 + 0.58 * saturate(n.y)) * (n.y < -0.5 ? 0.35 : 1.0) * smoothstep(13.0, 6.5, ws.y), shop = g.g * (0.5 + 0.5 * abs(n.y)) * smoothstep(5.5, 2.5, ws.y);
+    return (lamp * half3(1.95, 1.62, 1.18) + shop * half3(1.10, 0.98, 0.80)) * _FRNight;
+}
+
 half4 FRShade(FRV i, float3 n, half3 albedo, half metallic, half smoothness, half occlusion, half3 emission)
 {
     InputData d = (InputData)0;
@@ -32,7 +42,7 @@ half4 FRShade(FRV i, float3 n, half3 albedo, half metallic, half smoothness, hal
     d.shadowCoord = TransformWorldToShadowCoord(i.ws); d.fogCoord = InitializeInputDataFog(float4(i.ws, 1.0), i.fog);
     d.bakedGI = SampleSH(d.normalWS); d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS); d.shadowMask = half4(1, 1, 1, 1);
     SurfaceData s = (SurfaceData)0;
-    s.albedo = saturate(albedo); s.metallic = metallic; s.smoothness = saturate(smoothness); s.occlusion = occlusion; s.emission = emission; s.alpha = 1; s.normalTS = half3(0, 0, 1);
+    s.albedo = saturate(albedo); s.metallic = metallic; s.smoothness = saturate(smoothness); s.occlusion = occlusion; s.emission = emission + s.albedo * (1.0 - metallic * 0.8) * FRGlow(i.ws, d.normalWS); s.alpha = 1; s.normalTS = half3(0, 0, 1);
     half4 c = UniversalFragmentPBR(d, s); c.rgb = MixFog(c.rgb, d.fogCoord); c.a = 1; return c;
 }
 #endif

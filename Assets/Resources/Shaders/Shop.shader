@@ -76,7 +76,7 @@ Shader "FreeRoam/Shop"
             {
                 UNITY_SETUP_INSTANCE_ID(i); float3 n = normalize(i.n), T = normalize(cross(n, float3(0, 1, 0))); float id = floor(i.uv.x / 4.0), x = i.uv.x - id * 4.0, y = i.uv.y; float3 h = FRHash3(float2(id, 11.0));
                 float cell = floor(frac(h.z * 7.13) * 32.0); int kind = TRADE[(int)cell]; float pix = max(fwidth(y), 1e-4); float4 ns = FRNoise(float2(i.uv.x, y) / 6.0); half3 wall = lerp(half3(0.42, 0.40, 0.37), half3(0.62, 0.56, 0.47), h.y) * lerp(0.75, 1.05, ns.r) * lerp(0.7, 1.0, smoothstep(0.0, 0.7, y));
-                bool shut = h.x > (_FRNight > 0.5 ? 0.55 : 0.90); float open = shut ? 0 : 1;
+                bool shut = h.x > (_FRNight > 0.5 ? 0.74 : 0.90); float open = shut ? 0 : 1;
                 if (x < 0.14 || x > 3.86 || y > 3.92) return FRShade(i, n, wall, 0, 0.25, 1, 0);                                              // piers and lintel
                 if (y > 3.02)
                 {   // the name board

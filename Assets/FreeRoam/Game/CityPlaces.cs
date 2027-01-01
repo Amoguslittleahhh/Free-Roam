@@ -34,7 +34,7 @@ public static partial class City
     // ground-floor walls as whole shop units about 4 m wide; uv.x counts 4 per unit to the viewer's right, uv.y is metres above the pavement (see Shop.shader)
     static void ShopWalls(Site s, Material shop, float h)
     {
-        int lot = shopLot++ % 40; var mb = s.c[shop]; Vector3 up = Vector3.up * h; var r = s.rect;
+        int lot = shopLot++ % 40; NightGlow.Shops.Add(s.rect); var mb = s.c[shop]; Vector3 up = Vector3.up * h; var r = s.rect;
         for (int k = 0; k < 4; k++)
         {
             Vector3 l = k == 0 ? new Vector3(r.xMax, KERB, r.yMax) : k == 1 ? new Vector3(r.xMin, KERB, r.yMin) : k == 2 ? new Vector3(r.xMax, KERB, r.yMin) : new Vector3(r.xMin, KERB, r.yMax), q = k == 0 ? new Vector3(r.xMin, KERB, r.yMax) : k == 1 ? new Vector3(r.xMax, KERB, r.yMin) : k == 2 ? new Vector3(r.xMax, KERB, r.yMax) : new Vector3(r.xMin, KERB, r.yMin), n = k == 0 ? Vector3.forward : k == 1 ? Vector3.back : k == 2 ? Vector3.right : Vector3.left;

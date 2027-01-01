@@ -125,6 +125,7 @@ Shader "FreeRoam/Front"
                         float day = saturate(1.0 - _FRNight), lit; half sun; half3 room, warm = lerp(half3(1.0, 0.80, 0.55), half3(0.90, 0.97, 1.0), step(0.6, h.y)); float H = max(cs.y - 0.25, y1 + 0.1); float3 o = float3(w, 0); bool homes = glaze == HOME || glaze == LOUVRE || glaze == BALCONY;
                         float2 grp = float2(floor(c.x / 4.0), c.y); float3 hr = FRHash3(grp * float2(3.0, 5.0) + seed * 1.7 + 5.0);
                         if (homes) lit = step(h.z, 0.58 * _FRWin); else if (glaze == HOTEL) lit = step(h.z, 0.45 * _FRWin); else if (glaze == LOBBY) lit = 1; else if (glaze == OFFICE || glaze == CURTAIN) lit = max(0.55 * day * step(0.25, hr.x), step(hr.z, 0.16 + 0.32 * _FRWin) * (1.0 - day)); else lit = max(0.4 * day * step(0.4, hr.x), 0.9 * step(hr.z, 0.12) * (1.0 - day));
+                        lit *= lerp(1.0, homes ? lerp(0.45, 1.05, h.y) : lerp(0.28, 1.0, hr.y * hr.y), 1.0 - day);   // no two lamps are as bright
                         [branch] if (f < 0.12)
                         {
                             if (homes) room = Home(o, d, i.win, H, h, sun); else if (glaze == HOTEL) room = HotelRoom(o, d, i.win, H, sun); else if (glaze == LOBBY) room = LobbyRoom(o + float3(c.x * cs.x, 0, 0), d, H, h, sun);

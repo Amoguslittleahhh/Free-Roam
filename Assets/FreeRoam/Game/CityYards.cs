@@ -12,18 +12,53 @@ public static partial class City
     // ---------- green ----------
     static void Park(Site s)
     {
-        s.b.kind = Kind.Park; float w = s.w * 0.5f, d = s.d, mz = d * 0.5f; s.Ground(grassM, -w, 0f, w, d); s.Flat(SOIL, -1.2f, 0f, 1.2f, d, 0.02f); s.Flat(SOIL, -w, mz - 1.2f, w, mz + 1.2f, 0.022f);
+        s.b.kind = Kind.Park; float w = s.w * 0.5f, d = s.d, mz = d * 0.5f; s.Ground(grassM, -w, 0f, w, d); ParkThings(s);
         for (int k = 0; k < 7; k++) { float x = GameKit.Rf(-w + 3f, w - 3f), z = GameKit.Rf(3f, d - 3f); if (Mathf.Abs(x) < 3f || Mathf.Abs(z - mz) < 3f) continue; s.Tree(x, z, GameKit.Rf(1.1f, 1.6f)); }
         for (int k = 0; k < 4; k++) s.Seat(k < 2 ? -2.2f : 2.2f, mz + (k % 2 == 0 ? -6f : 6f), k < 2 ? 90f : -90f);
         // beds of tropical plants (palms, bananas, monstera, ferns) in the four quarters
         for (int k = 0; k < 4; k++) s.Shrubs(k < 2 ? GameKit.Rf(-w + 3f, -4f) : GameKit.Rf(4f, w - 3f), k % 2 == 0 ? GameKit.Rf(3f, mz - 4f) : GameKit.Rf(mz + 4f, d - 3f), GameKit.Rf(0.8f, 1.2f));
         if ((s.b.i + s.b.j) % 2 == 0) { float x = -w + 5.5f, z = 5.5f; foreach (float a in new[] { -2.2f, 2.2f }) foreach (float b in new[] { -2.2f, 2.2f }) s.Block(WOOD, x + a - 0.12f, 0f, z + b - 0.12f, x + a + 0.12f, 2.7f, z + b + 0.12f, Hard.Scenery, 0.1f, true); s.Flat(PALE, x - 2.8f, z - 2.8f, x + 2.8f, z + 2.8f, 0.03f); s.Pitched(TERRACOTTA, WOOD, x - 2.6f, z - 2.6f, x + 2.6f, z + 2.6f, 2.7f, 1.4f, 0.5f); TableSet(s, x, z); }
     }
+    // a lamp for a path: its light is in the glow of the night only (NightGlow)
+    static void PathLamp(Site s, float x, float z) { PropInstancer.Add("s_lamp_park", s.P(x, 0f, z), Quaternion.identity, 1f); s.Post(x, z, 0.12f, 4f); NightGlow.Small.Add(s.P(x, 4.2f, z)); }
+    static void Put(Site s, string prop, float x, float z, float yaw = 0f, float size = 1f) => PropInstancer.Add(prop, s.P(x, 0f, z), Quaternion.LookRotation(s.inw) * Quaternion.Euler(0f, yaw, 0f), size);
+    // what makes a lawn a park: paved paths with edges and lamps, a round place in the middle, beds of flowers, and in each park something else to do
+    static void ParkThings(Site s)
+    {
+        float w = s.w * 0.5f, d = s.d, mz = d * 0.5f; int h = Mix(s.b.i, s.b.j, 91); Color path = Of(new Color(0.60f, 0.57f, 0.51f), Stuff.Terrazzo), edge = new Color(0.44f, 0.43f, 0.41f);
+        s.Flat(path, -1.2f, 0f, 1.2f, d, 0.030f); s.Flat(path, -w, mz - 1.2f, w, mz + 1.2f, 0.032f); foreach (float e in new[] { -1f, 1f }) { s.Box(edge, e * 1.27f - 0.07f, 0f, 0f, e * 1.27f + 0.07f, 0.045f, mz - 3.9f); s.Box(edge, e * 1.27f - 0.07f, 0f, mz + 3.9f, e * 1.27f + 0.07f, 0.045f, d); s.Box(edge, -w, 0f, mz + e * 1.27f - 0.07f, -3.9f, 0.045f, mz + e * 1.27f + 0.07f); s.Box(edge, 3.9f, 0f, mz + e * 1.27f - 0.07f, w, 0.045f, mz + e * 1.27f + 0.07f); }
+        s.Cyl(edge, 0f, 0f, mz, 0f, 0.040f, mz, 4.15f, 4.15f, 32); s.Cyl(path, 0f, 0f, mz, 0f, 0.046f, mz, 4f, 4f, 32); s.Cyl(Of(new Color(0.52f, 0.38f, 0.30f), Stuff.Terrazzo), 0f, 0f, mz, 0f, 0.050f, mz, 2.4f, 2.4f, 28);
+        foreach (var (x, z) in new[] { (-1.9f, 5f), (1.9f, d - 5f), (-w + 5f, mz + 1.9f), (w - 5f, mz - 1.9f), (4.4f, mz + 4.4f), (-4.4f, mz - 4.4f) }) PathLamp(s, x, z);
+        string[] bloom = { "Ixora", "Heliconia", "Bougainvillea", "Ixora" }; for (int k = 0; k < 4; k++) for (int i = 0; i < 5; i++) { float a = (k * 90f + 22f + i * 11.5f) * Mathf.Deg2Rad, x = Mathf.Cos(a) * 5.2f, z = mz + Mathf.Sin(a) * 5.2f; if (Mathf.Abs(Mathf.Abs(x) - 4.4f) < 0.5f && Mathf.Abs(Mathf.Abs(z - mz) - 4.4f) < 0.5f) continue; Place(s.o.t, bloom[(k + h) % 4], s.P(x, 0f, z), (h + i * 77) % 360, 0.9f, 0.01f); }
+        for (int i = 0; i < 17; i++) foreach (float e in new[] { 0.9f, d - 0.9f }) { float x = -w + 2f + i * (s.w - 4f) / 16f; if (Mathf.Abs(x) > 2.4f) Place(s.o.t, "Hedge", s.P(x, 0f, e), s.side % 2 == 0 ? 0f : 90f, 1f, 0.01f); }
+        Put(s, "s_bin", 2.2f, mz - 3.6f); Put(s, "s_way", -2.4f, mz + 3.8f);
+        switch (h % 3)
+        {
+            case 0: Playground(s.Part(4f, mz + 6.6f, 15f, mz + 14f)); break;
+            case 1: Exercise(s, 9.4f, mz + 9f); Put(s, "s_rack", 13.5f, mz + 3.2f); break;
+            default:
+                // a lily pond with a rim of stone
+                s.Cyl(Of(new Color(0.42f, 0.40f, 0.37f), Stuff.Raw), 9.5f, 0f, mz + 9f, 9.5f, 0.22f, mz + 9f, 4.3f, 4.1f, 26); s.c[waterM].Cylinder(s.P(9.5f, 0.215f, mz + 9f), s.P(9.5f, 0.226f, mz + 9f), 3.75f, 3.75f, 26); s.Round(9.5f, mz + 9f, 4.3f, 0f, 0.22f); for (int i = 0; i < 11; i++) { int r = Mix(i, h, 5); float a = r % 628 * 0.01f, q = 1.2f + r / 700 % 22 * 0.1f, x = 9.5f + Mathf.Cos(a) * q, z = mz + 9f + Mathf.Sin(a) * q; s.Cyl(new Color(0.16f, 0.34f, 0.12f), x, 0.225f, z, x, 0.236f, z, 0.34f, 0.36f, 9, 0.5f); if (i % 3 == 0) s.Cyl(new Color(0.86f, 0.52f, 0.66f), x, 0.23f, z, x, 0.33f, z, 0.05f, 0.12f, 7, 0.1f); }
+                for (int i = 0; i < 5; i++) { float a = i * 1.1f + 0.6f; Place(s.o.t, "NestFern", s.P(9.5f + Mathf.Cos(a) * 4.8f, 0f, mz + 9f + Mathf.Sin(a) * 4.8f), i * 71f, 0.9f, 0.01f); } break;
+        }
+    }
     static void Plaza(Site s)
     {   // a fountain basin with a low wall and water
-        s.b.kind = Kind.Plaza; float mz = s.d * 0.5f; s.Cyl(PALE, 0f, 0f, mz, 0f, 0.5f, mz, 4f, 4f, 24); s.c[waterM].Cylinder(s.P(0f, 0.495f, mz), s.P(0f, 0.506f, mz), 3.7f, 3.7f, 24); s.Cyl(PALE, 0f, 0f, mz, 0f, 2.2f, mz, 0.4f, 0.25f, 12); s.Cyl(PALE, 0f, 1.5f, mz, 0f, 1.62f, mz, 0.9f, 1.1f, 14); s.Round(0f, mz, 4f, 0f, 0.5f); { var f = s.P(0f, 0f, mz); foreach (var (a, b) in new[] { (3.9f, 1.7f), (2.9f, 2.9f), (1.7f, 3.9f) }) s.b.walls.Add(Rect.MinMaxRect(f.x - a, f.z - b, f.x + a, f.z + b)); }   /* nobody walks through the water */ s.Post(0f, mz, 0.4f, 2.2f);
+        s.b.kind = Kind.Plaza; float mz = s.d * 0.5f; PlazaThings(s); s.Cyl(PALE, 0f, 0f, mz, 0f, 0.5f, mz, 4f, 4f, 24); s.c[waterM].Cylinder(s.P(0f, 0.495f, mz), s.P(0f, 0.506f, mz), 3.7f, 3.7f, 24); s.Cyl(PALE, 0f, 0f, mz, 0f, 2.2f, mz, 0.4f, 0.25f, 12); s.Cyl(PALE, 0f, 1.5f, mz, 0f, 1.62f, mz, 0.9f, 1.1f, 14); s.Round(0f, mz, 4f, 0f, 0.5f); { var f = s.P(0f, 0f, mz); foreach (var (a, b) in new[] { (3.9f, 1.7f), (2.9f, 2.9f), (1.7f, 3.9f) }) s.b.walls.Add(Rect.MinMaxRect(f.x - a, f.z - b, f.x + a, f.z + b)); }   /* nobody walks through the water */ s.Post(0f, mz, 0.4f, 2.2f);
         for (int k = 0; k < 4; k++) { float a = k * Mathf.PI * 0.5f + 0.785f; float x = Mathf.Cos(a) * 11f, z = mz + Mathf.Sin(a) * 11f; s.Tree(x, z, 1.2f); s.Flat(SOIL, x - 1f, z - 1f, x + 1f, z + 1f, 0.016f); } for (int k = 0; k < 4; k++) { float a = k * Mathf.PI * 0.5f; s.Seat(Mathf.Cos(a) * 7f, mz + Mathf.Sin(a) * 7f, -a * Mathf.Rad2Deg + 90f); }
         for (int k = 0; k < 4; k++) { float x = k < 2 ? -13f : 9f, z = k % 2 == 0 ? 3f : s.d - 5f; s.Block(PALE, x, 0f, z, x + 4f, 0.55f, z + 2f); s.Flat(SOIL, x + 0.2f, z + 0.2f, x + 3.8f, z + 1.8f, 0.56f); s.Box(HEDGE, x + 0.4f, 0.55f, z + 0.4f, x + 3.6f, 0.95f, z + 1.6f, 0f, false, true); }
+    }
+    // paving in two stones, rows of trees, parasols by a coffee cart, planters one can sit on, lights on a wire
+    static void PlazaThings(Site s)
+    {
+        float w = s.w * 0.5f, d = s.d, mz = d * 0.5f; int h = Mix(s.b.i, s.b.j, 57); Color dark1 = Of(new Color(0.34f, 0.335f, 0.33f), Stuff.Terrazzo), warm = Of(new Color(0.58f, 0.50f, 0.42f), Stuff.Terrazzo); for (float a = 5.5f; a < 16f; a += 5f) { s.Flat(dark1, -a - 0.2f, mz - a - 0.2f, a + 0.2f, mz - a + 0.2f, 0.015f); s.Flat(dark1, -a - 0.2f, mz + a - 0.2f, a + 0.2f, mz + a + 0.2f, 0.015f); s.Flat(dark1, -a - 0.2f, mz - a, -a + 0.2f, mz + a, 0.015f); s.Flat(dark1, a - 0.2f, mz - a, a + 0.2f, mz + a, 0.015f); }
+        s.Cyl(warm, 0f, 0f, mz, 0f, 0.018f, mz, 5.1f, 5.1f, 32);
+        for (int i = 0; i < 6; i++) foreach (float x in new[] { -w + 1.6f, w - 1.6f }) { float z = 3.5f + i * (d - 7f) / 5f; Place(s.o.t, h % 2 == 0 ? "Frangipani" : "SeaApple", s.P(x, 0f, z), (h + i * 61) % 360, 1f); Put(s, "s_tree_grille", x, z); s.Post(x, z, 0.16f, 3f); }
+        foreach (float x in new[] { -6.5f, 6.5f }) foreach (float z in new[] { mz - 6.5f, mz + 6.5f }) PathLamp(s, x, z);
+        foreach (var (x, z) in new[] { (-4f, 2.2f), (4f, 2.2f), (-4f, d - 2.2f), (4f, d - 2.2f) }) { Put(s, "s_planter", x, z); Place(s.o.t, "Ixora", s.P(x - 0.5f, 0.42f, z), 30f, 0.55f, 0.008f); Place(s.o.t, "Ixora", s.P(x + 0.5f, 0.42f, z), 130f, 0.55f, 0.008f); s.Solid(x - 1.2f, 0f, z - 0.35f, x + 1.2f, 0.52f, z + 0.35f); }
+        float side = h / 2 % 2 == 0 ? 1f : -1f; Put(s, "CoffeeCart_01", side * 9.4f, mz - 1f, side * -90f); s.Solid(side * 9.4f - 0.6f, 0f, mz - 2.1f, side * 9.4f + 0.6f, 1.7f, mz + 0.1f); Put(s, "standing_chalkboard_01", side * 8.6f, mz - 3.2f, side * -90f);
+        for (int i = 0; i < 3; i++) { float z = mz + 2.4f + i * 3f, x = side * (i % 2 == 0 ? 9.6f : 12.2f); if (z > d - 4.5f) break; TableSet(s, x, z); Put(s, "s_parasol", x, z); }
+        Put(s, "s_bin", side * 8.2f, mz + 1f); Put(s, "s_rack", -side * 11.5f, 2.4f); foreach (float z in new[] { mz - 4.5f, mz + 4.5f }) PropInstancer.Add("s_string", s.P(0f, 4.0f, z + (z < mz ? -2f : 2f)), Quaternion.LookRotation(s.inw), 0.93f);
     }
     static void Forest(Site s)
     {
