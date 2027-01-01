@@ -85,9 +85,10 @@ public class Arsenal
         float up = inHands || Time.time > 1f ? (d.melee ? 0f : d.handgun ? 0.34f : 0.52f) : 0f; owner.TakeUp(inHands ? old : null, oldLong, up);
         nextShot = Mathf.Max(nextShot, Time.time + up + (inHands ? oldLong ? 0.42f : 0.24f : 0f));
     }
+    public void Hold(float seconds) => nextShot = Mathf.Max(nextShot, Time.time + seconds);   // the other hand has something else to do
     public void Reload()
     {
-        var s = Cur; if (s == null || s.d.melee || Reloading || s.reserve <= 0 || s.inMag >= s.d.mag) return;
+        var s = Cur; if (owner.TossT >= 0f) return; if (s == null || s.d.melee || Reloading || s.reserve <= 0 || s.inMag >= s.d.mag) return;
         bool first = !chain; if (first) emptyStart = s.inMag == 0; reloadLen = Human.ReloadTime(s.d, s.inMag == 0, first);
         reloadEnd = Time.time + reloadLen; owner.BeginReload(s.inMag == 0, first, reloadLen);
     }
@@ -130,8 +131,8 @@ public class Arsenal
             float sp = d.spreadRad + extraSpread + hot;
             Vector2 r = Random.insideUnitCircle * sp;
             dv = Quaternion.AngleAxis(r.x * Mathf.Rad2Deg, Vector3.up) * Quaternion.AngleAxis(r.y * Mathf.Rad2Deg, Vector3.Cross(dir, Vector3.up).normalized) * dv;
-            bool tracer = d.tracerEvery > 0 && shotCount % (int)d.tracerEvery == 0;
-            Projectiles.Fire(eye ?? muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer);
+            bool tracer = Arena.On ? p == 0 && shotCount % 3 == 0 : d.tracerEvery > 0 && shotCount % (int)d.tracerEvery == 0;
+            Projectiles.Fire(eye ?? muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer, eye.HasValue ? muzzle - eye.Value : default);
         }
         if (owner.IsPlayer) Stats.Shot();
         owner.Kick(d, s.inMag == 0);
@@ -203,7 +204,7 @@ public static class IcePack
 public class Projectiles : MonoBehaviour
 {
     class Pull { public bool hit, head; }   // one pull of the trigger: a hit with several pellets is one hit
-    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; public bool rifle, spent; public Pull pull; public float left = 1f; }   // left: the share of its force after the walls it went through (only in a shooting match)
+    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; public bool rifle, spent; public Pull pull; public float left = 1f, gone; public Vector3 off; }   // off: where its trace seems to begin, seen from where it really began (the muzzle is not in the middle of the picture); gone: metres flown;   // left: the share of its force after the walls it went through (only in a shooting match)
     static Projectiles inst;
     readonly List<P> live = new List<P>();
     readonly Stack<P> idle = new Stack<P>(); readonly Stack<LineRenderer> idleTracers = new Stack<LineRenderer>();   // rounds and tracers are used again
@@ -213,17 +214,17 @@ public class Projectiles : MonoBehaviour
 
     static Projectiles I { get { if (inst == null) inst = new GameObject("Projectiles").AddComponent<Projectiles>(); return inst; } }
 
-    public static void Fire(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer)
+    public static void Fire(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer, Vector3 off = default)
     {
         Pull pl = null;
         if (owner != null && owner.IsPlayer) { if (pullFrame != Time.frameCount) { pullFrame = Time.frameCount; pull = new Pull(); } pl = pull; }   // everything the player fires in one frame is one pull
         if (owner != null && !owner.IsPlayer) Synth.Pass(pos, pos + vel * 0.1f, vel.magnitude, d.bcG7);   // the crack and hiss of rounds that go past the camera
-        I.Launch(pos, vel * Arena.BulletSpeed, d, owner, tracer, pl);
+        I.Launch(pos, vel * Arena.BulletSpeed, d, owner, tracer, pl); I.live[I.live.Count - 1].off = off;
     }
     void Launch(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer, Pull pl)
     {
         var p = idle.Count > 0 ? idle.Pop() : new P();
-        p.pos = pos; p.vel = vel; p.d = d; p.owner = owner; p.age = 0f; p.pens = 0; p.spent = false; p.pull = pl; p.tr = null; p.left = 1f;
+        p.pos = pos; p.vel = vel; p.d = d; p.owner = owner; p.age = 0f; p.pens = 0; p.spent = false; p.pull = pl; p.tr = null; p.left = 1f; p.gone = 0f; p.off = default;
         p.rifle = d.cal == "556" || d.cal == "762" || d.cal == "338" || d.cal == "57";
         if (tracer) { p.tr = Tracer(); p.tr.SetPosition(0, pos); p.tr.SetPosition(1, pos); p.tr.enabled = true; }
         live.Add(p);
@@ -279,10 +280,10 @@ public class Projectiles : MonoBehaviour
                     stopped = Impact(p, hit, hm, hv, ref nv);
                 }
                 if (stopped) { dead = true; break; }
-                p.pos = np; p.vel = nv; p.age += h;
+                p.pos = np; p.vel = nv; p.age += h; p.gone += len;
                 if (p.age > 4f || p.pos.y < -5f || p.vel.sqrMagnitude < 400f) dead = true;
             }
-            if (p.tr) { p.tr.SetPosition(0, p.pos); p.tr.SetPosition(1, p.pos - p.vel.normalized * Mathf.Min(8f, p.vel.magnitude * 0.012f)); }
+            if (p.tr) { float tail = Mathf.Min(Mathf.Min(8f, p.vel.magnitude * 0.012f), p.gone * 0.7f); p.tr.SetPosition(0, p.pos + p.off * Mathf.Max(0f, 1f - p.gone / 30f)); p.tr.SetPosition(1, p.pos - p.vel.normalized * tail + p.off * Mathf.Max(0f, 1f - (p.gone - tail) / 30f)); }   // (never longer than it has flown: its tail used to reach back through the eye)
             if (dead) { if (p.tr) p.spent = true; else Retire(i); }
         }
     }
@@ -313,9 +314,9 @@ public class Projectiles : MonoBehaviour
                 else if (head && !p.pull.head) { p.pull.head = true; Stats.Headshots++; }
             }
             float dep = rifle ? (p.d.cal == "57" ? 0.75f : 0.45f) : 0.92f;
-            if (!hm.Dead) hm.Hit(E * dep, hit.collider, hit.point, dir, p.owner, !rifle);
+            bool lived = !hm.Dead; float whole = hm.Health; if (!hm.Dead) hm.Hit(E * dep, hit.collider, hit.point, dir, p.owner, !rifle);
             else if (hit.rigidbody) hit.rigidbody.AddForceAtPosition(dir * p.d.bulletKg * v * dep, hit.point, ForceMode.Impulse);
-            if (p.owner != null && p.owner.IsPlayer) Hud.HitMarker(hm.PartOf(hit.collider) == Human.Part.Head);
+            if (p.owner != null && p.owner.IsPlayer && (!Arena.On || lived && (hm.Dead || hm.Health < whole))) Hud.HitMarker(hm.PartOf(hit.collider) == Human.Part.Head, Arena.On && lived && hm.Dead);   // (in a match only what did harm: not his own side, nobody who has just come back, nobody who lies there already)
             if (!rifle || ++p.pens > 2) return true;
             vel = dir * v * Mathf.Sqrt(1f - dep);
             return false;

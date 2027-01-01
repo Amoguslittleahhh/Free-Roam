@@ -52,6 +52,7 @@ public static class Ui
     static void Play(AudioClip c, float v) { if (snd && c) snd.PlayOneShot(c, v); }
     public static void SndMove() => Play(move, 0.25f);
     public static void SndOk() => Play(ok, 0.35f);
+    static AudioClip tick, ding, fell; public static void SndHit(bool head, bool kill) { if (!tick) { tick = Blip("ui_hit", 0.045f, 1250f, 900f, 0.5f); ding = Blip("ui_head", 0.16f, 2350f, 2350f, 0.45f); fell = Blip("ui_kill", 0.20f, 520f, 780f, 0.6f); } Play(head ? ding : tick, head ? 0.45f : 0.55f); if (kill) Play(fell, 0.5f); }
     public static void SndBack() => Play(back, 0.35f);
     public static void SndDeny() => Play(deny, 0.5f);
 

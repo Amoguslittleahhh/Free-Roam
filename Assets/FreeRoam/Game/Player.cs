@@ -88,8 +88,8 @@ public class Player : MonoBehaviour
         if (FirstPerson && (body.Dead || body.Ragdolled)) SetFirstPerson(false);   // the fall is seen from outside
         if (Paused || Game.Over || Hud.MenuOpen || Hud.Fading) { qDown = -1f; return; }
         Stats.Tick(this, Time.deltaTime);
-        if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && Application.isFocused) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-        bool locked = MouseHeld;
+        if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && Application.isFocused) { letGo = true; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+        if (!mouse.leftButton.isPressed) letGo = false; bool locked = MouseHeld;
         Vector2 md = locked ? mouse.delta.ReadValue() * 0.08f * GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f) : Vector2.zero;
         if (Hud.WheelOpen) { Hud.WheelMove(md * (6f / (GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f)))); md = Vector2.zero; }   /* the mouse points into the weapon wheel */
         if (FirstPerson) md *= ArtistOn && fp ? fp.SensScale : BodyView.SensScale;
@@ -97,7 +97,7 @@ public class Player : MonoBehaviour
         if (md.sqrMagnitude > 0.0001f) lastMouse = Time.time;
         if (!GameSettings.InvertY) md.y = -md.y; Hold(ref md); yaw += md.x + Rides.TakeTurn(); pitch = Mathf.Clamp(pitch + md.y, Arena.On ? -85f : -70f, Arena.On ? 85f : 80f);
 
-        if (body.Dead) { climbT = -1f; body.Ledge = null; return; }
+        if (body.Dead) { climbT = -1f; body.Ledge = null; aimKey = false; return; }
         if (body.Center.y > -7.5f) { if (cc.enabled && cc.isGrounded && Rides.In == null && Time.time > firmT) { firmT = Time.time + 1f; firm = transform.position; } }
         else { MoveTo(firm + Vector3.up * 0.3f, yaw); return; }   // through a gap in the ground: back to where he last stood firmly
         if (body.Ragdolled) { entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; return; }
@@ -116,7 +116,7 @@ public class Player : MonoBehaviour
 
     void OnFoot(Keyboard kb, Mouse mouse)
     {
-        float dt = Time.deltaTime; bool locked = MouseHeld;
+        float dt = Time.deltaTime; bool locked = MouseHeld && !letGo;   /* the click that takes the mouse back is no shot */
         if (climbT >= 0f) { Climbing(dt); return; }
         if (body.Busy) { moveVel = Vector3.zero; body.Velocity = Vector3.zero; body.Intent = 0f; return; }   // getting up off the ground
         Vector2 inp = new Vector2((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0), (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
@@ -217,7 +217,7 @@ public class Player : MonoBehaviour
         bool small = d.handgun || d.cal == "9mm" || d.cal == "57"; float hip = d.pellets > 1 ? 0.004f : d.bolt ? 0.055f : small ? 0.010f : 0.015f, air = body.Grounded ? 0f : 0.035f; if (d.pellets > 1) { go *= 0.3f; air *= 0.3f; }
         return Mathf.Lerp(hip + go * (small ? 0.0025f : 0.004f) + air, Mathf.Max(0f, go - 1f) * (d.bolt ? 0.004f : 0.0012f) + air * 0.6f, a) * (body.Crouch > 0.5f && !Arena.Sliding ? 0.72f : 1f) + (d.auto || d.burst ? Mathf.Min(spray, 10) * 0.0005f : 0f);
     }
-    public bool Sights { get; private set; } bool aimKey; float pullAt = -9f, shotAt = -9f, restAt; int spray; Vector2 rec, recTo; int sprung = -1;
+    bool letGo; public Vector2 Jolt => view + (recTo - rec) * 0.6f; public bool Sights { get; private set; } bool aimKey; float pullAt = -9f, shotAt = -9f, restAt; int spray; Vector2 rec, recTo; int sprung = -1;
     // whoever pulls the mouse down against the climb takes it away for good: it is not given back a second time when the gun comes to rest
     void Hold(ref Vector2 md) { if (recTo.x > 0f && md.y > 0f) { float t = Mathf.Min(recTo.x, md.y); recTo.x -= t; rec.x -= t; md.y -= t; } if (recTo.y * md.x < 0f) { float t = Mathf.Min(Mathf.Abs(recTo.y), Mathf.Abs(md.x)) * Mathf.Sign(md.x); recTo.y += t; rec.y += t; md.x -= t; } }
     // the view's own recoil springs, once a frame: up fast, back slowly; part of the climb stays and is the shooter's to hold down
@@ -490,7 +490,7 @@ public class Player : MonoBehaviour
     // put down somewhere else, on his feet (a door, a lift, a train)
     public void MoveTo(Vector3 at, float yawDeg)
     {
-        if (car != null) ExitCar(); entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; if (body.Ragdolled) body.Recover(); transform.SetParent(Game.Root, true); body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
+        if (car != null) ExitCar(); entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; if (body.Ragdolled) body.Recover(); transform.SetParent(Game.Root, true); body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yawDeg, 0f)); yaw = yawDeg; pitch = 4f; vy = 0f; moveVel = Vector3.zero; rec = recTo = view = viewV = Vector2.zero; spray = 0; climb = 0f; aimKey = false; followed = false; body.Velocity = Vector3.zero; cc.enabled = true; FrameGen.Cut();
     }
 
     // another body to be in: the kit of his side for a shooting match, his own self for the city. Guns stay with the Arsenal that is made for it

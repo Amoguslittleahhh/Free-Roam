@@ -116,7 +116,7 @@ public class DayNight : MonoBehaviour
         RenderSettings.ambientEquatorColor = White(Color.Lerp(side, low, 0.5f), cw) * 0.80f * dim + glow * 1.2f + bounce * 0.6f;
         RenderSettings.ambientGroundColor = White(side, 0.8f) * 0.24f * dim + glow * 0.8f + bounce;
         RenderSettings.fogColor = White(low, Mathf.Lerp(0.25f, 0.9f, Rain01)) * Mathf.Lerp(0.95f, 0.62f, Rain01) + new Color(0.034f, 0.026f, 0.019f) * Night01;
-        RenderSettings.fogDensity = Mathf.Lerp(0.0013f, 0.0042f, Rain01);   // tropical haze, thicker in rain
+        RenderSettings.fogDensity = Mathf.Lerp(0.0013f, 0.0042f, Rain01) * (Arena.On ? 1.6f : 1f); if (Arena.On) RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.60f, 0.55f, 0.47f) * RenderSettings.fogColor.maxColorComponent, 0.35f);   // tropical haze, thicker in rain
         Shader.SetGlobalVector(idSun, toSun); Shader.SetGlobalVector(idMoon, toMoon); Shader.SetGlobalFloat(idCloud, Cloud); Shader.SetGlobalFloat(idRain, Rain01); Shader.SetGlobalFloat(idWet, Wetness); Shader.SetGlobalFloat(idNight, Night01);
         if (this.sky && !ownSky)
         {

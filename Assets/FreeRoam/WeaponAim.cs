@@ -14,7 +14,7 @@ public class WeaponAim : MonoBehaviour
     public bool WheelOpen { get; set; }
     public ArtistView Artist => artist;
     public bool Driving;   // set by PlayerController while the player sits in a car
-    public float AimAmount => aimT;
+    public float AimAmount => aimT; public bool Whole { get; private set; } Vector2 loose;
     public float Zoom { get; private set; } = 1f;
     Camera cam;
     Transform holder;
@@ -50,7 +50,7 @@ public class WeaponAim : MonoBehaviour
         holder.gameObject.SetActive(on);
         if (!on) { var arms = cam.transform.Find("OwnArms"); if (arms != null) arms.gameObject.SetActive(false); }   // the hands' own script sits on the gun and stops with it; it shows them again when it runs
     }
-    void OnDisable() { aimT = 0f; Zoom = 1f; SensScale = 1f; WheelOpen = false; if (overlay != null) overlay.enabled = false; }
+    void OnDisable() { Whole = false; ScopeGlass.Rest(); aimT = 0f; Zoom = 1f; SensScale = 1f; WheelOpen = false; if (overlay != null) overlay.enabled = false; }
 
     bool sweeping;
     // F9: cycles all guns, saves GripShots/gun_N.png (project folder) and reach.txt (arm reach overshoot per hand, metres)
@@ -86,7 +86,7 @@ public class WeaponAim : MonoBehaviour
         if (kb == null || mouse == null || spec == null || cam == null) return;
         if (Driving || Away)   // in a car: gun lowered out of sight, no aiming, no zoom, no weapon wheel
         {
-            aimT = 0f; Zoom = 1f; SensScale = 1f;
+            aimT = 0f; Zoom = 1f; SensScale = 1f; Whole = false; ScopeGlass.Rest();
             cam.fieldOfView = BaseFov;
             ShowGun(false); ShowOverlay(false);
             return;
@@ -100,12 +100,14 @@ public class WeaponAim : MonoBehaviour
         float e = aimT * aimT * (3f - 2f * aimT);   // ease in and settle on the sight
         float mag = Mathf.Lerp(1f, spec.magnification, e);
         Zoom = mag;
-        float fovMag = spec.sight == SightType.Integral ? 1f : mag;   // an integral optic magnifies only inside its own window (a second camera in ArtistView), the world around it stays 1x
+        Whole = Arena.On && spec.sight == SightType.Integral && aimT > 0.86f;   // in a shooting match the eye goes right up to the scope: only its picture is seen
+        float fovMag = spec.sight == SightType.Integral && !Arena.On ? 1f : Arena.On && spec.sight == SightType.Integral ? Mathf.Lerp(1f, spec.magnification, Mathf.InverseLerp(0.55f, 1f, e)) : mag;   // an integral optic magnifies only inside its own window (a second camera in ArtistView), the world around it stays 1x
         cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(BaseFov * 0.5f * Mathf.Deg2Rad) / fovMag) * Mathf.Rad2Deg;
         SensScale = 1f / mag;
         holder.localPosition = artist.Pos(e);
         holder.localRotation = artist.Rot;
-        ShowGun(!(spec.sight == SightType.Scope && e > 0.85f));   // looking through the scope: only the world is seen
+        if (Whole && Player.I) { loose = Vector2.Lerp(loose, BodyView.Loose(Player.I), 1f - Mathf.Exp(-16f * Time.deltaTime)); ScopeGlass.Show(Player.I.arms.Cur, cam.fieldOfView, Mathf.InverseLerp(0.86f, 0.98f, aimT), loose); } else { loose = Vector2.zero; ScopeGlass.Rest(); }
+        ShowGun(!Whole && !(spec.sight == SightType.Scope && e > 0.85f));   // looking through the scope: only the world is seen
         ShowOverlay(WheelOpen ? Player.I == null : aimT >= 0.9f && (spec.sight == SightType.Scope || spec.sight == SightType.RedDot));
     }
 

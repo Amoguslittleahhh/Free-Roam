@@ -16,9 +16,9 @@ public partial class Hud : MonoBehaviour
     public static Vehicle LastCar;   // the car the player left last, marked on the map
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Open = Page.None; WheelOpen = false; LastCar = null; queue.Clear(); hitT = 0f; hinted.Clear(); clock = 1f; fading = false; clockAt = heldFrame = -1; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
-    static readonly Queue<(string, Note)> queue = new Queue<(string, Note)>(); static float hitT; static bool hitHead; static readonly HashSet<string> hinted = new HashSet<string>();
+    static readonly Queue<(string, Note)> queue = new Queue<(string, Note)>(); static float hitT; static bool hitHead, hitKill; static readonly HashSet<string> hinted = new HashSet<string>();
     public static void Toast(string s, Note kind = Note.Info) { queue.Enqueue((s, kind)); }
-    public static void HitMarker(bool head) { hitT = Time.unscaledTime; hitHead = head; }
+    public static void HitMarker(bool head, bool kill = false) { if (Arena.On && (hitT != Time.unscaledTime || kill)) Ui.SndHit(head, kill); hitKill = kill || hitT == Time.unscaledTime && hitKill; hitHead = head || hitT == Time.unscaledTime && hitHead; hitT = Time.unscaledTime; }
 
     VisualElement hud, radarBox, status, starRow, gunRow, prompt, feed, hint, dash, heat, pages, big, fader, corner; Label street, district, promptKey, promptText, clockL, tempL, unitL, carL, gearL, gunName, gunMode, heatL, packL, bigL, bigSub, moneyDelta, wayL;
     NumberLabel money, mag, reserve, speed; CityMap radar; IconEl weather, damageIcon; readonly IconEl[] stars = new IconEl[5];
@@ -282,7 +282,7 @@ public partial class Hud : MonoBehaviour
                 for (int i = 0; i < 4; i++) { var d = i == 0 ? Vector2.up : i == 1 ? Vector2.down : i == 2 ? Vector2.left : Vector2.right; p.BeginPath(); p.MoveTo(c + d * (gap - o)); p.LineTo(c + d * (gap + 10f + o)); p.Stroke(); }
             }
         float hk = 1f - (now - hitT) / 0.35f;
-        if (hk > 0f && hk <= 1f) { p.strokeColor = Ui.A(hitHead ? Ui.Red : Ui.Text, hk); p.lineWidth = 3f; float a0 = 9f + (1f - hk) * 5f; for (int i = 0; i < 4; i++) { var d = new Vector2((i & 1) == 0 ? 0.707f : -0.707f, i < 2 ? 0.707f : -0.707f); p.BeginPath(); p.MoveTo(c + d * a0); p.LineTo(c + d * (a0 + 12f)); p.Stroke(); } }
+        if (hk > 0f && hk <= 1f) { p.strokeColor = Ui.A(Arena.On ? hitKill ? Ui.Red : hitHead ? Ui.Amber : Ui.Text : hitHead ? Ui.Red : Ui.Text, hk); p.lineWidth = hitKill ? 4.5f : 3f; float a0 = (hitKill ? 12f : 9f) + (1f - hk) * 5f; for (int i = 0; i < 4; i++) { var d = new Vector2((i & 1) == 0 ? 0.707f : -0.707f, i < 2 ? 0.707f : -0.707f); p.BeginPath(); p.MoveTo(c + d * a0); p.LineTo(c + d * (a0 + 12f)); p.Stroke(); } }
         foreach (var h in hurts)
         {
             Vector3 to = h.from - pl.transform.position; float ang = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - (pl.cam ? pl.cam.transform.eulerAngles.y : 0f) - 90f, k = Mathf.Clamp01(1f - (now - h.t) / 1.6f);

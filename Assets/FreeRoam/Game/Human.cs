@@ -504,7 +504,7 @@ public partial class Human : MonoBehaviour
     }
     void LateUpdate()
     {
-        ShouldersBack(); if (Dead) return;
+        ShouldersBack(); TossStep(Time.deltaTime); if (Dead) return;
         using var span = Hitch.Span("poses");
         if (mocap)
         {

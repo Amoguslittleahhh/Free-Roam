@@ -16,10 +16,10 @@ public class ArenaBot : MonoBehaviour
     public void Init(Arena.Fighter me, BotLevel l, int gun, int n) { f = me; h = me.h; arms = me.arms; level = l; wish = gun; no = n; way = new NavMeshPath(); seed = Random.value * 100f; role = (Role)(n % 5); }
     public int PickGun()
     {   // what suits the way it plays: indexes into Arena.Rack (pistol, MP5, SAR-21, M16, AK, shotgun, AWM, P90)
-        if (wish >= 0) return wish; bool far = Arena.Map.open; int Of(params int[] a) => a[Random.Range(0, a.Length)]; if (level == BotLevel.Rush) return Of(5, 7, 1, 5); if (level == BotLevel.Pro) return role == Role.Marksman || far && role == Role.Anchor ? 6 : role == Role.Entry ? Of(7, 4, 1) : role == Role.Lurker ? Of(1, 7, 2) : Of(2, 3, 4); return far ? Of(2, 3, 4, 6, 2) : Of(1, 2, 3, 4, 5, 7, 2, 4);
+        if (wish >= 0) return wish; bool far = Arena.Map.open; int Of(params int[] a) => a[Random.Range(0, a.Length)]; if (level == BotLevel.Rush) return Of(5, 7, 1, 5); if (level == BotLevel.Pro) return role == Role.Marksman || far && role == Role.Anchor ? 6 : role == Role.Entry ? Of(7, 4, 1) : role == Role.Lurker ? Of(1, 7, 2) : Of(2, 3, 4); return far ? Of(2, 3, 4, 6, 2) : Of(1, 2, 3, 4, 5, 7, 2, 4, 6, 3);
     }
     public void Reborn() { foe = null; sees = false; hasGoal = false; cornerN = 0; vel = Vector3.zero; yaw = transform.eulerAngles.y; pitch = 0f; seenAt = coverT = -99f; inCover = false; burst = 0; kick = 0f; slideT = -1f; h.Crouch = h.Lean = 0f; nadeT = Time.time + Random.Range(4f, 14f); lastAt = transform.position; stuckT = 0f; s = Skill; lane = Random.Range(-1, 2); }
-    int lane;
+    int lane; float trod;
     // struck: he turns to where it came from
     public void Hit(Arena.Fighter by) { if (!by.Up || !Arena.Foe(f, by)) return; if (foe == null || !sees) { lastSeen = by.At + Random.insideUnitSphere * Mathf.Lerp(4f, 0.6f, s); seenAt = Time.time; if (foe == null) { foe = by; spotAt = Time.time; } } if (h.Health < 45f && s > 0.3f && level != BotLevel.Rush && Random.value < s) coverT = Time.time; }
 
@@ -46,7 +46,7 @@ public class ArenaBot : MonoBehaviour
         Vector3 eye = h.HeadPos, fw = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward; float half = Mathf.Lerp(52f, 82f, s), best = float.MaxValue; Arena.Fighter pick = null; bool was = sees; sees = false;
         foreach (var o in Arena.All)
         {
-            if (!o.Up || o.Safe || !Arena.Foe(f, o)) continue; Vector3 to = o.h.Center - eye; float m = to.magnitude; if (m > 140f) continue; bool known = o == foe && now - seenAt < 1.2f; Vector3 flat = to; flat.y = 0f; float a = Vector3.Angle(fw, flat); if (!known && m > 2.2f && a > half) continue;
+            if (!o.Up || o.Safe || !Arena.Foe(f, o)) continue; Vector3 to = o.h.Center - eye; float m = to.magnitude; if (m > 190f) continue; bool known = o == foe && now - seenAt < 1.2f; Vector3 flat = to; flat.y = 0f; float a = Vector3.Angle(fw, flat); if (!known && m > 2.2f && a > half) continue;
             if (!Arena.Sees(eye, o.h.HeadPos) && !Arena.Sees(eye, o.h.Center)) continue; float cost = m * (1f + a / 90f) * (o == foe ? 0.6f : 1f) * (Arena.Mode == ArenaMode.Flag && Carrying(o) ? 0.4f : 1f); if (cost < best) { best = cost; pick = o; }
         }
         if (pick == null) return; if (pick != foe || !was && now - seenAt > 1.2f) { bool fresh = pick != foe || now - seenAt > 2f; if (fresh) { float a = Vector3.Angle(fw, pick.At - transform.position); spotAt = now + Mathf.Lerp(0.60f, 0.17f, s) * Random.Range(0.8f, 1.25f) * (1f + a / 160f); errT = 0f; headShot = Random.value < Mathf.Lerp(0.03f, 0.62f, s * s); engagedAt = now; if (s > 0.5f && !Arena.Solo) foreach (var o in Arena.All) if (o.bot && o != f && o.team == f.team && o.Up && !o.bot.sees && now - o.bot.seenAt > 3f && (o.At - transform.position).sqrMagnitude < 45f * 45f) o.bot.Told(pick.At); } foeWas = pick.At; foeVel = Vector3.zero; }
@@ -74,7 +74,7 @@ public class ArenaBot : MonoBehaviour
     {
         var P = Arena.Map.points; if (P.Count == 0) return; Vector3 best = P[Random.Range(0, P.Count)]; float bs = float.MinValue, own = f.team == 0 ? -1f : 1f; for (int i = 0; i < 7; i++)
         {
-            var q = P[Random.Range(0, P.Count)]; float d = (q - transform.position).magnitude; if (d < 5f) continue; Vector3 l = q - ArenaMap.O; float along = -l.z * own / Arena.Map.hz, wide = Mathf.Abs(l.x) / Arena.Map.hx, w = Random.Range(0f, 1.2f) - d * (Arena.Map.Vast ? 0.004f : 0.012f); if (!Arena.Solo) w += level == BotLevel.Pro && role == Role.Anchor ? -Mathf.Abs(along + 0.15f) * 1.6f : role == Role.Entry ? along * 1.1f : along * 0.6f; if (role == Role.Lurker) w += wide * 0.9f; if (role == Role.Marksman) w -= Mathf.Abs(along) * 0.4f; if (now - earT < 8f) w -= (q - lastSeen).magnitude * 0.03f; if (w > bs) { bs = w; best = q; }
+            var q = P[Random.Range(0, P.Count)]; float d = (q - transform.position).magnitude; if (d < 5f) continue; Vector3 l = q - ArenaMap.O; float along = -l.z * own / Arena.Map.hz, wide = Mathf.Abs(l.x) / Arena.Map.hx, w = Random.Range(0f, 1.2f) - d * (Arena.Map.Vast ? 0.004f : 0.012f); if (!Arena.Solo) w += level == BotLevel.Pro && role == Role.Anchor ? -Mathf.Abs(along + 0.15f) * 1.6f : role == Role.Entry ? along * 1.1f : along * 0.6f; if (role == Role.Lurker) w += wide * 0.9f; if (role == Role.Marksman || arms.Cur.d.bolt) { w -= Mathf.Abs(along) * 0.4f; if (q.y > ArenaMap.O.y + 2f) w += 1.1f; } if (now - earT < 8f) w -= (q - lastSeen).magnitude * 0.03f; if (w > bs) { bs = w; best = q; }
         }
         goal = best; hasGoal = true; goalT = now + (Arena.Map.Vast ? 30f : 14f);
     }
@@ -135,7 +135,9 @@ public class ArenaBot : MonoBehaviour
     void Go(Vector3 dir, float speed, float dt)
     {
         dir.y = 0f; foreach (var o in Arena.All) if (o != f && o.h && !o.down) { Vector3 a = transform.position - o.At; a.y = 0f; float m = a.magnitude; if (m < 0.95f && m > 0.01f) dir += a / m * (0.95f - m) * 2f; } if (dir.sqrMagnitude > 1f) dir.Normalize();
-        vel = Vector3.MoveTowards(vel, dir * speed, (slideT >= 0f ? 60f : 13f) * dt); Vector3 was = transform.position, np = was + vel * dt; if (NavMesh.SamplePosition(np, out var q, 0.9f, NavMesh.AllAreas)) { np.x = q.position.x; np.z = q.position.z; float y = Physics.Raycast(np + Vector3.up * (q.position.y - np.y + 0.6f), Vector3.down, out var g, 1.2f, 1 << 0, QueryTriggerInteraction.Ignore) ? g.point.y : q.position.y; np.y = Mathf.MoveTowards(was.y, y, 5f * dt); } else np = was; Vector3 real = (np - was) / dt; real.y = 0f; h.Velocity = Vector3.ClampMagnitude(real, 8f); h.Grounded = true; h.Intent = speed; transform.position = np;
+        vel = Vector3.MoveTowards(vel, dir * speed, (slideT >= 0f ? 60f : 13f) * dt); Vector3 was = transform.position, np = was + vel * dt; if (NavMesh.SamplePosition(np, out var q, 0.9f, NavMesh.AllAreas)) { np.x = q.position.x; np.z = q.position.z; float y = Physics.Raycast(np + Vector3.up * (q.position.y - np.y + 0.6f), Vector3.down, out var g, 1.2f, 1 << 0, QueryTriggerInteraction.Ignore) ? g.point.y : q.position.y; np.y = Mathf.MoveTowards(was.y, y, 5f * dt); } else np = was; Vector3 real = (np - was) / dt; real.y = 0f; h.Velocity = Vector3.ClampMagnitude(real, 8f); h.Grounded = true; h.Intent = speed; transform.position = np; float pace = real.magnitude;
+        // running feet are heard, creeping ones are not; the other side's a little louder than one's own
+        if (pace > 2.7f && slideT < 0f) { trod += pace * dt; if (trod > 1.3f) { trod = 0f; Synth.Play(Sounds.stepRoad, np, (Arena.Foe(f, Arena.Me) ? 0.75f : 0.28f) * Mathf.InverseLerp(1.5f, 5.5f, pace), Random.Range(0.88f, 1.1f), 3f, 45f); } }
         // does he get anywhere?
         stuckT += dt; if (stuckT > 1.1f) { if (speed > 1.5f && (np - lastAt).sqrMagnitude < 0.25f && slideT < 0f) { cornerN = 0; hasGoal = false; goalT = 0f; side = -side; pathAt = 0f; if (NavMesh.SamplePosition(np, out var r, 2f, NavMesh.AllAreas)) transform.position = r.position; } lastAt = np; stuckT = 0f; }
     }

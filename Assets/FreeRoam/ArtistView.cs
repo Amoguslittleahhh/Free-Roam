@@ -557,7 +557,7 @@ public class ArtistView : MonoBehaviour
         if (lensGo == null || scopeCam == null) return;
         bool on = d != null && d.sar && cur >= 0 && models[cur] != null && scopeAp != null && scopeFront != null;
         if (on != lensGo.activeSelf) lensGo.SetActive(on);
-        if (!on) { scopeCam.enabled = false; return; }
+        if (!on || aim.Whole) { scopeCam.enabled = false; return; }
         float kT = LensClarity();
         lensK = Mathf.MoveTowards(lensK, kT, Time.deltaTime * (kT > lensK ? 2.6f : 5f));   // and the picture eases in over about 0.4 s (out over 0.2 s), never snaps
         float k = lensK * lensK * (3f - 2f * lensK);
@@ -1543,13 +1543,12 @@ public class ArtistView : MonoBehaviour
     {
         var g = s.d; Human own = Player.I.body; var ct = cam.transform; Vector3 fw = ct.forward, from = ct.position + fw * StartAhead(ct.position, fw, own);
         Vector3 dir = dev * (Quaternion.AngleAxis(-BulletSim.ZeroAngle(g) * Mathf.Rad2Deg, ct.right) * fw);
-        bool tracer = g.tracerEvery > 0f && ++rounds % (int)g.tracerEvery == 0;
+        Vector3 mz = MuzzleWorld(); bool tracer = g.tracerEvery > 0f && ++rounds % (Arena.On ? 3 : (int)g.tracerEvery) == 0;
         for (int i = 0; i < g.pellets; i++)
         {
             Vector2 r = UnityEngine.Random.insideUnitCircle * ((g.spreadRad + (Arena.On ? Player.I.Spread(g) : 0f)) * Mathf.Rad2Deg);
-            Projectiles.Fire(from, Quaternion.AngleAxis(r.x, ct.up) * Quaternion.AngleAxis(r.y, ct.right) * dir * (g.v0 * UnityEngine.Random.Range(0.99f, 1.01f)), g, own, tracer);
+            Projectiles.Fire(from, Quaternion.AngleAxis(r.x, ct.up) * Quaternion.AngleAxis(r.y, ct.right) * dir * (g.v0 * UnityEngine.Random.Range(0.99f, 1.01f)), g, own, tracer, mz - from);
         }
-        Vector3 mz = MuzzleWorld();
         if (aim.AimAmount < 0.3f) Effects.Muzzle(mz, fw, g.handgun ? 0.25f : 0.35f);   // small: the muzzle is well under a metre from the eye
         else { flash.enabled = true; flashT = 0.04f; }                                   // with the sights up the fireball and smoke would sit right in the sight picture: only the light
         Synth.At(Synth.Gunshot(g.cal), mz, g.cal == "9mm" ? 0.8f : 1f, UnityEngine.Random.Range(0.95f, 1.05f), 6f, 1500f);

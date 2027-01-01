@@ -112,6 +112,9 @@ public class PropInstancer : MonoBehaviour
         return k;
     }
 
+    // what was there before an arena was put up, and back to it when the arena goes (its things were added last)
+    public static Dictionary<string, int> Mark() { var d = new Dictionary<string, int>(); foreach (var q in kinds) if (q.Value != null) d[q.Key] = q.Value.pos.Count; return d; }
+    public static void Restore(Dictionary<string, int> d) { foreach (var q in kinds) { var k = q.Value; if (k == null) continue; d.TryGetValue(q.Key, out int n); if (k.pos.Count <= n) continue; k.all.RemoveRange(n, k.all.Count - n); k.box.RemoveRange(n, k.box.Count - n); k.pos.RemoveRange(n, k.pos.Count - n); k.filed = -1; } }
     public static bool Add(string key, Vector3 p, Quaternion r, float scale)
     {
         var k = Get(key); if (k == null) return false;
