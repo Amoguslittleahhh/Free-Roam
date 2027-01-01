@@ -43,7 +43,7 @@ Shader "FreeRoam/Foliage"
         half3 Skin(FV i, out half3 n, out bool leaf)
         {
             leaf = i.uv.x < 1.5; n = normalize(i.n);
-            if (leaf) { half4 k = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); clip(k.a - _Cutoff); half3 c = k.rgb * _BaseColor.rgb; c *= lerp(half3(0.80, 0.86, 0.80), half3(1.24, 1.12, 0.90), i.c.a); return c; }
+            if (leaf) { half4 k = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); clip(k.a - _Cutoff); half3 c = k.rgb * _BaseColor.rgb; c *= lerp(half3(0.80, 0.86, 0.80), half3(1.24, 1.12, 0.90), i.c.a); half grey = dot(c, half3(0.30, 0.59, 0.11)); return lerp(grey.xxx, c, 0.74) * half3(1.02, 0.95, 0.92); }   // (the picture's greens are fresher than any leaf in the heat of a street)
             half3 b = SAMPLE_TEXTURE2D(_BarkMap, sampler_BarkMap, i.uv).rgb * _BarkColor.rgb, m = UnpackNormal(SAMPLE_TEXTURE2D(_BarkBump, sampler_BarkMap, i.uv)); half3 T = normalize(i.t.xyz), B = cross(n, T) * i.t.w; n = normalize(T * m.x * 1.3 + B * m.y * 1.3 + n * m.z);
             return b * lerp(half3(0.72, 0.80, 0.66), half3(1.08, 1.05, 1.0), FRNoise(i.ws.xz * 0.7 + i.ws.y * 0.21).r);
         }
@@ -76,7 +76,7 @@ Shader "FreeRoam/Foliage"
             #if defined(_SCREEN_SPACE_OCCLUSION)
                 AmbientOcclusionFactor f = GetScreenSpaceAmbientOcclusion(inputData.normalizedScreenSpaceUV); so = f.indirectAmbientOcclusion; sd = f.directAmbientOcclusion;
             #endif
-                Light l = GetMainLight(TransformWorldToShadowCoord(i.ws), i.ws, half4(1, 1, 1, 1)); half3 o = c * SampleSH(n) * ao * so + Lit(l, n, v, c, leaf) * lerp(0.45, 1.0, ao) * sd;
+                Light l = GetMainLight(TransformWorldToShadowCoord(i.ws), i.ws, half4(1, 1, 1, 1)); half3 sky = SampleSH(n); if (leaf) { sky = lerp(sky, SampleSH(half3(0, 1, 0)), 0.30); ao = max(ao, 0.42); } half3 o = c * sky * ao * so + Lit(l, n, v, c, leaf) * lerp(0.45, 1.0, ao) * sd; if (leaf) o += c * l.color * half3(0.085, 0.090, 0.040) * saturate(l.direction.y * 1.4) * so;   // what comes through the whole crown: from below it is never black
             #if defined(_ADDITIONAL_LIGHTS)
                 uint pixelLightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(pixelLightCount)

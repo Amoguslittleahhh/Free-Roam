@@ -83,7 +83,7 @@ public static partial class City
         walkM = CityArt.Ground("Paving", 1, new Color(0.80f, 0.84f, 1.02f), 2.4f, Pbr("Paving", 2.4f, 2.4f, walkM));
         grassM = CityArt.Ground("Grass", 2, Color.white, 1.4f, Pbr("Grass", 3f, 3f, grassM));
         paintW = CityArt.Ground("Asphalt", 4, new Color(0.74f, 0.74f, 0.71f), 3f, paintW); paintY = CityArt.Ground("Asphalt", 4, new Color(0.78f, 0.50f, 0.055f), 3f, paintY);
-        StreetMaterials(); paintM = CityArt.Paint(); waterM = GameKit.Mat(new Color(0.022f, 0.050f, 0.050f), 0.965f, 0f, key: "water"); LampMat = GameKit.Glow(new Color(0.95f, 0.92f, 0.85f), Color.black); LampMat.name = "lamps";
+        StreetMaterials(); paintM = CityArt.Paint(); waterM = GameKit.Mat(new Color(0.022f, 0.050f, 0.050f), 0.965f, 0f, key: "water"); LampMat = GameKit.Glow(new Color(0.95f, 0.92f, 0.85f), Color.black); LampMat.name = "lamps"; StreetThings.Define();
         WindowMats.Add(CityArt.Letters(true));   // signs light up with the windows
     }
 
@@ -151,15 +151,44 @@ public static partial class City
         for (int side = 0; side < 4; side++)
         {
             bool rail = Rail(b, side);   // no trees under the railway, and lamps that stay below its deck and clear of its legs (in the middle and at the ends of a block)
-            if (!rail) foreach (float s in new[] { 15.6f, 21.5f, 38f }) if (Free(side, s, 1f)) Tree(o, Edge(b, side, s, 1.2f));
-            if (rail) { if (Free(side, 16f, 0.6f)) Lamp(o, Edge(b, side, 16f, 0.5f), -Inward(side), 6.4f); if (Free(side, 34f, 0.6f)) Lamp(o, Edge(b, side, 34f, 0.5f), -Inward(side), 6.4f); }
-            else foreach (float s in new[] { 11f, 35f }) { float q = Free(side, s, 0.6f) ? s : Free(side, s + 6f, 0.6f) ? s + 6f : Free(side, s - 4.5f, 0.6f) ? s - 4.5f : -1f; if (q > 0f) Lamp(o, Edge(b, side, q, 0.5f), -Inward(side), 8f); }
+            Vector3 toRoad = -Inward(side); var face = Quaternion.LookRotation(toRoad); int pick = Mix(b.i, b.j, side); string kind = Avenue(b, side, out bool broad);
+            if (!rail) foreach (float s in new[] { 15.6f, 21.5f, 38f }) if (Free(side, s, 1f)) { float turn = GameKit.Rf(0f, 360f), size = GameKit.Rf(0.85f, 1.15f); if (!broad) Plant(o, kind, Edge(b, side, s, 1.15f), turn, size); }
+            if (!rail && broad) foreach (float s in new[] { 15.8f, 33.2f }) if (Free(side, s, 1f)) Plant(o, kind, Edge(b, side, s, 1.1f), 0f, 0.92f + 0.16f * ((pick >> 3) % 8) / 8f, toRoad);
+            if (rail) { if (Free(side, 16f, 0.6f)) Lamp(o, Edge(b, side, 16f, 0.5f), toRoad, 6.4f); if (Free(side, 34f, 0.6f)) Lamp(o, Edge(b, side, 34f, 0.5f), toRoad, 6.4f); }
+            else foreach (float s in new[] { 11f, 37f }) { float q = Free(side, s, 0.6f) ? s : Free(side, s + 6f, 0.6f) ? s + 6f : Free(side, s - 4.5f, 0.6f) ? s - 4.5f : -1f; if (q > 0f) Lamp(o, Edge(b, side, q, 0.5f), toRoad, 8f); }
             // a litter bin by the crossing at the start of each side, a fire hydrant on alternate sides (roughly every 100 m of kerb)
-            if (Free(side, 12.5f, 0.5f)) { var p = Edge(b, side, 12.5f, 0.75f); if (Place(o.t, "Bin", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) o.Box(p + new Vector3(-0.3f, 0f, -0.3f), p + new Vector3(0.3f, 1f, 0.3f), Hard.Scenery); }
-            if (side % 2 == 0 && Free(side, 32.2f, 0.4f)) { var p = Edge(b, side, 32.2f, 0.6f); if (Place(o.t, "Hydrant", p, GameKit.Rf(0f, 360f), 1f, 0.03f) != null) o.Box(p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), Hard.Scenery); }
+            if (Free(side, 12.5f, 0.5f)) { var p = Edge(b, side, 12.5f, 0.85f); GameKit.Rf(0f, 360f); PropInstancer.Add("s_bin", p, face, 1f); o.Box(p + new Vector3(-0.25f, 0f, -0.25f), p + new Vector3(0.25f, 1f, 0.25f), Hard.Scenery); }
+            if (side % 2 == 0 && Free(side, 32.2f, 0.4f)) { float turn = GameKit.Rf(0f, 360f); var p = Edge(b, side, broad ? 30.4f : 32.2f, 0.6f); if (Place(o.t, "Hydrant", p, turn, 1f, 0.03f) != null) o.Box(p + new Vector3(-0.15f, 0f, -0.15f), p + new Vector3(0.15f, 0.8f, 0.15f), Hard.Scenery); }
+            if (rail) continue;
+            // what grows between the trees: beds of low shrubs; what belongs to a street: a sign, racks, a post box, a railing by the crossing
+            void Bed(float s0, float s1, string what, float step, float off) { if (!Free(side, s0, 0.3f) || !Free(side, s1, 0.3f) || !Free(side, (s0 + s1) * 0.5f, (s1 - s0) * 0.5f)) return; plots.Add((side, s0, s1, Lay.Bed)); int n = Mathf.Max(1, Mathf.RoundToInt((s1 - s0) / step)); for (int i = 0; i < n; i++) PropInstancer.Add(what, Edge(b, side, s0 + (i + 0.5f) * (s1 - s0) / n, off + ((i * 7 + pick) % 3 - 1) * 0.06f) + Vector3.up * 0.01f, Quaternion.Euler(0f, what == "Hedge" ? face.eulerAngles.y : (i * 97 + pick) % 360, 0f), 0.88f + (i * 5 + pick) % 5 * 0.05f); }
+            string low = (pick >> 2) % 4 == 0 ? "Ixora" : (pick >> 2) % 4 == 1 ? "Hedge" : (pick >> 2) % 4 == 2 ? "Heliconia" : "Bougainvillea"; if (pick % 5 != 4) { Bed(17.4f, 21.0f, low, low == "Hedge" ? 1f : 0.75f, 1.15f); if (pick % 5 < 3) Bed(34.8f, 36.3f, low, low == "Hedge" ? 1f : 0.75f, 1.15f); }
+            if (pick % 3 == 0 && Free(side, 10.2f, 0.3f)) { var p = Edge(b, side, 10.2f, 0.45f); int what = pick / 3 % 6; PropInstancer.Add("s_sign" + (what < 3 ? 1 : what == 3 ? 4 : what == 4 ? 0 : 11), p, face, 1f); o.Post(p, 0.05f, 2.6f); }
+            if (pick % 4 == 1 && Free(side, 23.5f, 2f)) { var p = Edge(b, side, 23.5f, 1.1f); PropInstancer.Add("s_rack", p, face, 1f); Vector3 al = face * Vector3.right * 1.7f, dp = toRoad * 0.38f, h = new Vector3(Mathf.Abs(al.x + dp.x), 0f, Mathf.Abs(al.z + dp.z)); o.Box(p - h, p + h + Vector3.up * 0.85f, Hard.Scenery); }
+            if (pick % 11 == 2 && Free(side, 13.9f, 0.5f)) { var p = Edge(b, side, 13.9f, 1.75f); PropInstancer.Add("s_postbox", p, Quaternion.LookRotation(toRoad), 1f); o.Post(p, 0.28f, 1.4f); }
         }
         if ((b.i * 7 + b.j * 3) % 5 >= 2) return;
-        for (int k = 0; k < 4; k++) { int side = (b.i + b.j + k) % 4; if (Free(side, STOP, 2.2f)) { Shelter(o, side, firstPlace); break; } }
+        for (int k = 0; k < 4; k++) { int side = (b.i + b.j + k) % 4; if (Free(side, STOP, 3.4f) || k == 3 && Free(side, STOP, 2.2f)) { Shelter(o, side, firstPlace); break; } }
+    }
+    // a number that looks like chance but belongs to the place: the city is the same every time, and nothing else of it moves
+    static int Mix(int i, int j, int k) { unchecked { uint h = (uint)(i * 73856093) ^ (uint)(j * 19349663) ^ (uint)(k * 83492791); h ^= h >> 13; h *= 1274126177; return (int)((h ^ h >> 16) & 0x7fffffff); } }
+    // the trees of one side of a street: one kind for a whole street, as the parks department plants them. broad: a crown that reaches over the road (two to a side); the others stand closer
+    static string Avenue(Block b, int side, out bool broad)
+    {
+        int road = side == 0 ? b.j : side == 1 ? b.i + 1 : side == 2 ? b.j + 1 : b.i, pick = Mix(road, side % 2, 7); bool shore = road == 0 || road == N; broad = false;
+        var look = b.area != null ? b.area.look : Look.Towers; if (shore || look == Look.Harbour || look == Look.Waterfront) { if (shore || pick % 2 == 0) return "Palm"; }
+        broad = true; switch (look)
+        {
+            case Look.Shophouses: case Look.Market: broad = false; return pick % 2 == 0 ? "SeaApple" : "Frangipani";
+            case Look.Towers: case Look.Civic: case Look.Business: case Look.Hills: return pick % 3 == 0 ? "RainB" : pick % 3 == 1 ? "RainA" : "AngsanaA";
+            case Look.Port: case Look.Workshops: return pick % 2 == 0 ? "AngsanaB" : "RainB";
+            default: int q = pick % 5; if (q == 3) { broad = false; return "SeaApple"; } return q == 0 ? "RainA" : q == 1 ? "AngsanaA" : q == 2 ? "Flame" : "AngsanaB";
+        }
+    }
+    static void Plant(Work o, string kind, Vector3 p, float yaw, float size, Vector3? toRoad = null)
+    {
+        if (kind == "Palm") { if (Place(o.t, "Palm", p, yaw, 0.9f * size, 0.025f) != null) o.Post(p, 0.16f, 5f); return; }
+        if (!PropInstancer.Add(kind, p, toRoad.HasValue ? Quaternion.LookRotation(toRoad.Value) * Quaternion.Euler(0f, (yaw + Mix((int)p.x, (int)p.z, 3)) % 24 - 12f, 0f) : Quaternion.Euler(0f, yaw, 0f), size)) return; o.Post(p, kind.StartsWith("Rain") ? 0.38f : kind == "Frangipani" ? 0.16f : 0.27f, 4f);
     }
 
     public const float CORNER_R = 5f;
@@ -203,9 +232,9 @@ public static partial class City
 
     static void Tree(Work o, Vector3 p, float scale = 1f)
     {
-        // street trees: coconut palms; parks: broad shade trees and palms (real models, see CREDITS.md)
-        bool shade = scale > 1f && GameKit.R.NextDouble() < 0.45;
-        if (Place(o.t, shade ? "RainTree" : "Palm", p, GameKit.Rf(0f, 360f), (shade ? 1f : 0.9f) * GameKit.Rf(0.85f, 1.15f) * (scale > 1f ? 1.1f : 1f), shade ? 0.03f : 0.025f) != null) { o.Post(p, shade ? 0.3f : 0.16f, 5f); return; }
+        // gardens and parks: whatever grows there, each in its own size (the draws from the city's own chance stay as they were, or every building would change)
+        bool shade = scale > 1f && GameKit.R.NextDouble() < 0.45; float turn = GameKit.Rf(0f, 360f), size = GameKit.Rf(0.85f, 1.15f); int pick = Mix(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z), 5);
+        string kind = shade ? pick % 3 == 0 ? "RainC" : pick % 3 == 1 ? "AngsanaB" : "Flame" : pick % 4 == 0 ? "Palm" : pick % 4 == 1 ? "Frangipani" : pick % 4 == 2 ? "SeaApple" : "Palm"; if (PropInstancer.Has(kind)) { Plant(o, kind, p, turn, size * (kind == "RainC" ? 0.72f : 1f)); return; }
         float h = GameKit.Rf(3.2f, 4.5f) * scale, r = GameKit.Rf(2.2f, 3.2f) * scale; var q = o.c[paintM]; int n = q.uv.Count; q.Cylinder(p, p + Vector3.up * h, 0.2f * scale, 0.14f * scale, 7, false); int m = q.uv.Count;
         // spreading umbrella crown, several overlapping lobes
         for (int i = 0; i < 6; i++) { float a = i * 1.047f + GameKit.Rf(0, 0.5f), d = i == 0 ? 0f : r * 0.55f; q.Sphere(p + new Vector3(Mathf.Cos(a) * d, h + GameKit.Rf(0.2f, 0.9f), Mathf.Sin(a) * d), new Vector3(r * 0.7f, r * 0.42f, r * 0.7f), 8); }
@@ -214,46 +243,19 @@ public static partial class City
 
     static void Lamp(Work o, Vector3 p, Vector3 toRoad, float H)
     {
-        var q = o.c.Small(paintM); int n = q.uv.Count; q.Cylinder(p, p + Vector3.up * 0.5f, 0.16f, 0.13f, 7); q.Cylinder(p + Vector3.up * 0.5f, p + Vector3.up * H, 0.09f, 0.06f, 7, false);
-        Vector3 top = p + Vector3.up * H, head = top + toRoad * 1.6f; q.Cylinder(top, head + Vector3.up * 0.05f, 0.04f, 0.04f, 5);
-        var hm = Matrix4x4.TRS(head - Vector3.up * 0.05f, Quaternion.LookRotation(toRoad), Vector3.one); q.Box(new Vector3(-0.18f, 0f, -0.35f), new Vector3(0.18f, 0.12f, 0.35f), 1, 1, true, true, 0f, hm);
-        var u = CityArt.Code(POLE, 0.4f); for (int i = n; i < q.uv.Count; i++) q.uv[i] = u;
-        o.c[LampMat].Box(new Vector3(-0.15f, -0.02f, -0.3f), new Vector3(0.15f, 0.0f, 0.3f), 1, 1, false, true, 0f, hm); Lamps.Add(head - Vector3.up * 0.1f); o.Post(p, 0.14f, H);
+        bool low = H < 7f; float h = low ? 6.4f : 8.6f, reach = low ? 1.5f : 2.3f; PropInstancer.Add(low ? "s_lamp_low" : "s_lamp", p, Quaternion.LookRotation(toRoad), 1f); Lamps.Add(p + toRoad * (reach + 0.35f) + Vector3.up * (h + 0.30f)); o.Post(p, 0.14f, h);
     }
 
-    // a signal pole on each corner: one head facing each approaching road, plus a pedestrian man on each crossing
+    // a signal pole on each corner: heads for the two roads, one on an arm over the lanes, and the men for both crossings (StreetThings.Signal; Signals lights them)
     static void Poles(Work o)
     {
-        const float pi = 2.3f; var b = o.b; var q = o.c.Small(paintM); int n = q.uv.Count;
-        foreach (var p in new[] { new Vector3(b.x0 + pi, KERB, b.z0 + pi), new Vector3(b.x1 - pi, KERB, b.z0 + pi), new Vector3(b.x1 - pi, KERB, b.z1 - pi), new Vector3(b.x0 + pi, KERB, b.z1 - pi) })
-        {
-            q.Cylinder(p, p + Vector3.up * 3.6f, 0.08f, 0.07f, 8); o.Post(p, 0.1f, 3.6f);
-            // which roads touch this corner: the x road (running along z) on the side away from the block, and the z road
-            float sx = p.x < (b.x0 + b.x1) * 0.5f ? -1f : 1f, sz = p.z < (b.z0 + b.z1) * 0.5f ? -1f : 1f;
-            // heads facing the traffic that arrives at this corner on its side of the road; the green man across the road that runs along z faces along x
-            Head(q, p + Vector3.up * 2.6f, new Vector3(0, 0, -sz)); Head(q, p + Vector3.up * 2.6f, new Vector3(-sx, 0, 0));
-            Man(q, p + Vector3.up * 2.0f, new Vector3(sx, 0, 0)); Man(q, p + Vector3.up * 2.0f, new Vector3(0, 0, sz));
-        }
-        var u = CityArt.Code(DARK, 0.35f); for (int i = n; i < q.uv.Count; i++) if (q.uv[i].x < 256f && q.uv[i].y < 256f) q.uv[i] = u;   // (the lenses have their colour already)
+        const float d = StreetThings.POLE; var b = o.b; foreach (var (p, yaw) in new[] { (new Vector3(b.x0 + d, KERB, b.z0 + d), 0f), (new Vector3(b.x1 - d, KERB, b.z0 + d), 270f), (new Vector3(b.x1 - d, KERB, b.z1 - d), 180f), (new Vector3(b.x0 + d, KERB, b.z1 - d), 90f) }) { PropInstancer.Add("s_signal", p, Quaternion.Euler(0f, yaw, 0f), 1f); o.Post(p, 0.13f, 6f); }
     }
-    static void LampFace(GameKit.MB q, int lamp, Matrix4x4 m, float x, float y, float s, float z)
-    { var t = CityArt.Code(lens[lamp], 0.6f); Vector3 P(float a, float b1) => m.MultiplyPoint3x4(new Vector3(a, b1, z)); q.Quad(P(x + s, y - s), P(x + s, y + s), P(x - s, y + s), P(x - s, y - s), m.MultiplyVector(Vector3.forward).normalized, t, t, t, t); }
-    static void Head(GameKit.MB q, Vector3 at, Vector3 face)
-    {
-        var m = Matrix4x4.TRS(at + face * 0.18f, Quaternion.LookRotation(face), Vector3.one); q.Box(new Vector3(-0.17f, 0f, -0.1f), new Vector3(0.17f, 0.95f, 0.1f), 1, 1, true, true, 0f, m);
-        for (int i = 0; i < 3; i++) LampFace(q, i, m, 0f, 0.78f - i * 0.3f, 0.1f, 0.112f);
-    }
-    static void Man(GameKit.MB q, Vector3 at, Vector3 face)
-    { var m = Matrix4x4.TRS(at + face * 0.12f, Quaternion.LookRotation(face), Vector3.one); q.Box(new Vector3(-0.14f, 0f, -0.06f), new Vector3(0.14f, 0.3f, 0.06f), 1, 1, true, true, 0f, m); LampFace(q, 3, m, 0f, 0.15f, 0.1f, 0.072f); }
 
     static void Bench(Work o, Vector3 p, float yaw)
     {
         yaw = Mathf.Round(yaw / 90f) * 90f; bool ew = Mathf.RoundToInt(Mathf.Abs(yaw) / 90f) % 2 == 1; Vector3 half = ew ? new Vector3(0.25f, 0f, 0.85f) : new Vector3(0.85f, 0f, 0.25f);
-        if (Place(o.t, "Bench", p, yaw + 180f, 1f, 0.02f) == null)
-        {
-            var q = o.c.Small(paintM); int n = q.uv.Count; var m = Matrix4x4.TRS(p, Quaternion.Euler(0, yaw, 0), Vector3.one); q.Box(new Vector3(-0.8f, 0.42f, -0.22f), new Vector3(0.8f, 0.47f, 0.22f), 1, 1, true, true, 0f, m); q.Box(new Vector3(-0.8f, 0.5f, -0.24f), new Vector3(0.8f, 0.85f, -0.2f), 1, 1, true, true, 0f, m);
-            foreach (float x in new[] { -0.7f, 0.7f }) q.Box(new Vector3(x - 0.03f, 0f, -0.2f), new Vector3(x + 0.03f, 0.42f, 0.2f), 1, 1, true, false, 0f, m); var u = CityArt.Code(WOOD, 0.2f); for (int i = n; i < q.uv.Count; i++) q.uv[i] = u;
-        }
+        PropInstancer.Add("s_seat", p, Quaternion.Euler(0f, yaw, 0f), 1f);
         o.Box(p - half, p + half + Vector3.up * 0.8f, Hard.Scenery); Peds.Bench(p, yaw);
     }
 
@@ -261,19 +263,15 @@ public static partial class City
     // a bus shelter at the kerb: steel frame, glass back, flat roof, bench, and the stop's sign
     static void Shelter(Work o, int side, int firstPlace)
     {
-        var c = o.c; var b = o.b; Vector3 p = Edge(b, side, STOP, 0.95f), inw = Inward(side); var m = Matrix4x4.TRS(p, Quaternion.LookRotation(inw), Vector3.one);   // local z points away from the road
-        var q = c.Small(paintM); int n = q.uv.Count; q.Box(new Vector3(-1.7f, 2.45f, -0.75f), new Vector3(1.7f, 2.56f, 0.62f), 1, 1, true, true, 0f, m); foreach (float x in new[] { -1.62f, 0f, 1.62f }) q.Box(new Vector3(x - 0.035f, 0f, 0.48f), new Vector3(x + 0.035f, 2.45f, 0.55f), 1, 1, false, false, 0f, m);
-        q.Box(new Vector3(-1.2f, 0.42f, 0.12f), new Vector3(1.2f, 0.47f, 0.44f), 1, 1, true, true, 0f, m); foreach (float x in new[] { -1.0f, 1.0f }) q.Box(new Vector3(x - 0.025f, 0f, 0.24f), new Vector3(x + 0.025f, 0.42f, 0.32f), 1, 1, false, false, 0f, m);
-        Vector3 pole = p + m.MultiplyVector(new Vector3(-2.1f, 0f, -0.55f)); q.Cylinder(pole, pole + Vector3.up * 2.7f, 0.035f, 0.035f, 6); var u = CityArt.Code(DARK, 0.45f); for (int i = n; i < q.uv.Count; i++) q.uv[i] = u; o.Post(pole, 0.05f, 2.7f);
-        Vector3 right = m.MultiplyVector(Vector3.right); foreach (float s in new[] { -1f, 1f }) CityArt.Write(c.Small(CityArt.Letters(false)), "BUS", CityArt.GREEN, pole + Vector3.up * 2.45f + right * s * 0.045f, inw * s, right * s, 0.22f, 0.62f, 0.6f);
-        if (shelterGlass == null) { shelterGlass = GameKit.Transparent(new Color(0.55f, 0.65f, 0.66f, 0.16f), 0.96f); shelterGlass.name = "shelter glass"; }
-        c.Small(shelterGlass).Box(new Vector3(-1.58f, 0.25f, 0.505f), new Vector3(1.58f, 2.3f, 0.52f), 1, 1, false, false, 0f, m);
+        var c = o.c; var b = o.b; Vector3 p = Edge(b, side, STOP, 1.22f), inw = Inward(side); var m = Matrix4x4.TRS(p, Quaternion.LookRotation(inw), Vector3.one);   // local z points away from the road
+        PropInstancer.Add("s_shelter", p, Quaternion.LookRotation(-inw), 1f); plots.Add((side, STOP - 3.4f, STOP + 3.4f, Lay.Foot)); Vector3 pole = p - Quaternion.LookRotation(-inw) * Vector3.right * 4.1f - inw * 0.75f; PropInstancer.Add("s_sign9", pole, Quaternion.LookRotation(-inw), 1f); o.Post(pole, 0.05f, 2.7f);
         void Solid(Vector3 lo, Vector3 hi) { Vector3 a = m.MultiplyPoint3x4(lo), z = m.MultiplyPoint3x4(hi); o.Box(Vector3.Min(a, z), Vector3.Max(a, z), Hard.Scenery); }
-        Solid(new Vector3(-1.65f, 0f, 0.47f), new Vector3(1.65f, 2.45f, 0.56f)); Solid(new Vector3(-1.2f, 0f, 0.12f), new Vector3(1.2f, 0.47f, 0.46f));
+        Solid(new Vector3(-2.75f, 0f, 0.58f), new Vector3(2.75f, 2.45f, 0.66f)); Solid(new Vector3(2.92f, 0f, -0.62f), new Vector3(3.08f, 2.15f, 0.62f)); Solid(new Vector3(-1.5f, 0f, 0.12f), new Vector3(1.9f, 0.47f, 0.48f));
         // named after what stands on the block, or else after the two streets
         bool ns = side % 2 == 1; int road = side == 0 ? b.j : side == 1 ? b.i + 1 : side == 2 ? b.j + 1 : b.i, cross = ns ? b.j : b.i; string name = null;
         for (int i = firstPlace; i < Places.All.Count; i++) { var pl = Places.All[i]; if (!pl.secret && !pl.Home) { name = pl.name; break; } }
         if (name == null) name = Nav.Road(road, ns) + " by " + Nav.Road(cross, !ns); foreach (var s in BusStops) if (s.name == name) { name = Nav.Road(road, ns) + " by " + Nav.Road(cross, !ns); break; }
+        foreach (float e in new[] { -1f, 1f }) CityArt.Write(c.Small(CityArt.Letters(true)), name, CityArt.WHITE, p + Vector3.up * 2.58f + inw * e * 0.935f, inw * e, Vector3.Cross(Vector3.up, -inw * e), 0.075f, 5.6f, 0.5f);   // its name on the edge of the roof, for those who wait and those who come
         BusStops.Add(new BusStop { at = Edge(b, side, STOP, 0.3f), travel = new Vector3(inw.z, 0f, -inw.x), name = name, block = b });
     }
     static Material shelterGlass;

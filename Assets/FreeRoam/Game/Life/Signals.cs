@@ -87,9 +87,16 @@ public static class Signals
 
     // ---------- the lamps ----------
     // The city's lamps are dark lenses; those that are lit near the player are one small mesh in front of them, made again when a light changes (one draw for all of them).
-    static void Quad(Vector3 pole, float y, Vector3 face, float z, float s, int colour)
+    static void Lens(Vector3 c, Vector3 face, float r, int colour)
+    {   // a round lens: eight corners, as three flat pieces
+        Vector3 right = Vector3.Cross(Vector3.up, face); Vector3 C(int i) { float a = (i + 0.5f) * Mathf.PI * 0.25f; return c + right * (Mathf.Cos(a) * r) + Vector3.up * (Mathf.Sin(a) * r); } void Piece(int i0, int i1, int i2, int i3) { v.Add(C(i3)); v.Add(C(i2)); v.Add(C(i1)); v.Add(C(i0)); for (int i = 0; i < 4; i++) { n.Add(face); uv.Add(new Vector2((colour + 0.5f) / 4f, 0.5f)); } }
+        Piece(0, 1, 2, 3); Piece(0, 3, 4, 7); Piece(7, 4, 5, 6);
+    }
+    // a little figure of light: standing (red) or walking (green)
+    static void Figure(Vector3 c, Vector3 face, int colour)
     {
-        Vector3 right = Vector3.Cross(Vector3.up, face), c = pole + Vector3.up * y + face * z, a = right * s, b = Vector3.up * s; v.Add(c + a - b); v.Add(c + a + b); v.Add(c - a + b); v.Add(c - a - b); for (int i = 0; i < 4; i++) { n.Add(face); uv.Add(new Vector2((colour + 0.5f) / 4f, 0.5f)); }
+        Lens(c + Vector3.up * 0.066f, face, 0.019f, colour); Vector3 right = Vector3.Cross(Vector3.up, face); void Limb(float x0, float y0, float x1, float y1, float w) { Vector3 a = c + right * x0 + Vector3.up * y0, b = c + right * x1 + Vector3.up * y1, s = Vector3.Cross(b - a, face).normalized * w; v.Add(a - s); v.Add(b - s); v.Add(b + s); v.Add(a + s); for (int i = 0; i < 4; i++) { n.Add(face); uv.Add(new Vector2((colour + 0.5f) / 4f, 0.5f)); } }
+        if (colour == 0) { Limb(0f, 0.045f, 0f, -0.020f, 0.021f); Limb(-0.011f, -0.02f, -0.011f, -0.088f, 0.0085f); Limb(0.011f, -0.02f, 0.011f, -0.088f, 0.0085f); } else { Limb(0f, 0.045f, 0f, -0.020f, 0.015f); Limb(0.002f, -0.015f, 0.030f, -0.086f, 0.0085f); Limb(-0.002f, -0.015f, -0.030f, -0.086f, 0.0085f); Limb(0.004f, 0.038f, 0.036f, -0.006f, 0.006f); Limb(-0.004f, 0.038f, -0.034f, -0.002f, 0.006f); }
     }
     static void Show()
     {
@@ -108,11 +115,10 @@ public static class Signals
                 int cx = j.axis == 0 ? (int)j.mode : 2, cz = j.axis == 1 ? (int)j.mode : 2; bool men = d2 < NEAR * NEAR, manX = Crossing(ref j, 0), manZ = Crossing(ref j, 1);   // Sig: 0 green, 1 amber, 2 red
                 for (int sx = -1; sx <= 1; sx += 2)
                     for (int sz = -1; sz <= 1; sz += 2)
-                    {   // the pole on the block's corner that lies on the (sx, sz) side of the junction; as City.Signals puts it: 2.3 m in from both kerbs, heads 2.6 m up, the green men at 2.0
-                        if (i == 0 && sx < 0 || i == City.N && sx > 0 || k == 0 && sz < 0 || k == City.N && sz > 0) continue; var p = new Vector3(jx + sx * (City.ROAD * 0.5f + 2.3f), City.KERB, jz + sz * (City.ROAD * 0.5f + 2.3f)); Vector3 toX = new Vector3(sx, 0f, 0f), toZ = new Vector3(0f, 0f, sz);
-                        // (seen from the block the corner lies at its -sx, -sz end: heads face away from the junction's middle along their own road, the men along the crossing)
-                        Quad(p, 2.6f + 0.18f + 0.3f * cz, toZ, 0.312f, 0.1f, 2 - cz); Quad(p, 2.6f + 0.18f + 0.3f * cx, toX, 0.312f, 0.1f, 2 - cx);
-                        if (men) { if (manZ) Quad(p, 2.15f, -toX, 0.212f, 0.1f, 3); if (manX) Quad(p, 2.15f, -toZ, 0.212f, 0.1f, 3); }
+                    {   // the pole on the block's corner that lies on the (sx, sz) side of the junction, as StreetThings.Signal builds it: its +z is turned so that it looks along the road whose arriving lanes lie beside it
+                        if (i == 0 && sx < 0 || i == City.N && sx > 0 || k == 0 && sz < 0 || k == City.N && sz > 0) continue; var p = new Vector3(jx + sx * (City.ROAD * 0.5f + StreetThings.POLE), City.KERB, jz + sz * (City.ROAD * 0.5f + StreetThings.POLE)); bool alongZ = sx == sz; Vector3 z = alongZ ? new Vector3(0f, 0f, sz) : new Vector3(sx, 0f, 0f), x = Vector3.Cross(Vector3.up, z), up = Vector3.up; int cA = alongZ ? cz : cx, cB = alongZ ? cx : cz; const float R = StreetThings.LENS_R - 0.006f;
+                        Lens(p + up * (StreetThings.HEAD_Y - StreetThings.LENS * (2 - cA)) + z * (StreetThings.HEAD_OUT + 0.008f), z, R, 2 - cA); Lens(p - x * StreetThings.ARM + up * (StreetThings.ARM_Y - StreetThings.LENS * (2 - cA)) + z * (StreetThings.ARM_OUT + 0.008f), z, R, 2 - cA); Lens(p + up * (StreetThings.HEAD_Y - StreetThings.LENS * (2 - cB)) + x * (StreetThings.HEAD_OUT + 0.008f), x, R, 2 - cB);
+                        if (men) { bool go0 = Mathf.Abs(x.x) > 0.5f ? manZ : manX, go1 = Mathf.Abs(z.x) > 0.5f ? manZ : manX; Vector3 m0 = p + up * StreetThings.MAN_Y - x * (StreetThings.MAN_OUT + 0.002f), m1 = p + up * StreetThings.MAN_Y - z * (StreetThings.MAN_OUT + 0.002f); Figure(go0 ? m0 - up * StreetThings.MAN_STEP : m0, -x, go0 ? 3 : 0); Figure(go1 ? m1 - up * StreetThings.MAN_STEP : m1, -z, go1 ? 3 : 0); }
                     }
             }
         int q = v.Count / 4; lit.Clear(); lit.SetVertices(v); lit.SetNormals(n); lit.SetUVs(0, uv); if (q > quads || tris == null || tris.Length < q * 6) Tris(q); lit.SetIndices(tris, 0, q * 6, MeshTopology.Triangles, 0, false); lit.bounds = new Bounds(eye, Vector3.one * FAR * 2.2f); quads = q; litR.enabled = q > 0;

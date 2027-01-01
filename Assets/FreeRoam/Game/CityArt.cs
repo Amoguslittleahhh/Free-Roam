@@ -35,7 +35,7 @@ public static class CityArt
     {
         if (cache.TryGetValue("shop", out var c) && c) return c;
         var m = New("Shop", "shop"); if (m == null) return null;
-        if (!signs) signs = Resources.Load<Texture2D>("Art/signs"); m.SetTexture("_SignTex", signs); return m;
+        if (!signs) signs = Resources.Load<Texture2D>("Art/signs"); m.SetTexture("_SignTex", signs); if (m.HasTexture("_GoodsTex")) m.SetTexture("_GoodsTex", Resources.Load<Texture2D>("Art/goods")); return m;
     }
 
     // One material for everything the city's builders paint, cast or glaze: the colour travels in the mesh (Code), so a block needs one draw for all of it. (Ground.shader, mode 5; 1.4 = as bright as the colour asked for)
