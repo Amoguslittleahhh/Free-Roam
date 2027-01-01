@@ -90,6 +90,7 @@ public class PropInstancer : MonoBehaviour
         k = new Kind { lods = pl.lods, force = pl.forceLod, lodDist = pl.lodDistance, maxDist = pl.drawDistance, radius = pl.radius };
         if (GraphicsTier.Integrated) { k.lodDist = (float[])k.lodDist.Clone(); for (int i = 0; i < k.lodDist.Length; i++) k.lodDist[i] *= k.radius > 6f && pl.materials.Length > 3 ? 0.40f : 0.70f; }
         if (GraphicsTier.Integrated && pl.farMesh && k.force != null && k.lods[0].lodCount > 5) { var m = k.lods[0]; k.lods = new[] { m, m, m, m }; k.force = new[] { 0, 2, 4, 5 }; k.lodDist = new[] { 18f, 28f, 45f }; }   // whole rows of houses: a level of its own for every doubling of the distance   // a house 5.5 m wide with 280 000 triangles 60 m away: several to every pixel
+        if (char.IsLower(key[0]) || key is "WoodenTable_03" or "WoodenChair_01") { float q = Mathf.Clamp(k.radius, 0.35f, 2f); if (k.lods.Length == 3) k.lodDist = new[] { 3.5f * q, 13f * q }; k.maxDist = Mathf.Min(k.maxDist, 30f + 45f * q); }   // the small things of the arenas lie about in hundreds: a stack of cases must not weigh more than the house behind it
         if (pl.farMesh)
         {   // the last level: flat pictures, with a material of their own
             System.Array.Resize(ref k.lods, k.lods.Length + 1); k.lods[k.lods.Length - 1] = pl.farMesh; System.Array.Resize(ref k.lodDist, k.lodDist.Length + 1); k.lodDist[k.lodDist.Length - 1] = pl.farFrom; k.far = new[] { pl.farMaterial };
@@ -120,6 +121,9 @@ public class PropInstancer : MonoBehaviour
     }
     public static bool Has(string key) => Get(key) != null;
 
+    // what was there before an arena was put up, and back to it when the arena goes (its things were added last)
+    public static Dictionary<string, int> Mark() { var d = new Dictionary<string, int>(); foreach (var q in kinds) if (q.Value != null) d[q.Key] = q.Value.pos.Count; return d; }
+    public static void Restore(Dictionary<string, int> d) { foreach (var q in kinds) { var k = q.Value; if (k == null) continue; d.TryGetValue(q.Key, out int n); if (k.pos.Count <= n) continue; k.all.RemoveRange(n, k.all.Count - n); k.box.RemoveRange(n, k.box.Count - n); k.pos.RemoveRange(n, k.pos.Count - n); k.filed = -1; } }
     public static bool Add(string key, Vector3 p, Quaternion r, float scale)
     {
         var k = Get(key); if (k == null) return false;

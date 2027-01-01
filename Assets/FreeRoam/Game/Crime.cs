@@ -56,6 +56,7 @@ public static class Crime
     // ---------- what happened, and who knows ----------
     public static void Gunshot(Vector3 at, Human shooter)
     {
+        if (Arena.On) { Arena.Shot(shooter); return; }
         // a gunshot is ~150-165 dB at the muzzle: plainly audible a few hundred metres away
         if (Time.time - panicAt > 0.2f || Time.time < panicAt) { panicAt = Time.time; Peds.Panic(at, Interiors.Inside != null ? 40f : 120f, 18f); }   // (an automatic does not frighten everybody anew with each round)
         if (shooter == null) return; if (!shooter.IsPlayer) return;
@@ -65,7 +66,7 @@ public static class Crime
 
     public static void Report(Kind k, Vector3 at, Human perp)
     {
-        if (perp == null || !perp.IsPlayer || Game.Over || Creative.On) return; if (toldAt == Time.frameCount && toldOf == k && (toldWhere - at).sqrMagnitude < 4f) return; toldAt = Time.frameCount; toldOf = k; toldWhere = at;   // (a blow is reported by the fist and by the one who got it)
+        if (perp == null || !perp.IsPlayer || Arena.On || Game.Over || Creative.On) return; if (toldAt == Time.frameCount && toldOf == k && (toldWhere - at).sqrMagnitude < 4f) return; toldAt = Time.frameCount; toldOf = k; toldWhere = at;   // (a blow is reported by the fist and by the one who got it)
         int lvl = Level(k); if (lvl == 0) return; Charges.Note(k);
         if (lvl >= 2) { violentAt = Time.time; Surrendering = false; perp.HandsUp = false; }
         bool heard = k == Kind.Gunshot || k == Kind.Explosion; float now = Time.time, far = Interiors.Inside != null ? 0.28f : 1f;
@@ -613,7 +614,7 @@ public class Heli : MonoBehaviour
     }
     public void Leave() { leaving = true; }
     public void Resume() { leaving = false; }
-    public bool Sees(Vector3 p) => !falling && Vector3.Distance(transform.position, p) < 250f && !Physics.Linecast(transform.position + Vector3.down * 2f, p + Vector3.up, 1 << 0);
+    public bool Sees(Vector3 p) => !falling && Vector3.Distance(transform.position, p) < 250f && Free(transform.position + Vector3.down * 2f, p + Vector3.up); static bool Free(Vector3 a, Vector3 b) { Vector3 d = b - a; float m = d.magnitude; return m < 1f || !Physics.Raycast(a, d / m, m - 0.95f, 1 << 0); }   // (stops short of him: the capsule he walks with lies on the same layer as the walls, and hid him from the helicopter)
 
     public void Damage(float e, Human attacker = null)
     {

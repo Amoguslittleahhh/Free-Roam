@@ -16,7 +16,7 @@ public static class GunKit
         if (cache.TryGetValue(id, out var info) && info.proto) return info;
         using var span = Hitch.Span("new gun");
         var ta = Resources.Load<TextAsset>("Guns/" + id); if (ta == null) { Debug.LogError("Missing gun mesh Guns/" + id); return null; }
-        var g = JsonUtility.FromJson<GunFile>(ta.text);
+        var g = JsonUtility.FromJson<GunFile>(ta.text); string file = id; if (id == "sar21pr") id = "sar21";   // the SAR-21 with its rail: the same rifle
         bool mirror = id == "awm" || id == "r870";   // these models came in mirrored: the real rifle's bolt and the shotgun's port are on the right
         info = new Info { sightY = g.sightY, sightZ = g.sightZ, relief = Mathf.Max(0.09f, g.relief), adsTime = g.adsTime, sway = g.sway, buttZ = g.bmin[2] };
         var root = new GameObject("proto_" + id); root.SetActive(false); if (Game.Root) root.transform.SetParent(Game.Root, false); info.proto = root;
@@ -38,7 +38,7 @@ public static class GunKit
                     pivots["pump"] = Vector3.zero; var pk = ("pump", key.Item2); if (!groups.TryGetValue(pk, out tri)) groups[pk] = tri = new List<Vector3>();
                 }
                 Vector3 cen = new Vector3((p.v[i] + p.v[i + 3] + p.v[i + 6]) / 3f * (mirror ? -1f : 1f), (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f, (p.v[i + 2] + p.v[i + 5] + p.v[i + 8]) / 3f) + (n == "" ? off : Vector3.one * 99f);
-                bool knob = id == "awm" && cen.x > 0.006f && cen.y < 0.075f && cen.z > -0.262f && cen.z < -0.205f && p.c[1] < 0.06f && cen.x + cen.y > 0.030f, lever = id == "sar21" && Mathf.Abs(cen.x) < 0.0075f && cen.y > 0.0778f && cen.y < 0.0945f && cen.z > 0.003f && cen.z < 0.0625f
+                bool knob = id == "awm" && cen.x > 0.006f && cen.y < 0.075f && cen.z > -0.262f && cen.z < -0.205f && p.c[1] < 0.06f && cen.x + cen.y > 0.030f, lever = file == "sar21" && Mathf.Abs(cen.x) < 0.0075f && cen.y > 0.0778f && cen.y < 0.0945f && cen.z > 0.003f && cen.z < 0.0625f
                     || id == "p90" && Mathf.Abs(cen.x) > 0.0132f && In(p, i, off.y, 0.005f, 0.0225f, off.z, 0.144f, 0.1712f);   // the cocking levers: the SAR-21's under the scope, the P90's knobs on both sides
                 knob |= id == "awm" && cen.z < -0.2580f && cen.z > -0.2640f && Mathf.Abs(cen.x + 0.013f) < 0.0125f && cen.y > 0.018f && cen.y < 0.044f && p.c[1] < 0.06f;   // the end of the bolt behind the receiver
                 bool gone = id == "awm" && n == "" && In(p, i, off.y, 0.004f, 0.0500f, off.z, -0.2375f, -0.2245f); if (gone) continue;   // the model's bolt handle is a wire: a real one is built in Extra
@@ -90,7 +90,7 @@ public static class GunKit
             var t = new GameObject("bolt").transform; t.SetParent(root.transform, false); t.localPosition = new Vector3(0.025f, 0.086f, 0.020f); GameKit.Render(t, "part", mb.ToMesh(), Mat(new Color(0.038f, 0.038f, 0.037f), "ak47", "handle")).layer = Human.LAYER;
         }
         GunSights.Fit(id, root.transform, info);
-        cache[id] = info; return info;
+        cache[file] = info; return info;
     }
 
     static bool P90Frame(GunPart p, int i, Vector3 o) { float x = Mathf.Abs((p.v[i] + p.v[i + 3] + p.v[i + 6]) / 3f + o.x), y = (p.v[i + 1] + p.v[i + 4] + p.v[i + 7]) / 3f + o.y, z = (p.v[i + 2] + p.v[i + 5] + p.v[i + 8]) / 3f + o.z; 
@@ -196,7 +196,8 @@ public static class GunKit
         if (wood) { kind = 2; c = new Color(0.29f, 0.145f, 0.065f); }
         else if (id == "p90") { kind = 0; float k = 0.040f + 0.035f * g; c = new Color(k, k, k * 1.03f); }                                    // its greys were baked shading
         else if (id == "sar21" && g > 0.28f) { kind = 1; c = new Color(0.060f, 0.062f, 0.066f); }                                              // barrel, scope tube, handguard fittings
-        else if (id == "sar21") { kind = 0; c = new Color(0.085f, 0.095f, 0.072f); }                                                            // olive-drab polymer body
+        else if (id == "sar21") { kind = 0; c = new Color(0.040f, 0.043f, 0.041f); }   // (black, as in the brochure)
+                                                                   // olive-drab polymer body
         else if (id == "awm" && c.g > 0.08f) { kind = 0; c = new Color(0.105f, 0.120f, 0.075f); }                                               // green stock sides
         else { kind = part == "slide" || part == "handle" || Mathf.Abs(g - 0.04f) < 0.004f || g > 0.08f ? 1 : 0; float k = Mathf.Clamp(g, 0.022f, 0.085f); c = new Color(k, k, k * 1.04f); }
         string key = kind + "/" + ColorUtility.ToHtmlStringRGB(c);

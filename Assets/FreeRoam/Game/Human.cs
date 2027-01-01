@@ -76,7 +76,7 @@ public partial class Human : MonoBehaviour
         All.Add(h); return h;
     }
 
-    void OnDestroy() { All.Remove(this); near.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); if (plain) owners.Remove(plain); }
+    void OnDestroy() { BeltOff(); All.Remove(this); near.Remove(this); foreach (var c in parts.Keys) owners.Remove(c); if (plain) owners.Remove(plain); }
 
     Material Mat(Color c, float sm = 0.25f) => GameKit.Mat(c, sm);
 
@@ -310,7 +310,8 @@ public partial class Human : MonoBehaviour
             case Part.Spine: case Part.Hips: dmg = energyJ / 7f; break;
             default: dmg = energyJ / 18f; break;
         }
-        if (IsPlayer && Player.I && Player.I.body == this) dmg = Player.I.gear.Stop(part, energyJ, dmg, handgun);   // helmet, vest, trousers and boots each cover their own part
+        if (Arena.On) { dmg = Arena.Wound(this, part, attacker, dmg, point); if (dmg <= 0f) return; }   // (a shooting match has its own rules; a round that may do no harm is no hit)
+        else if (IsPlayer && Player.I && Player.I.body == this) dmg = Player.I.gear.Stop(part, energyJ, dmg, handgun);   // helmet, vest, trousers and boots each cover their own part
         else if (Armor > 0f && (part == Part.Chest || part == Part.Spine) && handgun) { Armor = Mathf.Max(0f, Armor - energyJ / 20f); dmg *= 0.12f; }   // the vest stops it; blunt trauma remains
         LastAttacker = attacker;
         Damage(dmg, attacker);
@@ -504,7 +505,7 @@ public partial class Human : MonoBehaviour
     }
     void LateUpdate()
     {
-        if (Dead) return;
+        ShouldersBack(); TossStep(Time.deltaTime); if (Dead) return;
         using var span = Hitch.Span("poses");
         if (mocap)
         {
@@ -515,7 +516,8 @@ public partial class Human : MonoBehaviour
             var model = anim.transform; Sway(model, hv, dtA);
             if (Seated) SeatPose(false);
             if (Seated) { if (Wheel == null && Gun) HoldGun(); else if (Wheel == null && !IsPlayer && Posed) Manner(dtA); Carried(); return; }
-            if (Gun && Gun.gameObject.activeSelf == HandsUp) Gun.gameObject.SetActive(!HandsUp);   // the police have it
+            bool shown = !HandsUp && !(IsPlayer && Player.I && Player.I.ArtistOn); if (Gun && Gun.gameObject.activeSelf != shown) Gun.gameObject.SetActive(shown);   // (the SAR-21 has its own view: a second one used to hang in the picture beside it)
+              // the police have it
             if (HandsUp)
             {   // hands raised: palms beside the head, elbows out and down
                 float s3 = H / 1.75f; Vector3 up = transform.up, rt = transform.right, fw2 = transform.forward;
@@ -590,12 +592,12 @@ public partial class Human : MonoBehaviour
 
     // the right hand on the grip, the left on the forend; the gun points at the aim point (or hangs low-ready when not aiming)
     // the fitted holds of the gun in hand and of the steering wheel, looked up once (their keys are joined strings: a new one for every hand every frame)
-    HandHold heldR, heldL, heldMag, wheelR, wheelL; string heldId; bool wheelRead;
+    HandHold heldR, heldL, heldMag, wheelR, wheelL; string heldId, heldOn; bool wheelRead;
     void HoldGun()
     {
         if (mocap)
         {
-            if (heldId != GunId) { heldId = GunId; heldR = HoldOf(bodyName, GunId, false); heldL = HoldOf(bodyName, GunId, true); heldMag = HoldOf(bodyName, GunId + ".mag", true); OfficerDrills(); }
+            if (heldId != GunId || heldOn != HoldId) { heldId = GunId; heldOn = HoldId; heldR = HoldOf(bodyName, GunId, false); heldL = HoldOf(bodyName, heldOn, true) ?? HoldOf(bodyName, GunId, true); heldMag = HoldOf(bodyName, GunId + ".mag", true); OfficerDrills(); }
             var hr = heldR; var hl = heldL;
             if (hr != null && hl != null) { HoldFitted(hr, hl); return; }
         }
@@ -662,7 +664,7 @@ public partial class Human : MonoBehaviour
     // with the elbow low and off the ribs; the twist the hand still needs is shared with the forearm (radius over ulna), not wrung into the wrist.
     void Arm(bool left, Vector3 wrist, Quaternion rot)
     {
-        Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; var fin = left ? finL : finR;
+        if (ownView) Stretch(left, wrist); Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; var fin = left ? finL : finR;
         Vector3 root = u.position; float a = Vector3.Distance(root, l.position), b = Vector3.Distance(l.position, hd.position);
         Vector3 to = wrist - root; float d = Mathf.Clamp(to.magnitude, Mathf.Abs(a - b) + 0.02f, a + b - 0.002f); Vector3 dir = to.normalized, at = root + dir * d;
         float c = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f), sn = Mathf.Sqrt(1f - c * c);

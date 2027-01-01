@@ -14,20 +14,20 @@ public static class Guns
     // grip / forend are in the model's own metres (models are centred on the origin, muzzle toward +z)
     public static readonly GunDef Fists = new GunDef { name = "Fists", melee = true, rpm = 120f, handgun = true };
     public static readonly GunDef Glock = new GunDef { name = "Glock 17", model = "glock17", cal = "9mm", bulletKg = 0.0080f, v0 = 360f, bcG7 = 0.072f, spreadRad = 0.0012f, rpm = 300f, handgun = true, mag = 17, reload = 1.9f, kickDeg = 2.6f, grip = new Vector3(0, -0.035f, -0.065f), fore = new Vector3(0, -0.04f, -0.05f), price = 600 };
-    public static readonly GunDef MP5 = new GunDef { name = "MP5A5", model = "mp5", cal = "9mm", bulletKg = 0.0080f, v0 = 400f, bcG7 = 0.072f, spreadRad = 0.0015f, rpm = 800f, auto = true, mag = 30, reload = 2.6f, kickDeg = 0.8f, grip = new Vector3(0, -0.085f, -0.03f), fore = new Vector3(0, -0.035f, 0.17f), price = 2200 };
-    public static readonly GunDef SAR21 = new GunDef { name = "SAR-21", model = "sar21", cal = "556", bulletKg = Ammo556.BulletMass, v0 = Ammo556.MuzzleVelocity, bcG7 = Ammo556.BallisticCoefficientG7, spreadRad = 0.0009f, rpm = 550f, auto = true, mag = 30, reload = 2.9f, kickDeg = 1.0f, grip = new Vector3(0, -0.075f, 0.05f), fore = new Vector3(0, -0.04f, 0.2f), price = 4500, tracerEvery = 5 };
-    public static readonly GunDef M16 = new GunDef { name = "M16A4", model = "m16a4", cal = "556", bulletKg = 0.004f, v0 = 948f, bcG7 = 0.151f, spreadRad = 0.0008f, rpm = 800f, burst = true, mag = 30, reload = 2.5f, kickDeg = 1.1f, grip = new Vector3(0, -0.09f, -0.12f), fore = new Vector3(0, -0.02f, 0.2f), price = 4000, tracerEvery = 5 };
-    public static readonly GunDef AK = new GunDef { name = "AK-47", model = "ak47", cal = "762", bulletKg = 0.0079f, v0 = 715f, bcG7 = 0.138f, spreadRad = 0.0018f, rpm = 600f, auto = true, mag = 30, reload = 2.6f, kickDeg = 1.6f, grip = new Vector3(0, -0.075f, -0.1f), fore = new Vector3(0, -0.01f, 0.15f), price = 3500 };
+    public static readonly GunDef MP5 = new GunDef { name = "MP5A5", model = "mp5", cal = "9mm", bulletKg = 0.0080f, v0 = 400f, bcG7 = 0.072f, spreadRad = 0.0009f, rpm = 800f, auto = true, mag = 30, reload = 2.6f, kickDeg = 0.8f, grip = new Vector3(0, -0.085f, -0.03f), fore = new Vector3(0, -0.035f, 0.17f), price = 2200 };
+    public static readonly GunDef SAR21 = new GunDef { name = "SAR-21", model = "sar21", cal = "556", bulletKg = Ammo556.BulletMass, v0 = Ammo556.MuzzleVelocity, bcG7 = Ammo556.BallisticCoefficientG7, spreadRad = 0.00058f, rpm = 550f, auto = true, mag = 30, reload = 2.9f, kickDeg = 1.0f, grip = new Vector3(0, -0.075f, 0.05f), fore = new Vector3(0, -0.04f, 0.2f), price = 4500, tracerEvery = 5 };
+    public static readonly GunDef M16 = new GunDef { name = "M16A4", model = "m16a4", cal = "556", bulletKg = 0.004f, v0 = 948f, bcG7 = 0.151f, spreadRad = 0.00058f, rpm = 800f, burst = true, mag = 30, reload = 2.5f, kickDeg = 1.1f, grip = new Vector3(0, -0.09f, -0.12f), fore = new Vector3(0, -0.02f, 0.2f), price = 4000, tracerEvery = 5 };
+    public static readonly GunDef AK = new GunDef { name = "AK-47", model = "ak47", cal = "762", bulletKg = 0.0079f, v0 = 715f, bcG7 = 0.138f, spreadRad = 0.00087f, rpm = 600f, auto = true, mag = 30, reload = 2.6f, kickDeg = 1.6f, grip = new Vector3(0, -0.075f, -0.1f), fore = new Vector3(0, -0.01f, 0.15f), price = 3500 };
     // 00 buckshot: nine 8.4 mm lead pellets (3.5 g); a cylinder bore spreads them about 2.5 cm per metre
     public static readonly GunDef R870 = new GunDef { name = "Remington 870", model = "r870", cal = "12ga", bulletKg = 0.0035f, v0 = 400f, bcG7 = 0.025f, pellets = 9, spreadRad = 0.025f, rpm = 70f, mag = 5, tube = true, reload = 0.55f, kickDeg = 4.5f, grip = new Vector3(0, -0.045f, -0.16f), fore = new Vector3(0, -0.03f, 0.18f), price = 1800 };
     public static readonly GunDef AWM = new GunDef { name = "AWM .338", model = "awm", cal = "338", bulletKg = 0.0162f, v0 = 900f, bcG7 = 0.322f, spreadRad = 0.00015f, rpm = 40f, bolt = true, mag = 5, reload = 3.6f, kickDeg = 3.5f, grip = new Vector3(0, -0.06f, -0.2f), fore = new Vector3(0, -0.03f, 0.15f), price = 9000 };
-    public static readonly GunDef P90 = new GunDef { name = "FN P90", model = "p90", cal = "57", bulletKg = 0.002f, v0 = 715f, bcG7 = 0.08f, spreadRad = 0.0016f, rpm = 900f, auto = true, mag = 50, reload = 2.8f, kickDeg = 0.6f, grip = new Vector3(0, -0.055f, 0.0f), fore = new Vector3(0, -0.05f, 0.12f), price = 3800 };
+    public static readonly GunDef P90 = new GunDef { name = "FN P90", model = "p90", cal = "57", bulletKg = 0.002f, v0 = 715f, bcG7 = 0.08f, spreadRad = 0.0007f, rpm = 900f, auto = true, mag = 50, reload = 2.8f, kickDeg = 0.6f, grip = new Vector3(0, -0.055f, 0.0f), fore = new Vector3(0, -0.05f, 0.12f), price = 3800 };
     public static readonly GunDef[] All = { Fists, Glock, MP5, SAR21, M16, AK, R870, AWM, P90 };
 
-    public static Transform Model(GunDef d, Transform parent, out GunKit.Info info)
+    public static Transform Model(GunDef d, Transform parent, out GunKit.Info info, int optic = 0, int under = 0)
     {
         info = null; if (string.IsNullOrEmpty(d.model)) { var e = new GameObject(d.name).transform; e.SetParent(parent, false); return e; }
-        var t = GunKit.Spawn(d.model, parent, out info); t.name = d.name; return t;
+        var t = GunKit.Spawn(GunAdds.Shape(d.model, optic), parent, out info); t.name = d.name; GunAdds.Fit(t, d.model, optic, under); return t;
     }
 }
 
@@ -36,7 +36,8 @@ public class Arsenal
 {
     public class Slot
     {
-        public GunDef d; public int inMag, reserve; public bool semi;   // semi: the selector of an automatic gun stands on single shots
+        public GunDef d; public int inMag, reserve; public bool semi; public int optic, under; public bool tube, tubeFull = true; public int rounds40, range = 100;   // under: what hangs below the barrel (GunAdds); tube: the launcher is in use, not the rifle; range: what its sight is set to
+          // optic: what is mounted on it (GunSights: 0 its own sights, a red dot, a 4x scope); semi: the selector of an automatic gun stands on single shots
         BarrelThermal barrel; public BarrelThermal Barrel => d.melee ? null : barrel ??= new BarrelThermal { T = Atmosphere.AirTempC };   // every gun has its own hot barrel, whoever holds it
         // the heat of one round against a 5.56 in a rifle barrel: more powder heats more, a heavier barrel less
         public double HeatShare => d.cal switch { "9mm" => d.handgun ? 0.55 : 0.30, "762" => 1.05, "338" => 1.5, "12ga" => 0.9, "57" => 0.45, _ => 1.0 };
@@ -50,7 +51,7 @@ public class Arsenal
     public bool Reloading => Time.time < reloadEnd;
     public Slot Cur => slots.Count > 0 ? slots[Mathf.Clamp(cur, 0, slots.Count - 1)] : null;
     int shotCount; GunDef held, lastLong, lastShort;
-    GunKit.Info info; public GunKit.Info Info => info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center;
+    GunKit.Info info; public GunKit.Info Info => info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center; public Vector3 Sight; public float SightEye; public bool Bursting => burstLeft > 0 && burstLeft < 3 && Cur != null && Cur.d.burst && !Cur.semi && Cur.inMag > 0 && !Reloading;   // Sight, SightEye: the point he looks through (in the gun's own space) and how far behind it the eye is
 
     public Arsenal(Human h) { owner = h; }
     public Slot Give(GunDef d, int rounds)
@@ -70,9 +71,9 @@ public class Arsenal
         var d = Cur.d;
         if (!d.melee)
         {
-            model = Guns.Model(d, owner.transform, out info);
+            model = Guns.Model(d, owner.transform, out info, Cur.optic, Cur.under); owner.GunUnder = Cur.under; owner.GunRail = GunAdds.Rail(Cur);
             owner.Gun = model; owner.GunGrip = d.grip; owner.GunFore = d.fore; owner.TwoHanded = !d.handgun; owner.GunId = d.model;
-            if (info != null) { owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
+            if (info != null) { Sight = GunSights.Mount(model, info, d.model, Cur.optic); SightEye = BodyView.EyeBehind(Cur); burstLeft = 0; owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
             owner.GunMag = model.Find("mag"); if (owner.GunMag) { owner.GunMagRest = owner.GunMag.localPosition; var mf = owner.GunMag.GetComponentInChildren<MeshFilter>(); owner.GunMagMid = owner.GunMagRest + (mf ? mf.sharedMesh.bounds.center : Vector3.zero); }
         }
         if (owner.IsPlayer)
@@ -85,9 +86,10 @@ public class Arsenal
         float up = inHands || Time.time > 1f ? (d.melee ? 0f : d.handgun ? 0.34f : 0.52f) : 0f; owner.TakeUp(inHands ? old : null, oldLong, up);
         nextShot = Mathf.Max(nextShot, Time.time + up + (inHands ? oldLong ? 0.42f : 0.24f : 0f));
     }
+    public void Hold(float seconds) => nextShot = Mathf.Max(nextShot, Time.time + seconds);   // the other hand has something else to do
     public void Reload()
     {
-        var s = Cur; if (s == null || s.d.melee || Reloading || s.reserve <= 0 || s.inMag >= s.d.mag) return;
+        var s = Cur; if (owner.TossT >= 0f || owner.TubeT >= 0f || owner.StabT >= 0f) return; if (s != null && s.tube) { LoadTube(); return; } if (s == null || s.d.melee || Reloading || s.reserve <= 0 || s.inMag >= s.d.mag) return;
         bool first = !chain; if (first) emptyStart = s.inMag == 0; reloadLen = Human.ReloadTime(s.d, s.inMag == 0, first);
         reloadEnd = Time.time + reloadLen; owner.BeginReload(s.inMag == 0, first, reloadLen);
     }
@@ -108,11 +110,12 @@ public class Arsenal
     }
 
     // pull the trigger once (semi) or hold (auto). origin/dir: where the bore points. Returns true if a shot left the barrel.
-    public bool Fire(Vector3 muzzle, Vector3 dir, bool held, float extraSpread)
+    public bool Fire(Vector3 muzzle, Vector3 dir, bool held, float extraSpread, Vector3? eye = null)
     {
         var s = Cur; if (s == null) return false;
         var d = s.d;
-        if (Time.time < nextShot) return false;
+        if (Time.time < nextShot || owner.TubeT >= 0f || owner.StabT >= 0f) return false;
+        if (s.tube) { if (held) return false; return FireTube(s, muzzle, dir, eye); }
         if (d.melee) { if (held) return false; nextShot = Time.time + 60f / d.rpm; Punch(); return true; }
         if (d.tube && Reloading && s.inMag > 0) { reloadEnd = 0f; owner.EndReload(false); }   // a shotgun can be fired between shells
         if (Reloading) return false;
@@ -121,7 +124,7 @@ public class Arsenal
         if (s.inMag <= 0) { nextShot = Time.time + 0.25f; Synth.At(Synth.Click(), muzzle, 0.5f); Reload(); return false; }
         if (d.burst && !s.semi) { if (!held) burstLeft = 3; if (burstLeft <= 0) return false; burstLeft--; }
         s.inMag--;
-        nextShot = Time.time + 60f / d.rpm + (d.bolt ? 1.2f : 0f);   // cycling a bolt by hand takes about a second
+        nextShot = Time.time + (60f / d.rpm + (d.bolt ? 1.2f : 0f)) / Arena.Rate;   // cycling a bolt by hand takes about a second
         shotCount++;
         float hot = 0f; if (owner.IsPlayer) { double rise = BarrelThermal.Rise(s.Barrel.T, Atmosphere.AirTempC); hot = (float)(rise * BarrelThermal.GrowthMoaPerK * 0.5) * 0.000291f; s.Barrel.Shot(s.HeatShare); }   // a hot barrel opens the group (measured on a rifle, see BarrelThermal)
         for (int p = 0; p < d.pellets; p++)
@@ -130,11 +133,11 @@ public class Arsenal
             float sp = d.spreadRad + extraSpread + hot;
             Vector2 r = Random.insideUnitCircle * sp;
             dv = Quaternion.AngleAxis(r.x * Mathf.Rad2Deg, Vector3.up) * Quaternion.AngleAxis(r.y * Mathf.Rad2Deg, Vector3.Cross(dir, Vector3.up).normalized) * dv;
-            bool tracer = d.tracerEvery > 0 && shotCount % (int)d.tracerEvery == 0;
-            Projectiles.Fire(muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer);
+            bool tracer = Arena.On ? p == 0 && shotCount % 3 == 0 : d.tracerEvery > 0 && shotCount % (int)d.tracerEvery == 0;
+            Projectiles.Fire(eye ?? muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer, eye.HasValue ? muzzle - eye.Value : default);
         }
         if (owner.IsPlayer) Stats.Shot();
-        owner.Kick(d, s.inMag == 0);
+        owner.Kick(d, s.inMag == 0, GunAdds.Kick(s));
         Effects.Muzzle(muzzle, dir, d.handgun ? 0.6f : 1f);
         Synth.At(Synth.Gunshot(d.cal), muzzle, d.cal == "9mm" ? 0.8f : 1f, Random.Range(0.95f, 1.05f), 6f, 1500f);
         Crime.Gunshot(muzzle, owner);
@@ -151,6 +154,18 @@ public class Arsenal
         if (owner.IceT >= 1f) { owner.IceT = -1f; } if (icing != null && owner.IceT >= (iceOff ? 0.35f : 0.62f)) { if (iceOff) icing.PackRemove(); else icing.PackApply(); icing = null; }
         if (owner.IceT < 0f) icing = null;
     }
+    // ---------- the launcher under the barrel ----------
+    // B: the firing hand goes over to its trigger and back; R, or the shot before: a new round; the wheel: the range on its sight
+    public void Tube() { var s = Cur; if (s == null || s.under != GunAdds.LAUNCHER || Reloading || owner.TubeT >= 0f) return; s.tube = !s.tube; nextShot = Mathf.Max(nextShot, Time.time + 0.38f); Synth.Play2D(Synth.Click(), 0.5f); if (s.tube && !s.tubeFull) LoadTube(); }
+    public void TubeRange(int by) { var s = Cur; if (s == null || !s.tube) return; int r = Mathf.Clamp(s.range + by * GunAdds.STEP, GunAdds.FROM, GunAdds.TO); if (r == s.range) return; s.range = r; Synth.Play2D(Synth.Click(), 0.25f); }
+    void LoadTube() { var s = Cur; if (s.tubeFull || s.rounds40 <= 0 || owner.TubeT >= 0f) return; owner.TubeT = 0f; }
+    public void TubeLoaded() { var s = Cur; if (s == null || s.tubeFull || s.rounds40 <= 0) return; s.rounds40--; s.tubeFull = true; }   // (Human: the barrel is shut again)
+    bool FireTube(Slot s, Vector3 muzzle, Vector3 dir, Vector3? eye)
+    {
+        if (!s.tubeFull) { nextShot = Time.time + 0.3f; Synth.At(Synth.Click(), muzzle, 0.5f); LoadTube(); return false; } s.tubeFull = false; nextShot = Time.time + 0.55f; Vector3 from = model ? model.TransformPoint(GunAdds.TubeMuzzle) : muzzle; if (eye.HasValue && Physics.Linecast(owner.HeadPos, from, 1 << 0, QueryTriggerInteraction.Ignore)) from = eye.Value;   /* (the muzzle stands in a wall) */
+        TubeRound.Fire(from, dir, owner); owner.KickTube(GunAdds.Kick(s)); Effects.Muzzle(from, dir, 0.7f); Synth.At(Synth.Gunshot("12ga"), from, 0.75f, 0.52f, 6f, 600f); Crime.Gunshot(from, owner); return true;
+    }
+
     BarrelThermal icing; bool iceOff;
     // wraps a frozen gel pack round the barrel, or takes it off again (key C)
     public void Ice()
@@ -203,7 +218,7 @@ public static class IcePack
 public class Projectiles : MonoBehaviour
 {
     class Pull { public bool hit, head; }   // one pull of the trigger: a hit with several pellets is one hit
-    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; public bool rifle, spent; public Pull pull; }
+    class P { public Vector3 pos, vel; public GunDef d; public Human owner; public float age; public LineRenderer tr; public int pens; public bool rifle, spent; public Pull pull; public float left = 1f, gone; public Vector3 off; }   // off: where its trace seems to begin, seen from where it really began (the muzzle is not in the middle of the picture); gone: metres flown;   // left: the share of its force after the walls it went through (only in a shooting match)
     static Projectiles inst;
     readonly List<P> live = new List<P>();
     readonly Stack<P> idle = new Stack<P>(); readonly Stack<LineRenderer> idleTracers = new Stack<LineRenderer>();   // rounds and tracers are used again
@@ -213,17 +228,17 @@ public class Projectiles : MonoBehaviour
 
     static Projectiles I { get { if (inst == null) inst = new GameObject("Projectiles").AddComponent<Projectiles>(); return inst; } }
 
-    public static void Fire(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer)
+    public static void Fire(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer, Vector3 off = default)
     {
         Pull pl = null;
         if (owner != null && owner.IsPlayer) { if (pullFrame != Time.frameCount) { pullFrame = Time.frameCount; pull = new Pull(); } pl = pull; }   // everything the player fires in one frame is one pull
         if (owner != null && !owner.IsPlayer) Synth.Pass(pos, pos + vel * 0.1f, vel.magnitude, d.bcG7);   // the crack and hiss of rounds that go past the camera
-        I.Launch(pos, vel, d, owner, tracer, pl);
+        I.Launch(pos, vel * Arena.BulletSpeed, d, owner, tracer, pl); I.live[I.live.Count - 1].off = off;
     }
     void Launch(Vector3 pos, Vector3 vel, GunDef d, Human owner, bool tracer, Pull pl)
     {
         var p = idle.Count > 0 ? idle.Pop() : new P();
-        p.pos = pos; p.vel = vel; p.d = d; p.owner = owner; p.age = 0f; p.pens = 0; p.spent = false; p.pull = pl; p.tr = null;
+        p.pos = pos; p.vel = vel; p.d = d; p.owner = owner; p.age = 0f; p.pens = 0; p.spent = false; p.pull = pl; p.tr = null; p.left = 1f; p.gone = 0f; p.off = default;
         p.rifle = d.cal == "556" || d.cal == "762" || d.cal == "338" || d.cal == "57";
         if (tracer) { p.tr = Tracer(); p.tr.SetPosition(0, pos); p.tr.SetPosition(1, pos); p.tr.enabled = true; }
         live.Add(p);
@@ -247,7 +262,7 @@ public class Projectiles : MonoBehaviour
         if (live.Count == 0) return;
         using var span = Hitch.Span("bullets");
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
-        float rho = Atmosphere.AirDensity, c = Atmosphere.SpeedOfSound; Vector3 wind = Atmosphere.WindVec;
+        float rho = Atmosphere.AirDensity, c = Atmosphere.SpeedOfSound; Vector3 wind = Arena.On ? Vector3.zero : Atmosphere.WindVec;   // (no wind in a match: nobody could see it, and the marks of the scopes would lie)
         for (int i = live.Count - 1; i >= 0; i--)
         {
             var p = live[i]; bool dead = false; float t = dt;
@@ -258,7 +273,7 @@ public class Projectiles : MonoBehaviour
                 float h = Mathf.Min(SUB, t); t -= h;
                 Vector3 rel = p.vel - wind; float v = rel.magnitude;
                 float a = Mathf.PI / 8f * rho * v * v * Ammo556.G7Cd(v / c) / bcSI;   // G7 drag
-                Vector3 nv = p.vel - rel / Mathf.Max(v, 1e-3f) * a * h + Vector3.down * 9.81f * h;
+                Vector3 nv = p.vel - rel / Mathf.Max(v, 1e-3f) * a * h + Vector3.down * 9.81f * Arena.Gravity * h;
                 Vector3 np = p.pos + (p.vel + nv) * 0.5f * h;
                 Vector3 seg = np - p.pos; float len = seg.magnitude;
                 int n = len > 1e-5f ? Physics.RaycastNonAlloc(p.pos, seg / len, hits, len, ~0, QueryTriggerInteraction.Ignore) : 0;
@@ -279,20 +294,28 @@ public class Projectiles : MonoBehaviour
                     stopped = Impact(p, hit, hm, hv, ref nv);
                 }
                 if (stopped) { dead = true; break; }
-                p.pos = np; p.vel = nv; p.age += h;
+                p.pos = np; p.vel = nv; p.age += h; p.gone += len;
                 if (p.age > 4f || p.pos.y < -5f || p.vel.sqrMagnitude < 400f) dead = true;
             }
-            if (p.tr) { p.tr.SetPosition(0, p.pos); p.tr.SetPosition(1, p.pos - p.vel.normalized * Mathf.Min(8f, p.vel.magnitude * 0.012f)); }
+            if (p.tr) { float tail = Mathf.Min(Mathf.Min(8f, p.vel.magnitude * 0.012f), p.gone * 0.7f); p.tr.SetPosition(0, p.pos + p.off * Mathf.Max(0f, 1f - p.gone / 30f)); p.tr.SetPosition(1, p.pos - p.vel.normalized * tail + p.off * Mathf.Max(0f, 1f - (p.gone - tail) / 30f)); }   // (never longer than it has flown: its tail used to reach back through the eye)
             if (dead) { if (p.tr) p.spent = true; else Retire(i); }
         }
     }
     static readonly System.Comparison<RaycastHit> cmp = (x, y) => x.distance.CompareTo(y.distance);
     static readonly IComparer<RaycastHit> Comparer = Comparer<RaycastHit>.Create(cmp);
 
+    // through a wall (a setting of the shooting match): thin ones take a share of the round's force according to their thickness and its calibre, "all of them" take nothing
+    bool Pass(P p, RaycastHit hit, Vector3 dir, Vector3 vel)
+    {
+        bool all = Arena.Walls == 2; float most = all ? 14f : (p.d.cal == "338" ? 0.9f : p.d.cal == "762" ? 0.55f : p.d.cal == "556" ? 0.45f : p.d.cal == "57" ? 0.34f : p.d.cal == "9mm" ? 0.24f : 0.12f) * Mathf.Sqrt(Arena.Energy); if (p.pens > 8 || !(hit.collider is BoxCollider) || hit.collider.bounds.max.y < ArenaMap.O.y + 0.02f) return false;
+        if (!hit.collider.Raycast(new Ray(hit.point + dir * (most + 0.01f), -dir), out var back, most + 0.01f)) return false; float thick = Vector3.Distance(hit.point, back.point); Effects.Dust(hit.point, hit.normal, 1f); Effects.Hole(hit.point, hit.normal, hit.collider.transform); Effects.Hole(back.point, back.normal, hit.collider.transform); int n = p.pens; float left = all ? p.left : p.left * Mathf.Lerp(0.9f, 0.4f, thick / most); if (left < 0.15f) return true;
+        Launch(back.point + dir * 0.02f, all ? vel : vel * 0.85f, p.d, p.owner, false, p.pull); var q = live[live.Count - 1]; q.pens = n + 1; q.left = left; q.age = p.age; return true;
+    }
+
     // true = the projectile stops here
     bool Impact(P p, RaycastHit hit, Human hm, Vehicle veh, ref Vector3 vel)
     {
-        float v = vel.magnitude, E = 0.5f * p.d.bulletKg * v * v;
+        float v = vel.magnitude, q0 = v / Arena.BulletSpeed, E = 0.5f * p.d.bulletKg * q0 * q0; Arena.Through = p.left;   // (a match with slower or faster bullets does not make them weaker or stronger: that has a setting of its own)
         Vector3 dir = vel / Mathf.Max(v, 1e-3f);
         if (hm != null)
         {
@@ -305,9 +328,9 @@ public class Projectiles : MonoBehaviour
                 else if (head && !p.pull.head) { p.pull.head = true; Stats.Headshots++; }
             }
             float dep = rifle ? (p.d.cal == "57" ? 0.75f : 0.45f) : 0.92f;
-            if (!hm.Dead) hm.Hit(E * dep, hit.collider, hit.point, dir, p.owner, !rifle);
+            bool lived = !hm.Dead; float whole = hm.Health; if (!hm.Dead) hm.Hit(E * dep, hit.collider, hit.point, dir, p.owner, !rifle);
             else if (hit.rigidbody) hit.rigidbody.AddForceAtPosition(dir * p.d.bulletKg * v * dep, hit.point, ForceMode.Impulse);
-            if (p.owner != null && p.owner.IsPlayer) Hud.HitMarker(hm.PartOf(hit.collider) == Human.Part.Head);
+            if (p.owner != null && p.owner.IsPlayer && (!Arena.On || lived && (hm.Dead || hm.Health < whole))) Hud.HitMarker(hm.PartOf(hit.collider) == Human.Part.Head, Arena.On && lived && hm.Dead);   // (in a match only what did harm: not his own side, nobody who has just come back, nobody who lies there already)
             if (!rifle || ++p.pens > 2) return true;
             vel = dir * v * Mathf.Sqrt(1f - dep);
             return false;
@@ -324,6 +347,7 @@ public class Projectiles : MonoBehaviour
         }
         Heli heli = null;
         if (hit.rigidbody && hit.rigidbody.TryGetComponent(out heli)) { heli.Damage(E, p.owner); Effects.Sparks(hit.point, hit.normal); return E < 1500f; }
+        if (Arena.Walls > 0 && Pass(p, hit, dir, vel)) return true;
         float cosI = Vector3.Dot(-dir, hit.normal);
         // ricochet off hard surfaces at grazing incidence (under ~15 degrees from the surface), with most speed lost
         if (cosI < 0.26f && Random.value < 0.7f)

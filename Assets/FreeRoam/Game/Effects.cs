@@ -4,13 +4,13 @@ using UnityEngine;
 // Particle effects built in code: muzzle flash, blood, concrete dust, sparks, bullet holes, smoke, fire and explosions.
 public static class Effects
 {
-    static ParticleSystem blood, dust, sparks, smoke, fire, flash, debris;
+    static ParticleSystem blood, dust, sparks, smoke, fire, flash, debris, puff, flare;
     static Material particleMat;
     const int HOLES = 300; static readonly GameObject[] holes = new GameObject[HOLES]; static int nextHole;   // the oldest hole is moved to the newest hit
     static Material holeMat;
     static Light flashLight; static float flashUntil;
     static Transform root;
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { blood = dust = sparks = smoke = fire = flash = debris = null; particleMat = holeMat = addMat = null; System.Array.Clear(holes, 0, HOLES); nextHole = 0; flashLight = null; flashUntil = 0f; root = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { blood = dust = sparks = smoke = fire = flash = debris = puff = flare = null; puffs = null; particleMat = holeMat = addMat = null; System.Array.Clear(holes, 0, HOLES); nextHole = 0; flashLight = null; flashUntil = 0f; root = null; }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     static Material PMat()
     {
@@ -55,6 +55,7 @@ public static class Effects
         fire = Sys("fire", 0.7f, 0.9f, -0.4f, true, 3000);
         flash = Sys("flash", 0.05f, 0.25f, 0f, true);
         debris = Sys("debris", 2f, 0.08f, 1f);
+        puff = Cloudy(Sys("puff", 2f, 1f, -0.02f, false, 600), false); flare = Cloudy(Sys("flare", 0.3f, 1f, 0f, true, 200), true);
         flashLight = new GameObject("muzzleLight").AddComponent<Light>(); flashLight.type = LightType.Point; flashLight.range = 8f; flashLight.color = new Color(1f, 0.75f, 0.4f); flashLight.intensity = 0f; flashLight.enabled = false; flashLight.transform.SetParent(root, false);
     }
 
@@ -89,6 +90,25 @@ public static class Effects
     }
     public static void Smoke(Vector3 p, Vector3 v, float k, Color c) { Ensure(); Emit(smoke, p, v + Vector3.up * 1.2f, 0.6f * k, c, 3f, 1, 0.4f); }
     public static void Fire(Vector3 p, float k) { Ensure(); Emit(fire, p, Vector3.up * 2f, 0.7f * k, new Color(1f, 0.55f, 0.15f), 0.6f, 1, 0.6f); }
+    // billowing instead of round: a ragged picture, turned differently every time, that shoots out, is braked by the air and grows
+    static ParticleSystem Cloudy(ParticleSystem ps, bool glow)
+    {
+        var r = ps.GetComponent<ParticleSystemRenderer>(); var m = new Material(glow ? Additive() : PMat()); var t = GameKit.Tex(128, 128, (x, y) =>
+        {
+            float u = (x - 63.5f) / 64f, v = (y - 63.5f) / 64f, d = Mathf.Sqrt(u * u + v * v), n = 0f, a = 0.5f, f = 2.3f; for (int k = 0; k < 4; k++) { n += a * Mathf.PerlinNoise(u * f + 7.3f * k + 20f, v * f + 3.1f * k + 20f); a *= 0.5f; f *= 2.1f; } float c = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.95f, 0.30f, d + (0.5f - n) * 1.1f)); float lit = Mathf.Clamp01(0.62f + v * 0.25f + (n - 0.45f) * 0.9f); return new Color(lit, lit, lit, c * Mathf.Clamp01((1f - d) * 5f));
+        }, false); m.SetTexture("_BaseMap", t); m.mainTexture = t; r.sharedMaterial = m; r.maxParticleSize = 3f;
+        var s = ps.sizeOverLifetime; s.enabled = true; s.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f, 0f, 5f), new Keyframe(0.18f, 0.9f), new Keyframe(1f, 1.55f))); var l = ps.limitVelocityOverLifetime; l.enabled = true; l.limit = 0.5f; l.dampen = glow ? 0.10f : 0.14f; var q = ps.rotationOverLifetime; q.enabled = true; q.z = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f); return ps;
+    }
+    static Material puffs; public static Material Puffs { get { if (!puffs) { Ensure(); puffs = puff.GetComponent<ParticleSystemRenderer>().sharedMaterial; var sh = Shader.Find("FreeRoam/Smoke"); if (sh && sh.isSupported) { var t = puffs.GetTexture("_BaseMap"); puffs = new Material(sh) { name = "smoke", renderQueue = 3000 }; puffs.SetTexture("_BaseMap", t); } } return puffs; } }
+    static void Billow(ParticleSystem ps, Vector3 p, Vector3 v, float size, Color c, float life) => ps.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startSize = size, startColor = c, startLifetime = life, rotation = Random.Range(0f, 360f), applyShapeToPosition = false }, 1);
+    // a hand grenade: a flash, a burst of dust close to the ground that is gone in two seconds, splinters
+    public static void Blast(Vector3 p)
+    {
+        Ensure(); Emit(flash, p + Vector3.up * 0.3f, Vector3.zero, 5f, new Color(1f, 0.82f, 0.55f), 0.07f, 2); for (int i = 0; i < 9; i++) { Vector3 d = Random.onUnitSphere; d.y = Mathf.Abs(d.y); Billow(flare, p + d * 0.3f, d * Random.Range(4f, 9f), Random.Range(1.2f, 2.2f), new Color(1f, Random.Range(0.45f, 0.65f), 0.22f, 0.9f), Random.Range(0.14f, 0.28f)); }
+        for (int i = 0; i < 26; i++) { Vector3 d = Random.onUnitSphere; d.y = Mathf.Abs(d.y) * (i < 9 ? 1.5f : 0.35f); float g = Random.Range(0.50f, 0.72f); Billow(puff, p + d * 0.35f, d * Random.Range(4f, 11f), Random.Range(1.3f, 2.3f), new Color(g, g * 0.95f, g * 0.87f, Random.Range(0.55f, 0.8f)), Random.Range(0.9f, 2.0f)); }
+        Emit(debris, p, Vector3.up * 5f, 0.05f, new Color(0.16f, 0.15f, 0.14f), 1.4f, 46, 9f); Emit(sparks, p, Vector3.up * 2f, 0.05f, new Color(1f, 0.75f, 0.35f), 0.4f, 24, 14f);
+        var l = new GameObject("blast").AddComponent<Light>(); l.transform.position = p + Vector3.up; l.type = LightType.Point; l.range = 22f; l.intensity = 14f; l.color = new Color(1f, 0.65f, 0.35f); Object.Destroy(l.gameObject, 0.09f);
+    }
     public static void Explosion(Vector3 p)
     {
         Ensure();

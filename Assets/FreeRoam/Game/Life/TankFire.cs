@@ -11,7 +11,7 @@ public static class Blast
         bool mine = by && by.IsPlayer; for (int i = Human.All.Count - 1; i >= 0; i--)
         {
             if (i >= Human.All.Count) continue; var h = Human.All[i]; if (!h || h.Dead) continue; Vector3 c = h.Ragdolled && h.hips ? h.hips.position : h.Center, d = c - p; float m = d.magnitude; if (m > radius) continue; if (h.Seated && h.GetComponentInParent<Vehicle>() is Vehicle inside && (inside.tank && !inside.Wrecked || inside == from)) continue;
-            float k = 1f - m / radius, dmg = power * 0.45f * k * k; if (m > 1f && Physics.Linecast(p + Vector3.up * 0.3f, c, 1 << 0, QueryTriggerInteraction.Ignore)) dmg *= 0.2f; if (h.IsPlayer) dmg *= toPlayer; if (dmg < 1f) continue; h.LastAttacker = by; if (!h.Seated && !h.Ragdolled && dmg > 35f) h.Velocity = d.normalized * Mathf.Min(9f, dmg * 0.05f) + Vector3.up * 2f;
+            float k = 1f - m / radius, dmg = power * 0.45f * k * k; if (m > 1f && !Arena.Sees(p + Vector3.up * 0.3f, c)) dmg *= 0.2f; if (h.IsPlayer) dmg *= toPlayer; if (dmg < 1f) continue; h.LastAttacker = by; if (!h.Seated && !h.Ragdolled && dmg > 35f) h.Velocity = d.normalized * Mathf.Min(9f, dmg * 0.05f) + Vector3.up * 2f;
             h.Damage(dmg, by); if (h.Seated) continue; if (h.Dead) h.Ragdoll(d.normalized * Mathf.Min(260f, dmg * 1.4f) + Vector3.up * 60f, c); else if (dmg > 35f && !h.Ragdolled) h.Fall(2.4f, d.normalized * Mathf.Min(140f, dmg * 1.2f));
         }
         for (int i = Vehicle.All.Count - 1; i >= 0; i--)

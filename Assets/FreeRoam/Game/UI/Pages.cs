@@ -20,9 +20,9 @@ public partial class Hud
 
     void EnterPage(Page p)
     {
-        Ui.Show(title, p == Page.Title); Ui.Show(pause, p == Page.Pause); Ui.Show(shopPage, p == Page.Guns); Ui.Show(listPage, p == Page.List); Ui.Show(form, p == Page.Form);
+        Ui.Show(title, p == Page.Title); Ui.Show(pause, p == Page.Pause); Ui.Show(shopPage, p == Page.Guns); Ui.Show(listPage, p == Page.List); Ui.Show(form, p == Page.Form); Ui.Show(aPage, p == Page.Arena); if (p == Page.Arena) ArenaFill();
         if (p == Page.Title) { titleOptions = false; Ui.Show(askNew, false); playBtn.Focus(); titleT = 0f; }
-        if (p == Page.Pause) { OpenPause(false); }
+        if (p == Page.Pause) { OpenPause(Arena.On); }
         if (p == Page.Guns) OpenShop();
     }
     void LeavePage(Page p) { if (p == Page.List) LeaveList(); if (p == Page.Form && paper != null) { var q = paper; paper = null; q.picks[q.escape].pick?.Invoke(); } Ui.Root.panel?.focusController?.focusedElement?.Blur(); if (stage) stage.gameObject.SetActive(false); if (p == Page.Pause || p == Page.Title) GameSettings.Save(); if (p == Page.List || p == Page.Guns || p == Page.Form) SaveGame.Soon(); quitAsked = false; }
@@ -37,7 +37,7 @@ public partial class Hud
         if (Time.frameCount == openedAt) { }
         else if (inPause)
         {
-            var kb = Keyboard.current; int lo = titleOptions ? SETTINGS : 0;
+            var kb = Keyboard.current; int lo = titleOptions || Arena.On ? SETTINGS : 0;
             if (kb != null && kb.eKey.wasPressedThisFrame) SetTab(tab >= TABS - 1 ? lo : tab + 1); else if (kb != null && kb.qKey.wasPressedThisFrame) SetTab(tab <= lo ? TABS - 1 : tab - 1);
             if (tab == MAP) TickMap(p);
         }
@@ -62,7 +62,7 @@ public partial class Hud
             Ui.Label(col, SaveGame.Line, "title-save wrap"); Ui.Button(col, "New game", "title-btn", () => Ui.Show(askNew, askNew.style.display == DisplayStyle.None)); askNew = Ui.Box(col, "title-ask"); Ui.Label(askNew, "Start over? The game you have saved is replaced.", "wrap mb8"); var yn = Ui.Box(askNew, "row"); Ui.Button(yn, "Start over", "danger mr10", NewGame); Ui.Button(yn, "Keep it", "", () => { Ui.Show(askNew, false); playBtn.Focus(); });
         }
         else askNew = Ui.Box(col, "title-ask"); Ui.Show(askNew, false);
-        Ui.Button(col, "Settings", "title-btn", () => { tab = SETTINGS; TitleOptions(true); }); Ui.Button(col, "Controls", "title-btn", () => { tab = CONTROLS; TitleOptions(true); }); Ui.Button(col, "Quit", "title-btn", Quit);
+        Ui.Button(col, "Shooting match", "title-btn", () => ArenaOpen(ArenaView.Setup)); Ui.Button(col, "Settings", "title-btn", () => { tab = SETTINGS; TitleOptions(true); }); Ui.Button(col, "Controls", "title-btn", () => { tab = CONTROLS; TitleOptions(true); }); Ui.Button(col, "Quit", "title-btn", Quit);
         loadRow = Ui.Box(title, "load-row"); loadL = Ui.Label(loadRow, "", "load-text"); loadFill = Ui.Box(Ui.Box(loadRow, "load-track"), "load-fill");
     }
     void NewGame() { SaveGame.Begin(); Homes.Give(); Tutorial.Begin(); Cut(); Show(Page.None); Toast("Welcome to " + Nav.District(Player.I.transform.position), Note.Info); }
@@ -105,7 +105,7 @@ public partial class Hud
     {
         for (int i = 0; i < SETTINGS; i++) Ui.Show(tabs[i], !fromTitle); if (fromTitle && tab < SETTINGS) tab = SETTINGS;
         footer.Clear(); var keys = Ui.Box(footer, "row"); if (fromTitle) Ui.Key(keys, "Esc", "Back"); else { Ui.Key(keys, "Esc", "Resume"); Ui.Key(keys, "Q", ""); Ui.Key(keys, "E", "Change page"); }
-        var act = Ui.Box(footer, "row"); if (fromTitle) Ui.Button(act, "Back", "main", () => TitleOptions(false)); else { quitBtn = Ui.Button(act, SaveGame.Allowed ? "Save and quit" : "Quit", "quiet", () => { if (quitAsked || Crime.Stars == 0) Quit(); else { quitAsked = true; quitBtn.text = "Quit with the police after you? The court will write"; quitBtn.AddToClassList("danger"); } }); quitAsked = false; Ui.Button(act, "Resume", "main", () => Show(Page.None)); }
+        var act = Ui.Box(footer, "row"); if (fromTitle) Ui.Button(act, "Back", "main", () => { if (Arena.On) ArenaOpen(ArenaView.Paused); else TitleOptions(false); }); else { quitBtn = Ui.Button(act, SaveGame.Allowed ? "Save and quit" : "Quit", "quiet", () => { if (quitAsked || Crime.Stars == 0) Quit(); else { quitAsked = true; quitBtn.text = "Quit with the police after you? The court will write"; quitBtn.AddToClassList("danger"); } }); quitAsked = false; Ui.Button(act, "Shooting match", "quiet", () => { string no = Arena.Hindrance(); if (no != null) { Ui.SndDeny(); Toast(no, Note.Bad); } else ArenaOpen(ArenaView.Setup); }); Ui.Button(act, "Resume", "main", () => Show(Page.None)); }
         SetTab(tab);
     }
     void SetTab(int i)
@@ -192,7 +192,7 @@ public partial class Hud
         Slide(a, "Field of view", 50f, 85f, 1f, () => GameSettings.Fov, v => GameSettings.Fov = v, v => v.ToString("0") + "\u00b0");
         var b = Col("Mouse and sound");
         Slide(b, "Look sensitivity", 0.2f, 3f, 0.05f, () => GameSettings.Sens, v => GameSettings.Sens = v, v => v.ToString("0.00")); Slide(b, "Aiming sensitivity", 0.2f, 1.5f, 0.05f, () => GameSettings.AimSens, v => GameSettings.AimSens = v, v => v.ToString("0.00"));
-        Pick(b, "Sprint", new[] { "Hold Shift", "Tap Shift" }, () => GameSettings.SprintToggle ? 1 : 0, i => GameSettings.SprintToggle = i == 1); Bool(b, "Invert vertical look", () => GameSettings.InvertY, v => GameSettings.InvertY = v); Slide(b, "Volume", 0f, 1f, 0.05f, () => GameSettings.Volume, v => GameSettings.Volume = v, v => (v * 100f).ToString("0") + "%");
+        Pick(b, "Sprint", new[] { "Hold Shift", "Tap Shift" }, () => GameSettings.SprintToggle ? 1 : 0, i => GameSettings.SprintToggle = i == 1); Pick(b, "Aim", new[] { "Hold right button", "Press right button" }, () => GameSettings.AimToggle ? 1 : 0, i => GameSettings.AimToggle = i == 1); Bool(b, "Invert vertical look", () => GameSettings.InvertY, v => GameSettings.InvertY = v); Slide(b, "Volume", 0f, 1f, 0.05f, () => GameSettings.Volume, v => GameSettings.Volume = v, v => (v * 100f).ToString("0") + "%");
         var c2 = Col("On screen");
         Slide(c2, "Display size", 0.7f, 1.3f, 0.05f, () => GameSettings.UiScale, v => GameSettings.UiScale = v, v => (v * 100f).ToString("0") + "%"); Slide(c2, "Radar zoom", 0.6f, 1.6f, 0.1f, () => GameSettings.MapZoom, v => GameSettings.MapZoom = v, v => (v * 100f).ToString("0") + "%");
         Pick(c2, "Radar", new[] { "North up", "Turns with you" }, () => GameSettings.RadarTurns ? 1 : 0, i => GameSettings.RadarTurns = i == 1); Pick(c2, "Speed", new[] { "km/h", "mph" }, () => GameSettings.Mph ? 1 : 0, i => GameSettings.Mph = i == 1);

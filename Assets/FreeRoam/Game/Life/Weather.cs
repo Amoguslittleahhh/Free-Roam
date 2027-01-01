@@ -90,6 +90,7 @@ public static class Weather
     // ---------- every frame, called by DayNight before it sets the light ----------
     public static void Tick(float dt)
     {
+        if (Arena.On) { DayNight.Rain01 = Gloom = Haze = Flood = Lightning = 0f; DayNight.Cloud = 0.42f; DayNight.Wetness = Mathf.MoveTowards(DayNight.Wetness, 0f, dt * 0.05f); lastT = -1f; return; }   // a match is played in dry weather
         float t = Days.Now; if (PerfBench.Running || Tune.Rain > 0f) { float w = Tune.Rain; DayNight.Rain01 = Mathf.MoveTowards(DayNight.Rain01, w, dt * 0.1f); DayNight.Cloud = Mathf.Lerp(0.42f, 1f, DayNight.Rain01); Gloom = DayNight.Rain01; Wetting(dt); return; }   // measured is the weather that was ordered
         float rain, gloom, wind, haze, cloud; if (forced.HasValue) Order(forced.Value, out rain, out gloom, out wind, out haze, out cloud); else Want(t, out rain, out gloom, out wind, out haze, out cloud);
         if (lastT < 0f || Mathf.Abs(t - lastT) > 0.3f)

@@ -60,9 +60,9 @@ Shader "FreeRoam/ScopeGlass"
                 float r = length(i.lp);
                 float aa = max(fwidth(r) * 0.8, 1e-4);
                 float2 a = abs(i.lp);
-                float arm = max(Cover(a.y, 0.0065, aa) * step(0.112, a.x), Cover(a.x, 0.0065, aa) * step(0.112, a.y)) * (1.0 - smoothstep(0.97, 0.99, r));
-                float ring = Cover(abs(r - 0.085), 0.027, aa);
-                float dotm = Cover(r, 0.011, aa);
+                float arm = max(Cover(a.y, 0.0084, aa) * step(0.098, a.x), Cover(a.x, 0.0084, aa) * step(0.098, a.y)) * (1.0 - smoothstep(0.97, 0.99, r));
+                float ring = Cover(abs(r - 0.075), 0.025, aa);
+                float dotm = Cover(r, 0.0045, aa);
                 float etch = saturate(max(arm, max(ring, dotm)));
                 col = lerp(col, float3(0.004, 0.004, 0.005), etch * 0.96);       // the etching is black, in the glass
 

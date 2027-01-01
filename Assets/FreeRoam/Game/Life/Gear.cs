@@ -110,7 +110,7 @@ public class Gear
     Human body; Player owner; float expect = -1f, hurtAt = -99f, lastStam = -1f, gut, gutHealth; int warned;
     void Hurt(Human who, float dmg, Human by)
     {
-        hurtAt = Time.time; Care.Hurt(dmg, by); if (by != null || who.Dead || dmg < 3f) return;   // padding helps in a fall and against a car
+        if (Arena.On) return; hurtAt = Time.time; Care.Hurt(dmg, by); if (by != null || who.Dead || dmg < 3f) return;   // padding helps in a fall and against a car
         float k = 0f, most = 0f; Armour hit = null; foreach (var a in worn.Values) if (a.left > 0.02f) { k += a.soft; if (a.soft > most) { most = a.soft; hit = a; } } if (hit == null) return; who.Health = Mathf.Min(100f, who.Health + dmg * Mathf.Min(0.35f, k)); WearOut(hit, dmg * 0.08f);
     }
 

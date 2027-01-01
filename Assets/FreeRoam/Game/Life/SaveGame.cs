@@ -59,7 +59,7 @@ public static class SaveGame
     public static void Write() => Put(false);
     static void Put(bool now)
     {
-        if (!Playing || !Allowed || !Player.I) return; dirty = false; nextAt = Time.unscaledTime + 30f; var b = Note();
+        if (!Playing || !Allowed || !Player.I || Arena.On) return; dirty = false; nextAt = Time.unscaledTime + 30f; var b = Note();
         string text = JsonUtility.ToJson(b, true), to = File1, fresh = New, old = Old; Settle(); void Do()
         {   // (the paths were asked for on the main thread)
             try { Directory.CreateDirectory(Path.GetDirectoryName(to)); File.WriteAllText(fresh, text, Encoding.UTF8); if (!File.Exists(to)) { File.Move(fresh, to); return; } try { File.Replace(fresh, to, old); } catch (Exception) { File.Copy(to, old, true); File.Copy(fresh, to, true); File.Delete(fresh); } }
@@ -73,6 +73,7 @@ public static class SaveGame
         foreach (var p in parts) try { b.parts.Add(new Piece { k = p.key, v = p.get() ?? "" }); } catch (Exception e) { Debug.LogException(e); }
         return b;
     }
+    public static void Rest() { Playing = false; dirty = false; }   // back behind the title page
     static void Settle() { try { writing?.Wait(3000); } catch (Exception) { } writing = null; }
     // the window closes: what is on the way to the disk arrives there first
     static void Quitting() { if (Playing) { Hud.Default(); Put(true); } Settle(); Playing = false; }

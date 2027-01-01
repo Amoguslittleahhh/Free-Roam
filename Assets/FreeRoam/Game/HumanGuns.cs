@@ -29,9 +29,9 @@ public partial class Human
     }
 
     // a shot: free recoil goes into the hands and shoulder, the action cycles, brass flies
-    public void Kick(GunDef d, bool last)
+    public void Kick(GunDef d, bool last, float soft = 1f)
     {
-        float k = d.kickDeg; const float W = 22f / 0.46f;   // the spring's first swing reaches the wanted peak
+        float k = d.kickDeg * soft; const float W = 22f / 0.46f;   // the spring's first swing reaches the wanted peak
         kickV.z += 0.013f * Mathf.Sqrt(k) * W * (d.handgun ? 0.6f : 1f); twistV.x += (d.handgun ? 2.4f : 1.25f) * k * W; twistV.y += Random.Range(-0.45f, 0.6f) * Mathf.Sqrt(k) * W * 0.5f; twistV.z += Random.Range(-0.8f, 0.8f) * W * 0.5f;
         slideT = 0f; slideOpen = last && slide != null;
         if (d.tube) { pumping = true; cycleT = -0.16f; cycleLen = 0.42f; } else if (d.bolt) { bolting = true; cycleT = -0.30f; cycleLen = 1.05f; }
@@ -48,13 +48,13 @@ public partial class Human
     void HoldFitted(HandHold hr, HandHold hl)
     {
         float s = H / 1.75f, dt = Dt; Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right; bool posed = Posed;
-        bool wantAim = Aiming && ReloadT < 0f && drawT >= 0.8f; if (IceT >= 0f) IceT = Mathf.Min(1f, IceT + dt / IceLen);
+        bool wantAim = Aiming && ReloadT < 0f && drawT >= 0.8f; if (IceT >= 0f) IceT = Mathf.Min(1f, IceT + dt / IceLen); if (GunUnder != 0 || tubeGun) TubeStep(dt);
         aimW = Mathf.MoveTowards(aimW, wantAim ? 1f : 0f, dt / (wantAim ? (TwoHanded ? 0.24f : 0.18f) : 0.30f)); reloadW = Mathf.MoveTowards(reloadW, ReloadT >= 0f ? 1f : 0f, dt / 0.24f);
         Spring(ref kick, ref kickV, 22f, 0.62f, dt); Spring(ref twist, ref twistV, 20f, 0.55f, dt); cycleT += dt; slideT += dt;
         if (oldGun) { PutAway(dt, s); if (oldGun) return; }   // one thing at a time: the new gun waits in its place
         Drills();
         if (drawT < 1f) drawT = Mathf.Min(1f, drawT + dt / drawLen);
-        float e = Ease(aimW), r = Ease(reloadW);
+        float e = Ease(aimW), r = Ease(reloadW); ownView = false;
 
         Vector3 eye = head.position + up * 0.075f * s, aim = (AimPoint - eye).normalized; if (aim.sqrMagnitude < 0.01f || !Aiming && aimW <= 0f) aim = fw; if (Aiming) lastAim = aim; else if (aimW > 0f && lastAim.sqrMagnitude > 0.5f) aim = lastAim;
         if (posed)
@@ -67,6 +67,8 @@ public partial class Human
                 Quaternion look = head.rotation, half = Quaternion.AngleAxis(turn * 0.5f, up); spine.rotation = half * spine.rotation; chest.rotation = half * chest.rotation; head.rotation = look;
             }
         }
+
+        if (posed && Mine && Player.I && Player.I.arms.Info != null && Player.I.arms.model == Gun) { ownView = true; OwnView(hr, hl, r, s, dt); return; }   // seen through his own eyes
 
         // carried: the gun lies in the two moving hands
         Vector3 handL = hdL.position, cp; Quaternion handLq = hdL.rotation, cq;
@@ -180,6 +182,8 @@ public partial class Human
     }
     public static float LeanN = -6f, LeanH = -26f;   // how far the neck and the head tip over the stock (degrees)
     Vector3 lastAim; float clear, cheek, reachYaw;
+    // only for the player while he looks through his own eyes (BodyView): where the firing hand is in a sprint, seen from the eye, how the gun is turned there, and how much higher it is held to be reloaded, so that the hands work in sight
+    [System.NonSerialized] public bool EyesRun; float eyesRun; bool Mine => IsPlayer && BodyView.On; public float ReloadWeight => reloadW; public static Vector3 RunAt = new Vector3(0.13f, -0.255f, 0.33f), RunTurn = new Vector3(-19f, -36f, 8f), RunAtP = new Vector3(0.14f, -0.205f, 0.42f), RunTurnP = new Vector3(-26f, -10f, -4f), EyesLift = new Vector3(0f, 0.01f, 0.10f); float Higher => GunId switch { "p90" => 0.09f, "awm" => 0.12f, "r870" => 0.12f, "glock17" => 0.07f, _ => 0f };
 
     // The front of the trunk as a height map (measured once for each model, standing in its rest pose), so that a stock never sinks into the chest.
     class Trunk { public float hip = 0.12f; public float[] waist = new float[WAIST]; public Quaternion hipRest; public Quaternion rest, headRest; public float[] front = new float[TW * TH], cheek = new float[HN * HN]; }
@@ -384,7 +388,7 @@ public partial class Human
 
     // which holds this gun's drills use (all fitted on the real shapes; see Tools/grip_fit)
     HandHold hTrig, hRack, hBolt, hCatch, hShell, hPush; string drillId; Transform drillGun;
-    void Drills() { if (drillGun != Gun) { drillGun = Gun; bolt = Gun ? Gun.Find("bolt") : null; if (bolt) { boltRest = bolt.localPosition; boltTurn = bolt.localRotation; } }   /* the same kind of gun taken up again is a new object */ if (drillId == GunId) return; drillId = GunId; refillAt = 0f; HandHold H(string k, bool l) => GripHolds.Get(bodyName, GunId + k, l); hTrig = H(".trg", false); hRack = H(".rack", GunId != "ak47"); hBolt = H(".bolt", false); hCatch = H(".catch", true); hShell = H(".shell", true); hPush = H(".push", true); BeltKit(); }
+    void Drills() { if (drillGun != Gun) { drillGun = Gun; bolt = Gun ? Gun.Find("bolt") : null; if (bolt) { boltRest = bolt.localPosition; boltTurn = bolt.localRotation; } }   /* the same kind of gun taken up again is a new object */ string key = GunRail ? "sar21pr" : GunId; if (drillId == key) return; drillId = key; refillAt = 0f; HandHold H(string k, bool l) => GripHolds.Get(bodyName, GunId + k, l); hTrig = H(".trg", false); hRack = GunRail ? GripHolds.Get(bodyName, "sar21pr.rack", true) ?? H(".rack", true) : H(".rack", GunId != "ak47"); hBolt = H(".bolt", false); hCatch = H(".catch", true); hShell = H(".shell", true); hPush = H(".push", true); BeltKit(); }
     Transform bolt; Vector3 boltRest; Quaternion boltTurn = Quaternion.identity; float trigW;
     static readonly Vector3 awmBore = new Vector3(-0.013f, 0.0325f, 0f);
 
@@ -427,12 +431,12 @@ public partial class Human
     void ReloadPose(float s, out Vector3 pos, out Quaternion rot)
     {
         var w = WayOf(GunId); Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right; float x = ReloadT < 0f ? 9f : Secs; var b = tube ? default : BeatOf(GunId, ReloadEmpty);
-        bool rifle = TwoHanded && !tube && GunId != "p90";
+        bool rifle = TwoHanded && !tube && GunId != "p90"; Vector3 sr = ownView ? anchorR : uaR.position, sl = ownView ? anchorL : uaL.position;   /* seen through his own eyes the shoulders do not rock with the steps */
         // the gun works with the hand: it dips as the old magazine is pulled, rises to meet the new one, and comes level while the action is worked
         float dip = tube ? 0f : S(b.grab - 0.05f, b.strip, x) - S(b.strip, b.pouch, x), meet = tube ? 0.3f : S(b.take, b.well, x) - S(b.seat, b.work + 0.15f, x), work = tube || !ReloadEmpty ? 0f : S(b.work, b.work + 0.2f, x), look = Mathf.Sin((Time.time + phaseSeed) * 1.7f) * 0.8f;
         rot = Quaternion.LookRotation(fw, up) * Quaternion.Euler(-(w.up + 5f * meet - 4f * dip - 6f * work) + look * 0.5f, -(w.left * (rifle ? LeftK : 1f) * (1f - 0.35f * work)) + look, -(w.roll * (1f + 0.35f * meet) * (1f - 0.7f * work)));
-        if (TwoHanded) { pos = uaR.position - rt * (rifle ? 0f : 0.045f) * s + fw * (0.05f + w.fwd) * s - up * (w.down + 0.015f * dip - 0.025f * meet) * s - rot * new Vector3(0f, 0f, GunButtZ); return; }
-        pos = Vector3.Lerp(uaL.position, uaR.position, 0.62f) - up * (w.down + 0.02f * dip - 0.035f * meet + 0.045f * work) * s + fw * (w.fwd + 0.085f * work) * s - rot * GunGrip;   // the slide is worked at arm's length, not under the nose
+        if (TwoHanded) { pos = sr - rt * (rifle ? 0f : 0.045f) * s + fw * (0.05f + w.fwd) * s - up * (w.down + 0.015f * dip - 0.025f * meet) * s - rot * new Vector3(0f, 0f, GunButtZ); return; }
+        pos = Vector3.Lerp(sl, sr, 0.62f) - up * (w.down + 0.02f * dip - 0.035f * meet + 0.045f * work) * s + fw * (w.fwd + 0.085f * work) * s - rot * GunGrip;   // the slide is worked at arm's length, not under the nose
     }
 
     // ---------- the belt ----------
@@ -440,9 +444,10 @@ public partial class Human
     static readonly Vector3 BeltOut = new Vector3(-0.80f, 0f, 0.60f), BeltAlong = new Vector3(0.60f, 0f, 0.80f); const int SHELLS = 6;
     [System.NonSerialized] public int SpareRounds = 1; Transform belt; GameObject spare, kept; readonly GameObject[] row = new GameObject[SHELLS]; float refillAt; int shellNo; string beltId;
     Quaternion BeltTurn(float s) => GunId == "p90" ? Quaternion.LookRotation(Vector3.Cross((BeltAlong * 0.92f - Vector3.up * 0.38f).normalized, BeltOut), BeltOut) : Quaternion.LookRotation(BeltAlong) * Quaternion.Euler(tube ? ShellTilt : GunId == "glock17" ? 70f : 50f, 0f, 0f);
+    readonly List<Mesh> beltMade = new List<Mesh>(); void BeltOff() { if (belt) Destroy(belt.gameObject); belt = null; foreach (var m in beltMade) if (m) Destroy(m); beltMade.Clear(); }   // its meshes are made for this waist and this gun: they go with it
     void BeltKit()
     {
-        if (belt) Destroy(belt.gameObject); belt = null; spare = kept = null; for (int i = 0; i < SHELLS; i++) row[i] = null; if (trunk == null || !Gun || !GunMag && !tube) return;
+        BeltOff(); spare = kept = null; for (int i = 0; i < SHELLS; i++) row[i] = null; if (trunk == null || !Gun || !GunMag && !tube) return;
         float s = H / 1.75f; belt = new GameObject("belt").transform; belt.SetParent(hips, false); belt.localScale = Vector3.one / hips.lossyScale.x;   /* the model is scaled to its stature, metal is not */ Quaternion inv = Quaternion.Inverse(trunk.hipRest); Vector3 size = new Vector3(0.022f, 0.05f, 0.05f); Mesh mesh = null;
         if (!tube) { foreach (var f in GunMag.GetComponentsInChildren<MeshFilter>()) if (mesh == null || f.sharedMesh.vertexCount > mesh.vertexCount) mesh = f.sharedMesh; size = mesh.bounds.size; }
         float thick = GunId == "p90" ? size.y : size.x, gap = tube ? 0.021f : 0.024f;   // room for the fingers behind it
@@ -452,7 +457,7 @@ public partial class Human
         var band = new Mesh { name = "belt" }; var bv = new List<Vector3>(); var bt = new List<int>(); Quaternion toBelt = Quaternion.Inverse(belt.rotation) * hips.rotation * inv; Vector3 mid = belt.InverseTransformPoint(hips.position);
         for (int i = 0; i < WAIST; i++) { float a = i * 2f * Mathf.PI / WAIST, d = (trunk.waist[i] + trunk.waist[(i + 1) % WAIST] + trunk.waist[(i + WAIST - 1) % WAIST]) / 3f * H + 0.005f; for (int k = 0; k < 4; k++) bv.Add(mid + toBelt * (new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * (d - (k == 0 || k == 3 ? 0.012f : 0f)) + Vector3.up * (0.045f * H + (k < 2 ? -0.019f : 0.019f)))); }
         for (int i = 0; i < WAIST; i++) for (int k = 0; k < 3; k++) { int a = i * 4 + k, b = (i + 1) % WAIST * 4 + k; bt.Add(a); bt.Add(a + 1); bt.Add(b + 1); bt.Add(a); bt.Add(b + 1); bt.Add(b); bt.Add(a); bt.Add(b + 1); bt.Add(a + 1); bt.Add(a); bt.Add(b); bt.Add(b + 1); }
-        band.SetVertices(bv); band.SetTriangles(bt, 0); band.RecalculateNormals(); band.normals = System.Array.ConvertAll(band.vertices, q => (q - mid - toBelt * Vector3.up * Vector3.Dot(toBelt * Vector3.up, q - mid)).normalized); band.RecalculateBounds(); GameKit.Render(belt, "band", band, cloth);
+        band.SetVertices(bv); band.SetTriangles(bt, 0); band.RecalculateNormals(); band.normals = System.Array.ConvertAll(band.vertices, q => (q - mid - toBelt * Vector3.up * Vector3.Dot(toBelt * Vector3.up, q - mid)).normalized); band.RecalculateBounds(); beltMade.Add(band); GameKit.Render(belt, "band", band, cloth);
         if (tube)
         {
             for (int i = 0; i < SHELLS; i++) { var t = Casings.Loose("12ga"); t.SetParent(belt, false); t.localPosition = ShellAt(i); t.localRotation = Quaternion.identity; row[i] = t.gameObject; }
@@ -466,7 +471,7 @@ for (int i = 0; i < SHELLS; i++) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f;
     static Vector3 KeptAt => BeltAlong * -KeptBack - BeltOut * (0.175f - Mathf.Sqrt(0.175f * 0.175f - KeptBack * KeptBack)); public static float KeptBack = 0.138f;   // far enough behind the next one for a hand between them
     Vector3 ShellAt(int i) { float x = (i - (SHELLS - 1) * 0.5f) * 0.029f; return Quaternion.Inverse(BeltTurn(1f)) * (BeltAlong * x - BeltOut * (x * x * 3.2f)); }   // the row follows the waist
     GameObject Copy(Vector3 at) { var g = Instantiate(GunMag.gameObject, belt, false); g.name = "spare"; g.transform.localPosition = at + GunMagRest - GunMagMid; g.transform.localRotation = Quaternion.identity; g.SetActive(true); foreach (var r in g.GetComponentsInChildren<Renderer>(true)) r.enabled = true; return g; }
-    static void Plate(Transform on, Vector3 along, Vector3 outward, Vector3 at, Vector3 size, Material m) { var mb = new GameKit.MB(); mb.Box(-size * 0.5f, size * 0.5f, 1, 1, true, true); var t = new GameObject("clip").transform; t.SetParent(on, false); t.localPosition = at; t.localRotation = Quaternion.LookRotation(outward, Vector3.Cross(outward, along)); GameKit.Render(t, "part", mb.ToMesh(), m); }
+    void Plate(Transform on, Vector3 along, Vector3 outward, Vector3 at, Vector3 size, Material m) { var mb = new GameKit.MB(); mb.Box(-size * 0.5f, size * 0.5f, 1, 1, true, true); var t = new GameObject("clip").transform; t.SetParent(on, false); t.localPosition = at; t.localRotation = Quaternion.LookRotation(outward, Vector3.Cross(outward, along)); var clip = mb.ToMesh(); beltMade.Add(clip); GameKit.Render(t, "part", clip, m); }
     // what hangs on the belt just now
     void BeltShow(bool taken)
     {
