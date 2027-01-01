@@ -83,10 +83,10 @@ public class PropInstancer : MonoBehaviour
 
     static Kind Get(string key)
     {
-        if (kinds.TryGetValue(key, out var k)) return k;
+        if (kinds.TryGetValue(key, out var k)) return k; string whole = key; int livery = 0; { int q = key.IndexOf('~'); if (q > 0) { livery = int.Parse(key.Substring(q + 1)); key = key.Substring(0, q); } }   // "Shophouse~3": the same model in other colours
         var pf = Resources.Load<GameObject>("Props/" + key + "/" + key);
         var pl = pf ? pf.GetComponent<PropLods>() : null;
-        if (pl == null) { kinds[key] = null; return null; }
+        if (pl == null) { kinds[whole] = null; return null; }
         k = new Kind { lods = pl.lods, force = pl.forceLod, lodDist = pl.lodDistance, maxDist = pl.drawDistance, radius = pl.radius };
         if (GraphicsTier.Integrated) { k.lodDist = (float[])k.lodDist.Clone(); for (int i = 0; i < k.lodDist.Length; i++) k.lodDist[i] *= k.radius > 6f && pl.materials.Length > 3 ? 0.40f : 0.70f; }
         if (GraphicsTier.Integrated && pl.farMesh && k.force != null && k.lods[0].lodCount > 5) { var m = k.lods[0]; k.lods = new[] { m, m, m, m }; k.force = new[] { 0, 2, 4, 5 }; k.lodDist = new[] { 18f, 28f, 45f }; }   // whole rows of houses: a level of its own for every doubling of the distance   // a house 5.5 m wide with 280 000 triangles 60 m away: several to every pixel
@@ -107,10 +107,35 @@ public class PropInstancer : MonoBehaviour
                 if (m.HasFloat("_Metallic")) m.SetFloat("_Metallic", 0f); if (m.HasFloat("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Min(m.GetFloat("_Smoothness"), 0.25f));
             }
         }
+        if (livery > 0) Paint(k, pl, key, livery);
         k.dense = Tris(k, 0) > 8000;
         if (k.mats.Length > 3) { k.caster = new GameKit.Caster[Mathf.Min(2, k.lods.Length)]; for (int i = 0; i < k.caster.Length; i++) k.caster[i] = GameKit.ShadowOf(k.lods[i], k.mats); if (System.Array.IndexOf(k.caster, null) >= 0) k.caster = null; }
-        kinds[key] = k;
+        kinds[whole] = k;
         return k;
+    }
+    // ---------- shophouses in colours ----------
+    // Each house of a row in its own colours, as in the old quarters of Singapore: plaster, mouldings and shutters. The model's own pictures are blue and rose; they are tinted so that their average comes out as the colour wanted.
+    // The model's shop names are left out: every house gets its own (City.ShophouseRow). The flat pictures for far away: Tools/shophouse_colours.py, same colours.
+    public const int LIVERIES = 6;
+    static readonly (Color wall, Color trim, Color shut)[] Liveries =
+    {
+        (Rgb(226, 196, 128), Rgb(238, 232, 216), Rgb(74, 110, 96)), (Rgb(214, 152, 140), Rgb(240, 232, 220), Rgb(86, 70, 58)), (Rgb(162, 186, 150), Rgb(236, 232, 214), Rgb(120, 58, 44)),
+        (Rgb(232, 226, 210), Rgb(196, 204, 206), Rgb(58, 92, 128)), (Rgb(204, 170, 186), Rgb(244, 240, 236), Rgb(60, 64, 72)), (Rgb(146, 170, 172), Rgb(224, 216, 206), Rgb(70, 92, 96)),
+    };
+    static Color Rgb(int r, int g, int b) => new Color(r / 255f, g / 255f, b / 255f);
+    static void Paint(Kind k, PropLods pl, string key, int livery)
+    {
+        var (wall, trim, shut) = Liveries[(livery - 1) % LIVERIES]; Color blue = Rgb(146, 170, 172), rose = Rgb(196, 181, 180); var plain = Get(key); if (plain == null) return;
+        for (int i = 0; i < k.mats.Length; i++)
+        {
+            string n = pl.materials[i].name.Replace("Project3", ""), pic = k.mats[i].HasTexture("baseColorTexture") && k.mats[i].GetTexture("baseColorTexture") ? k.mats[i].GetTexture("baseColorTexture").name : ""; Color? to = null, was = rose;
+            if (n == "Text") { Object.Destroy(k.mats[i]); k.mats[i] = null; continue; }
+            if (n == "Signboard" || n == "Interior_Wall") { k.mats[i].SetTexture("baseColorTexture", null); k.mats[i].SetColor("baseColorFactor", n == "Signboard" ? Rgb(236, 232, 220) : Rgb(214, 212, 204)); continue; }
+            if (pic is "t1" or "t2" or "t10" or "t11") { to = wall; was = blue; } else if (pic is "t6" or "t7") to = shut; else if (pic is "t4" or "t5" or "t8" or "t9" or "t12" or "t13" or "t14" or "t33" or "t34") to = trim;
+            if (to == null) { Object.Destroy(k.mats[i]); k.mats[i] = plain.mats[i]; continue; }   // the rest looks the same in every house
+            Color a = to.Value.linear, b = was.Value.linear; k.mats[i].SetColor("baseColorFactor", new Color(Mathf.LinearToGammaSpace(a.r / b.r), Mathf.LinearToGammaSpace(a.g / b.g), Mathf.LinearToGammaSpace(a.b / b.b), 1f));
+        }
+        var flat = Resources.Load<Texture2D>("Props/" + key + "/" + key + "_far_" + livery); if (flat && k.far != null) { var m = new Material(k.far[0]) { enableInstancing = true }; m.SetTexture("_BaseMap", flat); m.mainTexture = flat; k.far = new[] { m }; }
     }
 
     // A thing made by the program itself (street furniture, see StreetThings): make(level) builds it for level 0, 1 .. dist.Length; dist: metres from which the next level is used; draw: not drawn beyond.
@@ -181,7 +206,7 @@ public class PropInstancer : MonoBehaviour
         Note(k, L, shadows.ToString(), n); var mesh = k.lods[L]; var mats = k.far != null && L == k.lods.Length - 1 ? k.far : k.mats;
         for (int s = 0; s < mesh.subMeshCount && s < mats.Length; s++)
         {
-            if (mesh.GetSubMesh(s).indexCount == 0) continue;
+            if (mesh.GetSubMesh(s).indexCount == 0 || !mats[s]) continue;
             var rp = new RenderParams(mats[s]) { forceMeshLod = Level(k, L), shadowCastingMode = shadows, receiveShadows = true, worldBounds = bounds };
             for (int c = 0; c < n; c += 1023) Graphics.RenderMeshInstanced(rp, mesh, s, k.drawn, Mathf.Min(1023, n - c), from + c);
         }

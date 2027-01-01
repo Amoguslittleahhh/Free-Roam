@@ -218,7 +218,7 @@ public static partial class City
 
     // ---------- 3D-scanned / modelled props (Resources/Props, prepared by PropPrep) ----------
     static readonly Dictionary<string, GameObject> propPf = new Dictionary<string, GameObject>();
-    static GameObject PropPrefab(string k) { if (!propPf.TryGetValue(k, out var g)) propPf[k] = g = Resources.Load<GameObject>("Props/" + k + "/" + k); return g; }
+    static GameObject PropPrefab(string k) { if (!propPf.TryGetValue(k, out var g)) { string q = k.IndexOf('~') > 0 ? k.Substring(0, k.IndexOf('~')) : k; propPf[k] = g = Resources.Load<GameObject>("Props/" + q + "/" + q); } return g; }
     // places a prop; beyond 'cull' of screen height it is not drawn at all (its Mesh LODs already thin it out with distance)
     static Transform Place(Transform t, string k, Vector3 p, float yaw, float scale = 1f, float cull = 0.012f)
     {

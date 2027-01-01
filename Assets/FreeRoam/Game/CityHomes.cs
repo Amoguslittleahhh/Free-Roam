@@ -370,14 +370,20 @@ public static partial class City
         s.Near(-H, 0f, 12.4f, H, 5f, 20.6f, q => { for (int k = 0; k < 6; k++) { float x = -13.6f + k * 5.4f; q.AirCon(2, x, 2.7f, 12.45f); q.Pipe(new Color(0.60f, 0.58f, 0.52f), 2, x + 1.6f, 0f, 5.6f, 12.45f); q.Rod(DARK, new Vector3(x, 4.6f - k % 2 * 0.4f, 12.6f), new Vector3(x + 5.4f, 4.4f + k % 2 * 0.2f, 12.6f), 0.014f, 4); } }, 40f);
     }
     // shophouses are 5.56 m wide and 12.39 m deep; behind their front pillars runs the five-foot way, which can be walked from end to end
+    static readonly string[] trades = { "TIAN AN MEDICAL HALL", "SIN HUP TAILORS", "RAJU TEXTILES", "NAM SENG TEA", "LUCKY FRAMES", "CHOP GUAN LEE RICE", "AL-AMIN PERFUMES", "PEONY FLORIST", "OLD TOWN BARBER", "ANG CLOCKMAKER", "RATTAN & CANE", "MERANTI BOOKS", "TWO SISTERS BAKERY", "KIAN SENG LANTERNS", "BATIK CORNER", "DEEPA JEWELLERS", "GOLDEN CARP AQUARIUM", "PAPER & INK", "TAI SING HARDWARE", "THE SPICE ROOM", "MEI LING BRIDAL", "SERENE YOGA", "KOPI & TOAST" };
     static void ShophouseRow(Site s, (PlaceKind kind, string name) shop = default)
     {
         const float W = 5.56f, D = 12.39f, H = 9.5f, zc = D * 0.5f; int n = Mathf.FloorToInt(s.w / W); if (PropPrefab("Shophouse") == null || n < 1) { Lots(s, 1, 0f, 2, 4); return; }
-        float yaw = Mathf.Atan2(-s.inw.x, -s.inw.z) * Mathf.Rad2Deg, half = n * W * 0.5f; for (int k = 0; k < n; k++) Place(s.o.t, "Shophouse", s.P(-half + (k + 0.5f) * W, 0f, zc), yaw, 1f, 0.03f);
+        float yaw = Mathf.Atan2(-s.inw.x, -s.inw.z) * Mathf.Rad2Deg, half = n * W * 0.5f; int first = Shell.Hash(s.b.i * 22 + s.b.j, s.side, 31), named = shop.name == null ? -1 : n / 2, step = first % 2 == 0 ? 1 : 5;
+        for (int k = 0; k < n; k++)
+        {   // every house in its own colours and with its own name on the board over the shop
+            float x = -half + (k + 0.5f) * W; Place(s.o.t, "Shophouse~" + (1 + (first + k * step) % PropInstancer.LIVERIES), s.P(x, 0f, zc), yaw, 1f, 0.03f); if (k == named) continue;
+            s.Write(trades[(first + k * 7) % trades.Length], new[] { CityArt.RED, CityArt.GREEN, CityArt.BLACK, CityArt.BLUE }[(first + k) % 4], 0, x, 2.71f, 0.53f, 0.27f, 3.3f, false);
+        }
         var solid = s.Solid(-half + 0.1f, 0f, zc - 3.2f, half - 0.1f, 2.6f, zc + 6.05f, Hard.Brick); s.Solid(-half + 0.1f, 2.6f, 0.3f, half - 0.1f, 6f, zc + 6.05f, Hard.Brick); s.Solid(-half + 0.1f, 6f, zc - 3.4f, half - 0.1f, 7.4f, zc + 3.4f, Hard.Brick); s.Solid(-half + 0.1f, 7.4f, zc - 1.2f, half - 0.1f, 8.7f, zc + 1.2f, Hard.Brick);
         for (int k = 0; k <= n; k++) { float x = -half + k * W, a = Mathf.Max(x - 0.8f, -half + 0.08f), b = Mathf.Min(x + 0.72f, half - 0.08f); s.Solid(a, 0f, zc - 5.9f, b, 2.6f, zc - 5.25f, Hard.Brick); s.Solid(a, 0f, zc - 3.75f, b, 2.6f, zc - 3.2f, Hard.Brick); }   // the pillars at the street and beside the shop windows
         s.Mass(-half, 0f, half, D, H, false); var r = s.Area(-half + 0.5f, 3.2f, half - 0.5f, D - 0.5f); Occlusion.Solids.Add(new Bounds(new Vector3(r.center.x, 3.4f, r.center.y), new Vector3(r.width, 6.8f, r.height)));   // what it hides for certain: the core behind the five-foot way, up to the eaves
-        if (shop.name == null) return; string name = Unique(shop.name, s); float m = n % 2 == 1 ? 0f : W * 0.5f; s.Write(name.ToUpperInvariant(), CityArt.RED, 0, m, 3.4f, 0.12f, 0.42f, 4.2f, true, 4.2f); s.Door(0, m, zc - 3.24f, 1.6f, 2.2f, WOOD);
+        if (shop.name == null) return; string name = Unique(shop.name, s); float m = n % 2 == 1 ? 0f : W * 0.5f; s.Write(name.ToUpperInvariant(), CityArt.RED, 0, m, 2.71f, 0.52f, 0.30f, 3.5f, true, 3.7f); s.Door(0, m, zc - 3.24f, 1.6f, 2.2f, WOOD);
         s.Add(shop.kind, name, m, zc - 4.4f, m - W * 0.5f + 0.2f, zc - 3.2f, m + W * 0.5f - 0.2f, D - 0.3f, 2, solid);
     }
 }
