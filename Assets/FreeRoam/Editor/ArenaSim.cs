@@ -171,6 +171,21 @@ public static class ArenaSim
             yield return Arm(g, 0); yield return Home(); Quaternion q0 = p.cam.transform.rotation; float up = 0f, side = 0f, jerk = 0f; Quaternion was = q0; Mouse(Vector2.zero, true, true); yield return Wait(0.4f); for (int i = 0; i < 45; i++) { bool click = Arena.Rack[g].auto || i % 8 < 4; Mouse(Vector2.zero, click, true); yield return null; var q = p.cam.transform.rotation; Vector3 e = (Quaternion.Inverse(q0) * q).eulerAngles; up = Mathf.Max(up, -Mathf.DeltaAngle(0f, e.x)); side = Mathf.Max(side, Mathf.Abs(Mathf.DeltaAngle(0f, e.y))); jerk = Mathf.Max(jerk, Quaternion.Angle(was, q)); was = q; } Mouse(Vector2.zero, false, true); yield return Wait(2f); float rest = Quaternion.Angle(q0, p.cam.transform.rotation); Ok(Arena.Rack[g].name + ": the view comes back", rest < 0.12f, "up " + up.ToString("0.0") + " side " + side.ToString("0.0") + " largest step " + jerk.ToString("0.00") + " left over " + rest.ToString("0.00"));
         }
 
+        // every sight enlarges by exactly the maker's figure: the same two points are measured in the picture from the hip and through the sight
+        scene = "magnification"; for (int g = 0; g < 8; g++) for (int o = 0; o < 3; o++)
+        {
+            if (!GunSights.Takes(Arena.Rack[g].model, o)) continue; yield return Arm(g, o); string n = Arena.Rack[g].name + ", " + GunSights.Name(Arena.Rack[g].model, o); float[] real = o == 2 ? new[] { 4f } : o == 1 ? new[] { 1f } : Arena.Rack[g].model == "awm" ? new[] { 6f, 3f, 6f, 9f, 12f } : Arena.Rack[g].model == "sar21" ? new[] { 1.5f } : new[] { 1f };
+            yield return Home(); float Wide() { var cm = Camera.main; var ct = cm.transform; Vector3 m = ct.position + ct.forward * 100f; return (cm.WorldToViewportPoint(m + ct.up * 0.5f) - cm.WorldToViewportPoint(m - ct.up * 0.5f)).magnitude; }
+            float hip = Wide(); Mouse(Vector2.zero, false, true); yield return Wait(1f); string got = ""; bool all = true; for (int i = 0; i < real.Length; i++) { if (i == 1) for (int k = 0; k < 5; k++) { BodyView.Turn(-1f); yield return null; } if (i > 1) BodyView.Turn(1f); yield return null; yield return null; float x = Wide() / hip; got += x.ToString("0.000") + " "; all &= Mathf.Abs(x / real[i] - 1f) < 0.005f; } Ok(n + ": enlarges by " + string.Join("/", real.Skip(real.Length > 1 ? 1 : 0)), all, got); if (real.Length > 1) { BodyView.Turn(-1f); BodyView.Turn(-1f); } Mouse(Vector2.zero);
+        }
+        // the marks on the glass are where the rounds go: real ones are flown high above the map and measured as they pass each distance
+        scene = "marks and rounds"; var flying = (System.Collections.IList)typeof(Projectiles).GetField("live", BF).GetValue(typeof(Projectiles).GetField("inst", BF).GetValue(null)); foreach (int g in new[] { 1, 2, 3, 4, 6, 7 })
+        {
+            var d = Arena.Rack[g]; Vector3 at = ArenaMap.O + Vector3.up * 500f; Projectiles.Fire(at, Quaternion.AngleAxis(-BulletSim.ZeroAngle(d) * Mathf.Rad2Deg, Vector3.right) * Vector3.forward * d.v0, d, null, false); object shot = flying[flying.Count - 1]; var where = shot.GetType().GetField("pos"); Vector3 was = at; int next = 1; float worst = 0f; string got = "";
+            for (int i = 0; i < 200 && next <= 4; i++) { yield return null; Vector3 now = (Vector3)where.GetValue(shot); if (now.z < was.z) break; while (next <= 4 && now.z - at.z >= next * 100f) { float r = next * 100f, y = Mathf.Lerp(was.y, now.y, Mathf.InverseLerp(was.z, now.z, at.z + r)) - at.y, mils = -y / r * 1000f, mark = ScopeGlass.Drop(d, next * 100); worst = Mathf.Max(worst, Mathf.Abs(mils - mark)); got += next * 100 + " m " + mils.ToString("0.00") + "/" + mark.ToString("0.00") + "  "; next++; } was = now; }
+            Ok(d.name + ": its rounds strike at its marks", next > 3 && worst < 0.06f && Mathf.Abs(ScopeGlass.Drop(d, 100)) < (d.cal == "9mm" ? 9f : 0.06f), got);
+        }
+
         scene = "sights and hands"; for (int g = 0; g < 8; g++) for (int o = 0; o < 3; o++)
         {
             if (!GunSights.Takes(Arena.Rack[g].model, o)) continue; yield return Arm(g, o); string n = Arena.Rack[g].name + ", " + GunSights.Name(Arena.Rack[g].model, o); var ct = p.cam.transform; bool own = p.ArtistOn; Transform gun = own ? (Transform)Get(p.fp, "holder") : b.Gun; Vector3 L() => own ? gun.localPosition + gun.localRotation * Vector3.forward * 0.2f : b.InView;

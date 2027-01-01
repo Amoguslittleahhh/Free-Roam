@@ -53,7 +53,7 @@ public class GraphicsTier : MonoBehaviour
         if (pipe != null)
         {
             wanted = scale; ApplyScale(); pipe.fsrOverrideSharpness = true; pipe.fsrSharpness = 0.85f;
-            pipe.shadowDistance = l.shadow; pipe.shadowCascadeCount = l.cascades; pipe.mainLightShadowmapResolution = 2048; pipe.msaaSampleCount = 1;
+            pipe.shadowDistance = Lean > 0 ? Mathf.Min(42f, l.shadow) : l.shadow; pipe.shadowCascadeCount = Lean > 0 ? 1 : l.cascades; pipe.mainLightShadowmapResolution = 2048; pipe.msaaSampleCount = 1;
             // the ambient occlusion has every solid thing drawn once for its depth beforehand: with that depth kept, the costly ground and facade shaders run only for what is really seen (same picture, about 1.5 ms less on the Arc 140T)
             if (pipe.scriptableRenderer is UniversalRenderer ur) ur.depthPrimingMode = DepthPrimingMode.Auto;
         }
@@ -61,14 +61,22 @@ public class GraphicsTier : MonoBehaviour
         var cam = Camera.main; if (cam) { cam.farClipPlane = l.far; cam.GetUniversalAdditionalCameraData().antialiasingQuality = q < 2 ? AntialiasingQuality.Low : AntialiasingQuality.High; }
     }
 
+    // the laptop is hot and its graphics part slowed down: what is missed least is left out. 1: the shading in the corners and the shadows far off; 2: the picture is also enlarged by the quick method (more points, but none remembered from earlier frames), which
+    // saves 3 ms of 16 when the chip runs at half speed. Pace decides when
+    public static int Lean { get; private set; } static UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion resting; public static void SetLean(int on)
+    {
+        if (on == Lean) return; bool was2 = Lean > 1; Lean = on; if (on > 0) { if (!resting) { resting = StreetReflection.Occlusion(); if (resting) resting.SetActive(false); } } else if (resting) { resting.SetActive(true); resting = null; } if (pipe != null) { var l = levels[Level]; pipe.shadowDistance = on > 0 ? Mathf.Min(42f, l.shadow) : l.shadow; pipe.shadowCascadeCount = on > 0 ? 1 : l.cascades; } if (was2 != on > 1) { ApplyScale(); Cut(); foreach (var v in Object.FindObjectsByType<UnityEngine.Rendering.Volume>()) if (v.profile && v.profile.TryGet<UnityEngine.Rendering.Universal.Bloom>(out var b)) b.active = on < 2; }
+    }
+    static int Level => GameSettings.Graphics == GameSettings.Quality.Auto ? (Integrated ? 1 : 3) : (int)GameSettings.Graphics - 1;
+
     static float wanted = 1f;
     // Which upscaler rebuilds the picture: "" = Unity's STP, which looks at several frames, each shifted by a part of a point, and so gives far more detail from few points than one that only sharpens a stretched frame (FSR 1: 24.6 dB
     // against a full-size picture at 35 % of the points, STP 31.4, FSR 2 30.1). Intel's XeSS was tried through a bridge of our own and hung the graphics driver (2026-12-28): do not bring it back.
     public static string Upscaler = "";
     public static void ApplyScale()
     {
-        if (pipe == null) return; float s = wanted * Pace.Factor; pipe.renderScale = s;
-        string u = Upscaler != "" ? Upscaler : "Spatial-Temporal Post-Processing"; if (pipe.upscalerName != u) { pipe.upscalerName = u; Cut(); }
+        if (pipe == null) return; float s = wanted * Pace.Factor; if (Lean > 1) s = Mathf.Max(s, 0.52f); pipe.renderScale = s;
+        string u = Upscaler != "" ? Upscaler : Lean > 1 ? "FidelityFX Super Resolution 1.0" : "Spatial-Temporal Post-Processing"; if (pipe.upscalerName != u) { pipe.upscalerName = u; Cut(); }
         if (!hooked) { hooked = true; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; }
     }
     // the view jumps: what earlier frames saw is worthless
@@ -78,5 +86,5 @@ public class GraphicsTier : MonoBehaviour
     static void Begin(ScriptableRenderContext c, Camera cam) { if (cam != GameKit.Cam && pipe && kept == 0f && pipe.renderScale != 1f) { kept = pipe.renderScale; pipe.renderScale = 1f; } }
     static void End(ScriptableRenderContext c, Camera cam) { if (kept > 0f && pipe) pipe.renderScale = kept; kept = 0f; }
 
-    void OnDestroy() { if (changedPipeline) { QualitySettings.renderPipeline = prevQuality; changedPipeline = false; } }   // back to the project's own asset when play ends
+    void OnDestroy() { SetLean(0); if (changedPipeline) { QualitySettings.renderPipeline = prevQuality; changedPipeline = false; } }   // back to the project's own asset when play ends
 }

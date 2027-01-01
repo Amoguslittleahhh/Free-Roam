@@ -103,7 +103,7 @@ public class PerfBench : MonoBehaviour
         if (at >= 0 && t >= 0f)
         {   // everything here is about the frame that has just ended
             var r = new float[rec.Length + 6]; r[0] = t; r[1] = Time.unscaledDeltaTime * 1000f; for (int i = 0; i < rec.Length; i++) r[2 + i] = rec[i].Valid ? rec[i].LastValue * what[i].k : -1f;
-            r[3] = Pace.GpuMs; r[8] = Pace.Factor; int how = Pace.Shown(out uint pic, out uint rf); r[4] = rf - rfWas; r[5] = pic - picWas; rfWas = rf; picWas = pic; if (how != howWas) { howWas = how; Debug.Log("screen record: " + how.ToString("X")); } r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; r[rec.Length + 4] = (float)((Cycles() - cycles) / perMs); r[rec.Length + 5] = Flip > 0f && flipFrame < 6 ? -1 : mode; rows.Add(r); rowCase.Add(at); full = true;
+            r[3] = Pace.GpuMs; r[8] = Pace.Factor - GraphicsTier.Lean * 10f; int how = Pace.Shown(out uint pic, out uint rf); r[4] = rf - rfWas; r[5] = pic - picWas; rfWas = rf; picWas = pic; if (how != howWas) { howWas = how; Debug.Log("screen record: " + how.ToString("X")); } r[rec.Length + 2] = stepsLast; r[rec.Length + 3] = gcNow; r[rec.Length + 4] = (float)((Cycles() - cycles) / perMs); r[rec.Length + 5] = Flip > 0f && flipFrame < 6 ? -1 : mode; rows.Add(r); rowCase.Add(at); full = true;
         }
         if (Flip > 0f && Time.unscaledTime >= flipAt) { flipAt = Time.unscaledTime + Flip; mode = 1 - mode; flipFrame = 0; Before?.Invoke(mode == 1); }
         flipFrame++; cycles = Cycles(); gc = g; fixedAt = Time.fixedTime; frames++;

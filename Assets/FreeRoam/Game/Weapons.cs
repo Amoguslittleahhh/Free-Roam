@@ -14,14 +14,14 @@ public static class Guns
     // grip / forend are in the model's own metres (models are centred on the origin, muzzle toward +z)
     public static readonly GunDef Fists = new GunDef { name = "Fists", melee = true, rpm = 120f, handgun = true };
     public static readonly GunDef Glock = new GunDef { name = "Glock 17", model = "glock17", cal = "9mm", bulletKg = 0.0080f, v0 = 360f, bcG7 = 0.072f, spreadRad = 0.0012f, rpm = 300f, handgun = true, mag = 17, reload = 1.9f, kickDeg = 2.6f, grip = new Vector3(0, -0.035f, -0.065f), fore = new Vector3(0, -0.04f, -0.05f), price = 600 };
-    public static readonly GunDef MP5 = new GunDef { name = "MP5A5", model = "mp5", cal = "9mm", bulletKg = 0.0080f, v0 = 400f, bcG7 = 0.072f, spreadRad = 0.0015f, rpm = 800f, auto = true, mag = 30, reload = 2.6f, kickDeg = 0.8f, grip = new Vector3(0, -0.085f, -0.03f), fore = new Vector3(0, -0.035f, 0.17f), price = 2200 };
-    public static readonly GunDef SAR21 = new GunDef { name = "SAR-21", model = "sar21", cal = "556", bulletKg = Ammo556.BulletMass, v0 = Ammo556.MuzzleVelocity, bcG7 = Ammo556.BallisticCoefficientG7, spreadRad = 0.0009f, rpm = 550f, auto = true, mag = 30, reload = 2.9f, kickDeg = 1.0f, grip = new Vector3(0, -0.075f, 0.05f), fore = new Vector3(0, -0.04f, 0.2f), price = 4500, tracerEvery = 5 };
-    public static readonly GunDef M16 = new GunDef { name = "M16A4", model = "m16a4", cal = "556", bulletKg = 0.004f, v0 = 948f, bcG7 = 0.151f, spreadRad = 0.0008f, rpm = 800f, burst = true, mag = 30, reload = 2.5f, kickDeg = 1.1f, grip = new Vector3(0, -0.09f, -0.12f), fore = new Vector3(0, -0.02f, 0.2f), price = 4000, tracerEvery = 5 };
-    public static readonly GunDef AK = new GunDef { name = "AK-47", model = "ak47", cal = "762", bulletKg = 0.0079f, v0 = 715f, bcG7 = 0.138f, spreadRad = 0.0018f, rpm = 600f, auto = true, mag = 30, reload = 2.6f, kickDeg = 1.6f, grip = new Vector3(0, -0.075f, -0.1f), fore = new Vector3(0, -0.01f, 0.15f), price = 3500 };
+    public static readonly GunDef MP5 = new GunDef { name = "MP5A5", model = "mp5", cal = "9mm", bulletKg = 0.0080f, v0 = 400f, bcG7 = 0.072f, spreadRad = 0.0009f, rpm = 800f, auto = true, mag = 30, reload = 2.6f, kickDeg = 0.8f, grip = new Vector3(0, -0.085f, -0.03f), fore = new Vector3(0, -0.035f, 0.17f), price = 2200 };
+    public static readonly GunDef SAR21 = new GunDef { name = "SAR-21", model = "sar21", cal = "556", bulletKg = Ammo556.BulletMass, v0 = Ammo556.MuzzleVelocity, bcG7 = Ammo556.BallisticCoefficientG7, spreadRad = 0.00058f, rpm = 550f, auto = true, mag = 30, reload = 2.9f, kickDeg = 1.0f, grip = new Vector3(0, -0.075f, 0.05f), fore = new Vector3(0, -0.04f, 0.2f), price = 4500, tracerEvery = 5 };
+    public static readonly GunDef M16 = new GunDef { name = "M16A4", model = "m16a4", cal = "556", bulletKg = 0.004f, v0 = 948f, bcG7 = 0.151f, spreadRad = 0.00058f, rpm = 800f, burst = true, mag = 30, reload = 2.5f, kickDeg = 1.1f, grip = new Vector3(0, -0.09f, -0.12f), fore = new Vector3(0, -0.02f, 0.2f), price = 4000, tracerEvery = 5 };
+    public static readonly GunDef AK = new GunDef { name = "AK-47", model = "ak47", cal = "762", bulletKg = 0.0079f, v0 = 715f, bcG7 = 0.138f, spreadRad = 0.00087f, rpm = 600f, auto = true, mag = 30, reload = 2.6f, kickDeg = 1.6f, grip = new Vector3(0, -0.075f, -0.1f), fore = new Vector3(0, -0.01f, 0.15f), price = 3500 };
     // 00 buckshot: nine 8.4 mm lead pellets (3.5 g); a cylinder bore spreads them about 2.5 cm per metre
     public static readonly GunDef R870 = new GunDef { name = "Remington 870", model = "r870", cal = "12ga", bulletKg = 0.0035f, v0 = 400f, bcG7 = 0.025f, pellets = 9, spreadRad = 0.025f, rpm = 70f, mag = 5, tube = true, reload = 0.55f, kickDeg = 4.5f, grip = new Vector3(0, -0.045f, -0.16f), fore = new Vector3(0, -0.03f, 0.18f), price = 1800 };
     public static readonly GunDef AWM = new GunDef { name = "AWM .338", model = "awm", cal = "338", bulletKg = 0.0162f, v0 = 900f, bcG7 = 0.322f, spreadRad = 0.00015f, rpm = 40f, bolt = true, mag = 5, reload = 3.6f, kickDeg = 3.5f, grip = new Vector3(0, -0.06f, -0.2f), fore = new Vector3(0, -0.03f, 0.15f), price = 9000 };
-    public static readonly GunDef P90 = new GunDef { name = "FN P90", model = "p90", cal = "57", bulletKg = 0.002f, v0 = 715f, bcG7 = 0.08f, spreadRad = 0.0016f, rpm = 900f, auto = true, mag = 50, reload = 2.8f, kickDeg = 0.6f, grip = new Vector3(0, -0.055f, 0.0f), fore = new Vector3(0, -0.05f, 0.12f), price = 3800 };
+    public static readonly GunDef P90 = new GunDef { name = "FN P90", model = "p90", cal = "57", bulletKg = 0.002f, v0 = 715f, bcG7 = 0.08f, spreadRad = 0.0007f, rpm = 900f, auto = true, mag = 50, reload = 2.8f, kickDeg = 0.6f, grip = new Vector3(0, -0.055f, 0.0f), fore = new Vector3(0, -0.05f, 0.12f), price = 3800 };
     public static readonly GunDef[] All = { Fists, Glock, MP5, SAR21, M16, AK, R870, AWM, P90 };
 
     public static Transform Model(GunDef d, Transform parent, out GunKit.Info info)
@@ -248,7 +248,7 @@ public class Projectiles : MonoBehaviour
         if (live.Count == 0) return;
         using var span = Hitch.Span("bullets");
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
-        float rho = Atmosphere.AirDensity, c = Atmosphere.SpeedOfSound; Vector3 wind = Atmosphere.WindVec;
+        float rho = Atmosphere.AirDensity, c = Atmosphere.SpeedOfSound; Vector3 wind = Arena.On ? Vector3.zero : Atmosphere.WindVec;   // (no wind in a match: nobody could see it, and the marks of the scopes would lie)
         for (int i = live.Count - 1; i >= 0; i--)
         {
             var p = live[i]; bool dead = false; float t = dt;

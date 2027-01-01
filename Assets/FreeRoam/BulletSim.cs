@@ -58,25 +58,25 @@ public class BulletSim : MonoBehaviour
         return zeroRad = 0.5f * (lo + hi);
     }
 
-    static readonly Dictionary<GunDef, float> zeros = new Dictionary<GunDef, float>();
-    /// <summary>The same launch angle (rad) for any of the game's guns, flown exactly as Projectiles does. Sighted in at 25 m (handguns), 50 m (submachine guns, shotguns) or 100 m (rifles): design choices.</summary>
+    static readonly Dictionary<(GunDef, float, float), float> zeros = new Dictionary<(GunDef, float, float), float>();
+    /// <summary>The same launch angle (rad) for any of the game's guns, flown exactly as Projectiles does. Sighted in at 25 m (handguns), 50 m (submachine guns, shotguns) or 100 m (rifles): design choices. In a match with other gravity or faster rounds the sights are set for those.</summary>
     public static float ZeroAngle(GunDef d)
     {
-        if (zeros.TryGetValue(d, out float a)) return a;
+        float weight = 9.81f * Arena.Gravity, swift = Arena.BulletSpeed; var key = (d, weight, swift); if (zeros.TryGetValue(key, out float a)) return a;
         float range = d.handgun ? 25f : d.cal == "9mm" || d.cal == "12ga" ? 50f : ZeroRange, lo = 0f, hi = 0.05f, bc = d.bcG7 * 703.0696f; const float h = 1f / 240f;
         for (int k = 0; k < 30; k++)
         {
-            a = 0.5f * (lo + hi); Vector3 p = Vector3.zero, v = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * d.v0, q = p;
+            a = 0.5f * (lo + hi); Vector3 p = Vector3.zero, v = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * d.v0 * swift, q = p;
             for (int guard = 0; p.x < range && guard < 2000; guard++)
             {
                 float m = v.magnitude; q = p;
-                Vector3 nv = v - v * (Mathf.PI / 8f * Ammo556.AirDensity * m * Ammo556.G7Cd(m / Ammo556.SpeedOfSound) / bc * h) + Vector3.down * (9.81f * h);
+                Vector3 nv = v - v * (Mathf.PI / 8f * Ammo556.AirDensity * m * Ammo556.G7Cd(m / Ammo556.SpeedOfSound) / bc * h) + Vector3.down * (weight * h);
                 p += (v + nv) * (0.5f * h); v = nv;
             }
             float y = Mathf.LerpUnclamped(q.y, p.y, (range - q.x) / Mathf.Max(p.x - q.x, 1e-4f));   // the height at the zero range itself, between two steps
             if (y > 0f) hi = a; else lo = a;
         }
-        return zeros[d] = 0.5f * (lo + hi);
+        return zeros[key] = 0.5f * (lo + hi);
     }
 
     /// <summary>Fire one round along the camera's line of sight.</summary>

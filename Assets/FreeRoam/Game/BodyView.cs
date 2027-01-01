@@ -14,13 +14,13 @@ public class BodyView : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; }
     public static void Set(Player p, bool on) { if (on && !I) { I = p.gameObject.AddComponent<BodyView>(); I.p = p; } if (I) { I.p = p; if (I.enabled != on) I.enabled = on; else if (on) I.Match(); } }
 
-    // what each gun's sights are like: how far behind them the eye is, magnification (iron sights: how far the eye narrows down on them), and for a scope the steps the wheel goes through
+    // what each gun's sights are like: how far behind them the eye is, magnification (exactly the maker's: iron sights, red dots and the reflex sight of the P90 enlarge nothing), and for a scope the steps the wheel goes through
     struct Sight { public float mag, eye; public float[] steps; public bool dot, scope; }
-    static readonly float[] ACOG = { 4f }, LONG = { 4f, 6f, 8f, 12f };
-    static Sight Of(Arsenal.Slot s) => s.optic == GunSights.DOT ? new Sight { mag = 1.20f, eye = s.d.handgun ? 0.38f : s.d.model == "mp5" ? 0.21f : 0.16f, dot = true } : s.optic == GunSights.SCOPE ? new Sight { mag = 4f, eye = 0.07f, scope = true, steps = ACOG } : s.d.model switch
+    static readonly float[] ACOG = { 4f }, LONG = { 3f, 6f, 9f, 12f };
+    static Sight Of(Arsenal.Slot s) => s.optic == GunSights.DOT ? new Sight { mag = 1f, eye = s.d.handgun ? 0.38f : s.d.model == "mp5" ? 0.21f : 0.16f, dot = true } : s.optic == GunSights.SCOPE ? new Sight { mag = 4f, eye = 0.07f, scope = true, steps = ACOG } : s.d.model switch
     {
-        "glock17" => new Sight { mag = 1.12f, eye = 0.42f }, "r870" => new Sight { mag = 1.15f, eye = 0.15f }, "mp5" => new Sight { mag = 1.25f, eye = 0.21f }, "ak47" => new Sight { mag = 1.30f, eye = 0.30f }, "m16a4" => new Sight { mag = 1.38f, eye = 0.11f },
-        "p90" => new Sight { mag = 1.25f, eye = 0.17f, dot = true }, "awm" => new Sight { mag = 6f, eye = 0.09f, scope = true, steps = LONG }, _ => new Sight { mag = 1f }
+        "glock17" => new Sight { mag = 1f, eye = 0.42f }, "r870" => new Sight { mag = 1f, eye = 0.15f }, "mp5" => new Sight { mag = 1f, eye = 0.21f }, "ak47" => new Sight { mag = 1f, eye = 0.30f }, "m16a4" => new Sight { mag = 1f, eye = 0.11f },
+        "p90" => new Sight { mag = 1f, eye = 0.17f, dot = true }, "awm" => new Sight { mag = 6f, eye = 0.09f, scope = true, steps = LONG }, _ => new Sight { mag = 1f }
     };
 
     public static float EyeBehind(Arsenal.Slot s) => Of(s).eye;
@@ -79,7 +79,14 @@ public class BodyView : MonoBehaviour
         if (!p || !p.cam) return; Vector2 c = r.center; float px = r.height * 0.5f / Mathf.Tan(p.cam.fieldOfView * 0.5f * Mathf.Deg2Rad);   // pixels per unit of tangent
         {
             var b = p.body; if (!b || !b.Gun) return; Vector3 v = Quaternion.Inverse(p.cam.transform.rotation) * b.Gun.forward; if (v.z < 0.5f) return; Vector2 q = c + new Vector2(v.x / v.z, -v.y / v.z) * px; if ((q - c).magnitude > r.height * 0.06f) return;
-            float a = Mathf.InverseLerp(0.75f, 1f, ads); g.fillColor = new Color(1f, 0.10f, 0.05f, 0.35f * a); Draw.Dot(g, q, 7f); g.Fill(); g.fillColor = new Color(1f, 0.16f, 0.08f, 0.95f * a); Draw.Dot(g, q, 3.4f); g.Fill(); return;
+            float a = Mathf.InverseLerp(0.75f, 1f, ads); float u = r.height / 1080f, moa = px * 0.0002909f; var slot = p.arms.Cur; void Hoop(float across, float w, Color k) { g.strokeColor = k; g.lineWidth = w; ScopeGlass.Loop(g, q, across * 0.5f * moa); } void Spot(float across, float least, Color k, Color glow) { float rad = Mathf.Max(across * 0.5f * moa, least * u); g.fillColor = glow; ScopeGlass.Round(g, q, rad * 2.1f); g.fillColor = k; ScopeGlass.Round(g, q, rad); }
+            if (slot.optic != GunSights.DOT && slot.d.model == "p90")
+            {   // circles of 180 and 20 MOA and a dot of 3.5, black, lit green from within
+                Color green = new Color(0.25f, 1f, 0.42f, 0.95f * a), dark = new Color(0f, 0.05f, 0.01f, 0.55f * a); Hoop(180f, 3.4f * u, dark); Hoop(180f, 1.7f * u, green); Hoop(20f, 1.2f * u, green); Spot(3.5f, 0.9f, green, new Color(0.2f, 1f, 0.4f, 0.18f * a)); return;
+            }
+            Color red = new Color(1f, 0.16f, 0.08f, 0.97f * a), halo = new Color(1f, 0.08f, 0.04f, 0.30f * a); if (slot.d.handgun) { Spot(3.25f, 1.7f, red, halo); return; }   // the small sight on the pistol: a dot of 3.25 MOA
+            // the holographic sight: a ring of 68 MOA with four short strokes and a dot of one
+            Hoop(68f, 3.6f * u, halo); Hoop(68f, 1.6f * u, red); g.strokeColor = red; g.lineWidth = 1.6f * u; foreach (var d in new[] { Vector2.up, Vector2.down, Vector2.left, Vector2.right }) { g.BeginPath(); g.MoveTo(q + d * 34f * moa); g.LineTo(q + d * (34f * moa + 4f * u)); g.Stroke(); } Spot(1f, 1.15f, red, halo); return;
         }
     }
 }

@@ -80,7 +80,7 @@ public class Arena : MonoBehaviour
     System.Collections.IEnumerator Raise()
     {
         yield return null; yield return null; var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); Down(); All.Clear(); Feed.Clear(); noises.Clear(); Score[0] = Score[1] = 0; Ended = false; Winner = ""; Adapt = Rating;
-        Map = ArenaMap.All[Set.map >= 0 ? Set.map : Random.Range(0, ArenaMap.All.Length)]; p.cc.enabled = false; yield return Map.Build(transform, Random.Range(1, 1 << 30), k => Progress = 0.75f * k); Physics.SyncTransforms(); Progress = 0.75f; DayNight.Hours = Map.hour; yield return null;
+        Map = ArenaMap.All[Set.map >= 0 ? Set.map : Random.Range(0, ArenaMap.All.Length)]; p.cc.enabled = false; ScopeGlass.Prepare(); yield return Map.Build(transform, Random.Range(1, 1 << 30), k => Progress = 0.75f * k); Physics.SyncTransforms(); Progress = 0.75f; if (GraphicsTier.Integrated && !Application.isEditor && GraphicsTier.Lean == 0) { GraphicsTier.SetLean(1); yield return null; yield return null; GraphicsTier.SetLean(2); yield return null; yield return null; GraphicsTier.SetLean(0); }   /* (seen once behind the loading screen, so that nothing has to be made ready when the laptop gets hot in the middle of a fight) */ DayNight.Hours = Map.hour; yield return null;
         p.Dress(true); Me = new Fighter { name = "You", h = p.body, arms = p.arms, team = 0, gun = Set.gun }; All.Add(Me); p.body.OnHurt -= Hurt; p.body.OnHurt += Hurt; Spawn(Me); p.SetFirstPerson(true);
         int n = Set.mates + Set.foes; var names = new List<string>(calls);
         for (int i = 0; i < n; i++)
