@@ -43,7 +43,7 @@ public static partial class City
         for (int k = 0; k < 26; k++)
         {
             bool north = k % 2 == 0; float along = Mathf.Lerp(-E, E, (k + GameKit.Rf(0f, 1f)) / 26f), off = GameKit.Rf(90f, 330f), h = GameKit.Ri(12, 30) * GameKit.FLOOR, len = GameKit.Rf(18f, 34f); Vector3 at = north ? new Vector3(along, 0f, E + off) : new Vector3(bank - off, 0f, along);
-            var s = new Site(bg, new Rect(at.x - len, at.z - 7f, north ? len * 2f : 14f, north ? 14f : len * 2f), north ? 0 : 1); var m = FacadeMat(k % 3 == 0 ? GameKit.Facade.Glass : GameKit.Facade.Stone, k); s.Facade(m, -s.w * 0.5f, -0.3f, 0f, s.w * 0.5f, h, s.d, k * 0.13f); s.Flat(ROOF, -s.w * 0.5f, 0f, s.w * 0.5f, s.d, h); s.Box(PALE, -3f, h, 2f, 3f, h + 3.5f, 8f);
+            var s = new Site(bg, new Rect(at.x - len, at.z - 7f, north ? len * 2f : 14f, north ? 14f : len * 2f), north ? 0 : 1); Color fw = pales[k % pales.Length]; s.Fronts(-s.w * 0.5f, -0.3f, 0f, s.w * 0.5f, h, s.d, 3.2f, GameKit.FLOOR, c => k % 3 == 0 ? Op.At(Glaze.Curtain, 0f, c, 0.7f, 60f, 2, (Glass)(1 + k % 5)) : Op.Mid(Glaze.Home, c, 1.9f, 0.95f, 1.4f, 2), k % 3 == 0 ? dark : fw, alu); s.Flat(ROOF, -s.w * 0.5f, 0f, s.w * 0.5f, s.d, h); for (int q = 0; k % 3 != 0 && q < 3; q++) s.Proud(q % 2 == 0 ? stones[k % stones.Length] : WHITE, 0, -s.w * 0.5f + s.w * (q + 0.5f) / 3f - 1.5f, 0f, -s.w * 0.5f + s.w * (q + 0.5f) / 3f + 1.5f, h + 1.5f, 0f, 0f, 1.2f); s.Box(PALE, -3f, h, 2f, 3f, h + 3.5f, 8f);
         }
         // ships at anchor
         Ship(bg, new Vector3(-220f, 0f, -E - 300f), 0, 150f); Ship(bg, new Vector3(260f, 0f, -E - 430f), 0, 190f); Ship(bg, new Vector3(E + 340f, 0f, -120f), 1, 170f); Ship(bg, new Vector3(E + 260f, 0f, 330f), 1, 110f);
