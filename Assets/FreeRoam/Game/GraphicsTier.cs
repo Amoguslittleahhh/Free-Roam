@@ -62,10 +62,10 @@ public class GraphicsTier : MonoBehaviour
     }
 
     // the laptop is hot and its graphics part slowed down: what is missed least is left out. 1: the shading in the corners and the shadows far off; 2: the picture is also enlarged by the quick method (more points, but none remembered from earlier frames), which
-    // saves 3 ms of 16 when the chip runs at half speed. Pace decides when
+    // saves 3 ms of 16 when the chip runs at half speed; 3: a tenth fewer points each way, only while frames are really being missed. Pace decides when
     public static int Lean { get; private set; } static UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion resting; public static void SetLean(int on)
     {
-        if (on == Lean) return; bool was2 = Lean > 1; Lean = on; if (on > 0) { if (!resting) { resting = StreetReflection.Occlusion(); if (resting) resting.SetActive(false); } } else if (resting) { resting.SetActive(true); resting = null; } if (pipe != null) { var l = levels[Level]; pipe.shadowDistance = on > 0 ? Mathf.Min(42f, l.shadow) : l.shadow; pipe.shadowCascadeCount = on > 0 ? 1 : l.cascades; } if (was2 != on > 1) { ApplyScale(); Cut(); foreach (var v in Object.FindObjectsByType<UnityEngine.Rendering.Volume>()) if (v.profile && v.profile.TryGet<UnityEngine.Rendering.Universal.Bloom>(out var b)) b.active = on < 2; }
+        if (on == Lean) return; bool was2 = Lean > 1, was3 = Lean > 2; Lean = on; if (on > 0) { if (!resting) { resting = StreetReflection.Occlusion(); if (resting) resting.SetActive(false); } } else if (resting) { resting.SetActive(true); resting = null; } if (pipe != null) { var l = levels[Level]; pipe.shadowDistance = on > 0 ? Mathf.Min(42f, l.shadow) : l.shadow; pipe.shadowCascadeCount = on > 0 ? 1 : l.cascades; } if (was2 == on > 1 && was3 != on > 2) { ApplyScale(); Cut(); } if (was2 != on > 1) { ApplyScale(); Cut(); foreach (var v in Object.FindObjectsByType<UnityEngine.Rendering.Volume>()) if (v.profile && v.profile.TryGet<UnityEngine.Rendering.Universal.Bloom>(out var b)) b.active = on < 2; }
     }
     // How far the camera looks. From a roof, a lift or a helicopter the whole city lies open, and towers must not be cut off in mid-air before the haze has taken them; between the houses the level's own limit is enough, as
     // everything beyond is hidden. In heavy rain and smoke nothing is drawn that the air hides anyway (98 % of it, at 2 / density).
@@ -82,7 +82,7 @@ public class GraphicsTier : MonoBehaviour
     public static string Upscaler = "";
     public static void ApplyScale()
     {
-        if (pipe == null) return; float s = wanted * Pace.Factor; if (Lean > 1) s = Mathf.Max(s, 0.52f); pipe.renderScale = s;
+        if (pipe == null) return; float s = wanted * Pace.Factor; if (Lean > 1) s = Mathf.Max(s, Lean > 2 ? 0.47f : 0.52f); pipe.renderScale = s;
         string u = Upscaler != "" ? Upscaler : Lean > 1 ? "FidelityFX Super Resolution 1.0" : "Spatial-Temporal Post-Processing"; if (pipe.upscalerName != u) { pipe.upscalerName = u; Cut(); }
         if (!hooked) { hooked = true; RenderPipelineManager.beginCameraRendering += Begin; RenderPipelineManager.endCameraRendering += End; }
     }
