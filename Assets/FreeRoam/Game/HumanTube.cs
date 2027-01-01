@@ -45,7 +45,7 @@ public partial class Human
             float t = StabT, back = S(0f, 0.07f, t) - S(0.07f, 0.13f, t), go = S(0.07f, StabHit + 0.02f, t) - S(0.24f, StabLen, t); pos += v * (new Vector3(-0.075f, 0.105f, 0.27f) * go + new Vector3(0.01f, 0f, -0.05f) * back) * s; Quaternion q = rot * Quaternion.Euler(-3f * go, -4f * go, 14f * go); pos += rot * GunGrip - q * GunGrip; rot = q;
         }
     }
-    public static Vector3 LoadAt = new Vector3(0.035f, -0.165f, 0.46f), LoadTurn = new Vector3(-16f, -24f, 42f);
+    public static Vector3 LoadAt = new Vector3(0.030f, -0.150f, 0.46f), LoadTurn = new Vector3(-14f, -10f, -58f);
 
     // the firing hand between the grip and the launcher's trigger
     void TubeHandR(HandHold hr, Vector3 pos, Quaternion rot, float pull)
