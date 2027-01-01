@@ -118,7 +118,7 @@ public class Arena : MonoBehaviour
             if (f.h.Velocity.sqrMagnitude > 3f * 3f && f.h.Grounded && Time.frameCount % 20 == 0) Noise(f, 13f);
         }
         if (Me != null && Me.Up && kb != null && !Hud.MenuOpen) { if (kb.gKey.wasPressedThisFrame && Set.nades && Me.nades > 0 && tossAt < 0f && p.body.Toss()) { Me.nades--; tossAt = Time.time + (p.ArtistOn ? 0.05f : Human.TossOut); p.arms.Hold(Human.TossLen); } if (tossAt >= 0f && Time.time >= tossAt) { tossAt = -1f; Vector3 fw = p.cam.transform.forward, eye = p.transform.position; eye.y = p.body.HeadPos.y; /* over the middle of his body: the head leans forward when he aims, into a thin wall he stands at */ float ahead = Physics.SphereCast(eye, 0.06f, fw, out var near, 0.5f, 1 << 0, QueryTriggerInteraction.Ignore) ? Mathf.Max(0f, near.distance - 0.03f) : 0.5f; Throw(Me, eye + fw * ahead, fw * 15.5f + Vector3.up * 3.2f + p.body.Velocity * 0.6f); } }
-        if (Mode == ArenaMode.Flag) Carry(); if (Set.minutes > 0 && Left <= 0f) End();
+        Afar(p); if (Mode == ArenaMode.Flag) Carry(); if (Set.minutes > 0 && Left <= 0f) End();
     }
 
     // ---------- one gun, chosen at the start and after every death, and kept until the next ----------
@@ -237,6 +237,10 @@ public class Arena : MonoBehaviour
     public struct Sound { public Fighter who; public Vector3 at; public float r, t; } public static readonly List<Sound> noises = new List<Sound>();
     public static void Noise(Fighter f, float r) { if (f == null) return; if (noises.Count > 24) noises.RemoveAt(0); noises.Add(new Sound { who = f, at = f.At, r = r, t = Time.time }); }
     public static void Shot(Human h) { var f = Of(h); if (f != null) f.fired = true; Noise(f, 70f); }
+
+    // the war goes on beyond the walls: a far gun, a burst, now and then something large
+    static float farAt; static void Afar(Player p) { if (Time.time < farAt && farAt < Time.time + 30f) return; farAt = Time.time + Random.Range(4f, 13f); float a = Random.Range(0f, 6.28f); Vector3 at = p.transform.position + new Vector3(Mathf.Cos(a), 0.05f, Mathf.Sin(a)) * Random.Range(330f, 620f); I.StartCoroutine(Burst(at)); }
+    static System.Collections.IEnumerator Burst(Vector3 at) { if (Random.value < 0.30f) { Synth.At(Synth.Explosion(), at, 1f, Random.Range(0.7f, 0.95f), 30f, 1500f); yield break; } string cal = Random.value < 0.5f ? "762" : "556"; float gap = Random.value < 0.6f ? Random.Range(0.09f, 0.12f) : Random.Range(0.3f, 0.8f); for (int i = 0, n = Random.Range(2, 8); i < n; i++) { Synth.Shot(cal, at, 0.8f); yield return new WaitForSeconds(gap); } }
 
     // ---------- grenades ----------
     class Nade { public Transform t; public Rigidbody rb; public Fighter by; public float at; } static readonly List<Nade> nades = new List<Nade>(); static bool blast; static Mesh nadeMesh; static float tossAt = -1f; const float FUSE = 2.6f, REACH = 7.5f;

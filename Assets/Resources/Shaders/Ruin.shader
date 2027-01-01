@@ -68,9 +68,9 @@ Shader "FreeRoam/Ruin"
                 float4 n0 = FRNoise(uv / 27.0 + 0.13), n1 = FRNoise(uv / 8.3), n2 = FRNoise(uv / 2.1 + 0.41), n3 = FRNoise(uv / 0.61); half3 c = tint; float2 t = 0; half s = 0.08, m = 0, o = 1; float foot = ws.y + n2.r * 0.6; half3 dust = half3(0.36, 0.31, 0.24);
                 if (_Kind < 0.5)
                 {   // plaster; it has come off in patches, most of all near the ground and where it was hit
-                    half3 p = SMP(_BaseMap, uv / 2.1).rgb; float2 tn = UnpackNormal(SMP(_BumpMap, uv / 2.1)).xy; c = tint * (0.55 + 0.62 * dot(p, 0.333)) * lerp(0.80, 1.07, n1.r) * lerp(0.92, 1.05, n2.g); t = tn * 0.8; float2 bs; float j; half3 br = Brick(uv, bs, j);
+                    half3 p = SMP(_BaseMap, uv / 2.1).rgb; float2 tn = UnpackNormal(SMP(_BumpMap, uv / 2.1)).xy; c = tint * (0.55 + 0.62 * dot(p, 0.333)) * lerp(0.80, 1.07, n1.r) * lerp(0.92, 1.05, n2.g); t = tn * 0.8;
                     float d = n1.g * 0.52 + n2.r * 0.30 + n3.g * 0.16 + n0.b * 0.14 + 0.16 * smoothstep(1.3, 0.0, foot), cut = 0.655, off = smoothstep(cut, cut + 0.012, d), lip = smoothstep(cut - 0.035, cut, d) * (1.0 - off);
-                    c = lerp(c, c * 1.12 + 0.04, lip * 0.8); half3 under = lerp(br, half3(0.47, 0.44, 0.40) * lerp(0.8, 1.05, n3.r), smoothstep(0.44, 0.56, n2.b)); c = lerp(c, under * lerp(0.62, 1.0, smoothstep(cut, cut + 0.07, d)), off); t = lerp(t, bs, off); t += float2(ddx(d), ddy(d)) * 0.0; Pocks(uv, 0.55, c, t, half3(0.20, 0.16, 0.13));
+                    c = lerp(c, c * 1.12 + 0.04, lip * 0.8); UNITY_BRANCH if (off > 0.0) { float2 bs; float j; half3 br = Brick(uv, bs, j); half3 under = lerp(br, half3(0.47, 0.44, 0.40) * lerp(0.8, 1.05, n3.r), smoothstep(0.44, 0.56, n2.b)); c = lerp(c, under * lerp(0.62, 1.0, smoothstep(cut, cut + 0.07, d)), off); t = lerp(t, bs, off); } Pocks(uv, 0.55, c, t, half3(0.20, 0.16, 0.13));
                     if (!flat) { float crack = 1.0 - smoothstep(0.0, 0.010, abs(n1.b - 0.5)); crack *= smoothstep(0.50, 0.66, n0.g); c *= 1.0 - 0.55 * crack * (1.0 - off); }
                 }
                 else if (_Kind < 1.5)
@@ -81,7 +81,7 @@ Shader "FreeRoam/Ruin"
                 }
                 else if (_Kind < 2.5)
                 {   // painted steel
-                    float r = smoothstep(0.56, 0.66, n1.b * 0.42 + n2.g * 0.30 + n3.r * 0.22 + 0.16 * smoothstep(0.9, 0.0, foot)), edge = smoothstep(0.50, 0.57, n1.b * 0.42 + n2.g * 0.30 + n3.r * 0.22 + 0.16 * smoothstep(0.9, 0.0, foot)) - r; half3 ru = lerp(half3(0.26, 0.115, 0.05), half3(0.115, 0.06, 0.04), n3.g); float run = flat ? 0.0 : smoothstep(0.60, 0.90, FRNoise(float2(uv.x / 0.9, uv.y / 17.0)).r);
+                    float r = smoothstep(0.56, 0.66, n1.r * 0.42 + n2.r * 0.30 + n3.r * 0.22 + 0.16 * smoothstep(0.9, 0.0, foot)), edge = smoothstep(0.50, 0.57, n1.r * 0.42 + n2.r * 0.30 + n3.r * 0.22 + 0.16 * smoothstep(0.9, 0.0, foot)) - r; half3 ru = lerp(half3(0.26, 0.115, 0.05), half3(0.115, 0.06, 0.04), n3.g); float run = flat ? 0.0 : smoothstep(0.60, 0.90, FRNoise(float2(uv.x / 0.9, uv.y / 17.0)).r);
                     c = tint * lerp(0.72, 1.05, n1.r) * lerp(0.9, 1.05, n2.r); c = lerp(c, c * 0.55 + ru * 0.35, saturate(run * 0.6 + edge * 0.7)); c = lerp(c, ru, r); s = lerp(max(0.22, gloss * 0.75), 0.07, saturate(r + run * 0.5)); m = (1.0 - r) * 0.15; t = (float2(n3.r, n3.b) - 0.5) * 0.25 * r; if (gloss > 0.8) { c = tint; s = gloss; m = 0; }
                 }
                 else if (_Kind < 3.5) { half3 p = SMP(_BaseMap, uv / 1.3).rgb; c = tint * p * 2.0 * lerp(0.62, 1.06, n1.r) * lerp(0.86, 1.06, n3.g); t = UnpackNormal(SMP(_BumpMap, uv / 1.3)).xy; }

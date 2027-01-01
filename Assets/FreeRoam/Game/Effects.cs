@@ -99,7 +99,7 @@ public static class Effects
         }, false); m.SetTexture("_BaseMap", t); m.mainTexture = t; r.sharedMaterial = m; r.maxParticleSize = 3f;
         var s = ps.sizeOverLifetime; s.enabled = true; s.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f, 0f, 5f), new Keyframe(0.18f, 0.9f), new Keyframe(1f, 1.55f))); var l = ps.limitVelocityOverLifetime; l.enabled = true; l.limit = 0.5f; l.dampen = glow ? 0.10f : 0.14f; var q = ps.rotationOverLifetime; q.enabled = true; q.z = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f); return ps;
     }
-    static Material puffs; public static Material Puffs { get { if (!puffs) { Ensure(); puffs = puff.GetComponent<ParticleSystemRenderer>().sharedMaterial; } return puffs; } }
+    static Material puffs; public static Material Puffs { get { if (!puffs) { Ensure(); puffs = puff.GetComponent<ParticleSystemRenderer>().sharedMaterial; var sh = Shader.Find("FreeRoam/Smoke"); if (sh && sh.isSupported) { var t = puffs.GetTexture("_BaseMap"); puffs = new Material(sh) { name = "smoke", renderQueue = 3000 }; puffs.SetTexture("_BaseMap", t); } } return puffs; } }
     static void Billow(ParticleSystem ps, Vector3 p, Vector3 v, float size, Color c, float life) => ps.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startSize = size, startColor = c, startLifetime = life, rotation = Random.Range(0f, 360f), applyShapeToPosition = false }, 1);
     // a hand grenade: a flash, a burst of dust close to the ground that is gone in two seconds, splinters
     public static void Blast(Vector3 p)

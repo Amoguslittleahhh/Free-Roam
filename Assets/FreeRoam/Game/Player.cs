@@ -88,7 +88,7 @@ public class Player : MonoBehaviour
         if (FirstPerson && (body.Dead || body.Ragdolled)) SetFirstPerson(false);   // the fall is seen from outside
         if (Paused || Game.Over || Hud.MenuOpen || Hud.Fading) { qDown = -1f; return; }
         Stats.Tick(this, Time.deltaTime);
-        if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && Application.isFocused) { letGo = true; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+        if (mouse.leftButton.wasPressedThisFrame && !MouseHeld && Application.isFocused) { letGo = true; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
         if (!mouse.leftButton.isPressed) letGo = false; bool locked = MouseHeld;
         Vector2 md = locked ? mouse.delta.ReadValue() * 0.08f * GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f) : Vector2.zero;
         if (Hud.WheelOpen) { Hud.WheelMove(md * (6f / (GameSettings.Sens * (Aiming ? GameSettings.AimSens : 1f)))); md = Vector2.zero; }   /* the mouse points into the weapon wheel */

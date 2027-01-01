@@ -61,7 +61,7 @@ public partial class ArenaMap
             B(floor, -W, up - 0.2f, -D, W, up, strip); B(floor, -W, up - 0.2f, strip, h0, up, D); B(floor, h1, up - 0.2f, strip, W, up, D); foreach (float e in new[] { -1f, 1f }) { P(trim, -W - 0.06f, up - 0.22f, e > 0f ? D : -D - 0.06f, W + 0.06f, up + 0.02f, e > 0f ? D + 0.06f : -D); P(trim, e > 0f ? W : -W - 0.06f, up - 0.22f, -D, e > 0f ? W + 0.06f : -W, up + 0.02f, D); }
             // a flight of stairs: a slope to walk on, steps to look at
             float zc = strip + FLIGHT * 0.5f; Vector3 a0 = new Vector3(X(st0), y, Z(zc)), b0 = new Vector3(X(st1), up, Z(zc)), dir = b0 - a0; Quaternion tilt = Quaternion.LookRotation(dir.normalized); Hard(new Vector3(-FLIGHT * 0.5f, -0.2f, -dir.magnitude * 0.5f - 0.08f), new Vector3(FLIGHT * 0.5f, 0f, dir.magnitude * 0.5f + 0.08f), tilt, (a0 + b0) * 0.5f);
-            const int N = 17; for (int i = 0; i < N; i++) { float x0 = st0 + RUN * i / N, top = y + STOREY * (i + 0.72f) / N; P(floor * 1.06f, x0, top - 0.26f, strip + 0.02f, x0 + RUN / N + 0.02f, top, D - SKIN); P(trim * 0.8f, x0, top - 0.012f, strip + 0.02f, x0 + 0.03f, top + 0.004f, D - SKIN); }
+            const int N = 17; for (int i = 0; i < N; i++) { float x0 = st0 + RUN * i / N, top = y + STOREY * (i + 0.72f) / N; P(floor * 1.06f, x0, top - 0.26f, strip + 0.02f, x0 + RUN / N + 0.02f, top, D - SKIN); }
             // rails round the opening
             void Bar(float x0, float z0, float x1, float z1) { Rail(X(x0), Z(z0), X(x1), Z(z1), up); var lo = new Vector3(Mathf.Min(X(x0), X(x1)) - 0.03f, up, Mathf.Min(Z(z0), Z(z1)) - 0.03f); var hi = new Vector3(Mathf.Max(X(x0), X(x1)) + 0.03f, up + 1.02f, Mathf.Max(Z(z0), Z(z1)) + 0.03f); Hard(lo, hi); }
             Bar(h0, strip - 0.02f, h1 - 0.1f, strip - 0.02f); if (f == floors - 1) Bar(h0 - 0.03f, strip, h0 - 0.03f, D - SKIN);
@@ -110,7 +110,7 @@ public partial class ArenaMap
     // small things between the large ones: craters, stones, tyres, refuse, weeds, a burnt-out car here and there
     void Litter()
     {
-        War(0, hx > 60f ? 4 : 2); float area = hx * hz / 1000f; for (int i = 0; i < area * 1.6f; i++) { float x = R(-hx + 3f, hx - 3f), z = R(-hz + 8f, hz - 8f), r = R(0.9f, 2.4f); if (Spare(x, z, r * 0.9f)) Crater(x, z, r); } string[] bits = { "old_tyre", "trashbag", "cardboard_box_01", "plastic_crate_01", "trash_can", "small_lpg_tank", "hand_truck", "utility_box_02" };
+        War(0, hx > 60f ? 3 : 2); float area = hx * hz / 1000f; for (int i = 0; i < area * 1.6f; i++) { float x = R(-hx + 3f, hx - 3f), z = R(-hz + 8f, hz - 8f), r = R(0.9f, 2.4f); if (Spare(x, z, r * 0.9f)) Crater(x, z, r); } string[] bits = { "old_tyre", "trashbag", "cardboard_box_01", "plastic_crate_01", "trash_can", "small_lpg_tank", "hand_truck", "utility_box_02" };
         for (int i = 0; i < area * 9f; i++) { float x = R(-hx + 2f, hx - 2f), z = R(-hz + 2f, hz - 2f); if (!Spare(x, z, 0.5f)) continue; int c = rnd.Next(10); if (c < 5) Bushes(x, z, 1, 0.3f); else if (c < 7) { for (int q = 0; q < 6; q++) { float r = R(0.04f, 0.15f); bool b = Coin(); In(b ? Skin.Brick : Skin.Concrete, () => Lump(b ? Clay : Pale * 0.85f, new Vector3(x + R(-0.9f, 0.9f), r * 0.35f, z + R(-0.9f, 0.9f)), new Vector3(r * 1.3f, r * 0.7f, r))); } } else { string k = bits[rnd.Next(bits.Length)]; if (k == "old_tyre") Thing(k, new Vector3(x, 0.09f, z), Quaternion.Euler(90f, R(0f, 360f), 0f)); else Thing(k, x, 0f, z, R(0f, 360f)); } }
     }
     // a town beyond the walls, only to look at
@@ -122,6 +122,6 @@ public partial class ArenaMap
             {   // walls with real openings, each a dark hole; towards one corner it has come down in steps
                 for (int q = 0; q < 4; q++) { float a = (q % 2 - 0.5f) * w, b = (q / 2 - 0.5f) * w, top = Mathf.Max(6f, h * (q == 0 ? 1f : R(0.45f, 1f))); Draw(k, at + new Vector3(a - w * 0.5f, foot, b - w * 0.5f), at + new Vector3(a + w * 0.5f, top, b + w * 0.5f)); for (int e = 0; e < 3; e++) Lump(k, at + new Vector3(a + R(-0.5f, 0.5f) * w, top, b + R(-0.5f, 0.5f) * w), new Vector3(R(0.6f, 2.2f), R(0.4f, 1.6f), R(0.6f, 2.2f))); for (float y = foot + 2f; y < top - 2.4f; y += 3.3f) for (float o = -w * 0.5f + 1.2f; o < w * 0.5f - 1.4f; o += 2.9f) { if (Coin(0.12f)) continue; In(Skin.Concrete, () => { Color hole = C(0.055f, 0.052f, 0.05f); if (Mathf.Abs(at.x) > Mathf.Abs(at.z) * hx / hz) { float fx = a + (at.x > 0f ? -w * 0.5f - 0.05f : w * 0.5f - 0.05f); Draw(hole, at + new Vector3(fx, y, b + o), at + new Vector3(fx + 0.1f, y + 1.5f, b + o + 1.35f)); } else { float fz = b + (at.z > 0f ? -w * 0.5f - 0.05f : w * 0.5f - 0.05f); Draw(hole, at + new Vector3(a + o, y, fz), at + new Vector3(a + o + 1.35f, y + 1.5f, fz + 0.1f)); } }); } }
             });
-        } War(7, 0);
+        } War(5, 0);
     }
 }
