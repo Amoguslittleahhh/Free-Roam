@@ -121,10 +121,14 @@ public partial class Hud
         var p = Player.I; Vector3 at = p.Where;
         var wrap = Ui.Box(body, "map-wrap"); map = new CityMap("map") { Vector = true, Center = new Vector2(at.x, at.z), Scale = 2.3f, Rim = 24f }; map.pickingMode = PickingMode.Position; wrap.Add(map);
         roadNames.Clear(); areaNames.Clear(); for (int i = 0; i < 2 * Nav.ROADS; i++) { var l = Ui.Label(map, Nav.Road(i % Nav.ROADS, i < Nav.ROADS), "road-name"); if (i < Nav.ROADS) l.AddToClassList("road-ns"); roadNames.Add(l); }
-        foreach (var a in City.Areas) areaNames.Add(Ui.Label(map, a.name, "area-name"));
+        foreach (var a in City.Areas) areaNames.Add(Ui.Label(map, a.name, "area-name")); stopNames.Clear(); foreach (var st in Metro.Stations) stopNames.Add(Ui.Label(map, st.name, "stop-name"));
         var side = Ui.Box(body, "map-side"); mapPlace = Ui.Label(side, Nav.Street(at), "h2"); Ui.Label(side, Nav.District(at), "dim mb24");
         Ui.Label(side, "Destination", "h3"); mapDest = Ui.Label(side, "", "dim mb8 wrap"); clearBtn = Ui.Button(side, "Clear destination", "wide", () => Nav.Set(null));
-        Ui.Label(side, "Nearest places", "h3 mt24"); var near = new ScrollView(ScrollViewMode.Vertical); near.AddToClassList("near"); near.horizontalScrollerVisibility = ScrollerVisibility.Hidden; side.Add(near); if (Homes.Mine.Real) Place(near, "Your home", Homes.Mine.place.door, Ico.Home, Ui.Green);
+        travel = Ui.Label(side, "", "travel wrap"); travelFor = null;
+        // the lines: all of them, or one by itself
+        var lines = Ui.Box(side, "line-row"); void Chip(string code, Color c, Transit.Line l, bool all) { Button q = null; q = Ui.Button(lines, code, "line-chip", () => { if (all) { CityMap.Buses = CityMap.Only != null || !CityMap.Buses; CityMap.Only = null; } else CityMap.Only = CityMap.Only == l ? null : l; foreach (var o in lineChips) o.Item1.EnableInClassList("line-on", o.Item2 == null ? CityMap.Buses && CityMap.Only == null : CityMap.Only == o.Item2); }); q.style.backgroundColor = c; q.style.color = Ui.On(c); lineChips.Add((q, l)); q.EnableInClassList("line-on", all ? CityMap.Buses && CityMap.Only == null : CityMap.Only == l); }
+        lineChips.Clear(); Chip("All", new Color(0.24f, 0.30f, 0.33f), null, true); foreach (var l in Transit.Lines) Chip(l.code, l.color, l, false);
+        Ui.Label(side, "Nearest places", "h3 mt16"); var near = new ScrollView(ScrollViewMode.Vertical); near.AddToClassList("near"); near.horizontalScrollerVisibility = ScrollerVisibility.Hidden; side.Add(near); if (Homes.Mine.Real) Place(near, "Your home", Homes.Mine.place.door, Ico.Home, Ui.Green);
         foreach (var k in new[] { PlaceKind.Hawker, PlaceKind.Convenience, PlaceKind.Hospital, PlaceKind.Clothes, PlaceKind.Outfitter, PlaceKind.Mall, PlaceKind.Bank, PlaceKind.Workshop, PlaceKind.Petrol, PlaceKind.Hotel, PlaceKind.Station, PlaceKind.Police, PlaceKind.GunDealer }) { var q = Places.Nearest(k, at, true); if (q == null && (k == PlaceKind.Hospital || k == PlaceKind.Police) && Places.Nearest(k, at) == null) q = Care.Nearest(k, at); if (q == null) continue; var (ic, col, n) = Sign(k); Place(near, n, q.door, ic, col); }
         side = near; if (LastCar && !LastCar.Wrecked && LastCar != p.car) Place(side, "Your last car", LastCar.transform.position, Ico.Car, Ui.Text);
         side = near.parent; Ui.Label(side, "Click the map to set a destination. Drag to move, scroll to zoom.", "dim wrap small");
@@ -133,6 +137,7 @@ public partial class Hud
         map.RegisterCallback<PointerUpEvent>(e => { if (!dragging) return; dragging = false; map.ReleasePointer(e.pointerId); if (((Vector2)e.localPosition - downAt).magnitude > 6f) return; if (e.button == 1) { Nav.Set(null); Ui.SndBack(); return; } var w = map.ToWorld(e.localPosition); float E = City.HALF + 5f; Go(new Vector3(Mathf.Clamp(w.x, -E, E), 0f, Mathf.Clamp(w.y, -E, E))); });
         map.RegisterCallback<WheelEvent>(e => { var before = map.ToWorld(e.localMousePosition); map.Scale = Mathf.Clamp(map.Scale * Mathf.Exp(-e.delta.y * 0.06f), 0.85f, 7f); map.Redraw(); map.Center += before - map.ToWorld(e.localMousePosition); e.StopPropagation(); });
     }
+    Label travel; Vector3? travelFor; readonly List<(Button, Transit.Line)> lineChips = new List<(Button, Transit.Line)>(); readonly List<Label> stopNames = new List<Label>();
     void Go(Vector3 at) { Nav.Set(at); Nav.Tick(Player.I.car ? Player.I.car.transform.position : Player.I.transform.position); Ui.SndOk(); }
     void Place(VisualElement side, string name, Vector3 at, Ico icon, Color c)
     {
@@ -147,6 +152,8 @@ public partial class Hud
             var q = nsR ? new Vector2(map.ToPanel(at, 0f).x, r.height * (0.5f + stagger)) : new Vector2(r.width * (0.5f + stagger + 0.09f), map.ToPanel(0f, at).y);
             on &= q.x > 10f && q.y > 10f && q.x < r.width - 10f && q.y < r.height - 10f; Ui.Show(l, on); if (on) l.style.translate = new Translate(q.x - 90f, q.y - 12f);
         }
+        if (travelFor != Nav.Target) { travelFor = Nav.Target; travel.Set(Nav.Target == null ? "" : Transit.Say(Transit.Plan(p.Where, Nav.Target.Value))); Ui.Show(travel, Nav.Target != null); }
+        for (int i = 0; i < stopNames.Count && i < Metro.Stations.Count; i++) { var q = map.ToPanel(Metro.Stations[i].at.x, Metro.Stations[i].at.z); bool on = q.x > 20f && q.y > 10f && q.x < r.width - 20f && q.y < r.height - 20f; Ui.Show(stopNames[i], on); if (on) stopNames[i].style.translate = new Translate(q.x - 80f, q.y + 14f); }
         for (int i = 0; i < areaNames.Count; i++) { var a = City.Areas[i].Centre; var q = map.ToPanel(a.x, a.z); var l = areaNames[i]; l.style.translate = new Translate(q.x - 150f, q.y - 20f); l.style.opacity = Mathf.Clamp01((2.1f - map.Scale) * 2.5f); }
         mapDest.Set(Nav.Target != null ? Nav.Street(Nav.Target.Value) + ", " + Nav.District(Nav.Target.Value) + "\n" + GameSettings.Distance(Nav.WayLength) + " by road" : "None set"); clearBtn.SetEnabled(Nav.Target != null);
     }

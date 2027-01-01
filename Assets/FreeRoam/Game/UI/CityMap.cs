@@ -59,7 +59,7 @@ public class CityMap : VisualElement
     public struct Blip { public Vector3 at; public Ico icon; public Color c; public float size, turn; public bool keep; }   // keep: stays on the rim when it is off the map
     static readonly Color32 land = new Color32(24, 34, 32, 255), road = new Color32(72, 82, 90, 255), walk = new Color32(30, 38, 43, 255), park = new Color32(36, 66, 50, 255), lot = new Color32(38, 46, 52, 255), plaza = new Color32(46, 52, 54, 255), yard = new Color32(47, 45, 42, 255), army = new Color32(48, 58, 38, 255), sea = new Color32(20, 44, 62, 255), shore = new Color32(44, 50, 53, 255), line = new Color32(128, 136, 138, 255), rail = new Color32(226, 120, 176, 255);
     static Texture2D pic; static float E => City.HALF + 46f;   // the painted picture shows a strip of what lies beyond the last roads
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { pic = null; marks.Clear(); marked = -1; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { pic = null; sheet = null; Only = null; Buses = true; marks.Clear(); marked = -1; }
 
     public Vector2 Center; public float Scale = 2f, Yaw; public bool Vector; public float Rim = 14f;
     public readonly List<Blip> Blips = new List<Blip>(); public float SearchRadius; public Vector3 SearchAt;
@@ -73,7 +73,7 @@ public class CityMap : VisualElement
         float h = SearchRadius + SearchAt.x * 3.1f + SearchAt.z * 1.7f + (Nav.Target != null ? Nav.WayLength + Nav.Way.Count * 13f : -5f); foreach (var b in Blips) h = h * 1.013f + Mathf.Round(b.at.x * Scale * 2f) + Mathf.Round(b.at.z * Scale * 2f) * 1.7f + Mathf.Round(b.turn) * 0.37f + b.c.r + b.c.g * 2f + b.c.a * 3f + b.size;
         if (h == was && ((Center - wasC) * Scale).sqrMagnitude < 0.06f && Mathf.Abs(Scale - wasS) < 0.002f && Mathf.Abs(Mathf.DeltaAngle(Yaw, wasY)) < 0.08f) return; was = h; wasC = Center; wasS = Scale; wasY = Yaw; Redraw();
     }
-    public void Redraw() { float a = Yaw * Mathf.Deg2Rad; sin = Mathf.Sin(a); cos = Mathf.Cos(a); MarkDirtyRepaint(); }
+    public void Redraw() { float a = Yaw * Mathf.Deg2Rad; sin = Mathf.Sin(a); cos = Mathf.Cos(a); Print(); MarkDirtyRepaint(); }
 
     public Vector2 ToPanel(float x, float z) { float dx = (x - Center.x) * Scale, dz = (z - Center.y) * Scale; var r = contentRect; return new Vector2(r.width * 0.5f + dx * cos - dz * sin, r.height * 0.5f - dx * sin - dz * cos); }
     public Vector2 ToWorld(Vector2 p) { var r = contentRect; float u = (p.x - r.width * 0.5f) / Scale, v = -(p.y - r.height * 0.5f) / Scale; return new Vector2(Center.x + u * cos + v * sin, Center.y - u * sin + v * cos); }
@@ -92,6 +92,7 @@ public class CityMap : VisualElement
 
     public static void Paint()
     {
+        MapArt.Make(); if (MapArt.Ready) return;   // (what follows is for a graphics chip that cannot draw it)
         const int n = 1792; float k = n / (2f * E); var px = new Color32[n * n];
         void Fill(float x0, float z0, float x1, float z1, Color32 c)
         {
@@ -109,7 +110,7 @@ public class CityMap : VisualElement
     void G(MeshGenerationContext m)
     {
         var view = contentRect; if (view.width < 2f || City.Blocks == null) return;
-        if (Vector) DrawVector(m, view); else DrawPicture(m);
+        if (Vector && !MapArt.Ready) DrawVector(m, view); else DrawPicture(m);
         var p = m.painter2D;
         if (SearchRadius > 0f) { var q = ToPanel(SearchAt.x, SearchAt.z); p.fillColor = Ui.A(Ui.Blue, 0.05f); Draw.Dot(p, q, SearchRadius * Scale); p.Fill(); p.strokeColor = Ui.A(Ui.Blue, 0.7f); p.lineWidth = 2f; Draw.Dot(p, q, SearchRadius * Scale); p.Stroke(); }
         if (Nav.Target != null && Nav.Way.Count > 1)
@@ -138,8 +139,20 @@ public class CityMap : VisualElement
         for (int pass = 0; pass < 2; pass++) { p.fillColor = c; p.strokeColor = Ui.A(Ui.Ink, 0.9f); p.lineWidth = 4f; p.lineJoin = LineJoin.Round; p.BeginPath(); p.MoveTo(R(0f, -0.55f)); p.LineTo(R(0.42f, 0.48f)); p.LineTo(R(0f, 0.26f)); p.LineTo(R(-0.42f, 0.48f)); p.ClosePath(); if (pass == 0) p.Stroke(); else p.Fill(); }
     }
 
+    // ---------- the printed map (MapArt) ----------
+    static RenderTexture sheet; static Vector2 sheetMid; const int SHEET = 1280; const float SPAN = 900f;   // the streets round the player for the radar: made again when he has gone 110 m
+    RenderTexture own; Vector2 ownMid; float ownScale; bool ownBuses, stale; Transit.Line ownLine; public static bool Buses = true; public static Transit.Line Only;   // the big map: a picture as large as the page; with the bus routes, or one line alone
+    public void Free() { if (own) { own.Release(); UnityEngine.Object.Destroy(own); own = null; } }
+    // before the panel is painted: is the picture still the right one?
+    void Print()
+    {
+        if (!MapArt.Ready) return; if (!Vector) { if (!sheet || !sheet.IsCreated() || (Center - sheetMid).sqrMagnitude > 110f * 110f) { if (!sheet) sheet = MapArt.Sheet(SHEET, SHEET, true, "radar map"); sheetMid = new Vector2(Mathf.Round(Center.x / 40f) * 40f, Mathf.Round(Center.y / 40f) * 40f); MapArt.Draw(sheet, sheetMid, Vector2.one * SPAN); } return; }
+        var r = contentRect; if (!(r.width > 4f) || float.IsNaN(r.width)) return; float k = panel != null ? Mathf.Clamp(Screen.height / 1080f, 1f, 1.7f) : 1f; int w = Mathf.RoundToInt(r.width * k), h = Mathf.RoundToInt(r.height * k); if (own && (own.width != w || own.height != h)) Free(); bool made = !own; if (made) own = MapArt.Sheet(w, h, false, "big map");
+        if (!made && !stale && own.IsCreated() && (ownMid - Center).sqrMagnitude < 1e-4f && Mathf.Abs(ownScale - Scale) < 1e-4f && ownBuses == Buses && ownLine == Only) return; stale = false; ownMid = Center; ownScale = Scale; ownBuses = Buses; ownLine = Only; MapArt.Draw(own, Center, r.size / Scale, Buses, Only);
+    }
     void DrawPicture(MeshGenerationContext m)
     {
+        if (MapArt.Ready && (Vector ? own : sheet)) { var t = Vector ? own : sheet; Vector2 mid = Vector ? ownMid : sheetMid, h = Vector ? contentRect.size / ownScale * 0.5f : Vector2.one * SPAN * 0.5f; var q4 = m.Allocate(4, 6, t); float zn = Vertex.nearZ; void P(float x, float y, float u, float v) { var q = ToPanel(mid.x + x * h.x, mid.y + y * h.y); q4.SetNextVertex(new Vertex { position = new Vector3(q.x, q.y, zn), tint = Color.white, uv = new Vector2(u, v) }); } P(-1f, 1f, 0f, 1f); P(1f, 1f, 1f, 1f); P(1f, -1f, 1f, 0f); P(-1f, -1f, 0f, 0f); q4.SetAllIndices(quad); return; }
         if (pic == null) return;
         var w = m.Allocate(4, 6, pic); float z = Vertex.nearZ;
         void V(float x, float y, float u, float v) { var q = ToPanel(x, y); w.SetNextVertex(new Vertex { position = new Vector3(q.x, q.y, z), tint = Color.white, uv = new Vector2(u, v) }); }
@@ -211,6 +224,7 @@ public class CityMap : VisualElement
             var m = marks[i]; if (!m.p.known || (big ? Scale < m.from : !m.near)) continue; float dx = m.p.door.x - Center.x, dz = m.p.door.z - Center.y; if (Mathf.Abs(dx) > reach || Mathf.Abs(dz) > reach) continue;
             Blips.Add(new Blip { at = m.p.door, icon = m.icon, c = m.c, size = m.main ? s : big ? Mathf.Lerp(17f, 26f, Mathf.InverseLerp(m.from, m.from + 1.5f, Scale)) : 17f });
         }
+        if (big && Scale > 2.0f && (Buses || Only != null)) foreach (var l in Transit.Lines) { if (l.rail || Only != null && l != Only) continue; foreach (var q in l.stops) { float dx = q.at.x - Center.x, dz = q.at.z - Center.y; if (Mathf.Abs(dx) < reach && Mathf.Abs(dz) < reach) Blips.Add(new Blip { at = q.at, c = Color.Lerp(l.color, Color.white, 0.35f), size = Scale > 3.2f ? 11f : 8f }); } }
         if (Homes.Mine.Real) Blips.Add(new Blip { at = Homes.Mine.place.door, icon = Ico.Home, c = Ui.Green, size = s });
         if (Crime.Stars > 0)
         {
