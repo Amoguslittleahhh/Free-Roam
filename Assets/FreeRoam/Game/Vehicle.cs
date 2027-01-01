@@ -199,10 +199,10 @@ public class Vehicle : MonoBehaviour
     }
     public static int LampKind(CarModel cm, Material m) => Kind(cm, m);
     // how a car is drawn: 0 not at all (behind a building), 1 the far version, 2 and up the real one, as fine as its distance deserves: its detail levels are off by 0.8, 2.5 and 6 mm at the most (Editor/CarNear.cs)
-    Material farMat; MeshRenderer farR; readonly List<(MeshRenderer r, int lods)> nearParts = new List<(MeshRenderer, int)>(); int shown = 5; readonly List<Renderer> crew = new List<Renderer>();
+    Material farMat; MeshRenderer farR; readonly List<(MeshRenderer r, int lods)> nearParts = new List<(MeshRenderer, int)>(); int shown = 5, farLods, farAt = -1; readonly List<Renderer> crew = new List<Renderer>();
     public void Show(float dist, bool hidden)
     {
-        if (bus) { bus.Show(dist, hidden, driver); return; } if (tank) { tank.Show(dist, hidden); return; } if (heavy) { heavy.Show(dist, hidden, driver); return; } if (!farR) return; int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f)  && !PlayerDriving ? 3 : 4;
+        if (bus) { bus.Show(dist, hidden, driver); return; } if (tank) { tank.Show(dist, hidden); return; } if (heavy) { heavy.Show(dist, hidden, driver); return; } if (!farR) return; if (farLods > 1) { int q = dist > (farAt == 3 ? 165f : 175f) ? 3 : dist > (farAt >= 2 ? 90f : 96f) ? 2 : dist > (farAt >= 1 ? 42f : 46f) ? 1 : 0; if (q != farAt) { farAt = q; farR.forceMeshLod = (short)Mathf.Min(q, farLods - 1); } } int want = hidden ? 0 : dist > (shown == 1 ? 26f : 28f) ? 1 : dist > (shown == 2 ? 13f : 15f) ? 2 : dist > (shown == 3 ? 5f : 6f)  && !PlayerDriving ? 3 : 4;
         if (driver && !driver.IsPlayer) driver.Unseen = want < 2;
         if (want == 1 && crew.Count == 0 && driver) { foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.forceRenderingOff = true; crew.Add(r); } }   // the far version has dark panes
         if (want == shown && (want > 1 || driver)) return; if ((want > 1 || !driver) && crew.Count > 0) { foreach (var r in crew) if (r) r.forceRenderingOff = false; crew.Clear(); }
@@ -255,7 +255,7 @@ public class Vehicle : MonoBehaviour
         }
         // seen from afar: one piece of some thousand triangles with its colours in the corners
         var afar = Resources.Load<Mesh>("Cars/" + model.name + "/far"); var fs = Shader.Find("FreeRoam/CarFar");
-        if (afar && fs) { farMat = new Material(fs); farMat.SetColor("_Paint", paint); owned.Add(farMat); farR = GameKit.Render(inst.transform, "far", afar, farMat, false).GetComponent<MeshRenderer>(); farR.enabled = false; }
+        if (afar && fs) { farMat = new Material(fs); farMat.SetColor("_Paint", paint); owned.Add(farMat); farR = GameKit.Render(inst.transform, "far", afar, farMat, false).GetComponent<MeshRenderer>(); farR.enabled = false; farLods = afar.lodCount; }
         // wheels: each one hangs from a pivot that steers and rises with the suspension; the tyre and rim spin inside it
         for (int i = 0; i < 4; i++)
         {

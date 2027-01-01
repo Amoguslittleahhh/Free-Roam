@@ -3,11 +3,11 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// The version of a car for beyond some 35 m (Resources/Cars/<car>/far.asset, shader FreeRoam/CarFar): only what can be seen from outside, gathered on a 7 cm grid, one piece with its colours in the corners.
+// The version of a car for beyond some 35 m (Resources/Cars/<car>/far.asset, shader FreeRoam/CarFar): only what can be seen from outside, gathered on a 2.5 cm grid, one piece with its colours in the corners, then simplified by Unity's mesh levels, which keep the shape (the grid alone at 7 cm dented every panel).
 // The scanned cars cannot get below 80 000 triangles in 53 parts by themselves. Run CarFar.Make() after changing a car.
 public static class CarFar
 {
-    const float G = 0.07f; const int LAYER = 31;
+    const float G = 0.025f; const int MOST = 15000; const int LAYER = 31;
     static readonly Dictionary<Texture, Texture2D> small = new Dictionary<Texture, Texture2D>();
     // a texture brought down to at most 1024 across, readable, in linear colours
     static Texture2D Small(Texture t)
@@ -52,7 +52,8 @@ public static class CarFar
             Physics.queriesHitBackfaces = back; Object.DestroyImmediate(go); Object.DestroyImmediate(solid);
             var V = new Vector3[sum.Count]; var NN = new Vector3[V.Length]; var CC = new Color[V.Length]; var U = new Vector2[V.Length]; for (int i = 0; i < V.Length; i++) { V[i] = sum[i] / cnt[i]; NN[i] = nor[i].sqrMagnitude > 1e-6f ? nor[i].normalized : Vector3.up; var q = mats[ids[i]]; CC[i] = new Color(q.c.r * col[i].r / cnt[i], q.c.g * col[i].g / cnt[i], q.c.b * col[i].b / cnt[i], q.a); U[i] = new Vector2(q.s, q.m); }
             var far = new Mesh { name = n + " far", indexFormat = V.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; far.SetVertices(V); far.SetNormals(NN); far.SetColors(CC); far.SetUVs(0, U); far.SetTriangles(outT, 0); far.RecalculateBounds();
-            string path = dir + "/far.asset"; var ex = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (ex) EditorUtility.CopySerialized(far, ex); else AssetDatabase.CreateAsset(far, path); log += n + " " + K.Count / 1000 + "k -> seen " + kept / 1000 + "k -> " + outT.Count / 3 + "\n";
+            MeshLodUtility.GenerateMeshLods(far, 9); int cut = 0; while (cut < far.lodCount - 2 && far.GetLod(0, cut).indexCount / 3 > MOST) cut++; string lv = ""; for (int L = 0; L < far.lodCount; L++) lv += " " + far.GetLod(0, L).indexCount / 3; far = Diet.Lighter(far, cut);
+            string path = dir + "/far.asset"; var ex = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (ex) EditorUtility.CopySerialized(far, ex); else AssetDatabase.CreateAsset(far, path); log += n + " " + K.Count / 1000 + "k -> seen " + kept / 1000 + "k -> " + outT.Count / 3 + " levels" + lv + " kept from " + cut + "\n";
         }
         AssetDatabase.SaveAssets(); return log;
     }

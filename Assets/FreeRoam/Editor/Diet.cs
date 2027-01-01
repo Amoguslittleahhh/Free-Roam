@@ -19,7 +19,7 @@ public static class Diet
         AssetDatabase.SaveAssets(); return o.ToString();
     }
     // the same mesh without its K finest levels, and without the corners only they used
-    static Mesh Lighter(Mesh m, int K, bool hair = false)   // hair: a second material (the hair of a body) that the coarse levels leave out altogether stays on at the last level that still had it
+    public static Mesh Lighter(Mesh m, int K, bool hair = false)   // hair: a second material (the hair of a body) that the coarse levels leave out altogether stays on at the last level that still had it
     {
         int n = m.lodCount - K; var map = new Dictionary<int, int>(); var keep = new List<int>(); var all = new List<List<int>>(); var cuts = new List<int[]>(); for (int s = 0; s < m.subMeshCount; s++) { var t = new List<int>(); var c = new int[n]; for (int L = 0; L < n; L++) { int from = L + K; if (hair && s > 0) while (from > 0 && m.GetLod(s, from).indexCount < 1000) from--; var q = m.GetTriangles(s, from, true); c[L] = q.Length; foreach (int i in q) { if (!map.TryGetValue(i, out int k)) { map[i] = k = keep.Count; keep.Add(i); } t.Add(k); } } all.Add(t); cuts.Add(c); }
         T[] Pick<T>(T[] a) { if (a == null || a.Length == 0) return null; var r = new T[keep.Count]; for (int i = 0; i < r.Length; i++) r[i] = a[keep[i]]; return r; }
@@ -41,6 +41,17 @@ public static class Diet
             }
             foreach (var (m, to) in made) { var so = new SerializedObject(m); var f = so.FindProperty("m_IsReadable"); if (f != null) { f.boolValue = false; so.ApplyModifiedPropertiesWithoutUndo(); } AssetDatabase.CreateAsset(m, to); }
             mi.isReadable = false; mi.SaveAndReimport();
+        }
+        AssetDatabase.SaveAssets(); return o.ToString();
+    }
+
+    // the far version of each car (one mesh, 13,000 to 19,000 triangles) gets detail levels of its own: from 60 m on it is less than 60 points high on the screen
+    public static string FarCars()
+    {
+        var o = new System.Text.StringBuilder(); foreach (var id in AssetDatabase.FindAssets("t:Mesh", new[] { "Assets/Resources/Cars" }))
+        {
+            string p = AssetDatabase.GUIDToAssetPath(id); var m = AssetDatabase.LoadAssetAtPath<Mesh>(p); if (!m || !m.name.EndsWith(" far")) continue; if (m.lodCount < 2) MeshLodUtility.GenerateMeshLods(m, 5); EditorUtility.SetDirty(m);
+            o.Append(m.name + " corners " + m.vertexCount + " curve " + m.lodSelectionCurve.lodSlope.ToString("0.00") + "/" + m.lodSelectionCurve.lodBias.ToString("0.00") + ":"); for (int L = 0; L < m.lodCount; L++) o.Append(" " + Tris(m, L)); o.Append("\n");
         }
         AssetDatabase.SaveAssets(); return o.ToString();
     }
