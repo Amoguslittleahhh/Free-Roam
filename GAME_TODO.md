@@ -1,4 +1,4 @@
-# Free Roam — game to-do (updated 2026-12-23)
+# Free Roam — game to-do (updated 2027-01-02)
 
 ## The 17 city wishes (branch `better-city`, night of 1-2 January 2027)
 The shooting match (branch `arena`) is merged in here. Each wish and what was built:
@@ -10,6 +10,12 @@ The shooting match (branch `arena`) is merged in here. Each wish and what was bu
 - 9-14 bicycles, energy drinks, creative mode, cycling map, jobs, weather: built earlier on this branch.
 - Memory: `Diet` (editor, run by hand: `All`, `Bodies`, `FarCars`), `CarFar.Make`, `FarBodies` (light bodies beyond 9 and 22 m), `MemList` (`-memlist` with the benchmark lists what fills the graphics memory).
 - Benchmark scenes of the city: `-perfbench walk,night,hawker,estate,park,oldtown,train,mall 14 name -size 2880x1800`.
+- Old Town: six liveries and a shop name of its own for every house (`PropInstancer.Liveries`, keys "Shophouse~1".."~6", far pictures by `Tools/shophouse_colours.py`), stocked shops that fit the name (`CityArt.ShopOf`).
+- Distance: blocks get two levels without faces thinner than a screen point (`City.Coarser`), far palms are crossed pictures (`PropFar.Bake("Palm", 60, 0, true)`), the sight reaches farther from high places (`GraphicsTier.Reach`).
+- Never lighten the shophouses' or old blocks' meshes: their levels are chosen by number, tiles go missing.
+- Measured in the built game, 2880 x 1800, vertical sync, fan reduced: city 58.3-60 fps, matches 58.3-59.2, mean 59.4; 3.7 GB of memory in the city, 4.2 GB after matches. The estate's long street view is the weakest spot: there the chip lowers its own clock.
+- Installed in `Builds/FreeRoam` on 2 January 2027. Not pushed.
+- Left: the crane job is only tested by hand; doors of flats fade instead of opening; sounds were never heard by ear.
 - Play-throughs by a simulated player: `SimPlayer.Begin(seed, seconds, "mix")`, results in `_work/sim`.
 
 
