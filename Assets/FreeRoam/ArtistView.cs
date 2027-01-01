@@ -152,7 +152,7 @@ public class ArtistView : MonoBehaviour
 
     public static Vector3 HipDelta;   // test/tuning offset added to the low-ready pose (fades out as the sight comes up)
     public Vector3 Pos(float e) { StepHeavy(e); return Vector3.Lerp(d.hip + (d.sar ? HipDelta : Vector3.zero), d.ads, e) + new Vector3(0, 0.004f * kick, -0.02f * kick) + rlPos + (sarReload ? RotPivot - Rot * RotPivot : Vector3.zero) + hvPos; }   // the rifle turns about its magazine well, not about the holder origin
-    public float Kick => d == null ? 0f : kick * d.recoil * 28f;   // degrees of view kick
+    public float Kick => d == null ? 0f : kick * d.recoil * (Arena.On ? 5f : 28f);   // degrees of view kick
     // SAR-21 reload: the gun is canted to the left so the magazine being changed is in view
     static readonly Vector3 RotPivot = new Vector3(0f, 0.1f, -0.12f); bool sarReload; Transform sarMagB; float tiltB; const float ChargeRollDeg = -30f;
     static readonly Vector3 Pouch = new Vector3(-0.15f, -0.85f, -0.15f);   // where the fresh magazine comes from (the belt/pouch below the view), in camera space relative to the magazine well
@@ -220,14 +220,14 @@ public class ArtistView : MonoBehaviour
             Vector3 aStep = new Vector3(-al * (W2 * 0.5f) * (W2 * 0.5f) * Mathf.Sin(Mathf.PI * ph),
                                         ab * W2 * W2 * Mathf.Cos(2f * Mathf.PI * ph),
                                         0.25f * ab * W2 * W2 * Mathf.Sin(2f * Mathf.PI * ph));
-            Vector3 aT = aL * 0.6f + aStep;   // the arms brace against the player's own acceleration
+            Vector3 aT = aL * (Arena.On ? 0.12f : 0.6f) + aStep * (Arena.On ? 0.6f : 1f);   // the arms brace against the player's own acceleration
             hvV += (-c * hvV - w * w * hvP - aT) * h; hvP += hvV * h;
             Vector3 drive = new Vector3(-aPit - PitchGain * aT.z, -aYaw, RollGain * aT.x);   // deg/s^2 on pitch (x), yaw (y), roll (z)
             hvAV += (-cr * hvAV - wr * wr * hvA + drive) * h; hvA += hvAV * h;
         }
         hvP = new Vector3(Mathf.Clamp(hvP.x, -0.08f, 0.08f), Mathf.Clamp(hvP.y, -0.08f, 0.08f), Mathf.Clamp(hvP.z, -0.10f, 0.10f));
         hvA = new Vector3(Mathf.Clamp(hvA.x, -12f, 12f), Mathf.Clamp(hvA.y, -12f, 12f), Mathf.Clamp(hvA.z, -12f, 12f));
-        float g = (1f - 0.85f * e) * (st == St.Reload ? 0.35f : 1f);   // aiming steadies it, and the reload has its own choreography
+        float g = (1f - 0.85f * e) * (st == St.Reload ? 0.35f : 1f) * (Arena.On ? 0.45f : 1f);   // aiming steadies it, and the reload has its own choreography
         // sprint carry: like a bullpup carried on a sling across the chest (reference photo from the user): the rifle lies diagonally against the body, stock tucked in
         // at the right shoulder, muzzle down and across to the left, grip hand on the pistol grip and support hand on the forearm. Rotated about the grip hand.
         bool wantSprint = DebugForceSprint || (grounded && sp > 6f && e < 0.05f && !firing && st != St.Reload && st != St.Bash);
@@ -497,7 +497,8 @@ public class ArtistView : MonoBehaviour
     const int HideLayer = 30;
     // cost of the optic picture (a second full scene render while the eye is lined up with the tube): render-texture size relative to the screen, whether that camera renders shadows / post-processing,
     // and how many frames it skips between renders (profiled in research_notes/grip_editor_responsive.md)
-    public static float ScopeRtScale = 0.5f; public static bool ScopeShadows = true, ScopePost = true; public static int ScopeEvery = 1; int scopeSkip;
+    public static float ScopeRtScale = 0.5f; public static bool ScopeShadows = true, ScopePost = false;   // no grading of its own: the glass is part of the picture and is graded with it (graded twice it was far too bright)
+    public static int ScopeEvery = 1; int scopeSkip;
     void BuildLens(Transform basePivot)
     {
         const int RN = 12, SN = 64; float z = ScopeRearZ + 0.0004f;
@@ -1526,7 +1527,7 @@ public class ArtistView : MonoBehaviour
 
     static readonly RaycastHit[] near = new RaycastHit[8];
     // how far ahead of the eye a round starts: clear of the player's own head and movement capsule, but never beyond something that stands closer (a wall, a person at arm's length)
-    static float StartAhead(Vector3 eye, Vector3 dir, Human own)
+    public static float StartAhead(Vector3 eye, Vector3 dir, Human own)
     {
         float far = 0.5f; int n = Physics.RaycastNonAlloc(eye, dir, near, far, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
@@ -1545,14 +1546,14 @@ public class ArtistView : MonoBehaviour
         bool tracer = g.tracerEvery > 0f && ++rounds % (int)g.tracerEvery == 0;
         for (int i = 0; i < g.pellets; i++)
         {
-            Vector2 r = UnityEngine.Random.insideUnitCircle * (g.spreadRad * Mathf.Rad2Deg);
+            Vector2 r = UnityEngine.Random.insideUnitCircle * ((g.spreadRad + (Arena.On ? Player.I.Spread(g) : 0f)) * Mathf.Rad2Deg);
             Projectiles.Fire(from, Quaternion.AngleAxis(r.x, ct.up) * Quaternion.AngleAxis(r.y, ct.right) * dir * (g.v0 * UnityEngine.Random.Range(0.99f, 1.01f)), g, own, tracer);
         }
         Vector3 mz = MuzzleWorld();
         if (aim.AimAmount < 0.3f) Effects.Muzzle(mz, fw, g.handgun ? 0.25f : 0.35f);   // small: the muzzle is well under a metre from the eye
         else { flash.enabled = true; flashT = 0.04f; }                                   // with the sights up the fireball and smoke would sit right in the sight picture: only the light
         Synth.At(Synth.Gunshot(g.cal), mz, g.cal == "9mm" ? 0.8f : 1f, UnityEngine.Random.Range(0.95f, 1.05f), 6f, 1500f);
-        Crime.Gunshot(mz, own); Stats.Shot();
+        Crime.Gunshot(mz, own); Stats.Shot(); if (Arena.On) Player.I.Punched(g);
     }
     // A punch or a blow with the gun: hurts the nearest person in front, exactly as Arsenal.Punch does (without its body animation, which would shake the first-person camera).
     void Strike(float reach)
@@ -1592,7 +1593,7 @@ public class ArtistView : MonoBehaviour
         var kb = Keyboard.current; var mouse = Mouse.current;
         if (kb == null || mouse == null) return;
         bool game = InGame; var s = Slot;
-        bool ok = !aim.WheelOpen && Cursor.lockState == CursorLockMode.Locked && !WeaponAim.InputBlocked && (!game || s != null);
+        bool ok = !aim.WheelOpen && Player.MouseHeld && !WeaponAim.InputBlocked && (!game || s != null);
         // the click that closes a menu or takes the mouse back is not a shot: the trigger works again once the button has been let go
         bool press = mouse.leftButton.wasPressedThisFrame, hold = mouse.leftButton.isPressed;
         if (!ok) needRelease = true; else if (!hold) needRelease = false; else if (needRelease) press = hold = false;
@@ -1641,10 +1642,10 @@ public class ArtistView : MonoBehaviour
 
         if (st == St.Idle || (st == St.Fire && (d.sar || (s != null && !d.melee))))   // the SAR-21, and every gun in the game, fires on its own cyclic timer, not on the length of the artist's animation
         {
-            if (iceAnimT < 0f && kb.rKey.wasPressedThisFrame && CanReload) { StartReload(); return; }
-            if (iceAnimT < 0f && (game ? kb.tKey : kb.vKey).wasPressedThisFrame && d.bash.Has) { Begin(St.Bash, d.bash); if (s != null) Strike(1.1f); else Hit(d.melee ? d.range : 1.6f, d.damage); return; }
+            if (iceAnimT < 0f && (kb.rKey.wasPressedThisFrame || Arena.On && Cap > 0 && InMag <= 0 && Time.time - lastShotT > 0.25f) && CanReload) { StartReload(); return; }
+            if (iceAnimT < 0f && (game ? kb.tKey : kb.vKey).wasPressedThisFrame && !Arena.On && d.bash.Has) { Begin(St.Bash, d.bash); if (s != null) Strike(1.1f); else Hit(d.melee ? d.range : 1.6f, d.damage); return; }
             if ((game ? kb.xKey : kb.bKey).wasPressedThisFrame && !d.melee) { NextMode(); burst = 0; if (game && ModeSet.Length > 1) Synth.At(Synth.Click(), cam.transform.position, 0.3f); }
-            if ((game ? kb.cKey : kb.fKey).wasPressedThisFrame && d.sar && st == St.Idle && iceAnimT < 0f)
+            if ((game ? kb.cKey : kb.fKey).wasPressedThisFrame && !Arena.On && d.sar && st == St.Idle && iceAnimT < 0f)
             {
                 bool has = barrel.PackStock > 0 || (barrel.PackE > 0.0 && !barrel.PackSpent);
                 if (aim.AimAmount > 0.3f || lcT == null || icePack == null) { if (barrel.PackOn) barrel.PackRemove(); else barrel.PackApply(); }   // aiming: no room for the hand animation, it is done at once

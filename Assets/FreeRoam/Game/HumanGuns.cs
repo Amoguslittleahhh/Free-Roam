@@ -54,7 +54,7 @@ public partial class Human
         if (oldGun) { PutAway(dt, s); if (oldGun) return; }   // one thing at a time: the new gun waits in its place
         Drills();
         if (drawT < 1f) drawT = Mathf.Min(1f, drawT + dt / drawLen);
-        float e = Ease(aimW), r = Ease(reloadW);
+        float e = Ease(aimW), r = Ease(reloadW); ownView = false;
 
         Vector3 eye = head.position + up * 0.075f * s, aim = (AimPoint - eye).normalized; if (aim.sqrMagnitude < 0.01f || !Aiming && aimW <= 0f) aim = fw; if (Aiming) lastAim = aim; else if (aimW > 0f && lastAim.sqrMagnitude > 0.5f) aim = lastAim;
         if (posed)
@@ -67,6 +67,8 @@ public partial class Human
                 Quaternion look = head.rotation, half = Quaternion.AngleAxis(turn * 0.5f, up); spine.rotation = half * spine.rotation; chest.rotation = half * chest.rotation; head.rotation = look;
             }
         }
+
+        if (posed && Mine && Player.I && Player.I.arms.Info != null && Player.I.arms.model == Gun) { ownView = true; OwnView(hr, hl, r, s, dt); return; }   // seen through his own eyes
 
         // carried: the gun lies in the two moving hands
         Vector3 handL = hdL.position, cp; Quaternion handLq = hdL.rotation, cq;
@@ -119,18 +121,7 @@ public partial class Human
             }
             reachYaw = Mathf.Lerp(reachYaw, ahead, 1f - Mathf.Exp(-16f * dt)); if (reachYaw > 0.05f) { Quaternion hq = head.rotation; chest.rotation = Quaternion.AngleAxis(reachYaw * r, up) * chest.rotation; head.rotation = hq; }
         }
-        // seen with his own eyes: in a sprint the gun goes across the chest, muzzle up and to the left, and swings with the steps; it used to drop out of the picture altogether
-        eyesRun = Mathf.MoveTowards(eyesRun, Mine && EyesRun && ReloadT < 0f && drawT >= 1f && IceT < 0f ? 1f : 0f, dt / 0.24f); if (eyesRun > 0f && posed)
-        {
-            float k = Ease(eyesRun) * (1f - r); steps += dt * Mathf.PI * Mathf.Clamp(Velocity.magnitude * 0.48f, 1.5f, 3.2f); Vector3 see = (AimPoint - transform.position - up * H * 0.93f).normalized; if (see.sqrMagnitude < 0.5f) see = fw; Quaternion v = Quaternion.LookRotation(see, up), q = v * Quaternion.Euler(TwoHanded ? RunTurn : RunTurnP) * Quaternion.Euler(0f, 0f, Mathf.Sin(steps) * 2.5f);
-            Vector3 at = transform.position + up * (H * 0.935f - Crouch * 0.52f - LandDip * 0.16f) + fw * 0.09f + v * ((TwoHanded ? RunAt : RunAtP) + (GunId == "p90" ? new Vector3(0.02f, 0.01f, 0.09f) : Vector3.zero) + new Vector3(Mathf.Sin(steps) * 0.016f, -Mathf.Abs(Mathf.Cos(steps)) * 0.016f, 0f)) * s - q * hr.p;
-            if (TwoHanded)
-            {   // both hands stay closed on it: the support shoulder comes forward, and what its arm is still short of, the gun comes nearer
-                Vector3 fore = at + q * hl.p; Forward(true, fore, k); Vector3 d = fore - uaL.position; float far = Mathf.Max(0f, d.magnitude - ArmLength(true) * 0.955f); near1 = Mathf.Max(far, Mathf.Lerp(near1, far, 1f - Mathf.Exp(-6f * dt))); at -= d.normalized * near1;
-            }
-            pos = Vector3.Lerp(pos, at, k); rot = Quaternion.Slerp(rot, q, k);
-        }
-        if (r > 0f) { ReloadPose(s, out var rp, out var rq); if (Mine) rp += (up * (EyesLift.y + Higher) + fw * EyesLift.z + rt * EyesLift.x) * s; if (Mine) { Vector3 d = rp + rq * hr.p - uaR.position; rp -= d.normalized * Mathf.Max(0f, d.magnitude - ArmLength(false) * 0.95f); }   /* never out of the firing hand's reach */  pos = Vector3.Lerp(pos, rp, r); rot = Quaternion.Slerp(rot, rq, r); }
+        if (r > 0f) { ReloadPose(s, out var rp, out var rq); pos = Vector3.Lerp(pos, rp, r); rot = Quaternion.Slerp(rot, rq, r); }
         Vector3 reach = default; Quaternion reachQ = default;   // where the firing hand waits for a long gun: at the hip, where it will come down to
         if (drawT < 1f)
         {   // out of its place on the back or the hip, round the side of the body
@@ -144,7 +135,7 @@ public partial class Human
         // recoil: a long gun turns about the shoulder, a pistol about the grip
         Vector3 pivot = pos + rot * (TwoHanded ? new Vector3(0f, 0f, GunButtZ) : GunGrip); Quaternion kq = Quaternion.AngleAxis(-twist.x, rot * Vector3.right) * Quaternion.AngleAxis(twist.y, rot * up) * Quaternion.AngleAxis(twist.z, rot * Vector3.forward);
         pos = pivot + kq * (pos - pivot) - rot * Vector3.forward * kick.z; rot = kq * rot;
-        float need = posed && drawT >= 1f && e < 1f ? Mathf.Min(InTrunk(pos, rot, IsCop) + (IsCop && TwoHanded ? CopOut * (1f - r) : 0f), 0.24f) * (1f - e) * (1f - eyesRun) : 0f;   /* (across the chest in a sprint it is already in front of him: pushed out further, the support hand lost it) */ clear = Mathf.Lerp(clear, need, 1f - Mathf.Exp((need > clear ? -60f : -10f) * dt)); if (posed) { float most = (Vector3.Distance(uaR.position, faR.position) + Vector3.Distance(faR.position, hdR.position)) * 0.985f; for (int k = 0; k < 8 && clear > 0.001f && Vector3.Distance(uaR.position, pos + fw * clear + rot * hr.p) > most; k++) clear *= 0.75f; }   // never out of the firing hand's reach
+        float need = posed && drawT >= 1f && e < 1f ? Mathf.Min(InTrunk(pos, rot, IsCop) + (IsCop && TwoHanded ? CopOut * (1f - r) : 0f), 0.24f) * (1f - e) : 0f; clear = Mathf.Lerp(clear, need, 1f - Mathf.Exp((need > clear ? -60f : -10f) * dt)); if (posed) { float most = (Vector3.Distance(uaR.position, faR.position) + Vector3.Distance(faR.position, hdR.position)) * 0.985f; for (int k = 0; k < 8 && clear > 0.001f && Vector3.Distance(uaR.position, pos + fw * clear + rot * hr.p) > most; k++) clear *= 0.75f; }   // never out of the firing hand's reach
         pos += fw * clear;
         Gun.SetPositionAndRotation(pos, rot); Action();
         if (!posed) return;
@@ -155,7 +146,7 @@ public partial class Human
         }
         else cheek = 0f;
 
-        bool pistolCarry = IceT < 0f && !TwoHanded && e <= 0f && r <= 0f && drawT >= 1f && eyesRun <= 0f;
+        bool pistolCarry = IceT < 0f && !TwoHanded && e <= 0f && r <= 0f && drawT >= 1f;
         trigW = Mathf.MoveTowards(trigW, Aiming && aimW > 0.75f && ReloadT < 0f ? 1f : 0f, dt / 0.10f); Fingers(false, hr, trigW > 0f ? hTrig : null, trigW);   // the finger goes to the trigger only when the sights are up
         if (pistolCarry) { RestMag(); BeltShow(false); hdL.localScale = Vector3.one; return; }   // at the side, in the swing of the arm
         float left = TwoHanded ? S(0.45f, 1f, drawT) : Mathf.Max(S(0.35f, 1f, aimW), r);   // the other hand arrives a little later
@@ -192,7 +183,7 @@ public partial class Human
     public static float LeanN = -6f, LeanH = -26f;   // how far the neck and the head tip over the stock (degrees)
     Vector3 lastAim; float clear, cheek, reachYaw;
     // only for the player while he looks through his own eyes (BodyView): where the firing hand is in a sprint, seen from the eye, how the gun is turned there, and how much higher it is held to be reloaded, so that the hands work in sight
-    [System.NonSerialized] public bool EyesRun; float eyesRun, steps, near1; bool Mine => IsPlayer && BodyView.On; public float ReloadWeight => reloadW; public static Vector3 RunAt = new Vector3(0.13f, -0.255f, 0.33f), RunTurn = new Vector3(-19f, -36f, 8f), RunAtP = new Vector3(0.14f, -0.205f, 0.42f), RunTurnP = new Vector3(-26f, -10f, -4f), EyesLift = new Vector3(0f, 0.01f, 0.10f); float Higher => GunId switch { "p90" => 0.09f, "awm" => 0.12f, "r870" => 0.12f, "glock17" => 0.07f, _ => 0f };
+    [System.NonSerialized] public bool EyesRun; float eyesRun; bool Mine => IsPlayer && BodyView.On; public float ReloadWeight => reloadW; public static Vector3 RunAt = new Vector3(0.13f, -0.255f, 0.33f), RunTurn = new Vector3(-19f, -36f, 8f), RunAtP = new Vector3(0.14f, -0.205f, 0.42f), RunTurnP = new Vector3(-26f, -10f, -4f), EyesLift = new Vector3(0f, 0.01f, 0.10f); float Higher => GunId switch { "p90" => 0.09f, "awm" => 0.12f, "r870" => 0.12f, "glock17" => 0.07f, _ => 0f };
 
     // The front of the trunk as a height map (measured once for each model, standing in its rest pose), so that a stock never sinks into the chest.
     class Trunk { public float hip = 0.12f; public float[] waist = new float[WAIST]; public Quaternion hipRest; public Quaternion rest, headRest; public float[] front = new float[TW * TH], cheek = new float[HN * HN]; }
@@ -440,12 +431,12 @@ public partial class Human
     void ReloadPose(float s, out Vector3 pos, out Quaternion rot)
     {
         var w = WayOf(GunId); Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right; float x = ReloadT < 0f ? 9f : Secs; var b = tube ? default : BeatOf(GunId, ReloadEmpty);
-        bool rifle = TwoHanded && !tube && GunId != "p90";
+        bool rifle = TwoHanded && !tube && GunId != "p90"; Vector3 sr = ownView ? anchorR : uaR.position, sl = ownView ? anchorL : uaL.position;   /* seen through his own eyes the shoulders do not rock with the steps */
         // the gun works with the hand: it dips as the old magazine is pulled, rises to meet the new one, and comes level while the action is worked
         float dip = tube ? 0f : S(b.grab - 0.05f, b.strip, x) - S(b.strip, b.pouch, x), meet = tube ? 0.3f : S(b.take, b.well, x) - S(b.seat, b.work + 0.15f, x), work = tube || !ReloadEmpty ? 0f : S(b.work, b.work + 0.2f, x), look = Mathf.Sin((Time.time + phaseSeed) * 1.7f) * 0.8f;
         rot = Quaternion.LookRotation(fw, up) * Quaternion.Euler(-(w.up + 5f * meet - 4f * dip - 6f * work) + look * 0.5f, -(w.left * (rifle ? LeftK : 1f) * (1f - 0.35f * work)) + look, -(w.roll * (1f + 0.35f * meet) * (1f - 0.7f * work)));
-        if (TwoHanded) { pos = uaR.position - rt * (rifle ? 0f : 0.045f) * s + fw * (0.05f + w.fwd) * s - up * (w.down + 0.015f * dip - 0.025f * meet) * s - rot * new Vector3(0f, 0f, GunButtZ); return; }
-        pos = Vector3.Lerp(uaL.position, uaR.position, 0.62f) - up * (w.down + 0.02f * dip - 0.035f * meet + 0.045f * work) * s + fw * (w.fwd + 0.085f * work) * s - rot * GunGrip;   // the slide is worked at arm's length, not under the nose
+        if (TwoHanded) { pos = sr - rt * (rifle ? 0f : 0.045f) * s + fw * (0.05f + w.fwd) * s - up * (w.down + 0.015f * dip - 0.025f * meet) * s - rot * new Vector3(0f, 0f, GunButtZ); return; }
+        pos = Vector3.Lerp(sl, sr, 0.62f) - up * (w.down + 0.02f * dip - 0.035f * meet + 0.045f * work) * s + fw * (w.fwd + 0.085f * work) * s - rot * GunGrip;   // the slide is worked at arm's length, not under the nose
     }
 
     // ---------- the belt ----------

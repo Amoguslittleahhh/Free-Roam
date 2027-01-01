@@ -504,7 +504,7 @@ public partial class Human : MonoBehaviour
     }
     void LateUpdate()
     {
-        if (Dead) return;
+        ShouldersBack(); if (Dead) return;
         using var span = Hitch.Span("poses");
         if (mocap)
         {
@@ -515,7 +515,8 @@ public partial class Human : MonoBehaviour
             var model = anim.transform; Sway(model, hv, dtA);
             if (Seated) SeatPose(false);
             if (Seated) { if (Wheel == null && Gun) HoldGun(); else if (Wheel == null && !IsPlayer && Posed) Manner(dtA); Carried(); return; }
-            if (Gun && Gun.gameObject.activeSelf == HandsUp) Gun.gameObject.SetActive(!HandsUp);   // the police have it
+            bool shown = !HandsUp && !(IsPlayer && Player.I && Player.I.ArtistOn); if (Gun && Gun.gameObject.activeSelf != shown) Gun.gameObject.SetActive(shown);   // (the SAR-21 has its own view: a second one used to hang in the picture beside it)
+              // the police have it
             if (HandsUp)
             {   // hands raised: palms beside the head, elbows out and down
                 float s3 = H / 1.75f; Vector3 up = transform.up, rt = transform.right, fw2 = transform.forward;
@@ -662,7 +663,7 @@ public partial class Human : MonoBehaviour
     // with the elbow low and off the ribs; the twist the hand still needs is shared with the forearm (radius over ulna), not wrung into the wrist.
     void Arm(bool left, Vector3 wrist, Quaternion rot)
     {
-        Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; var fin = left ? finL : finR;
+        if (ownView) Stretch(left, wrist); Transform u = left ? uaL : uaR, l = left ? faL : faR, hd = left ? hdL : hdR; var fin = left ? finL : finR;
         Vector3 root = u.position; float a = Vector3.Distance(root, l.position), b = Vector3.Distance(l.position, hd.position);
         Vector3 to = wrist - root; float d = Mathf.Clamp(to.magnitude, Mathf.Abs(a - b) + 0.02f, a + b - 0.002f); Vector3 dir = to.normalized, at = root + dir * d;
         float c = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f), sn = Mathf.Sqrt(1f - c * c);

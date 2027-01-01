@@ -94,7 +94,7 @@ public class WeaponAim : MonoBehaviour
 
         bool blocked = InputBlocked;
         if (Player.I == null) ViewerKeys(kb, mouse);
-        bool want = !WheelOpen && !blocked && mouse.rightButton.isPressed && Cursor.lockState == CursorLockMode.Locked && artist.CanAds;
+        bool want = !WheelOpen && !blocked && (Player.I != null ? Player.I.Sights : mouse.rightButton.isPressed) && Player.MouseHeld && artist.CanAds;
         aimT = Mathf.MoveTowards(aimT, want ? 1f : 0f, (blocked || WheelOpen ? Time.unscaledDeltaTime : Time.deltaTime) / spec.adsTime);   // a menu stops the clock and the wheel slows it: the gun still comes down behind it
         if (DebugForceAim >= 0f) aimT = DebugForceAim;   // test switch: hold the sight picture without the mouse (set from the editor console)
         float e = aimT * aimT * (3f - 2f * aimT);   // ease in and settle on the sight

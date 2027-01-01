@@ -178,12 +178,12 @@ public partial class Hud : MonoBehaviour
     void Gun(Player p)
     {
         var s = p.arms.Cur; bool show = s != null && p.car == null; Ui.Show(gunRow, show); if (!show) return;
-        if (gunShown != s.d.name) { gunShown = s.d.name; gunName.text = s.d.name; SetGunPic(gunPic, s.d); Ui.Show(gunPic, !s.d.melee); Ui.Show(gunPic.parent.ElementAt(1), !s.d.melee); }
+        if (gunShown != s.d.name) { gunShown = s.d.name; gunName.text = s.d.name; SetGunPic(gunPic, s.d); Ui.Show(gunPic, !s.d.melee && !Arena.On); Ui.Show(gunPic.parent.ElementAt(1), !s.d.melee); }
         bool gun = !s.d.melee, reloading = p.arms.Reloading; string mode = gun ? s.Mode : ""; bool hot = false;
         void Warm(float barrelC, float moa, float heat01, bool packOn, float packLeft, int packs)
         {
             int c = Mathf.RoundToInt(barrelC); if (c != heatC) { heatC = c; heatL.text = "Barrel " + c + " \u00b0C" + (moa >= 0.3f ? ", group +" + moa.ToString("0.0") + " MOA" : ""); heatFill.style.width = Length.Percent(Mathf.Clamp01(barrelC / 800f) * 100f); heatFill.style.backgroundColor = Color.Lerp(Ui.Amber, Ui.Red, heat01); }
-            int pk = packOn ? Mathf.RoundToInt(packLeft * 100f) : -1 - packs; if (pk != packShown) { packShown = pk; packL.text = packOn ? "Ice pack " + pk + "% left, C to remove" : packs > 0 ? "C: ice pack (" + packs + " left)" : ""; }
+            int pk = packOn ? Mathf.RoundToInt(packLeft * 100f) : -1 - packs; if (pk != packShown) { packShown = pk; packL.text = Arena.On ? "" : packOn ? "Ice pack " + pk + "% left, C to remove" : packs > 0 ? "C: ice pack (" + packs + " left)" : ""; }
         }
         if (p.ArtistOn && p.fp && p.fp.Artist)
         {
@@ -252,10 +252,11 @@ public partial class Hud : MonoBehaviour
         var d = p.arms.Cur?.d; float a = 0f, g = 6f;
         if (d != null && p.car == null && !Game.Over && GameSettings.Crosshair && !WheelOpen)
         {
-            if (p.ArtistOn && p.fp && p.fp.Artist) { var i = p.fp.Artist.Info(); a = i.melee ? 0.5f : i.crossAlpha; g = i.crossGapPx * 1080f / Mathf.Max(1f, UnityEngine.Screen.height); }
+            if (Arena.On) { if (Arena.Live && !p.body.Dead) { g = d.melee ? 0f : Mathf.Clamp((p.Spread(d) + d.spreadRad) * 540f / Mathf.Tan(p.cam.fieldOfView * 0.5f * Mathf.Deg2Rad), 4f, 110f); a = (p.ArtistOn && p.fp ? p.fp.AimAmount : BodyView.Ads) > 0.45f ? 0f : p.body.EyesRun ? 0f : 1f; } }
+            else if (p.ArtistOn && p.fp && p.fp.Artist) { var i = p.fp.Artist.Info(); a = i.melee ? 0.5f : i.crossAlpha; g = i.crossGapPx * 1080f / Mathf.Max(1f, UnityEngine.Screen.height); }
             else
             {   // the gap in pixels that the real spread covers at the screen's focal length
-                float spread = d.melee ? 0f : (p.Aiming ? 0.004f : 0.03f) + d.spreadRad + p.body.Velocity.magnitude * 0.006f;
+                float spread = d.melee ? 0f : p.Spread(d) + d.spreadRad;
                 g = d.melee ? 0f : Mathf.Clamp(spread * 540f / Mathf.Tan(p.cam.fieldOfView * 0.5f * Mathf.Deg2Rad), 3f, 90f); a = BodyView.Ads > 0.6f ? 0f : p.Aiming ? 0.95f : 0.55f;   // over the sights the sights are enough
 
             }
@@ -267,7 +268,13 @@ public partial class Hud : MonoBehaviour
     void DrawAim(Painter2D p, Rect r)
     {
         var c = r.center; float now = Time.unscaledTime; var pl = Player.I; if (pl == null) return; p.lineCap = LineCap.Butt;
-        if (gapAlpha > 0.02f)
+        if (gapAlpha > 0.02f && Arena.On)
+            for (int pass = 0; pass < 2; pass++)   // four bright bars with a dark edge, and nothing in the middle that could hide a target
+            {
+                p.strokeColor = pass == 0 ? new Color(0f, 0f, 0f, gapAlpha * 0.6f) : new Color(0.35f, 1f, 0.35f, gapAlpha); p.lineWidth = pass == 0 ? 5f : 3f; float o = pass == 0 ? 1f : 0f; if (gap < 1f) { p.fillColor = p.strokeColor; Draw.Dot(p, c, 2f + o); p.Fill(); continue; }
+                for (int i = 0; i < 4; i++) { var d = i == 0 ? Vector2.up : i == 1 ? Vector2.down : i == 2 ? Vector2.left : Vector2.right; p.BeginPath(); p.MoveTo(c + d * (gap - o)); p.LineTo(c + d * (gap + 10f + o)); p.Stroke(); }
+            }
+        else if (gapAlpha > 0.02f)
             for (int pass = 0; pass < 2; pass++)
             {
                 p.strokeColor = pass == 0 ? Ui.A(Ui.Ink, gapAlpha * 0.55f) : Ui.A(Ui.Text, gapAlpha); p.lineWidth = pass == 0 ? 4.5f : 2f; float o = pass == 0 ? 1.2f : 0f;

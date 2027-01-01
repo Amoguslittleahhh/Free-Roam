@@ -9,14 +9,14 @@ public enum BotLevel { Auto, Easy, Medium, Hard, Pro, Adaptive, Rush }
 // What is chosen before a match; remembered between sessions.
 [System.Serializable] public class ArenaSetup
 {
-    public ArenaMode mode = ArenaMode.Deathmatch; public int map = 0, mates = 3, foes = 4, gun = 2, minutes = 8, goal = 0, respawn = 3; public int[] level = new int[16], guns = new int[16];   // map -1: by lot; goal 0: the usual one; level, guns: one for each bot, own side first; guns -1: the bot picks
+    public ArenaMode mode = ArenaMode.Deathmatch; public int map = 0, mates = 3, foes = 4, gun = 2, minutes = 8, goal = 0, respawn = 3; public int[] level = new int[16], guns = new int[16], optics = { 0, 1, 0, 1, 1, 0, 0, 0 };   // optics: what is mounted on each gun of the rack; map -1: by lot; goal 0: the usual one; level, guns: one for each bot, own side first; guns -1: the bot picks
     public bool real, nades = true, ownFire = false, film = true; public int gravity = 100, jump = 100, speed = 100, energy = 100, heat = 100, rate = 100, heal = 100, walls = 0;   // real: wounds as in the rest of the game, otherwise as in a shooting game; ownFire: one can hit one's own side; the rest in per cent of the usual: weight of everything, height of a jump, speed of the bullets, what they carry, how the barrel heats up, rounds per minute, how fast health comes back; film: the opening and the ending; walls: 0 stop bullets, 1 thin ones let them through, 2 all of them do
     public const int SIDE = 8; public int Goal => goal > 0 ? goal : mode == ArenaMode.Flag ? 3 : mode == ArenaMode.Snipers ? 20 : 40;
     public bool Counted => goal > 0 || minutes == 0;   // "most kills": the first to reach the number wins, if one was chosen or nothing else would end the match
     public ArenaSetup Copy() => JsonUtility.FromJson<ArenaSetup>(JsonUtility.ToJson(this));   // the page changes its own copy, never the match that is running
     public ArenaSetup() { for (int i = 0; i < 16; i++) { level[i] = (int)BotLevel.Medium; guns[i] = -1; } }
     const string KEY = "fr.arena";
-    public static ArenaSetup Read() { try { var s = JsonUtility.FromJson<ArenaSetup>(PlayerPrefs.GetString(KEY, "")); if (s != null && s.level != null && s.level.Length == 16 && s.guns != null && s.guns.Length == 16) { s.map = Mathf.Clamp(s.map, -1, ArenaMap.All.Length - 1); s.mates = Mathf.Clamp(s.mates, 0, SIDE - 1); s.foes = Mathf.Clamp(s.foes, 1, SIDE); s.gun = Mathf.Clamp(s.gun, 0, Arena.Rack.Length - 1); return s; } } catch (System.Exception) { } return new ArenaSetup(); }
+    public static ArenaSetup Read() { try { var s = JsonUtility.FromJson<ArenaSetup>(PlayerPrefs.GetString(KEY, "")); if (s != null && s.level != null && s.level.Length == 16 && s.guns != null && s.guns.Length == 16) { s.map = Mathf.Clamp(s.map, -1, ArenaMap.All.Length - 1); s.mates = Mathf.Clamp(s.mates, 0, SIDE - 1); s.foes = Mathf.Clamp(s.foes, 1, SIDE); s.gun = Mathf.Clamp(s.gun, 0, Arena.Rack.Length - 1); if (s.optics == null || s.optics.Length != Arena.Rack.Length) s.optics = new ArenaSetup().optics; return s; } } catch (System.Exception) { } return new ArenaSetup(); }
     public void Keep() { if (Hud.Unattended) return; PlayerPrefs.SetString(KEY, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
 }
 
@@ -40,8 +40,9 @@ public class Arena : MonoBehaviour
     public static readonly List<Fighter> All = new List<Fighter>(); public static Fighter Me; public static readonly int[] Score = new int[2]; public static float Left; public static readonly Banner[] Flags = new Banner[2]; public static readonly List<News> Feed = new List<News>();
     public static float Rating, Adapt, Progress; public static string Winner; public static bool Won; static bool title, busy; static string life; static Vector3 weight = new Vector3(0f, -9.81f, 0f); static bool wasFp;
     static readonly string[] calls = { "Kestrel", "Otter", "Monsoon", "Durian", "Banyan", "Hornbill", "Pepper", "Falcon", "Copper", "Tembusu", "Viper", "Lantern", "Pandan", "Bishop", "Civet", "Harbour", "Myna", "Rambutan", "Storm", "Kopi", "Tapir", "Anchor", "Gecko", "Saga" };
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { On = Live = Ended = Settings = Picking = title = busy = false; Aim = 0; Beat = -9f; lockT = -1f; I = null; Set = null; Map = null; All.Clear(); Me = null; Feed.Clear(); Flags[0] = Flags[1] = null; life = null; Score[0] = Score[1] = 0; noises.Clear(); slideT = -1f; Rating = Adapt = 0.35f; Winner = ""; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { On = Live = Ended = Settings = Picking = title = busy = false; Aim = 0; Beat = -9f; lockT = lowAt = -1f; I = null; Set = null; Map = null; All.Clear(); Me = null; Feed.Clear(); Flags[0] = Flags[1] = null; life = null; Score[0] = Score[1] = 0; noises.Clear(); slideT = -1f; Rating = Adapt = 0.35f; Winner = ""; }
 
+    public static readonly Color Kit = new Color(0.95f, 1.8f, 3.3f);   // the dye of his own side's uniforms
     public static bool Foe(Fighter a, Fighter b) => a != b && (Solo || a.team != b.team);
     // ---------- the rules one can turn, as factors (1 outside a match) ----------
     static float K(int p) => On && Set != null ? p * 0.01f : 1f; public static float Gravity => On && Set != null ? K(Set.gravity) : 1f; public static float BulletSpeed => On && Set != null ? K(Set.speed) : 1f; public static float Energy => On && Set != null ? K(Set.energy) : 1f; public static float Heat => On && Set != null ? K(Set.heat) : 1f; public static float Rate => On && Set != null ? Mathf.Max(0.05f, K(Set.rate)) : 1f; public static int Walls => On && Set != null ? Set.walls : 0;
@@ -71,7 +72,7 @@ public class Arena : MonoBehaviour
     }
     public static void Exit()
     {
-        if (!On || busy) return; busy = true; Quiet(false); I.StopAllCoroutines(); Live = false; Free(false); ArenaFilm.Stop(); Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(false); I.Down(); var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); p.body.Crouch = p.body.Lean = 0f; slideT = -1f; Stature(p); p.arms.slots.RemoveAll(q => !q.d.melee); p.arms.Select(0); All.Clear(); Me = null; Feed.Clear(); noises.Clear();
+        if (!On || busy) return; busy = true; Quiet(false); I.StopAllCoroutines(); Live = false; Free(false); ArenaFilm.Stop(); Hud.I.Show(Hud.Page.None); Hud.ArenaLoading(false); I.Down(); var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); p.body.Crouch = p.body.Lean = 0f; slideT = -1f; Stature(p); p.arms.slots.RemoveAll(q => !q.d.melee); p.arms.Select(0); p.Dress(false); All.Clear(); Me = null; Feed.Clear(); noises.Clear();
         if (Traffic.Root) Traffic.Root.gameObject.SetActive(true); if (Peds.Root) Peds.Root.gameObject.SetActive(true); On = false; Physics.gravity = weight; SaveGame.Load(life); life = null; p.SetFirstPerson(wasFp && !title); Hud.Cut(); Destroy(I.gameObject); I = null; busy = false; if (title) { SaveGame.Rest(); Hud.I.Show(Hud.Page.Title); }
     }
     void Down() { foreach (var f in All) if (!f.Me && f.h) { if (f.h.Gun) Destroy(f.h.Gun.gameObject); Destroy(f.h.gameObject); } foreach (var b in Flags) if (b != null && b.t) { foreach (var m in b.t.GetComponentsInChildren<MeshFilter>()) Destroy(m.sharedMesh); Destroy(b.cloth); Destroy(b.t.gameObject); } Flags[0] = Flags[1] = null; foreach (var g in nades) if (g.t) Destroy(g.t.gameObject); nades.Clear(); Map?.Clear(); Map = null; }
@@ -80,12 +81,12 @@ public class Arena : MonoBehaviour
     {
         yield return null; yield return null; var p = Player.I; if (p.body.Dead || p.body.Ragdolled) p.body.Revive(); Down(); All.Clear(); Feed.Clear(); noises.Clear(); Score[0] = Score[1] = 0; Ended = false; Winner = ""; Adapt = Rating;
         Map = ArenaMap.All[Set.map >= 0 ? Set.map : Random.Range(0, ArenaMap.All.Length)]; p.cc.enabled = false; Map.Build(transform, Random.Range(1, 1 << 30)); Physics.SyncTransforms(); Progress = 0.25f; DayNight.Hours = Map.hour; yield return null;
-        Me = new Fighter { name = "You", h = p.body, arms = p.arms, team = 0, gun = Set.gun }; All.Add(Me); p.body.OnHurt -= Hurt; p.body.OnHurt += Hurt; Spawn(Me); p.SetFirstPerson(true);
+        p.Dress(true); Me = new Fighter { name = "You", h = p.body, arms = p.arms, team = 0, gun = Set.gun }; All.Add(Me); p.body.OnHurt -= Hurt; p.body.OnHurt += Hurt; Spawn(Me); p.SetFirstPerson(true);
         int n = Set.mates + Set.foes; var names = new List<string>(calls);
         for (int i = 0; i < n; i++)
         {
             bool mate = i < Set.mates; int slot = mate ? i : ArenaSetup.SIDE + i - Set.mates; int k = Random.Range(0, names.Count); var f = new Fighter { name = names[k], team = mate ? 0 : 1 }; names.RemoveAt(k);
-            var look = new Human.Look { cop = true, folk = Human.Folk.Tactical, height = Random.Range(1.72f, 1.82f), build = 1f, skin = new Color(0.72f, 0.53f, 0.38f), hair = Color.black, top = Color.black, bottom = Color.black, shoes = Color.black }; f.h = Human.Create(transform, Map.blue[0], look, f.name); f.h.IsCop = false; f.h.Side(mate && !Solo ? new Color(0.95f, 1.8f, 3.3f) : new Color(3.5f, 1.0f, 0.78f)); f.h.OnHurt += Hurt; f.arms = new Arsenal(f.h);
+            var look = new Human.Look { cop = true, folk = Human.Folk.Tactical, height = Random.Range(1.72f, 1.82f), build = 1f, skin = new Color(0.72f, 0.53f, 0.38f), hair = Color.black, top = Color.black, bottom = Color.black, shoes = Color.black }; f.h = Human.Create(transform, Map.blue[0], look, f.name); f.h.IsCop = false; f.h.Side(mate && !Solo ? Kit : new Color(3.5f, 1.0f, 0.78f)); f.h.OnHurt += Hurt; f.arms = new Arsenal(f.h);
             f.bot = f.h.gameObject.AddComponent<ArenaBot>(); f.bot.Init(f, (BotLevel)Set.level[slot], Set.guns[slot], i); All.Add(f); Spawn(f); Progress = 0.25f + 0.75f * (i + 1) / n; yield return null;
         }
         if (Mode == ArenaMode.Flag) { Flags[0] = Flag(0, Map.blueFlag); Flags[1] = Flag(1, Map.redFlag); }
@@ -130,12 +131,17 @@ public class Arena : MonoBehaviour
     {
         if (Hud.MenuOpen) return; p.Paused = true; if (Cursor.lockState != CursorLockMode.None) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } var kb = Keyboard.current; if (kb == null) return; float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f); if (lockT >= 0f) { lockT -= dt; if (lockT <= 0f) Free(false); return; }
         PickLeft -= dt; if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || PickLeft <= 0f) { Pick(Aim); return; } for (int i = 0; i < Rack.Length; i++) if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { Point(i); return; }
+        if (kb.eKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) NextSight(1); else if (kb.qKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame) NextSight(-1);
         int d = (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame ? 1 : 0) - (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame ? 1 : 0); if (d != 0) Point((Aim + d + Rack.Length) % Rack.Length);
         // the heart beats faster as the time runs out
         beatAt -= dt; if (beatAt <= 0f) { float k = Mathf.Clamp01(PickLeft / PickAll); beatAt = Mathf.Lerp(0.40f, 1.05f, k); Beat = Time.unscaledTime; var thump = Synth.Noise("heart", 0.13f, 1f, 95f); Synth.Play2D(thump, Mathf.Lerp(0.85f, 0.45f, k)); Synth.Play2D(thump, Mathf.Lerp(0.55f, 0.28f, k), 0.17f); }
     }
     // Aim: the gun he is looking at; the same key or click again, Space, or the end of the time locks it in
     public static int Aim { get; private set; } public static float PickLeft, PickAll = 1f, Beat = -9f; static float lockT = -1f, beatAt; public static bool Locked => Picking && lockT >= 0f;
+    public static int Optic(int gun) { if (gun < 0 || Set == null) return 0; int o = Set.optics[gun]; return GunSights.Takes(Rack[gun].model, o) ? o : 0; }
+    // another sight on the gun he is looking at
+    public static void Sight(int o) { if (!Picking || Locked || !GunSights.Takes(Rack[Aim].model, o) || Optic(Aim) == o) return; Set.optics[Aim] = o; Set.Keep(); Synth.Play2D(Synth.Click(), 0.6f); }
+    static void NextSight(int d) { for (int k = 1; k < 3; k++) { int o = ((Optic(Aim) + d * k) % 3 + 3) % 3; if (GunSights.Takes(Rack[Aim].model, o)) { Sight(o); return; } } }
     public static void Point(int i) { if (!Picking || Locked) return; if (i == Aim) { Pick(i); return; } Aim = i; Synth.Play2D(Synth.MagIn(), 0.4f); }
     public static void Pick(int i) { if (!Picking || Me == null) return; Aim = Me.gun = Set.gun = i; Set.Keep(); lockT = 0.65f; Synth.Play2D(Synth.Rack(), 0.8f); Synth.Play2D(Synth.Noise("film", 0.9f, 1f, 110f), 0.9f, 0.08f); }
 
@@ -168,7 +174,7 @@ public class Arena : MonoBehaviour
     static void Arm(Fighter f)
     {
         var a = f.arms; if (!f.Me) f.gun = f.bot.PickGun(); var d = Mode == ArenaMode.Snipers ? Guns.AWM : Rack[Mathf.Clamp(f.gun, 0, Rack.Length - 1)]; a.slots.RemoveAll(s => !s.d.melee); a.reloadEnd = 0f; if (a.slots.Count == 0) a.Give(Guns.Fists, 0);
-        a.Give(d, 0);
+        var got = a.Give(d, 0); got.optic = f.Me ? Optic(System.Array.IndexOf(Rack, d)) : 0;
         foreach (var s in a.slots) if (!s.d.melee) { s.inMag = s.d.mag; s.reserve = 999; } if (f.Me) for (int i = 0; i < Ammo.KINDS; i++) Ammo.Set(i, 999); a.cur = 0; a.nextShot = 0f; a.Select(1);
     }
 
@@ -250,15 +256,19 @@ public class Arena : MonoBehaviour
     }
 
     // ---------- the player's legs: low on bent knees (Ctrl held), and the slide out of a sprint ----------
-    static float slideT = -1f, slideAt = -9f; static Vector3 slideV; public static bool Sliding => slideT >= 0f; const float SLIDE = 0.85f;
-    // Player.OnFoot: the speed he wants is changed here; true: the slide moves him by itself
+    static float slideT = -1f, slideAt = -9f, lowAt = -9f; static Vector3 slideV; public static bool Sliding => slideT >= 0f; const float SLIDE = 0.80f;
+    // how fast he goes (m/s): running is the usual, a light gun makes him a little quicker
+    public static float Pace(GunDef d, bool sights, bool sprint, Vector2 inp) { float w = d.bolt ? 0.92f : d.handgun ? 1.06f : d.cal == "9mm" || d.cal == "57" ? 1.04f : 1f; return (sights ? d.bolt ? 2.3f : 3.2f : sprint ? 6.7f : inp.y < -0.3f ? 4.1f : 4.8f) * w; }
+    // Player.OnFoot: the speed he wants is changed here, and how he gets to it: at once, without gliding; in the air he can still steer. true: nothing else moves him
     public static bool Legs(Player p, Keyboard kb, bool sprint, ref Vector3 want, ref Vector3 vel, float dt)
     {
-        if (!Live) { want = Vector3.zero; } bool low = kb.leftCtrlKey.isPressed || DbgLow; var b = p.body; bool ground = p.cc.isGrounded; Vector3 v = vel; v.y = 0f;
-        if (slideT < 0f && low && !lowWas && ground && v.magnitude > 4.6f && Time.time - slideAt > 0.55f) { slideT = 0f; slideV = v.normalized * Mathf.Max(8.2f, v.magnitude + 1.4f); Synth.At(Synth.Noise("slide", 0.5f, 0.6f, 900f), p.transform.position, 0.5f, 1f); } lowWas = low;
-        if (slideT >= 0f) { slideT += dt; float k = slideT / SLIDE; vel = slideV * Mathf.Lerp(1f, 0.36f, k * k); want = vel; if (k >= 1f || !low && k > 0.35f || !ground && k > 0.2f || p.cc.velocity.magnitude < 1.5f && k > 0.2f) { slideT = -1f; slideAt = Time.time; } }
-        bool roof = b.Crouch > 0.3f && Physics.SphereCast(p.transform.position + Vector3.up * 0.9f, 0.24f, Vector3.up, out _, b.H - 1.1f, 1 << 0, QueryTriggerInteraction.Ignore); float to = low || slideT >= 0f || roof ? 1f : 0f; b.Crouch = Mathf.MoveTowards(b.Crouch, to, dt / 0.16f); b.Lean = Mathf.MoveTowards(b.Lean, slideT >= 0f ? 1f : 0f, dt / 0.14f);
-        Stature(p); if (slideT < 0f && b.Crouch > 0.5f && want.magnitude > 2.1f) want = want.normalized * 2.1f; return slideT >= 0f;
+        if (!Live) want = Vector3.zero; bool low = kb.cKey.isPressed || kb.leftCtrlKey.isPressed || DbgLow; var b = p.body; bool ground = p.cc.isGrounded; Vector3 v = vel; v.y = 0f; if (low && !lowWas) lowAt = Time.time; lowWas = low;
+        // C out of a run straight ahead: a slide (sideways or back he crouches). One tap is enough, and pressed just before landing it still counts
+        if (slideT < 0f && Time.time - lowAt < 0.22f && ground && Vector3.Dot(v, p.transform.forward) > 3.9f && Time.time - slideAt > 0.45f && Live) { lowAt = -9f; slideT = 0f; slideV = v.normalized * Mathf.Clamp(v.magnitude + 2f, 7.6f, 8.8f); Synth.At(Synth.Noise("slide", 0.5f, 0.6f, 900f), p.transform.position, 0.5f, 1f); }
+        if (slideT >= 0f) { slideT += dt; float k = slideT / SLIDE; Vector3 steer = Vector3.ProjectOnPlane(want, slideV.normalized) * 0.25f; vel = slideV * Mathf.Lerp(1f, 0.45f, k * k) + steer; if (k >= 1f || !ground && k > 0.1f || Time.time - lowAt < 0.1f && k > 0.3f || p.cc.velocity.magnitude < 1.5f && k > 0.2f) { slideT = -1f; slideAt = Time.time; } else want = vel; }
+        bool roof = b.Crouch > 0.3f && Physics.SphereCast(p.transform.position + Vector3.up * 0.9f, 0.24f, Vector3.up, out _, b.H - 1.1f, 1 << 0, QueryTriggerInteraction.Ignore); float to = low || slideT >= 0f || roof ? 1f : 0f; b.Crouch = Mathf.MoveTowards(b.Crouch, to, dt / 0.15f); b.Lean = Mathf.MoveTowards(b.Lean, slideT >= 0f ? 1f : 0f, dt / 0.14f);
+        Stature(p); if (slideT >= 0f) return true; if (b.Crouch > 0.5f && ground && want.magnitude > 2.5f) want = want.normalized * 2.5f;
+        vel = ground ? Vector3.MoveTowards(vel, want, (want.sqrMagnitude < 0.01f ? 40f : 34f) * dt) : want.sqrMagnitude < 0.01f ? vel : Vector3.MoveTowards(vel, want.normalized * Mathf.Max(want.magnitude, v.magnitude * 0.9f), 11f * dt); return true;
     }
     static void Stature(Player p) { float h = Mathf.Lerp(p.body.H, 1.15f, p.body.Crouch); if (Mathf.Abs(p.cc.height - h) > 0.005f) { p.cc.height = h; p.cc.center = new Vector3(0f, h * 0.5f, 0f); } }   // the capsule he walks with is as tall as he holds himself
     static bool lowWas; public static bool DbgLow;

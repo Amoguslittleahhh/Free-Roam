@@ -36,7 +36,7 @@ public class Arsenal
 {
     public class Slot
     {
-        public GunDef d; public int inMag, reserve; public bool semi;   // semi: the selector of an automatic gun stands on single shots
+        public GunDef d; public int inMag, reserve; public bool semi; public int optic;   // optic: what is mounted on it (GunSights: 0 its own sights, a red dot, a 4x scope); semi: the selector of an automatic gun stands on single shots
         BarrelThermal barrel; public BarrelThermal Barrel => d.melee ? null : barrel ??= new BarrelThermal { T = Atmosphere.AirTempC };   // every gun has its own hot barrel, whoever holds it
         // the heat of one round against a 5.56 in a rifle barrel: more powder heats more, a heavier barrel less
         public double HeatShare => d.cal switch { "9mm" => d.handgun ? 0.55 : 0.30, "762" => 1.05, "338" => 1.5, "12ga" => 0.9, "57" => 0.45, _ => 1.0 };
@@ -50,7 +50,7 @@ public class Arsenal
     public bool Reloading => Time.time < reloadEnd;
     public Slot Cur => slots.Count > 0 ? slots[Mathf.Clamp(cur, 0, slots.Count - 1)] : null;
     int shotCount; GunDef held, lastLong, lastShort;
-    GunKit.Info info; public GunKit.Info Info => info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center;
+    GunKit.Info info; public GunKit.Info Info => info; public Vector3 MuzzlePoint => model ? model.TransformPoint(info != null ? info.muzzle : Vector3.forward * 0.4f) : owner.Center; public Vector3 Sight; public float SightEye; public bool Bursting => burstLeft > 0 && burstLeft < 3 && Cur != null && Cur.d.burst && !Cur.semi && Cur.inMag > 0 && !Reloading;   // Sight, SightEye: the point he looks through (in the gun's own space) and how far behind it the eye is
 
     public Arsenal(Human h) { owner = h; }
     public Slot Give(GunDef d, int rounds)
@@ -72,7 +72,7 @@ public class Arsenal
         {
             model = Guns.Model(d, owner.transform, out info);
             owner.Gun = model; owner.GunGrip = d.grip; owner.GunFore = d.fore; owner.TwoHanded = !d.handgun; owner.GunId = d.model;
-            if (info != null) { owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
+            if (info != null) { Sight = GunSights.Mount(model, info, d.model, Cur.optic); SightEye = BodyView.EyeBehind(Cur); burstLeft = 0; owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
             owner.GunMag = model.Find("mag"); if (owner.GunMag) { owner.GunMagRest = owner.GunMag.localPosition; var mf = owner.GunMag.GetComponentInChildren<MeshFilter>(); owner.GunMagMid = owner.GunMagRest + (mf ? mf.sharedMesh.bounds.center : Vector3.zero); }
         }
         if (owner.IsPlayer)
@@ -108,7 +108,7 @@ public class Arsenal
     }
 
     // pull the trigger once (semi) or hold (auto). origin/dir: where the bore points. Returns true if a shot left the barrel.
-    public bool Fire(Vector3 muzzle, Vector3 dir, bool held, float extraSpread)
+    public bool Fire(Vector3 muzzle, Vector3 dir, bool held, float extraSpread, Vector3? eye = null)
     {
         var s = Cur; if (s == null) return false;
         var d = s.d;
@@ -131,7 +131,7 @@ public class Arsenal
             Vector2 r = Random.insideUnitCircle * sp;
             dv = Quaternion.AngleAxis(r.x * Mathf.Rad2Deg, Vector3.up) * Quaternion.AngleAxis(r.y * Mathf.Rad2Deg, Vector3.Cross(dir, Vector3.up).normalized) * dv;
             bool tracer = d.tracerEvery > 0 && shotCount % (int)d.tracerEvery == 0;
-            Projectiles.Fire(muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer);
+            Projectiles.Fire(eye ?? muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer);
         }
         if (owner.IsPlayer) Stats.Shot();
         owner.Kick(d, s.inMag == 0);

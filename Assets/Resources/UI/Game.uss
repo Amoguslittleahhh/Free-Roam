@@ -305,13 +305,16 @@
 .ar-mid { min-width: 230px; background-color: rgba(11, 16, 18, 0.86); align-items: center; justify-content: center; padding: 0 16px 0 16px; }
 .ar-time { font-size: 36px; margin-bottom: -4px; }
 .ar-mode { font-size: 17px; color: rgba(238, 242, 236, 0.8); }
-.ar-feed { position: absolute; right: 26px; top: 280px; align-items: flex-end; }
-.ar-news { flex-direction: row; align-items: center; background-color: rgba(11, 16, 18, 0.72); border-radius: 5px; padding: 5px 14px 5px 14px; margin-bottom: 6px; font-size: 20px; }
+.ar-feed { position: absolute; right: 26px; top: 32px; align-items: flex-end; }
+.ar-news { flex-direction: row; align-items: center; background-color: rgba(11, 16, 18, 0.88); border-radius: 5px; padding: 5px 14px 5px 14px; margin-bottom: 6px; font-size: 20px; }
 .ar-with { margin: 0 10px 0 10px; color: rgba(238, 242, 236, 0.7); font-size: 17px; }
-.ar-low { position: absolute; left: 36px; bottom: 34px; }
-.ar-map { width: 260px; height: 260px; border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
-.ar-hprow { height: 56px; padding: 0 18px 0 12px; background-color: rgba(11, 16, 18, 0.80); border-radius: 8px; align-self: flex-start; }
-.in-match .status .gun-row { background-color: rgba(11, 16, 18, 0.80); }
+.ar-low { position: absolute; left: 36px; top: 84px; bottom: 34px; justify-content: space-between; }
+.ar-map { width: 240px; height: 240px; border-radius: 10px; overflow: hidden; }
+.ar-hprow { height: 56px; padding: 0 18px 0 12px; background-color: rgba(11, 16, 18, 0.72); border-radius: 8px; align-self: flex-start; }
+.in-match .status .gun-row { background-color: rgba(11, 16, 18, 0.72); margin-top: 0; }
+.in-match .status { top: auto; bottom: 34px; transform-origin: right bottom; }
+.in-match .gun-pic { display: none; }
+.in-match .mag { font-size: 54px; } .in-match .reserve { font-size: 30px; margin-bottom: 8px; }
 .in-match .gun-name, .in-match .gun-mode, .in-match .reserve { color: #EEF2EC; }
 .ar-hp { font-size: 44px; min-width: 84px; }
 .ar-bar { width: 190px; height: 12px; margin-right: 26px; }
@@ -319,7 +322,7 @@
 .ar-call { position: absolute; left: 0; right: 0; top: 24%; align-items: center; }
 .ar-calltext { font-size: 104px; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9); }
 .ar-callsub { font-size: 28px; text-shadow: 0 1px 8px rgba(0, 0, 0, 1); }
-.ar-kill { position: absolute; left: 0; right: 0; top: 57%; -unity-text-align: middle-center; font-size: 26px; opacity: 0; }
+.ar-kill { position: absolute; left: 0; right: 0; top: 70%; -unity-text-align: middle-center; font-size: 26px; opacity: 0; }
 .ar-death { position: absolute; left: 0; right: 0; bottom: 90px; align-items: center; }
 .ar-by { font-size: 32px; background-color: rgba(11, 16, 18, 0.86); border-radius: 8px; padding: 8px 26px 8px 26px; }
 .ar-back { font-size: 24px; color: #FFB42E; margin: 8px 0 14px 0; text-shadow: 0 1px 6px rgba(0, 0, 0, 1); }
@@ -363,12 +366,17 @@
 .ar-choose { background-color: rgba(8, 11, 13, 0.945); }
 .ar-again { background-color: rgba(8, 11, 13, 0.88); }
 .ar-ghost { position: absolute; left: -200px; right: -200px; top: 210px; font-size: 270px; -unity-font-style: bold; -unity-text-align: middle-center; color: rgba(238, 242, 236, 0.07); letter-spacing: 12px; transition-property: scale, opacity; transition-duration: 0.35s; transition-timing-function: ease-out; }
-.ar-gunview { position: absolute; left: 360px; right: 360px; top: 190px; height: 525px; -unity-background-scale-mode: scale-to-fit; transition-property: scale, opacity; transition-duration: 0.28s; transition-timing-function: ease-out; }
+.ar-gunview { position: absolute; left: 360px; right: 360px; top: 165px; height: 490px; -unity-background-scale-mode: scale-to-fit; transition-property: scale, opacity; transition-duration: 0.28s; transition-timing-function: ease-out; }
 .ar-ghost.ar-slam { scale: 1.12 1.12; opacity: 0; transition-duration: 0s; }
 .ar-gunview.ar-slam { scale: 1.22 1.22; opacity: 0; transition-duration: 0s; }
 .ar-pickhead { position: absolute; left: 0; right: 0; top: 48px; font-size: 40px; -unity-text-align: middle-center; }
 .ar-picksec { position: absolute; left: 0; right: 0; top: 96px; font-size: 92px; -unity-font-style: bold; -unity-text-align: middle-center; }
-.ar-pickname { position: absolute; left: 0; right: 0; top: 660px; align-items: center; }
+.ar-pickname { position: absolute; left: 0; right: 0; top: 616px; align-items: center; }
+.ar-sights { align-items: center; margin-top: 12px; }
+.ar-sight { min-width: 150px; height: 44px; margin: 0 5px 0 5px; padding: 0 16px 0 16px; font-size: 20px; background-color: rgba(11, 16, 18, 0.88); border-width: 2px; border-color: rgba(238, 242, 236, 0.18); border-radius: 6px; }
+.ar-sight:hover { background-color: #1D272B; }
+.ar-sighton, .ar-sighton:hover { border-color: #FFB42E; background-color: #40341A; }
+.ar-locked .ar-sights { opacity: 0.2; }
 .ar-picktitle { font-size: 76px; -unity-font-style: bold; letter-spacing: 3px; margin-bottom: -4px; transition-property: scale, opacity, color; transition-duration: 0.22s; transition-timing-function: ease-out; text-shadow: 0 2px 14px rgba(0, 0, 0, 1); }
 .ar-picktitle.ar-slam { scale: 1.35 1.35; opacity: 0; transition-duration: 0s; }
 .ar-pickkind { font-size: 24px; color: rgba(238, 242, 236, 0.76); }
