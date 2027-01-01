@@ -144,7 +144,7 @@ public partial class Shell
     static readonly int[] pinned = { 64, 65, 66, 67, 69, 70, 45, 46 };
     public void Board(float x, float y, float z, int rot, float w, float h, Color back)
     {
-        var k = Put(x, z, rot, y); Box(Oak, -w * 0.5f, 0f, -0.028f, w * 0.5f, h, 0f, MATTE, true); int was = As(CLOTH); Box(back, -w * 0.5f + 0.03f, 0.03f, -0.031f, w * 0.5f - 0.03f, h - 0.03f, -0.024f); As(was); int c = rnd.Next(8); for (float a = -w * 0.5f + 0.09f; a < w * 0.5f - 0.26f; a += 0.33f) for (float b = 0.09f; b < h - 0.30f; b += 0.34f) { if (rnd.Next(6) == 0) continue; float s = Rnd(0.22f, 0.29f), px = a + Rnd(-0.015f, 0.015f), g = Rnd(-0.012f, 0.012f); Print(Cell(pinned[c++ % 8]), new Vector3(px, b, -0.033f), new Vector3(px - g, b + s, -0.033f), new Vector3(px + s - g, b + s + g, -0.033f), new Vector3(px + s, b + g, -0.033f)); Knob(Any(packs), px + s * 0.5f, b + s - 0.015f, -0.02f); } f = k;
+        Hung(x, y, z, rot, w, h); var k = Put(x, z, rot, y); Box(Oak, -w * 0.5f, 0f, -0.028f, w * 0.5f, h, 0f, MATTE, true); int was = As(CLOTH); Box(back, -w * 0.5f + 0.03f, 0.03f, -0.031f, w * 0.5f - 0.03f, h - 0.03f, -0.024f); As(was); int c = rnd.Next(8); for (float a = -w * 0.5f + 0.09f; a < w * 0.5f - 0.26f; a += 0.33f) for (float b = 0.09f; b < h - 0.30f; b += 0.34f) { if (rnd.Next(6) == 0) continue; float s = Rnd(0.22f, 0.29f), px = a + Rnd(-0.015f, 0.015f), g = Rnd(-0.012f, 0.012f); Print(Cell(pinned[c++ % 8]), new Vector3(px, b, -0.033f), new Vector3(px - g, b + s, -0.033f), new Vector3(px + s - g, b + s + g, -0.033f), new Vector3(px + s, b + g, -0.033f)); Knob(Any(packs), px + s * 0.5f, b + s - 0.015f, -0.02f); } f = k;
     }
 
     // ---------- hospital, police ----------

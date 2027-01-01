@@ -244,11 +244,13 @@ public static partial class Interiors
         IEnumerator Work()
         {
             var plan = s.Plan(); while (true) { bool more; Shell.Bare(); try { more = plan.MoveNext(); } catch (Exception e) { Debug.LogException(e); break; } if (!more) break; yield return null; }
+            Shell.Bare(); var last = s.Dress(); while (true) { bool more; try { more = last.MoveNext(); } catch (Exception e) { Debug.LogException(e); break; } if (!more) break; yield return null; }
             Shell.Bare(); if (s.solids.Count == 0) s.Ground(); s.Shades(); s.Lid(); go = new GameObject("rooms " + p.name + " " + floor); go.SetActive(false); go.transform.SetParent(Game.Root, false); Ink(); yield return null;
             for (int i = 0; i < Shell.LAYERS; i++)
             {
                 if (s.mb[i].Count == 0) continue; var m = City.ToMesh(s.mb[i], "rooms " + i, false); meshes.Add(m); var r = GameKit.Render(go.transform, "layer " + i, m, mats[i], false).GetComponent<MeshRenderer>(); r.lightProbeUsage = LightProbeUsage.Off; s.mb[i] = null; yield return null;
             }
+            int placed = 0; foreach (var q in s.props) { var pf = Shell.Stock(q.name); if (!pf) continue; var o = UnityEngine.Object.Instantiate(pf, q.at, Quaternion.Euler(0f, q.yaw, 0f), go.transform); o.transform.localScale = pf.transform.localScale * q.scale; foreach (var c in o.GetComponentsInChildren<Collider>()) c.enabled = false; if (++placed % 6 == 0) yield return null; }   // the finer things: plants, cups, lamps
             var wall = new GameObject("room walls"); wall.transform.SetParent(go.transform, false); wall.AddComponent<BulletSurface>().material = Ammo556.Mat.Brick; var thing = new GameObject("room things"); thing.transform.SetParent(go.transform, false); var wood = thing.AddComponent<BulletSurface>(); wood.material = Ammo556.Mat.Pine; wood.thickness = 0.05f; var door = new GameObject("room door") { layer = 2 }; door.transform.SetParent(go.transform, false);
             int n = 0; foreach (var q in s.solids) { var c = (q.door ? door : q.wall ? wall : thing).AddComponent<BoxCollider>(); c.center = (q.lo + q.hi) * 0.5f; c.size = Vector3.Max(q.hi - q.lo, Vector3.one * 0.01f); if (++n % 60 == 0) yield return null; }
             foreach (var st in s.stairs) { Moving(st); yield return null; }

@@ -93,7 +93,7 @@ public partial class Shell
     // a picture on a wall behind it (+z)
     public void Picture(float x, float y, float z, int rot, float w, float h, Color c)
     {
-        var k = Put(x, z, rot, y); float q = w * 0.5f, m = Mathf.Min(w, h) * 0.12f; Box(Dark, -q, 0f, -0.024f, q, h, 0f, MATTE, true); Box(White, -q + 0.022f, 0.022f, -0.026f, q - 0.022f, h - 0.022f, -0.02f); int i = w < h * 0.9f ? 41 : c.b > c.r ? (rnd.Next(2) == 0 ? 40 : 44) : 40 + rnd.Next(3); float want = (w - 2f * m) / (h - 2f * m), cy = want > 1f ? 0.5f - 0.5f / want : 0f, cx = want < 1f ? 0.5f - 0.5f * want : 0f; Print(Cell(i, cx, cy, 1f - cx, 1f - cy), -q + m, m, q - m, h - m, -0.0275f); f = k;
+        Hung(x, y, z, rot, w, h); var k = Put(x, z, rot, y); float q = w * 0.5f, m = Mathf.Min(w, h) * 0.12f; Box(Dark, -q, 0f, -0.024f, q, h, 0f, MATTE, true); Box(White, -q + 0.022f, 0.022f, -0.026f, q - 0.022f, h - 0.022f, -0.02f); int i = w < h * 0.9f ? 41 : c.b > c.r ? (rnd.Next(2) == 0 ? 40 : 44) : 40 + rnd.Next(3); float want = (w - 2f * m) / (h - 2f * m), cy = want > 1f ? 0.5f - 0.5f / want : 0f, cx = want < 1f ? 0.5f - 0.5f * want : 0f; Print(Cell(i, cx, cy, 1f - cx, 1f - cy), -q + m, m, q - m, h - m, -0.0275f); f = k;
     }
     public void Mirror(float x, float y, float z, int rot, float w, float h) { var k = Put(x, z, rot, y); Box(Steel, -w * 0.5f, 0f, -0.016f, w * 0.5f, h, 0f, GLOSS, true); int was = As(WET); Box(new Color(0.66f, 0.72f, 0.74f), -w * 0.5f + 0.012f, 0.012f, -0.019f, w * 0.5f - 0.012f, h - 0.012f, -0.012f, GLOSS); As(was); f = k; }
     public void Plant(float x, float z, float h = 1.3f, bool solid = true)

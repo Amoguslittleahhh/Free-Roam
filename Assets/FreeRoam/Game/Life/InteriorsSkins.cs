@@ -25,7 +25,7 @@ public partial class Shell
     readonly List<(Rect r, float y)> grounds = new List<(Rect, float)>();
     void Paved(float x0, float z0, float x1, float z1, Lay lay, Color c, float y)
     {
-        int was = skin; if (skin < 0) skin = layGrain[(int)lay]; Sheet(MATTE, c, new Vector3(x0, y, z0), new Vector3(x1 - x0, 0f, 0f), new Vector3(0f, 0f, z1 - z0), 0.9f); skin = was; grounds.Add((World(x0, z0, x1, z1), W(0f, y, 0f).y));
+        int was = skin; if (skin < 0) skin = lay == Lay.Tiles && unit < 0 && (p.kind == PlaceKind.Bank || p.kind == PlaceKind.Hotel || p.kind == PlaceKind.Mall || p.kind == PlaceKind.Condo || p.kind == PlaceKind.Office && p.floors > 4) ? MARBLE : layGrain[(int)lay]; Sheet(MATTE, c, new Vector3(x0, y, z0), new Vector3(x1 - x0, 0f, 0f), new Vector3(0f, 0f, z1 - z0), 0.9f); skin = was; grounds.Add((World(x0, z0, x1, z1), W(0f, y, 0f).y));
     }
 
     // ---------- boxes with rounded edges ----------

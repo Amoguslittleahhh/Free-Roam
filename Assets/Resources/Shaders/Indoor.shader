@@ -64,7 +64,7 @@ Shader "FreeRoam/Indoor"
                     else if (kind == 2) { float st = N(float2(q.x * 0.7, q.y * 55.0)); c *= 0.90 + 0.16 * st; metal = 0.75; s = 0.62 + 0.10 * st; bump.y = (st - 0.5) * 0.05; }      // brushed steel
                     else if (kind == 3)
                     {   // floor tiles, 60 cm
-                        float2 g = q / 0.6, id = floor(g); float j = Joint(g, 0.0035), h = FRHash(id); float v = N(q * 0.45 + h * 7.0), v2 = N(q * 2.3 + h * 3.0); c *= (0.955 + 0.07 * h) * (0.90 + 0.13 * v + 0.07 * v2); c = lerp(c, c * 0.45, j); s = lerp(0.72, 0.12, j); bump = -Lean(g, 0.0035) * 0.35;
+                        float2 g = q / 0.6, id = floor(g); float j = Joint(g, 0.0035), h = FRHash(id); float v = N(q * 0.45 + h * 7.0), v2 = N(q * 2.3 + h * 3.0); c *= (0.955 + 0.07 * h) * (0.90 + 0.13 * v + 0.07 * v2); c = lerp(c, c * 0.72, j); s = lerp(0.74, 0.25, j); bump = -Lean(g, 0.0035) * 0.35;
                     }
                     else if (kind == 4)
                     {   // wall tiles, 20 x 10 cm, in courses
@@ -83,7 +83,7 @@ Shader "FreeRoam/Indoor"
                         float2 g = q / float2(0.225, 0.075); g.x += fmod(abs(floor(g.y)), 2.0) * 0.5; float2 id = floor(g); float h = FRHash(id), h2 = FRHash(id + 31.0), j = max(Joint(g, 0.030), Joint(float2(0.5, g.y), 0.075) ); c *= (0.70 + 0.55 * h) * (0.82 + 0.34 * fine); c = lerp(c, c * half3(1.15, 0.9, 0.85), h2); c = lerp(c, half3(0.36, 0.34, 0.31) * (0.8 + 0.4 * fine), j); s = 0.06; bump = -Lean(g, 0.05) * 0.8 + float2(fine - 0.5, m - 0.5) * 0.35;
                     }
                     else if (kind == 10) { float p1 = N(q * 8.0), p2 = N(q * 17.0); c *= 0.88 + 0.14 * p1 + 0.06 * m; s = 0.42 - 0.12 * p2; bump = float2(p1 - 0.5, p2 - 0.5) * 0.22; }                       // leather
-                    else if (kind == 11) { float v1 = N(q * 0.55 + N(q * 1.3) * 0.35), vein = pow(saturate(1.0 - abs(v1 - 0.5) * 9.0), 3.0), sp = N(q * 13.0); c *= 0.92 + 0.14 * m; c = lerp(c, c * 0.62, vein * 0.55); c *= 0.94 + 0.12 * sp; s = 0.80; }   // marble, polished stone
+                    else if (kind == 11) { float v1 = N(q * 0.55 + N(q * 1.3) * 0.35), vein = pow(saturate(1.0 - abs(v1 - 0.5) * 9.0), 3.0), sp = N(q * 13.0); c *= 0.92 + 0.14 * m; c = lerp(c, c * 0.62, vein * 0.55); c *= 0.94 + 0.12 * sp; s = 0.80; if (face == 1) { float2 g = q / float2(1.2, 0.8); g.x += fmod(abs(floor(g.y)), 2.0) * 0.5; float j = Joint(g, 0.0016); c *= 0.95 + 0.10 * FRHash(floor(g)); c = lerp(c, c * 0.66, j); s = lerp(0.88, 0.3, j); } }   // marble, polished stone
                     else if (kind == 12)
                     {   // ceiling boards 60 x 120 cm in a white grid, pinholes
                         float2 g = q / float2(1.2, 0.6); float j = Joint(g, 0.0095); float2 hg = frac(q * 22.0) - 0.5; float fw = saturate(1.0 - fwidth(q.x) * 90.0); float dot1 = step(0.55, FRHash(floor(q * 22.0))) * smoothstep(0.16, 0.08, length(hg)) * fw; c *= (0.965 + 0.05 * FRHash(floor(g))) * (1.0 - 0.28 * dot1); c = lerp(c, c * 1.05, j); float edge = Joint(g, 0.016) - j; c *= 1.0 - 0.35 * saturate(edge); s = 0.05;

@@ -115,7 +115,7 @@ public partial class Shell
     static readonly Vector3[] faces = { Vector3.back, Vector3.right, Vector3.forward, Vector3.left };
     // letters on a board; dir: the way it looks (0 towards -z, 1 +x, 2 +z, 3 -x). x, y, z: the middle of the board
     public void Text(string s, int row, float x, float y, float z, int dir, float cap, float max, float board = 0f)
-    { Vector3 d = faces[dir & 3], n = f.x * d.x + f.z * d.z; CityArt.Write(mb[TEXT], s, row, W(x, y, z), Vector3.Cross(Vector3.up, -n), n, cap, max, board); }
+    { { float tw = Mathf.Min(max, Mathf.Max(board, s.Length * cap * 0.75f)); Hung(x, y - cap, z, dir, tw, cap * 2f); } Vector3 d = faces[dir & 3], n = f.x * d.x + f.z * d.z; CityArt.Write(mb[TEXT], s, row, W(x, y, z), Vector3.Cross(Vector3.up, -n), n, cap, max, board); }
     // clear glass, seen from both sides
     public void Glass(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { Quad(Color.white, a, b, c, d, PANE); Quad(Color.white, d, c, b, a, PANE); }
     public void GlassX(float z, float x0, float x1, float y0, float y1) => Glass(new Vector3(x0, y0, z), new Vector3(x0, y1, z), new Vector3(x1, y1, z), new Vector3(x1, y0, z));
@@ -166,7 +166,7 @@ public partial class Shell
     public void WallZ(float x, float z0, float z1, float h, float t, Color ca, Color cb, params Gap[] gaps) => Wall(false, x, z0, z1, 0f, h, t, ca, cb, gaps);
     public void Wall(bool alongX, float at, float a0, float a1, float y0, float y1, float t, Color ca, Color cb, params Gap[] gaps)
     {
-        gaps ??= none; if (gaps.Length > 1) Array.Sort(gaps, (p1, p2) => p1.a.CompareTo(p2.a)); float cur = a0; void Piece(float a, float b, float lo, float hi)
+        gaps ??= none; Noted(alongX, at, a0, a1, y0, y1, t, ca, cb, gaps); if (gaps.Length > 1) Array.Sort(gaps, (p1, p2) => p1.a.CompareTo(p2.a)); float cur = a0; void Piece(float a, float b, float lo, float hi)
         {
             if (b - a < 0.004f || hi - lo < 0.004f) return; Vector3 up = new Vector3(0f, hi - lo, 0f); Color kick = Color.Lerp(ca, new Color(0.2f, 0.2f, 0.2f), 0.35f), kick2 = Color.Lerp(cb, new Color(0.2f, 0.2f, 0.2f), 0.35f); bool foot = lo <= y0 + 0.001f && hi - lo > 0.4f;
             if (alongX)
