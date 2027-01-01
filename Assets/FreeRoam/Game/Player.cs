@@ -27,7 +27,7 @@ public class Player : MonoBehaviour
     float raisedAt; bool wasUp, triggerHeld;
     bool aiming; public bool Aiming => ArtistOn ? fp && fp.AimAmount > 0.5f : aiming;   // the right mouse button: over the sights. (body.Aiming only says that the gun is up)
     // first person: the SAR-21 has its own hand-made view, everything else is seen with the body's own eyes (BodyView)
-    public bool ArtistOn => FirstPerson && arms != null && arms.Cur != null && arms.Cur.d.model == "sar21";
+    public bool ArtistOn => FirstPerson && arms != null && arms.Cur != null && arms.Cur.d.model == "sar21" && GunAdds.Plain(arms.Cur);
     public bool Raised => ArtistOn || BodyView.On ? Aiming : body.Aiming;   // does it look like a threat? (seen with his own eyes a gun in the hand is always held ready; that alone threatens nobody)
     public float Yaw => yaw; public bool Steady { get; private set; }
     Vehicle entering; public bool Entering => entering != null;
@@ -164,7 +164,7 @@ public class Player : MonoBehaviour
 
         // weapons
         PickGun(kb, mouse);
-        if (kb.jKey.wasPressedThisFrame && !Arena.On) HideGuns();
+        if (kb.jKey.wasPressedThisFrame && !Arena.On) HideGuns(); if (kb.lKey.wasPressedThisFrame) GunLaser.Press(this); if (arms.Cur.under == GunAdds.LAUNCHER && kb.bKey.wasPressedThisFrame) arms.Tube(); if (arms.Cur.under == GunAdds.BAYONET && kb.tKey.wasPressedThisFrame && body.Stab()) Synth.At(Synth.Noise("thrust", 0.22f, 0.5f, 1400f), body.Center, 0.5f);
         if (!ArtistOn && kb.xKey.wasPressedThisFrame) arms.NextMode(); if (!ArtistOn && !Arena.On && kb.cKey.wasPressedThisFrame) arms.Ice();
         if (ArtistOn) { arms.Tick(); body.Aiming = Aiming; if (body.Aiming) body.AimPoint = AimPoint(); }   // the first-person view fires and reloads by itself; the world still sees a raised gun
         else
@@ -192,8 +192,8 @@ public class Player : MonoBehaviour
                 // the shooter's own wobble: aimed fire ~4 mrad from over the shoulder, hip fire ~30 mrad, worse on the move. Over the sights the sway is seen and does it all
                 float extra = Spread(arms.Cur.d);
                 bool held = (triggerHeld && !fresh || burst) && !DbgFire; Vector3? from = null;
-                if (BodyView.On && !DbgAim.HasValue && !arms.Cur.d.melee) { Vector3 fw = cam.transform.forward; from = cam.transform.position + fw * ArtistView.StartAhead(cam.transform.position, fw, body); dir = Quaternion.AngleAxis(-BulletSim.ZeroAngle(arms.Cur.d) * Mathf.Rad2Deg, cam.transform.right) * fw; }   // seen with his own eyes a round goes where the crosshair is, past whatever the muzzle happens to touch
-                if (arms.Fire(muzzle, dir, held, extra, from)) { Punched(arms.Cur.d); pullAt = -9f; }
+                if (BodyView.On && !DbgAim.HasValue && !arms.Cur.d.melee) { Vector3 fw = cam.transform.forward; from = cam.transform.position + fw * ArtistView.StartAhead(cam.transform.position, fw, body); dir = Quaternion.AngleAxis(arms.Cur.tube ? -GunAdds.Elevation(arms.Cur.range) : -BulletSim.ZeroAngle(arms.Cur.d) * Mathf.Rad2Deg, cam.transform.right) * fw; }   // seen with his own eyes a round goes where the crosshair is, past whatever the muzzle happens to touch
+                bool tube = arms.Cur.tube; if (arms.Fire(muzzle, dir, held, extra, from)) { if (tube) { recTo += new Vector2(2.4f, 0.1f) * GunAdds.Kick(arms.Cur); shotAt = Time.time; restAt = Time.time + 0.25f; viewV.x += 7f; } else Punched(arms.Cur.d); pullAt = -9f; }
                 triggerHeld = true;
                 DbgFire = false;
             }
@@ -208,7 +208,7 @@ public class Player : MonoBehaviour
         float k = d.kickDeg; if (!Arena.On) { viewV += new Vector2(k * (d.handgun ? 15f : 21f), Random.Range(-1f, 1f) * Mathf.Sqrt(k) * 9f); climb += k * (d.auto || d.burst ? 0.30f : 0.22f); return; }
         // in a match the climb is the same every time, so that it can be learnt: first straight up, then from side to side. Let go of the trigger and the view comes back to where it was
         int n = spray++; var (up, wide) = d.model switch { "glock17" => (0.62f, 0.10f), "mp5" => (0.26f, 0.16f), "sar21" => (0.32f, 0.13f), "m16a4" => (0.34f, 0.12f), "ak47" => (0.44f, 0.24f), "r870" => (2.1f, 0.15f), "awm" => (2.0f, 0.1f), "p90" => (0.21f, 0.17f), _ => (0.4f, 0.15f) };
-        float calm = body.Crouch > 0.5f ? 0.78f : 1f; recTo += new Vector2(up * (n < 7 ? 1f : 0.30f), n < 3 ? 0f : wide * Mathf.Sin((n - 3) * 0.62f) * 1.6f) * calm; shotAt = Time.time; restAt = Time.time + 60f / Mathf.Max(60f, d.rpm) + 0.05f; viewV.x += Mathf.Sqrt(k) * 3.5f;
+        float calm = (body.Crouch > 0.5f ? 0.78f : 1f) * GunAdds.Kick(arms.Cur); recTo += new Vector2(up * (n < 7 ? 1f : 0.30f), n < 3 ? 0f : wide * Mathf.Sin((n - 3) * 0.62f) * 1.6f) * calm; shotAt = Time.time; restAt = Time.time + 60f / Mathf.Max(60f, d.rpm) + 0.05f; viewV.x += Mathf.Sqrt(k) * 3.5f;
     }
     // how wide the rounds scatter (radians, without the gun's own): the crosshair shows this very number
     public float Spread(GunDef d)
@@ -299,7 +299,7 @@ public class Player : MonoBehaviour
     // Q: tap for the next gun, hold for the wheel. The number keys and the scroll wheel choose directly.
     void PickGun(Keyboard kb, Mouse mouse)
     {
-        if (Arena.On) { float turn = mouse.scroll.ReadValue().y; if (Mathf.Abs(turn) > 0.1f) BodyView.Turn(turn); return; }   // in a shooting match he stays with the gun he chose (the wheel only works a scope)
+        if (Arena.On) { float turn = mouse.scroll.ReadValue().y; if (Mathf.Abs(turn) > 0.1f) { if (arms.Cur != null && arms.Cur.tube) arms.TubeRange(turn > 0f ? 1 : -1); else BodyView.Turn(turn); } return; }   // in a shooting match he stays with the gun he chose (the wheel only works a scope)
         if (digitsOf != kb) { digitsOf = kb; digits = new KeyControl[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key, kb.digit6Key, kb.digit7Key, kb.digit8Key, kb.digit9Key }; }
         if (kb.qKey.wasPressedThisFrame) qDown = Time.unscaledTime;
         if (qDown >= 0f && !Hud.WheelOpen && kb.qKey.isPressed && Time.unscaledTime - qDown > 0.18f) Hud.OpenWheel();

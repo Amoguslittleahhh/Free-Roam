@@ -98,10 +98,11 @@ public class WeaponAim : MonoBehaviour
         aimT = Mathf.MoveTowards(aimT, want ? 1f : 0f, (blocked || WheelOpen ? Time.unscaledDeltaTime : Time.deltaTime) / spec.adsTime);   // a menu stops the clock and the wheel slows it: the gun still comes down behind it
         if (DebugForceAim >= 0f) aimT = DebugForceAim;   // test switch: hold the sight picture without the mouse (set from the editor console)
         float e = aimT * aimT * (3f - 2f * aimT);   // ease in and settle on the sight
-        float mag = Mathf.Lerp(1f, spec.magnification, e);
+        float power = spec.sight == SightType.Integral && Player.I != null && Player.I.arms.Cur != null && Player.I.arms.Cur.optic == GunSights.THREE ? 3f : spec.magnification;   // the SAR-21's other scope
+        float mag = Mathf.Lerp(1f, power, e);
         Zoom = mag;
         Whole = Arena.On && spec.sight == SightType.Integral && aimT > 0.86f;   // in a shooting match the eye goes right up to the scope: only its picture is seen
-        float fovMag = spec.sight == SightType.Integral && !Arena.On ? 1f : Arena.On && spec.sight == SightType.Integral ? Mathf.Lerp(1f, spec.magnification, Mathf.InverseLerp(0.55f, 1f, e)) : mag;   // an integral optic magnifies only inside its own window (a second camera in ArtistView), the world around it stays 1x
+        float fovMag = spec.sight == SightType.Integral && !Arena.On ? 1f : Arena.On && spec.sight == SightType.Integral ? Mathf.Lerp(1f, power, Mathf.InverseLerp(0.55f, 1f, e)) : mag;   // an integral optic magnifies only inside its own window (a second camera in ArtistView), the world around it stays 1x
         cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(BaseFov * 0.5f * Mathf.Deg2Rad) / fovMag) * Mathf.Rad2Deg;
         SensScale = 1f / mag;
         holder.localPosition = artist.Pos(e);

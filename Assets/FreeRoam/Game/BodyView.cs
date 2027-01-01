@@ -16,8 +16,8 @@ public class BodyView : MonoBehaviour
 
     // what each gun's sights are like: how far behind them the eye is, magnification (exactly the maker's: iron sights, red dots and the reflex sight of the P90 enlarge nothing), and for a scope the steps the wheel goes through
     struct Sight { public float mag, eye; public float[] steps; public bool dot, scope; }
-    static readonly float[] ACOG = { 4f }, LONG = { 3f, 6f, 9f, 12f };
-    static Sight Of(Arsenal.Slot s) => s.optic == GunSights.DOT ? new Sight { mag = 1f, eye = s.d.handgun ? 0.38f : s.d.model == "mp5" ? 0.21f : 0.16f, dot = true } : s.optic == GunSights.SCOPE ? new Sight { mag = 4f, eye = 0.07f, scope = true, steps = ACOG } : s.d.model switch
+    static readonly float[] ACOG = { 4f }, OWN = { 1.5f }, SHARP = { 3f }, LONG = { 3f, 6f, 9f, 12f };
+    static Sight Of(Arsenal.Slot s) => s.tube ? new Sight { mag = 1f, eye = 0.30f } : s.d.model == "sar21" && s.optic is GunSights.IRON or GunSights.THREE ? new Sight { mag = s.optic == GunSights.THREE ? 3f : 1.5f, eye = 0.06f, scope = true, steps = s.optic == GunSights.THREE ? SHARP : OWN } : s.optic == GunSights.DOT ? new Sight { mag = 1f, eye = s.d.handgun ? 0.38f : s.d.model == "mp5" ? 0.21f : 0.16f, dot = true } : s.optic == GunSights.SCOPE ? new Sight { mag = 4f, eye = 0.07f, scope = true, steps = ACOG } : s.d.model switch
     {
         "glock17" => new Sight { mag = 1f, eye = 0.42f }, "r870" => new Sight { mag = 1f, eye = 0.15f }, "mp5" => new Sight { mag = 1f, eye = 0.21f }, "ak47" => new Sight { mag = 1f, eye = 0.30f }, "m16a4" => new Sight { mag = 1f, eye = 0.11f },
         "p90" => new Sight { mag = 1f, eye = 0.17f, dot = true }, "awm" => new Sight { mag = 6f, eye = 0.09f, scope = true, steps = LONG }, _ => new Sight { mag = 1f }
@@ -43,7 +43,7 @@ public class BodyView : MonoBehaviour
         if (b.head.localScale.x > 0.01f) b.head.localScale = Vector3.one * 0.001f;
         p.Eyes(out Vector3 eye, out Quaternion look); cam.transform.SetPositionAndRotation(eye, look); if (shade) shade.position = b.head.position + Vector3.up * 0.09f * b.H / 1.75f;
         var slot = p.arms.Cur; bool gun = slot != null && !slot.d.melee && b.Gun && p.arms.Info != null; var sg = gun ? Of(slot) : default; if (!gun) ads = 0f; float want = Mathf.SmoothStep(0f, 1f, ads);
-        if (gun && sg.scope && powerOf != slot.d) { powerOf = slot.d; power = sg.mag; } float mag = Mathf.Lerp(1f, sg.scope ? Mathf.Max(1f, power) : Mathf.Max(1f, sg.mag), sg.scope ? Mathf.InverseLerp(0.55f, 1f, want) : want); zoom = mag; cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(GameSettings.Fov * 0.5f * Mathf.Deg2Rad) / mag) * Mathf.Rad2Deg;   // (a scope only enlarges when the eye gets to it)
+        if (gun && sg.scope && (powerOf != slot.d || slot.d.model == "sar21")) { powerOf = slot.d; power = sg.mag; } float mag = Mathf.Lerp(1f, sg.scope ? Mathf.Max(1f, power) : Mathf.Max(1f, sg.mag), sg.scope ? Mathf.InverseLerp(0.55f, 1f, want) : want); zoom = mag; cam.fieldOfView = 2f * Mathf.Atan(Mathf.Tan(GameSettings.Fov * 0.5f * Mathf.Deg2Rad) / mag) * Mathf.Rad2Deg;   // (a scope only enlarges when the eye gets to it)
         scoped = gun && sg.scope && ads > 0.86f; Hide(scoped); if (scoped) { kickSee = Vector2.Lerp(kickSee, Loose(p), 1f - Mathf.Exp(-16f * dt)); ScopeGlass.Show(slot, cam.fieldOfView, Mathf.InverseLerp(0.86f, 0.98f, ads), kickSee); } else { kickSee = Vector2.zero; ScopeGlass.Rest(); } bool draw = !scoped && gun && sg.dot && ads > 0.75f;
         if (draw && glass == null) { glass = new PaintEl("fill", Paint) { pickingMode = PickingMode.Ignore }; Ui.Root.Insert(0, glass); } if (glass != null) { Ui.Show(glass, draw); if (draw) glass.MarkDirtyRepaint(); }
     }
@@ -56,7 +56,7 @@ public class BodyView : MonoBehaviour
     {
         if (!On) return 0f; var v = I; if (v.stepped != Time.frameCount)
         {
-            v.stepped = Time.frameCount; var b = p.body; bool up = p.Aiming && !p.arms.Reloading && b.AimWeight > 0.7f && b.GunReady && b.IceT < 0f && b.TossT < 0f; v.ads = Mathf.MoveTowards(v.ads, up ? 1f : 0f, dt / Mathf.Max(0.12f, p.arms.Info.adsTime + (p.arms.Cur.optic == GunSights.SCOPE ? 0.05f : 0f)));
+            v.stepped = Time.frameCount; var b = p.body; bool up = p.Aiming && !p.arms.Reloading && b.AimWeight > 0.7f && b.GunReady && b.IceT < 0f && b.TossT < 0f && b.TubeT < 0f && b.StabT < 0f; v.ads = Mathf.MoveTowards(v.ads, up ? 1f : 0f, dt / Mathf.Max(0.12f, (p.arms.Info.adsTime + (p.arms.Cur.optic == GunSights.SCOPE ? 0.05f : 0f)) * GunAdds.Slow(p.arms.Cur)));
         }
         return Mathf.SmoothStep(0f, 1f, v.ads);
     }

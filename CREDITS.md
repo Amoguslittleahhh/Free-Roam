@@ -30,6 +30,18 @@ Licence text: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Real veh
 
 Characters and animations: Mixamo (Adobe), used under the Mixamo terms.
 
+## The SAR-21 and its add-ons
+
+Also CC Attribution (CC BY 4.0), changed for the game (`Assets/Resources/Guns/`):
+
+| File | Model | Author |
+|---|---|---|
+| `sar21.json`, `sar21_split.json`, `sar21pr.json` | [Low-Poly SAR-21](https://sketchfab.com/3d-models/low-poly-sar-21-1d2166390c70475097b97e3631367d10) | [TastyTony](https://sketchfab.com/TastyTony) |
+| `sar21_m203.json` (receiver, guard, trigger; barrel and sight are our own) | [Low-Poly M203 Underbarrel Grenade Launcher](https://sketchfab.com/3d-models/low-poly-m203-underbarrel-grenade-launcher-b6e4e48313714a5a85b39b38ea34e165) | [notcplkerry](https://sketchfab.com/notcplkerry) |
+| `sar21_holo.json` (shortened, without its picture) | [Eotech 552 (Standard Texture)](https://sketchfab.com/3d-models/eotech-552-standard-texture-d827595cb7c74048a2381c292bea5626) | [WALDSKI 3D](https://sketchfab.com/waldski), by the file's own note [Sandi Sunday](https://sketchfab.com/san-san37) |
+| `sar21_bayonet.json` | [USMC M7 Bayonet](https://sketchfab.com/3d-models/usmc-m7-bayonet-9392f6e6aaff4a5b814292c90bf2ed27) | [Carlos Ferreira, CEGFX](https://sketchfab.com/CEGFX) |
+| `gren40.json`, `gren40shot.json`, `gren40case.json` | [M406 Grenade](https://sketchfab.com/3d-models/m406-grenade-5dd01b1bee8540d39d452fc7da7e2538) | [xepec_](https://sketchfab.com/xepec_) |
+
 ## Textures
 
 Photographed PBR materials from ambientCG (https://ambientcg.com), CC0 public domain (no attribution required; credited anyway): Facade001, Facade002, Facade006, Facade018A/B, Facade019A/B, Facade020A/B, Road011A, Asphalt031, PavingStones136, Concrete034, Grass004. Raw downloads in `_downloads/ambientcg/`, built into `Assets/Resources/PBR/` by `TexPrep`.

@@ -29,9 +29,9 @@ public partial class Human
     }
 
     // a shot: free recoil goes into the hands and shoulder, the action cycles, brass flies
-    public void Kick(GunDef d, bool last)
+    public void Kick(GunDef d, bool last, float soft = 1f)
     {
-        float k = d.kickDeg; const float W = 22f / 0.46f;   // the spring's first swing reaches the wanted peak
+        float k = d.kickDeg * soft; const float W = 22f / 0.46f;   // the spring's first swing reaches the wanted peak
         kickV.z += 0.013f * Mathf.Sqrt(k) * W * (d.handgun ? 0.6f : 1f); twistV.x += (d.handgun ? 2.4f : 1.25f) * k * W; twistV.y += Random.Range(-0.45f, 0.6f) * Mathf.Sqrt(k) * W * 0.5f; twistV.z += Random.Range(-0.8f, 0.8f) * W * 0.5f;
         slideT = 0f; slideOpen = last && slide != null;
         if (d.tube) { pumping = true; cycleT = -0.16f; cycleLen = 0.42f; } else if (d.bolt) { bolting = true; cycleT = -0.30f; cycleLen = 1.05f; }
@@ -48,7 +48,7 @@ public partial class Human
     void HoldFitted(HandHold hr, HandHold hl)
     {
         float s = H / 1.75f, dt = Dt; Vector3 up = Vector3.up, fw = transform.forward, rt = transform.right; bool posed = Posed;
-        bool wantAim = Aiming && ReloadT < 0f && drawT >= 0.8f; if (IceT >= 0f) IceT = Mathf.Min(1f, IceT + dt / IceLen);
+        bool wantAim = Aiming && ReloadT < 0f && drawT >= 0.8f; if (IceT >= 0f) IceT = Mathf.Min(1f, IceT + dt / IceLen); if (GunUnder != 0 || tubeGun) TubeStep(dt);
         aimW = Mathf.MoveTowards(aimW, wantAim ? 1f : 0f, dt / (wantAim ? (TwoHanded ? 0.24f : 0.18f) : 0.30f)); reloadW = Mathf.MoveTowards(reloadW, ReloadT >= 0f ? 1f : 0f, dt / 0.24f);
         Spring(ref kick, ref kickV, 22f, 0.62f, dt); Spring(ref twist, ref twistV, 20f, 0.55f, dt); cycleT += dt; slideT += dt;
         if (oldGun) { PutAway(dt, s); if (oldGun) return; }   // one thing at a time: the new gun waits in its place
@@ -388,7 +388,7 @@ public partial class Human
 
     // which holds this gun's drills use (all fitted on the real shapes; see Tools/grip_fit)
     HandHold hTrig, hRack, hBolt, hCatch, hShell, hPush; string drillId; Transform drillGun;
-    void Drills() { if (drillGun != Gun) { drillGun = Gun; bolt = Gun ? Gun.Find("bolt") : null; if (bolt) { boltRest = bolt.localPosition; boltTurn = bolt.localRotation; } }   /* the same kind of gun taken up again is a new object */ if (drillId == GunId) return; drillId = GunId; refillAt = 0f; HandHold H(string k, bool l) => GripHolds.Get(bodyName, GunId + k, l); hTrig = H(".trg", false); hRack = H(".rack", GunId != "ak47"); hBolt = H(".bolt", false); hCatch = H(".catch", true); hShell = H(".shell", true); hPush = H(".push", true); BeltKit(); }
+    void Drills() { if (drillGun != Gun) { drillGun = Gun; bolt = Gun ? Gun.Find("bolt") : null; if (bolt) { boltRest = bolt.localPosition; boltTurn = bolt.localRotation; } }   /* the same kind of gun taken up again is a new object */ string key = GunRail ? "sar21pr" : GunId; if (drillId == key) return; drillId = key; refillAt = 0f; HandHold H(string k, bool l) => GripHolds.Get(bodyName, GunId + k, l); hTrig = H(".trg", false); hRack = GunRail ? GripHolds.Get(bodyName, "sar21pr.rack", true) ?? H(".rack", true) : H(".rack", GunId != "ak47"); hBolt = H(".bolt", false); hCatch = H(".catch", true); hShell = H(".shell", true); hPush = H(".push", true); BeltKit(); }
     Transform bolt; Vector3 boltRest; Quaternion boltTurn = Quaternion.identity; float trigW;
     static readonly Vector3 awmBore = new Vector3(-0.013f, 0.0325f, 0f);
 

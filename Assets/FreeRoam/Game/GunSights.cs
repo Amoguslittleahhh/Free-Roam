@@ -82,15 +82,16 @@ public static class GunSights
     }
 
     // ---------- what can be mounted instead ----------
-    public const int IRON = 0, DOT = 1, SCOPE = 2; static readonly System.Collections.Generic.Dictionary<string, Mesh> made = new System.Collections.Generic.Dictionary<string, Mesh>(); static Material body, lens, pane;
-    public static bool Takes(string id, int optic) => optic == IRON || (optic == DOT ? id is "glock17" or "mp5" or "m16a4" or "ak47" or "r870" : optic == SCOPE && id is "mp5" or "m16a4" or "ak47" or "p90");
-    public static string Name(string id, int optic) => optic == DOT ? id == "glock17" ? "Red dot" : "Holo sight" : optic == SCOPE ? id == "ak47" ? "4x PSO scope" : id == "mp5" ? "4x claw scope" : "4x combat scope" : id == "awm" ? "3-12x scope" : id == "sar21" ? "Built-in 1.5x scope" : id == "p90" ? "Reflex sight" : "Iron sights";
+    public const int IRON = 0, DOT = 1, SCOPE = 2, THREE = 3, KINDS = 4;   // THREE: the SAR-21's other scope, 3x
+    static readonly System.Collections.Generic.Dictionary<string, Mesh> made = new System.Collections.Generic.Dictionary<string, Mesh>(); static Material body, lens, pane;
+    public static bool Takes(string id, int optic) => optic == IRON || (optic == DOT ? id is "glock17" or "mp5" or "m16a4" or "ak47" or "r870" or "sar21" : optic == THREE ? id == "sar21" : optic == SCOPE && id is "mp5" or "m16a4" or "ak47" or "p90" or "sar21");
+    public static string Name(string id, int optic) => id == "sar21" ? optic == THREE ? "3x scope" : optic == DOT ? "Rail, holo sight" : optic == SCOPE ? "Rail, 4x scope" : "1.5x scope" : optic == DOT ? id == "glock17" ? "Red dot" : "Holo sight" : optic == SCOPE ? id == "ak47" ? "4x PSO scope" : id == "mp5" ? "4x claw scope" : "4x combat scope" : id == "awm" ? "3-12x scope" : id == "sar21" ? "Built-in 1.5x scope" : id == "p90" ? "Reflex sight" : "Iron sights";
     // the top of each gun where it sits: height, and where its rear end is
-    static (float y, float z) Rail(string id) => id switch { "glock17" => (0.0605f, -0.078f), "mp5" => (0.135f, -0.030f), "m16a4" => (0.150f, -0.215f), "ak47" => (0.1235f, -0.130f), "r870" => (0.068f, -0.130f), "p90" => (0.094f, 0.060f), _ => (0.1f, 0f) };
+    static (float y, float z) Rail(string id) => id switch { "glock17" => (0.0605f, -0.078f), "mp5" => (0.135f, -0.030f), "m16a4" => (0.150f, -0.215f), "ak47" => (0.1235f, -0.130f), "r870" => (0.068f, -0.130f), "p90" => (0.094f, 0.060f), "sar21" => (0.085f, -0.085f), _ => (0.1f, 0f) };
     // puts it on and returns the point the eye looks through
     public static Vector3 Mount(Transform gun, GunKit.Info i, string id, int optic)
     {
-        if (optic == IRON || !Takes(id, optic)) return new Vector3(i.sightX, i.sightY, i.sightZ); foreach (var n in new[] { "sights", "sight marks", "sight glass" }) foreach (Transform t in gun) if (t.name == n) t.gameObject.SetActive(false);
+        if (id == "sar21" && optic != DOT && optic != SCOPE) return GunAdds.Scope; if (optic == IRON || !Takes(id, optic)) return new Vector3(i.sightX, i.sightY, i.sightZ); if (id == "sar21" && optic == DOT) { GunAdds.Part("sar21_holo", gun); return new Vector3(0f, 0.1248f, -0.0446f); } foreach (var n in new[] { "sights", "sight marks", "sight glass" }) foreach (Transform t in gun) if (t.name == n) t.gameObject.SetActive(false);
         if (!body) { body = GameKit.Mat(new Color(0.080f, 0.081f, 0.085f), 0.24f, 0f, key: "opticbody"); lens = GameKit.Mat(new Color(0.02f, 0.03f, 0.07f), 0.96f, 0.6f, key: "opticlens"); pane = GameKit.Transparent(new Color(0.45f, 0.62f, 0.72f, 0.07f), 0.95f); }
         bool small = id == "glock17"; var (y, z) = Rail(id); float up = id == "m16a4" ? 0.014f : id == "mp5" ? 0.010f : 0f, h = optic == SCOPE ? 0.030f : small ? 0.0165f : 0.027f; var root = new GameObject("optic").transform; root.SetParent(gun, false); root.localPosition = new Vector3(0f, y + h + up, z); string k = optic + (small ? "s" : "");
         void Part(string what, Material m, bool shadow) { if (!made.TryGetValue(k + what, out var q) || !q) { var mb = new GameKit.MB(); if (optic == SCOPE) Scope(mb, what); else Reflex(mb, what, small); made[k + what] = q = mb.ToMesh("optic " + k + what); } GameKit.Render(root, what, q, m, shadow).layer = Human.LAYER; }

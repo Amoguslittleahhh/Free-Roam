@@ -193,10 +193,10 @@ public partial class Hud : MonoBehaviour
         {   // every gun has a barrel that gets hot, and an ice pack helps it
             float c = (float)t.T; hot = c > 45f || t.PackOn; if (hot) Warm(c, (float)(BarrelThermal.Rise(t.T, Atmosphere.AirTempC) * BarrelThermal.GrowthMoaPerK), Mathf.Clamp01(c / 500f), t.PackOn, Mathf.Clamp01((float)t.PackLeft), t.PackStock);
         }
-        Ui.Show(heat, hot); mag.Set(gun ? s.inMag : -1); reserve.Set(gun ? s.reserve : -1);
-        gunMode.Set(!gun ? "" : reloading ? "Reloading" : s.inMag == 0 && s.reserve == 0 ? "Empty" : mode); gunRow.EnableInClassList("empty", gun && s.inMag <= Mathf.Max(1, s.d.mag / 5));
+        Ui.Show(heat, hot); mag.Set(s.tube ? s.tubeFull ? 1 : 0 : gun ? s.inMag : -1); reserve.Set(s.tube ? s.rounds40 : gun ? s.reserve : -1);
+        if (s.tube && tubeAt != s.range) { tubeAt = s.range; tubeText = "Launcher, " + s.range + " m"; } gunMode.Set(s.tube ? p.body.TubeT >= 0f ? "Loading" : tubeText : !gun ? "" : reloading ? "Reloading" : s.inMag == 0 && s.reserve == 0 ? "Empty" : mode); gunRow.EnableInClassList("empty", gun && s.inMag <= Mathf.Max(1, s.d.mag / 5));
     }
-    int heatC = -999, packShown = -999;
+    int tubeAt = -1; string tubeText = ""; int heatC = -999, packShown = -999;
     public static void SetGunPic(VisualElement e, GunDef d) { var t = d.melee ? null : Resources.Load<Texture2D>("UI/Guns/" + d.model); e.style.backgroundImage = t ? new StyleBackground(t) : new StyleBackground(StyleKeyword.None); }
 
     void Dash(Player p)

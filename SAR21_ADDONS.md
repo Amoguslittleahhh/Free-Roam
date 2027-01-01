@@ -1,56 +1,44 @@
-# SAR-21 add-ons: what exists, and how they can become plug and play
+# SAR-21 add-ons: what is real, what is in the game
 
-Research of 1 January 2027. Nothing of this is in the game yet. Sure = seen in the maker's brochure or several sources; likely = one good source; open = no source found.
+Checked again on 1 January 2027 against the maker's own brochure (ST Kinetics, "sar21/02.12", a copy lies in `Reference/SAR21/research`), the cadet manual, the 1999 factsheet of the Ministry of Defence and the US Army figures for the M203. **Confirmed** = printed by the maker, the ministry or the army. **Measured** = taken from the maker's pictures (rifle = 805 mm). **Open** = nobody has published it.
 
-## The clip-on grenade launcher is real
+## In the game
 
-The maker's own brochure shows two: the **40GL** (CIS / ST Kinetics) and the American **M203**. Both hang under the normal handguard; a bracket clamps to the bare barrel in front of it. The rifle then weighs 5.3 to 5.5 kg empty. Muzzle speed 76 m/s, single shot. (sure)
-
-| | M203 | 40GL |
+| Part | What is confirmed | How it is built in |
 |---|---|---|
-| Weight | 1.4 kg | 2.05 kg with its own stock; under the barrel not published |
-| Length | 305 mm (short) or 380 mm | barrel 305 mm |
-| Loading | barrel slides forward | barrel swings open |
-| Sight | leaf or quadrant | folding leaf, 100 to 400 m |
+| 1.5x scope | 1.5x, built in, zeroed in the factory; open sight on top for 100 m | as before; marks measured on the owner's photograph: ring from 5 % to 10 % of the window's radius, hairlines, a tiny dot; the world is seen round the dark eyepiece, as in the photograph |
+| 3x scope | "3x Optical Scope option" | same housing, exactly 3x. Its marks are open: the 1.5x marks are used |
+| P-Rail with holographic sight | rail to Mil-Std-1913, 3.6 kg, 805 mm; cocking handle low on the left | rail, handle and the short holographic sight where the brochure shows them (measured); 68 MOA ring, 1 MOA dot, 1x |
+| P-Rail with 4x scope | the rail is the NATO standard one, so any such sight fits; the brochure shows only the holographic one | the game's 4x combat scope |
+| M203 launcher | 40 mm single shot, rifle with it 5.5 kg empty | the short M203A1 (305 mm, 229 mm barrel): the length in the brochure's picture is 305 mm (measured). Quadrant sight, 50 to 400 m in steps of 25 m (army manual) |
+| its round | 0.23 kg, 76 m/s, at most 400 m, live after 14 to 27 m, deadly within 5 m, wounds within 15 m | flown with gravity and the drag that gives exactly 400 m: 1.4 s to 100 m, 3.0 s to 200 m, 9 s to 400 m |
+| Laser | built in, visible red or infrared, zeroed in the factory, switch under the left thumb | red dot, parallel to the barrel, lost beyond about 70 m in sunlight. Infrared is left out: there are no night-vision goggles |
+| Bayonet | "Bayonet" among the optional accessories | which one is open: the M7, because the barrel is the M16's (cadet manual) and its ring fits the flash hider |
 
-## Plug-and-play parts, another base rifle, or a weapon of its own
+Weight works: recoil and climb fall as the rifle gets heavier, the time to raise it grows with the root of the weight.
 
-| Part | Verdict | Does not go with |
-|---|---|---|
-| 1.5x scope (built in), 3x scope (sharpshooter) | part | each other, rail optics |
-| Top rail with red dot or 4x | part (replaces scope and carrying handle) | scope handle |
-| M203, 40GL | **part** | foregrip, bipod, bayonet, built-in laser |
-| Suppressor, bayonet, blank adapter | part, one at a time (a suppressor for the SAR-21 itself: open) | each other |
-| M16-type magazine | part, looks only | |
-| Foregrip, light, bipod on rails | needs the rail fore-end (MMS) | launcher |
-| MMS, Lightweight Carbine | another base rifle (other barrel and handguard) | built-in laser |
-| Light machine gun | **weapon of its own** (heavy barrel, fires from an open bolt, bipod) | |
-| Next Gen SAR (2024), SAR 21A | weapon of its own | |
-| Drum magazine | no evidence that it exists | |
+Corrected on the way: the model had been mirrored. Ejection port and windage drum are on the right now (manual), the laser window on the left.
 
-## Free 3D models that may go into a public repository (CC BY, credit needed)
+## Left out, and why
 
-[M203 rail mounted](https://sketchfab.com/3d-models/none-782a36ecfe2e47c1bde4e7c72e02b610) by GoldbergR (first choice, 5,380 faces), [EOTech XPS2](https://sketchfab.com/3d-models/none-5c8f29d9895e48e183a085fefabf0e14), [5.56 suppressor](https://sketchfab.com/3d-models/none-f0eb0ba747d5448299ba6f82ceed169d), [bipod](https://sketchfab.com/3d-models/none-daa7dd1e247e453496974a5d252396f4) by GoldbergR, [foregrips](https://sketchfab.com/3d-models/none-88b3a5628baf43baad9c9de77d711976) by HELLBRAD. No free model of the 40GL was found: it would have to be built by hand. Paid SAR-21 models must not go into the public repository.
-
-## To check first
-
-- The game's SAR-21 mesh has exactly as many triangles (4,772) as "Low-Poly SAR-21" by TastyTony on Sketchfab (CC BY). If that is where it came from it must be credited in CREDITS.md.
-- Some parts look mirrored left to right (windage drum, ejection side).
-
-## How it would work in the game
-
-One table of parts and one builder used by both views of the rifle (the first-person one and the one others see). Every part knows its slot, what it hides, what it excludes, its sight point, weight, effect on recoil, aiming time and sound, and the name of the hand hold it needs.
-
-| Slot | Where (metres in the rifle's own space) |
+| Part | Reason |
 |---|---|
-| Top | 0, 0.083, -0.115 to 0.115 |
-| Under the barrel | 0, -0.011, 0.17; clamp on the barrel at z 0.252 to 0.349 |
-| Muzzle | 0, 0.0325, 0.349 |
-| Magazine | as now |
-| Side | 0.031 left or right, 0.015, 0.20 |
+| Suppressor | no maker's paper, photo or article shows one for this rifle |
+| Drum magazine | no evidence |
+| 40GL and STK 40GL | real, in the brochure, but no usable 3D model; sources call the M203A1 the usual fit |
+| Modular version (MMS), Light Weight Carbine | real, but other rifles: barrel 458 or 340 mm, other handguard. A weapon of their own, not a part |
+| Light machine gun | open bolt, heavy barrel: a weapon of its own |
+| M16 magazine | real ("can be configured to use the M16 magazine"), changes nothing but the look |
+| Blank firing attachment, bore sight, cartridge collector, cleaning kit | real, nothing to do in a match |
 
-Your own hand holds for the plain rifle stay untouched: a launcher or a foregrip gets new holds beside them. Parts have to be attached after the step that measures the hand contact, or the fitted hands would move.
+## Keys
 
-**Order, cheapest first:** the parts table; 3x scope; suppressor; rail with red dot and 4x; **M203 with its grenade, leaf sight and three new holds (the largest and the most worthwhile)**; rail fore-end with foregrip and bipod; the machine gun as its own weapon.
+B launcher and back, wheel its range, R a new round; T thrust; L laser. Chosen before a match: Q / E the sight, F what hangs below.
 
-Main sources: ST Kinetics brochure (Reference/SAR21/research), [Small Arms Review](https://smallarmsreview.com/?p=1695), [weaponsystems.net](https://old.weaponsystems.net/weaponsystem/AA04%20-%20SAR-21.html), [Modern Firearms](https://modernfirearms.net/en/assault-rifles/singapore-assault-rifles/st-kinetics-sar-21-eng/), [M203](https://en.wikipedia.org/wiki/M203_grenade_launcher), [STK 40GL](https://en.wikipedia.org/wiki/STK_40_GL).
+## Files
+
+`Game/GunAdds.cs` (table, weights, round, laser), `Game/HumanTube.cs` (hands and movements), shapes `Resources/Guns/sar21pr, sar21_m203, sar21_holo, sar21_bayonet, gren40*.json`, holds in `GripHolds.json` (`sar21gl`, `sar21glf`, `gren40`, `sar21pr.rack`). The owner's own hands for the plain rifle were not touched. Tests: `bash _work/sim.sh adds`.
+
+## Sources
+
+Maker's brochure (`Reference/SAR21/research`); [factsheet of 1999](https://www.nas.gov.sg/archivesonline/data/pdfdoc/MINDEF_19990911001/MINDEF_19990911003.pdf); cadet manual (`Reference/SAR21`); [Jane's review, reprinted](https://sgforums.com/forums/1390/topics/110501/); [weaponsystems.net](https://weaponsystems.net/system/1684-ST%20Kinetics%20SAR-21); M203: [army figures](https://inetres.com/gp/military/infantry/grenade/M203.html), [rounds](https://inetres.com/gp/military/infantry/grenade/40mm_ammo.html), [sights](https://constitution.org/1-Activism/mil/wi/17th/m203.htm).

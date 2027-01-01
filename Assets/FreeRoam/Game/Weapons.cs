@@ -24,10 +24,10 @@ public static class Guns
     public static readonly GunDef P90 = new GunDef { name = "FN P90", model = "p90", cal = "57", bulletKg = 0.002f, v0 = 715f, bcG7 = 0.08f, spreadRad = 0.0007f, rpm = 900f, auto = true, mag = 50, reload = 2.8f, kickDeg = 0.6f, grip = new Vector3(0, -0.055f, 0.0f), fore = new Vector3(0, -0.05f, 0.12f), price = 3800 };
     public static readonly GunDef[] All = { Fists, Glock, MP5, SAR21, M16, AK, R870, AWM, P90 };
 
-    public static Transform Model(GunDef d, Transform parent, out GunKit.Info info)
+    public static Transform Model(GunDef d, Transform parent, out GunKit.Info info, int optic = 0, int under = 0)
     {
         info = null; if (string.IsNullOrEmpty(d.model)) { var e = new GameObject(d.name).transform; e.SetParent(parent, false); return e; }
-        var t = GunKit.Spawn(d.model, parent, out info); t.name = d.name; return t;
+        var t = GunKit.Spawn(GunAdds.Shape(d.model, optic), parent, out info); t.name = d.name; GunAdds.Fit(t, d.model, optic, under); return t;
     }
 }
 
@@ -36,7 +36,8 @@ public class Arsenal
 {
     public class Slot
     {
-        public GunDef d; public int inMag, reserve; public bool semi; public int optic;   // optic: what is mounted on it (GunSights: 0 its own sights, a red dot, a 4x scope); semi: the selector of an automatic gun stands on single shots
+        public GunDef d; public int inMag, reserve; public bool semi; public int optic, under; public bool tube, tubeFull = true; public int rounds40, range = 100;   // under: what hangs below the barrel (GunAdds); tube: the launcher is in use, not the rifle; range: what its sight is set to
+          // optic: what is mounted on it (GunSights: 0 its own sights, a red dot, a 4x scope); semi: the selector of an automatic gun stands on single shots
         BarrelThermal barrel; public BarrelThermal Barrel => d.melee ? null : barrel ??= new BarrelThermal { T = Atmosphere.AirTempC };   // every gun has its own hot barrel, whoever holds it
         // the heat of one round against a 5.56 in a rifle barrel: more powder heats more, a heavier barrel less
         public double HeatShare => d.cal switch { "9mm" => d.handgun ? 0.55 : 0.30, "762" => 1.05, "338" => 1.5, "12ga" => 0.9, "57" => 0.45, _ => 1.0 };
@@ -70,7 +71,7 @@ public class Arsenal
         var d = Cur.d;
         if (!d.melee)
         {
-            model = Guns.Model(d, owner.transform, out info);
+            model = Guns.Model(d, owner.transform, out info, Cur.optic, Cur.under); owner.GunUnder = Cur.under; owner.GunRail = GunAdds.Rail(Cur);
             owner.Gun = model; owner.GunGrip = d.grip; owner.GunFore = d.fore; owner.TwoHanded = !d.handgun; owner.GunId = d.model;
             if (info != null) { Sight = GunSights.Mount(model, info, d.model, Cur.optic); SightEye = BodyView.EyeBehind(Cur); burstLeft = 0; owner.GunSightY = info.sightY; owner.GunButtZ = info.buttZ; }
             owner.GunMag = model.Find("mag"); if (owner.GunMag) { owner.GunMagRest = owner.GunMag.localPosition; var mf = owner.GunMag.GetComponentInChildren<MeshFilter>(); owner.GunMagMid = owner.GunMagRest + (mf ? mf.sharedMesh.bounds.center : Vector3.zero); }
@@ -88,7 +89,7 @@ public class Arsenal
     public void Hold(float seconds) => nextShot = Mathf.Max(nextShot, Time.time + seconds);   // the other hand has something else to do
     public void Reload()
     {
-        var s = Cur; if (owner.TossT >= 0f) return; if (s == null || s.d.melee || Reloading || s.reserve <= 0 || s.inMag >= s.d.mag) return;
+        var s = Cur; if (owner.TossT >= 0f || owner.TubeT >= 0f || owner.StabT >= 0f) return; if (s != null && s.tube) { LoadTube(); return; } if (s == null || s.d.melee || Reloading || s.reserve <= 0 || s.inMag >= s.d.mag) return;
         bool first = !chain; if (first) emptyStart = s.inMag == 0; reloadLen = Human.ReloadTime(s.d, s.inMag == 0, first);
         reloadEnd = Time.time + reloadLen; owner.BeginReload(s.inMag == 0, first, reloadLen);
     }
@@ -113,7 +114,8 @@ public class Arsenal
     {
         var s = Cur; if (s == null) return false;
         var d = s.d;
-        if (Time.time < nextShot) return false;
+        if (Time.time < nextShot || owner.TubeT >= 0f || owner.StabT >= 0f) return false;
+        if (s.tube) { if (held) return false; return FireTube(s, muzzle, dir, eye); }
         if (d.melee) { if (held) return false; nextShot = Time.time + 60f / d.rpm; Punch(); return true; }
         if (d.tube && Reloading && s.inMag > 0) { reloadEnd = 0f; owner.EndReload(false); }   // a shotgun can be fired between shells
         if (Reloading) return false;
@@ -135,7 +137,7 @@ public class Arsenal
             Projectiles.Fire(eye ?? muzzle, dv.normalized * d.v0 * Random.Range(0.99f, 1.01f), d, owner, tracer, eye.HasValue ? muzzle - eye.Value : default);
         }
         if (owner.IsPlayer) Stats.Shot();
-        owner.Kick(d, s.inMag == 0);
+        owner.Kick(d, s.inMag == 0, GunAdds.Kick(s));
         Effects.Muzzle(muzzle, dir, d.handgun ? 0.6f : 1f);
         Synth.At(Synth.Gunshot(d.cal), muzzle, d.cal == "9mm" ? 0.8f : 1f, Random.Range(0.95f, 1.05f), 6f, 1500f);
         Crime.Gunshot(muzzle, owner);
@@ -152,6 +154,18 @@ public class Arsenal
         if (owner.IceT >= 1f) { owner.IceT = -1f; } if (icing != null && owner.IceT >= (iceOff ? 0.35f : 0.62f)) { if (iceOff) icing.PackRemove(); else icing.PackApply(); icing = null; }
         if (owner.IceT < 0f) icing = null;
     }
+    // ---------- the launcher under the barrel ----------
+    // B: the firing hand goes over to its trigger and back; R, or the shot before: a new round; the wheel: the range on its sight
+    public void Tube() { var s = Cur; if (s == null || s.under != GunAdds.LAUNCHER || Reloading || owner.TubeT >= 0f) return; s.tube = !s.tube; nextShot = Mathf.Max(nextShot, Time.time + 0.38f); Synth.Play2D(Synth.Click(), 0.5f); if (s.tube && !s.tubeFull) LoadTube(); }
+    public void TubeRange(int by) { var s = Cur; if (s == null || !s.tube) return; int r = Mathf.Clamp(s.range + by * GunAdds.STEP, GunAdds.FROM, GunAdds.TO); if (r == s.range) return; s.range = r; Synth.Play2D(Synth.Click(), 0.25f); }
+    void LoadTube() { var s = Cur; if (s.tubeFull || s.rounds40 <= 0 || owner.TubeT >= 0f) return; owner.TubeT = 0f; }
+    public void TubeLoaded() { var s = Cur; if (s == null || s.tubeFull || s.rounds40 <= 0) return; s.rounds40--; s.tubeFull = true; }   // (Human: the barrel is shut again)
+    bool FireTube(Slot s, Vector3 muzzle, Vector3 dir, Vector3? eye)
+    {
+        if (!s.tubeFull) { nextShot = Time.time + 0.3f; Synth.At(Synth.Click(), muzzle, 0.5f); LoadTube(); return false; } s.tubeFull = false; nextShot = Time.time + 0.55f; Vector3 from = model ? model.TransformPoint(GunAdds.TubeMuzzle) : muzzle; if (eye.HasValue && Physics.Linecast(owner.HeadPos, from, 1 << 0, QueryTriggerInteraction.Ignore)) from = eye.Value;   /* (the muzzle stands in a wall) */
+        TubeRound.Fire(from, dir, owner); owner.KickTube(GunAdds.Kick(s)); Effects.Muzzle(from, dir, 0.7f); Synth.At(Synth.Gunshot("12ga"), from, 0.75f, 0.52f, 6f, 600f); Crime.Gunshot(from, owner); return true;
+    }
+
     BarrelThermal icing; bool iceOff;
     // wraps a frozen gel pack round the barrel, or takes it off again (key C)
     public void Ice()

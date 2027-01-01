@@ -9,14 +9,14 @@ public enum BotLevel { Auto, Easy, Medium, Hard, Pro, Adaptive, Rush }
 // What is chosen before a match; remembered between sessions.
 [System.Serializable] public class ArenaSetup
 {
-    public ArenaMode mode = ArenaMode.Deathmatch; public int map = 0, mates = 3, foes = 4, gun = 2, minutes = 8, goal = 0, respawn = 3; public int[] level = new int[16], guns = new int[16], optics = { 0, 1, 0, 1, 1, 0, 0, 0 };   // optics: what is mounted on each gun of the rack; map -1: by lot; goal 0: the usual one; level, guns: one for each bot, own side first; guns -1: the bot picks
+    public ArenaMode mode = ArenaMode.Deathmatch; public int map = 0, mates = 3, foes = 4, gun = 2, minutes = 8, goal = 0, respawn = 3; public int[] level = new int[16], guns = new int[16], optics = { 0, 1, 0, 1, 1, 0, 0, 0 }, under = new int[8];   // optics: what is mounted on each gun of the rack; map -1: by lot; goal 0: the usual one; level, guns: one for each bot, own side first; guns -1: the bot picks
     public bool real, nades = true, ownFire = false, film = true; public int gravity = 100, jump = 100, speed = 100, energy = 100, heat = 100, rate = 100, heal = 100, walls = 0;   // real: wounds as in the rest of the game, otherwise as in a shooting game; ownFire: one can hit one's own side; the rest in per cent of the usual: weight of everything, height of a jump, speed of the bullets, what they carry, how the barrel heats up, rounds per minute, how fast health comes back; film: the opening and the ending; walls: 0 stop bullets, 1 thin ones let them through, 2 all of them do
     public const int SIDE = 8; public int Goal => goal > 0 ? goal : mode == ArenaMode.Flag ? 3 : mode == ArenaMode.Snipers ? 20 : 40;
     public bool Counted => goal > 0 || minutes == 0;   // "most kills": the first to reach the number wins, if one was chosen or nothing else would end the match
     public ArenaSetup Copy() => JsonUtility.FromJson<ArenaSetup>(JsonUtility.ToJson(this));   // the page changes its own copy, never the match that is running
     public ArenaSetup() { for (int i = 0; i < 16; i++) { level[i] = (int)BotLevel.Medium; guns[i] = -1; } }
     const string KEY = "fr.arena";
-    public static ArenaSetup Read() { try { var s = JsonUtility.FromJson<ArenaSetup>(PlayerPrefs.GetString(KEY, "")); if (s != null && s.level != null && s.level.Length == 16 && s.guns != null && s.guns.Length == 16) { s.map = Mathf.Clamp(s.map, -1, ArenaMap.All.Length - 1); s.mates = Mathf.Clamp(s.mates, 0, SIDE - 1); s.foes = Mathf.Clamp(s.foes, 1, SIDE); s.gun = Mathf.Clamp(s.gun, 0, Arena.Rack.Length - 1); if (s.optics == null || s.optics.Length != Arena.Rack.Length) s.optics = new ArenaSetup().optics; return s; } } catch (System.Exception) { } return new ArenaSetup(); }
+    public static ArenaSetup Read() { try { var s = JsonUtility.FromJson<ArenaSetup>(PlayerPrefs.GetString(KEY, "")); if (s != null && s.level != null && s.level.Length == 16 && s.guns != null && s.guns.Length == 16) { s.map = Mathf.Clamp(s.map, -1, ArenaMap.All.Length - 1); s.mates = Mathf.Clamp(s.mates, 0, SIDE - 1); s.foes = Mathf.Clamp(s.foes, 1, SIDE); s.gun = Mathf.Clamp(s.gun, 0, Arena.Rack.Length - 1); if (s.optics == null || s.optics.Length != Arena.Rack.Length) s.optics = new ArenaSetup().optics; if (s.under == null || s.under.Length != Arena.Rack.Length) s.under = new int[Arena.Rack.Length]; return s; } } catch (System.Exception) { } return new ArenaSetup(); }
     public void Keep() { if (Hud.Unattended) return; PlayerPrefs.SetString(KEY, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
 }
 
@@ -131,7 +131,7 @@ public class Arena : MonoBehaviour
     {
         if (Hud.MenuOpen) return; p.Paused = true; if (Cursor.lockState != CursorLockMode.None) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } var kb = Keyboard.current; if (kb == null) return; float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f); if (lockT >= 0f) { lockT -= dt; if (lockT <= 0f) Free(false); return; }
         PickLeft -= dt; if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || PickLeft <= 0f) { Pick(Aim); return; } for (int i = 0; i < Rack.Length; i++) if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { Point(i); return; }
-        if (kb.eKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) NextSight(1); else if (kb.qKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame) NextSight(-1);
+        if (kb.eKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) NextSight(1); else if (kb.qKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame) NextSight(-1); else if (kb.fKey.wasPressedThisFrame && GunAdds.Takes(Rack[Aim].model, GunAdds.LAUNCHER)) Below((Under(Aim) + 1) % GunAdds.KINDS);
         int d = (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame ? 1 : 0) - (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame ? 1 : 0); if (d != 0) Point((Aim + d + Rack.Length) % Rack.Length);
         // the heart beats faster as the time runs out
         beatAt -= dt; if (beatAt <= 0f) { float k = Mathf.Clamp01(PickLeft / PickAll); beatAt = Mathf.Lerp(0.40f, 1.05f, k); Beat = Time.unscaledTime; var thump = Synth.Noise("heart", 0.13f, 1f, 95f); Synth.Play2D(thump, Mathf.Lerp(0.85f, 0.45f, k)); Synth.Play2D(thump, Mathf.Lerp(0.55f, 0.28f, k), 0.17f); }
@@ -141,7 +141,10 @@ public class Arena : MonoBehaviour
     public static int Optic(int gun) { if (gun < 0 || Set == null) return 0; int o = Set.optics[gun]; return GunSights.Takes(Rack[gun].model, o) ? o : 0; }
     // another sight on the gun he is looking at
     public static void Sight(int o) { if (!Picking || Locked || !GunSights.Takes(Rack[Aim].model, o) || Optic(Aim) == o) return; Set.optics[Aim] = o; Set.Keep(); Synth.Play2D(Synth.Click(), 0.6f); }
-    static void NextSight(int d) { for (int k = 1; k < 3; k++) { int o = ((Optic(Aim) + d * k) % 3 + 3) % 3; if (GunSights.Takes(Rack[Aim].model, o)) { Sight(o); return; } } }
+    // what hangs below its barrel
+    public static int Under(int gun) { if (gun < 0 || Set == null) return 0; int u = Set.under[gun]; return GunAdds.Takes(Rack[gun].model, u) ? u : 0; }
+    public static void Below(int u) { if (!Picking || Locked || !GunAdds.Takes(Rack[Aim].model, u) || Under(Aim) == u) return; Set.under[Aim] = u; Set.Keep(); Synth.Play2D(Synth.MagIn(), 0.5f); }
+    static void NextSight(int d) { for (int k = 1; k < GunSights.KINDS; k++) { int o = ((Optic(Aim) + d * k) % GunSights.KINDS + GunSights.KINDS) % GunSights.KINDS; if (GunSights.Takes(Rack[Aim].model, o)) { Sight(o); return; } } }
     public static void Point(int i) { if (!Picking || Locked) return; if (i == Aim) { Pick(i); return; } Aim = i; Synth.Play2D(Synth.MagIn(), 0.4f); }
     public static void Pick(int i) { if (!Picking || Me == null) return; Aim = Me.gun = Set.gun = i; Set.Keep(); lockT = 0.65f; Synth.Play2D(Synth.Rack(), 0.8f); Synth.Play2D(Synth.Noise("film", 0.9f, 1f, 110f), 0.9f, 0.08f); }
 
@@ -174,7 +177,7 @@ public class Arena : MonoBehaviour
     static void Arm(Fighter f)
     {
         var a = f.arms; if (!f.Me) f.gun = f.bot.PickGun(); var d = Mode == ArenaMode.Snipers ? Guns.AWM : Rack[Mathf.Clamp(f.gun, 0, Rack.Length - 1)]; a.slots.RemoveAll(s => !s.d.melee); a.reloadEnd = 0f; if (a.slots.Count == 0) a.Give(Guns.Fists, 0);
-        var got = a.Give(d, 0); got.optic = f.Me ? Optic(System.Array.IndexOf(Rack, d)) : 0;
+        var got = a.Give(d, 0); got.optic = f.Me ? Optic(System.Array.IndexOf(Rack, d)) : 0; got.under = f.Me ? Under(System.Array.IndexOf(Rack, d)) : 0; if (got.under == GunAdds.LAUNCHER) { got.tubeFull = Set.nades; got.rounds40 = Set.nades ? 3 : 0; }
         foreach (var s in a.slots) if (!s.d.melee) { s.inMag = s.d.mag; s.reserve = 999; } if (f.Me) for (int i = 0; i < Ammo.KINDS; i++) Ammo.Set(i, 999); a.cur = 0; a.nextShot = 0f; a.Select(1);
     }
 
@@ -257,6 +260,21 @@ public class Arena : MonoBehaviour
             var g = nades[i]; if (Time.time < g.at) continue; nades.RemoveAt(i); if (!g.t) continue; Vector3 p = g.t.position + Vector3.up * 0.15f; Destroy(g.t.gameObject); using (Hitch.Span("blast")) { Effects.Blast(p); Synth.At(Synth.Explosion(), p, 1f, 1.15f, 8f, 500f); } Noise(g.by, 60f); if (!Live) continue; blast = true;
             foreach (var f in All.ToArray()) { if (!Live) break; if (!f.Up || f.Safe || f != g.by && !Foe(g.by, f) && !Set.ownFire) continue; Vector3 c = f.h.Center; float d = Vector3.Distance(c, p); if (d > REACH || !Sees(p, c) && !Sees(p, f.h.HeadPos)) continue; f.h.LastAttacker = g.by.h; f.h.Damage(Mathf.Lerp(130f, 15f, d / REACH), g.by.h); if (f.h.Dead && f.h.Ragdolled) f.h.Ragdoll((c - p).normalized * 90f + Vector3.up * 40f, c); } blast = false;
         }
+    }
+
+    // a 40 mm round goes off: deadly within five metres, wounds out to fifteen; walls stop its splinters
+    public static void Burst40(Human by, Vector3 p)
+    {
+        using (Hitch.Span("blast")) { Effects.Blast(p); Synth.At(Synth.Explosion(), p, 1f, 1.3f, 8f, 500f); } var g = Of(by); if (!On || g == null) { foreach (var h in Human.All.ToArray()) { if (!h || h.Dead) continue; float d = Vector3.Distance(h.Center, p); if (d < GunAdds.REACH && Sees(p, h.Center)) { h.LastAttacker = by; h.Damage(Splinters(d), by); if (h.Dead) h.Ragdoll((h.Center - p).normalized * 90f + Vector3.up * 40f, h.Center); } } return; }
+        Noise(g, 60f); if (!Live) return; blast = true; foreach (var f in All.ToArray()) { if (!Live) break; if (!f.Up || f.Safe || f != g && !Foe(g, f) && !Set.ownFire) continue; Vector3 c = f.h.Center; float d = Vector3.Distance(c, p); if (d > GunAdds.REACH || !Sees(p, c) && !Sees(p, f.h.HeadPos)) continue; f.h.LastAttacker = by; float was = f.h.Health; f.h.Damage(Splinters(d), by); if (g.Me && f != g && f.h.Health < was) Hud.HitMarker(false, f.h.Dead); if (f.h.Dead && f.h.Ragdolled) f.h.Ragdoll((c - p).normalized * 90f + Vector3.up * 40f, c); } blast = false;
+    }
+    static float Splinters(float d) => d <= GunAdds.KILL ? Mathf.Lerp(150f, 101f, d / GunAdds.KILL) : Mathf.Lerp(85f, 6f, (d - GunAdds.KILL) / (GunAdds.REACH - GunAdds.KILL));
+    // the bayonet: whoever stands within reach of its point, straight ahead
+    static readonly RaycastHit[] touch = new RaycastHit[12]; public static void Thrust(Human by)
+    {
+        var p = Player.I; Vector3 o = p.cam.transform.position, fw = p.cam.transform.forward; int n = Physics.SphereCastNonAlloc(o, 0.14f, fw, touch, 1.75f, ~(1 << 2), QueryTriggerInteraction.Ignore); int k = -1; for (int i = 0; i < n; i++) { var c = touch[i].collider; if (c is CharacterController || Human.Of(c) == by) continue; if (k < 0 || touch[i].distance < touch[k].distance) k = i; } if (k < 0) return;
+        var h = Human.Of(touch[k].collider); if (h == null) { Synth.At(Synth.Tinkle(), touch[k].point, 0.6f, 0.7f); if (touch[k].distance > 0f) Effects.Sparks(touch[k].point, touch[k].normal); return; } if (h.Dead) return; if (On) { var a = Of(by); var f = Of(h); if (f == null || a == null || !Live || f.Safe || !Foe(a, f) && !Set.ownFire) return; a.fired = true; }
+        h.LastAttacker = by; h.Damage(On && !Set.real ? 75f : 90f, by); if (h.Dead && h.Ragdolled) h.Ragdoll(fw * 70f, h.Center); Synth.At(Synth.Thud(), h.Center, 0.9f, 1.2f); Hud.HitMarker(false, h.Dead); if (!On) Crime.Report(Crime.Kind.Assault, h.transform.position, by);
     }
 
     // ---------- the player's legs: low on bent knees (Ctrl held), and the slide out of a sprint ----------

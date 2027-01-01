@@ -607,7 +607,7 @@ public class ArtistView : MonoBehaviour
     // The real SAR-21 reticle (from the owner's photo through the scope): thin black wires across the full window, a thick ring at the crossing with an open centre, and a tiny dot in it.
     void ReticleMesh(System.Collections.Generic.List<Vector3> v, System.Collections.Generic.List<int> t, float z, float R)
     {
-        float e = R * 0.985f, w = R * 0.0065f, r0 = R * 0.058f, r1 = R * 0.112f, dot = R * 0.011f;
+        float e = R * 0.985f, w = R * 0.0084f, r0 = R * 0.050f, r1 = R * 0.100f, dot = R * 0.0045f;
         System.Action<float, float, float, float> box = (x0, y0, x1, y1) =>
         {
             Vector3 a = new Vector3(x0, ScopeY + y0, z), b = new Vector3(x1, ScopeY + y0, z), c = new Vector3(x1, ScopeY + y1, z), d0 = new Vector3(x0, ScopeY + y1, z);
@@ -1537,6 +1537,7 @@ public class ArtistView : MonoBehaviour
         }
         return far;
     }
+    public bool LaserFrom(out Vector3 at, out Vector3 dir) { at = dir = default; if (sarBasePivot == null || d == null || !d.sar) return false; at = sarBasePivot.TransformPoint(GunAdds.LightAt); dir = sarBasePivot.rotation * Vector3.forward; return true; }
     Vector3 MuzzleWorld() => d.sar && sarBasePivot != null ? sarBasePivot.TransformPoint(new Vector3(0f, 0.0325f, 0.36f)) : cam.transform.TransformPoint(Vector3.Lerp(new Vector3(0.1f, -0.1f, 0.75f), new Vector3(0f, -0.06f, 0.75f), aim.AimAmount));
     // One round of the carried gun: it leaves along the sight line, raised by the gun's zero, turned by the hot barrel (dev) and scattered by the gun's own spread. The world hears it as it does a third-person shot.
     void GameShot(Arsenal.Slot s, Quaternion dev)

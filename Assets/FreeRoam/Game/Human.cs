@@ -591,12 +591,12 @@ public partial class Human : MonoBehaviour
 
     // the right hand on the grip, the left on the forend; the gun points at the aim point (or hangs low-ready when not aiming)
     // the fitted holds of the gun in hand and of the steering wheel, looked up once (their keys are joined strings: a new one for every hand every frame)
-    HandHold heldR, heldL, heldMag, wheelR, wheelL; string heldId; bool wheelRead;
+    HandHold heldR, heldL, heldMag, wheelR, wheelL; string heldId, heldOn; bool wheelRead;
     void HoldGun()
     {
         if (mocap)
         {
-            if (heldId != GunId) { heldId = GunId; heldR = HoldOf(bodyName, GunId, false); heldL = HoldOf(bodyName, GunId, true); heldMag = HoldOf(bodyName, GunId + ".mag", true); OfficerDrills(); }
+            if (heldId != GunId || heldOn != HoldId) { heldId = GunId; heldOn = HoldId; heldR = HoldOf(bodyName, GunId, false); heldL = HoldOf(bodyName, heldOn, true) ?? HoldOf(bodyName, GunId, true); heldMag = HoldOf(bodyName, GunId + ".mag", true); OfficerDrills(); }
             var hr = heldR; var hl = heldL;
             if (hr != null && hl != null) { HoldFitted(hr, hl); return; }
         }

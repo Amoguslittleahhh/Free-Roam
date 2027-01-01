@@ -7,14 +7,15 @@ using UnityEngine.UIElements;
 //   Chevron  a short 4x combat scope: a lit red chevron, its tip is the aim, and a ladder below it whose rungs are where this very gun's rounds strike at longer range
 //   Pso      the 4x scope of the Soviet rifles: a lit chevron with three more below, a scale to both sides, and the curve that tells how far a standing man is
 //   Claw     the 4x scope clamped onto submachine guns: two bars with a scale and a pointed post
-//   Ring     the 1.5x scope built into the SAR-21: a fine cross through the whole window, an open ring in the middle and a dot in it
+//   Ring     the scope built into the SAR-21 (1.5x, or 3x): measured on a photograph taken through it. A fine cross through the whole window, a black ring whose outer edge lies at a tenth of the window's radius and its hole at a twentieth, a tiny dot in the hole;
+//            round the dark eyepiece the world goes on, as in that photograph
 public static class ScopeGlass
 {
     public enum Kind { None, Sniper, Chevron, Pso, Claw, Ring }
     static VisualElement glass; static Kind kind; static float fov, shown, last; static Vector2 shade; static GunDef gun; static int frame = -9; static readonly Dictionary<(GunDef, float, float, int), float> falls = new Dictionary<(GunDef, float, float, int), float>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { glass = housing = shadow = null; bars = null; ringTex = shadeTex = null; kind = Kind.None; frame = -9; falls.Clear(); shown = 0f; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { glass = housing = shadow = null; bars = null; ringTex = shadeTex = ownTex = ownShade = null; kind = Kind.None; frame = -9; falls.Clear(); shown = 0f; }
     public static bool On => kind != Kind.None && Time.frameCount - frame <= 1 && shown > 0.5f;   // the eye is at a scope: only the world is seen
-    public static Kind Of(Arsenal.Slot s) => s == null ? Kind.None : s.optic == GunSights.SCOPE ? s.d.model == "ak47" ? Kind.Pso : s.d.model == "mp5" ? Kind.Claw : Kind.Chevron : s.d.model == "awm" ? Kind.Sniper : s.d.model == "sar21" ? Kind.Ring : Kind.None;
+    public static Kind Of(Arsenal.Slot s) => s == null ? Kind.None : s.optic == GunSights.SCOPE ? s.d.model == "ak47" ? Kind.Pso : s.d.model == "mp5" ? Kind.Claw : Kind.Chevron : s.d.model == "awm" ? Kind.Sniper : s.d.model == "sar21" && s.optic != GunSights.DOT ? Kind.Ring : Kind.None;
 
     // asked for in every frame in which the eye is at the glass. k: how far it is there (0..1); off: how far the eye is from the middle of the eyepiece (a share of its radius): then a shadow comes in from that side
     public static void Show(Arsenal.Slot s, float fieldOfView, float k, Vector2 off)
@@ -88,7 +89,7 @@ public static class ScopeGlass
             }
             case Kind.Ring:
             {
-                foreach (var d in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down }) Line(c + d * R * 0.112f, c + d * R, 2.4f, ink); Hoop(c, R * 0.085f, R * 0.042f, ink); g.fillColor = ink; Round(g, c, R * 0.011f); break;
+                Color black = new Color(0.012f, 0.012f, 0.014f, a); foreach (var d in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down }) Line(c + d * R * 0.097f, c + d * R, Mathf.Max(R * 0.0168f / u, 1.5f), black); g.strokeColor = black; g.lineWidth = R * 0.05f; Loop(g, c, R * 0.075f); g.fillColor = black; Round(g, c, Mathf.Max(R * 0.0042f, 1.1f * u)); break;
             }
         }
     }
@@ -96,27 +97,29 @@ public static class ScopeGlass
     // ---------- what is round the picture ----------
     // Seen from a few centimetres the eyepiece is a broad dark ring out of focus: a deep shadow where the glass ends, then the metal and rubber of the housing with a little light on the upper left, its outer edge lost in the dark. Worked out once, as a picture
     const int TEX = 768; const float REACH = 2.1f;   // the picture reaches as far as this many radii of the glass
-    static Texture2D Housing(bool body)
+    static Texture2D Housing(bool body, bool own = false)
     {
         var t = new Texture2D(TEX, TEX, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = body ? "eyepiece" : "eye shadow", hideFlags = HideFlags.DontSave }; var c = new Color32[TEX * TEX]; float S(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3f - 2f * x); }
         for (int y = 0; y < TEX; y++) for (int x = 0; x < TEX; x++)
         {
             float u = ((x + 0.5f) / TEX * 2f - 1f) * REACH, v = ((y + 0.5f) / TEX * 2f - 1f) * REACH, r = Mathf.Sqrt(u * u + v * v); float al, g = 0f;
-            if (!body) { al = S(0.90f, 1.22f, r); c[y * TEX + x] = new Color32(0, 0, 0, (byte)(al * 255f)); continue; }
+            if (!body) { al = S(0.90f, 1.22f, r) * (own ? 1f - S(1.24f, 1.34f, r) : 1f); c[y * TEX + x] = new Color32(0, 0, 0, (byte)(al * 255f)); continue; }
             al = Mathf.Max(0.20f * S(0.62f, 1f, r), S(0.965f, 1.006f, r)); float light = r > 0.01f ? Mathf.Clamp01((-u * 0.50f + v * 0.86f) / r * 0.5f + 0.5f) : 0f, ring = S(1.03f, 1.13f, r) * (1f - S(1.36f, 1.62f, r)), lip = S(1.06f, 1.12f, r) * (1f - S(1.13f, 1.22f, r));
-            g = ring * (0.050f + 0.075f * light * light) + lip * 0.055f * light * light * light; float grain = Mathf.PerlinNoise(x * 0.9f + 7f, y * 0.9f + 3f) * 0.010f * ring; g = Mathf.Max(0f, g + grain - 0.005f * ring); c[y * TEX + x] = new Color32((byte)(g * 250f), (byte)(g * 252f), (byte)(g * 262f), (byte)(al * 255f));
+            g = ring * (0.050f + 0.075f * light * light) + lip * 0.055f * light * light * light; if (own) { float top = (1f - S(0.50f, 0.64f, Mathf.Abs(u + 0.10f) + (v - 1.2f) * 0.22f)) * S(1.0f, 1.1f, v), leg = (1f - S(0.84f, 1.02f, Mathf.Abs(u) - (-v - 1.2f) * 0.10f)) * S(1.0f, 1.1f, -v), rim = 1f - S(1.22f, 1.37f, r); al *= Mathf.Max(rim, Mathf.Max(top, leg) * 0.985f); g = g * 0.55f * rim; }
+            float grain = Mathf.PerlinNoise(x * 0.9f + 7f, y * 0.9f + 3f) * 0.010f * ring; g = Mathf.Max(0f, g + grain - 0.005f * ring); c[y * TEX + x] = new Color32((byte)(g * 250f), (byte)(g * 252f), (byte)(g * 262f), (byte)(al * 255f));
         }
         t.SetPixels32(c); t.Apply(false, true); return t;
     }
-    static Texture2D ringTex, shadeTex; static VisualElement housing, shadow; static VisualElement[] bars;
-    public static void Prepare() { if (!ringTex) ringTex = Housing(true); if (!shadeTex) shadeTex = Housing(false); }
+    static Texture2D ringTex, shadeTex, ownTex, ownShade; static VisualElement housing, shadow; static VisualElement[] bars;
+    public static void Prepare() { if (!ringTex) ringTex = Housing(true); if (!shadeTex) shadeTex = Housing(false); if (!ownTex) ownTex = Housing(true, true); if (!ownShade) ownShade = Housing(false, true); }
     // how large the glass is on the screen, a share of half its height: long scopes sit close to the eye, short ones show more of their housing
-    static float Glass(Kind k) => k == Kind.Sniper ? 0.84f : k == Kind.Ring ? 0.80f : 0.74f;
+    static float Glass(Kind k) => k == Kind.Sniper ? 0.84f : k == Kind.Ring ? 0.66f : 0.74f;
     static void Around()
     {
         Prepare(); if (housing == null) { VisualElement E(Texture2D t) { var e = new VisualElement { pickingMode = PickingMode.Ignore }; e.style.position = Position.Absolute; if (t) { e.style.backgroundImage = t; e.style.backgroundSize = new BackgroundSize(Length.Percent(100f), Length.Percent(100f)); } else e.style.backgroundColor = Color.black; glass.Add(e); return e; } shadow = E(shadeTex); housing = E(ringTex); bars = new[] { E(null), E(null), E(null), E(null), E(null), E(null), E(null), E(null) }; }
         var area = glass.contentRect; if (area.width < 1f || float.IsNaN(area.width)) return; float R = area.height * 0.5f * Glass(kind), half = R * REACH; void Put(VisualElement e, float x0, float y0, float x1, float y1) { e.style.left = x0; e.style.top = y0; e.style.width = Mathf.Max(0f, x1 - x0); e.style.height = Mathf.Max(0f, y1 - y0); }
         void Square(VisualElement e, int bar, Vector2 m) { Put(e, m.x - half, m.y - half, m.x + half, m.y + half); Put(bars[bar], -4f, -4f, m.x - half + 1f, area.height + 4f); Put(bars[bar + 1], m.x + half - 1f, -4f, area.width + 4f, area.height + 4f); Put(bars[bar + 2], -4f, -4f, area.width + 4f, m.y - half + 1f); Put(bars[bar + 3], -4f, m.y + half - 1f, area.width + 4f, area.height + 4f); }
-        Square(housing, 0, area.center); bool off = shade.sqrMagnitude > 1e-5f; Ui.Show(shadow, off); for (int i = 4; i < 8; i++) Ui.Show(bars[i], off); if (off) Square(shadow, 4, area.center + shade * R * 0.9f);
+        bool ring = kind == Kind.Ring; housing.style.backgroundImage = ring ? ownTex : ringTex; shadow.style.backgroundImage = ring ? ownShade : shadeTex; for (int i = 0; i < 4; i++) Ui.Show(bars[i], !ring);
+        Square(housing, 0, area.center); bool off = shade.sqrMagnitude > 1e-5f; Ui.Show(shadow, off); for (int i = 4; i < 8; i++) Ui.Show(bars[i], off && !ring); if (off) Square(shadow, 4, area.center + shade * R * 0.9f);
     }
 }

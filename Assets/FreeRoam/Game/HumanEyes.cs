@@ -10,7 +10,7 @@ public partial class Human
 
     // ---------- a grenade: the support hand leaves the gun, comes up beside the head and throws; the gun goes down a little meanwhile ----------
     public const float TossLen = 0.62f, TossOut = 0.26f; [System.NonSerialized] public float TossT = -1f; GameObject tossed;
-    public bool Toss() { if (TossT >= 0f || ReloadT >= 0f || Dead) return false; if (IsPlayer && Player.I.ArtistOn && Player.I.fp.Artist && Player.I.fp.Artist.Busy) return false; TossT = 0f; return true; }
+    public bool Toss() { if (TossT >= 0f || TubeT >= 0f || StabT >= 0f || ReloadT >= 0f || Dead) return false; if (IsPlayer && Player.I.ArtistOn && Player.I.fp.Artist && Player.I.fp.Artist.Busy) return false; TossT = 0f; return true; }
     void TossStep(float dt) { if (TossT < 0f) return; TossT += dt; if (TossT >= TossLen) TossT = -1f; if (tossed && (TossT < 0f || TossT >= TossOut)) Destroy(tossed); }
     void TossHand(HandHold hl, Vector3 E, Quaternion v, Vector3 tp, Quaternion tq, float s)
     {
@@ -34,8 +34,9 @@ public partial class Human
         bobW = Mathf.MoveTowards(bobW, Mathf.Clamp01(pace / 4.7f), dt * 5f); bobT += dt * Mathf.PI * Mathf.Clamp(pace * 0.44f, 1.2f, 2.9f); Vector3 bob = new Vector3(Mathf.Sin(bobT) * 0.0055f, -Mathf.Abs(Mathf.Cos(bobT)) * 0.0055f, 0f) * bobW; rollW = Mathf.Lerp(rollW, Mathf.Clamp(-go.x * 0.35f, -1.6f, 1.6f) + Lean * 9f, 1f - Mathf.Exp(-9f * dt));
         Quaternion rot = v * Quaternion.Euler(lag.y * free, lag.x * free, rollW * free); Vector3 pos = E + v * ((HipOf(GunId) + bob + Vector3.down * LandDip * 0.05f) * s) - rot * GunGrip;
         if (a > 0f) { Vector3 sight = E + v * new Vector3(0f, 0f, p.arms.SightEye) - rot * p.arms.Sight; pos = Vector3.Lerp(pos, sight, a); }
+        if (GunUnder != 0) TubePose(E, v, a, s, ref pos, ref rot);
         // a sprint: across the chest, swinging with the steps
-        eyesRun = Mathf.MoveTowards(eyesRun, EyesRun && ReloadT < 0f && drawT >= 1f && IceT < 0f ? 1f : 0f, dt / (EyesRun ? 0.22f : 0.15f)); if (eyesRun > 0f)
+        eyesRun = Mathf.MoveTowards(eyesRun, EyesRun && ReloadT < 0f && drawT >= 1f && IceT < 0f && TubeT < 0f && StabT < 0f ? 1f : 0f, dt / (EyesRun ? 0.22f : 0.15f)); if (eyesRun > 0f)
         {
             float k = Ease(eyesRun) * (1f - r) * free; Quaternion q = v * Quaternion.Euler(TwoHanded ? RunTurn : RunTurnP) * Quaternion.Euler(0f, 0f, Mathf.Sin(bobT) * 2f); Vector3 at = E + v * ((TwoHanded ? RunAt : RunAtP) + (GunId == "p90" ? new Vector3(0.02f, 0.01f, 0.09f) : Vector3.zero) + bob * 2.2f) * s - q * hr.p; pos = Vector3.Lerp(pos, at, k); rot = Quaternion.Slerp(rot, q, k);
         }
@@ -52,8 +53,9 @@ public partial class Human
 
         trigW = Mathf.MoveTowards(trigW, Aiming && aimW > 0.75f && ReloadT < 0f ? 1f : 0f, dt / 0.10f); Fingers(false, hr, trigW > 0f ? hTrig : null, trigW);
         if (r > 0f && ReloadT >= 0f) { Reload(hr, hl, s, pos + rot * hl.p, rot * hl.q, 1f); return; }
-        if (bolting && cycleT > 0f && hBolt != null) Bolt(hr); else Arm(false, pos + rot * hr.p, rot * hr.q);
+        if (bolting && cycleT > 0f && hBolt != null) Bolt(hr); else if (GunUnder == GunAdds.LAUNCHER) TubeHandR(hr, pos, rot, trigW); else Arm(false, pos + rot * hr.p, rot * hr.q);
         RestMag(); if (kept && kept.activeSelf && Time.time >= refillAt) kept.SetActive(false); BeltShow(false); if (TwoHanded && r > 0f) hl = Nearer(hl, pos, rot); Vector3 lp = hl.p; if (pump) lp.z += pump.localPosition.z - pumpRest.z; Vector3 tp = pos + rot * lp; Quaternion tq = rot * hl.q;
+        if (TubeT >= 0f && hRound != null) { TubeLoad(hl, E, v, pos, rot, s); return; }
         if (backT < 0.24f) { backT += dt; float k = S(0f, 0.15f, backT), c = S(0.14f, 0.24f, backT); Arm(true, Vector3.Lerp(Vector3.Lerp(transform.TransformPoint(lastL), tp + rot * ForeOff, k), tp, c), Quaternion.Slerp(transform.rotation * lastLq, tq, k)); Fingers(true, Opened(hl, true), hl, c); return; }
         if (IceT >= 0f) { IceHand(hl, tp, tq); return; }
         if (TossT >= 0f) { TossHand(hl, E, v, tp, tq, s); return; }
