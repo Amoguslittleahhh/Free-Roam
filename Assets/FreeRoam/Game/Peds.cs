@@ -140,9 +140,10 @@ public class Ped : MonoBehaviour
     void Jump(Vector3 from, float secs) { Rise(); lead = null; mode = Mode.Free; threat = from; freeUntil = Time.time + secs; panicUntil = Time.time + secs + 0.5f; h.Panic = 0.4f; pace = Mathf.Max(pace, 3f); }
 
     // ---------- stopping and going on ----------
+    Transform plate;
     void Rise()
     {   // out of the seat, out of the queue
-        if (h.Seated && seat != null) { h.Seated = false; transform.position = Peds.Flat(seat.at + Quaternion.Euler(0f, seat.yaw, 0f) * Vector3.forward * 0.55f); mode = Mode.Stand; }
+        if (plate) { Destroy(plate.gameObject); plate = null; h.EatFrom = null; } if (h.Seated && seat != null) { h.Seated = false; transform.position = Peds.Flat(seat.at + Quaternion.Euler(0f, seat.yaw, 0f) * Vector3.forward * 0.55f); mode = Mode.Stand; }
         if (seat != null) { seat.by = null; seat = null; } if (line != null) { Peds.LeaveLine(line, this); line = null; } talkTo = null; face = null;
     }
     public void Stand(float secs, Vector3? towards = null, Human with = null) { if (mode == Mode.Sit) return; mode = Mode.Stand; standTill = Time.time + secs; face = towards; talkTo = with; }
@@ -337,7 +338,7 @@ public class Ped : MonoBehaviour
     }
     void TakeSeat()
     {
-        if (seat == null) { Rejoin(); return; } transform.SetPositionAndRotation(seat.at, Quaternion.Euler(0f, seat.yaw, 0f)); h.Velocity = Vector3.zero; h.SeatDrop = Mathf.Repeat(seat.at.y - City.KERB, 3f) is > 0.3f and < 0.6f and float up ? up : 0.45f; h.Seated = true; if (h.Holding == Human.Thing.Umbrella || h.Holding == Human.Thing.Bag) h.Hold(Human.Thing.None);
+        if (seat == null) { Rejoin(); return; } transform.SetPositionAndRotation(seat.at, Quaternion.Euler(0f, seat.yaw, 0f)); h.Velocity = Vector3.zero; h.SeatDrop = Mathf.Repeat(seat.at.y - City.KERB, 3f) is > 0.3f and < 0.6f and float up ? up : 0.45f; h.Seated = true; if (eats && !plate) plate = Meals.Serve(h, seat); if (h.Holding == Human.Thing.Umbrella || h.Holding == Human.Thing.Bag) h.Hold(Human.Thing.None);
     }
     void Queue(float dt, float now, Vector3 prev)
     {
@@ -405,7 +406,7 @@ public static class Peds
     static int afoot, afootAt = -1; public static int Afoot { get { if (afootAt == Time.frameCount) return afoot; afootAt = Time.frameCount; afoot = 0; foreach (var h in People) if (h && !h.Seated) afoot++; return afoot; } }
     public const float More = 1.25f, FAR = 135f;   // people keep closer to the player than they did (135 m instead of 170), so that with a quarter more of them the streets around him are twice as full
     public static bool Full { get; private set; }   // as many walkers as there should be
-    public class Seat { public Vector3 at; public float yaw; public Ped by; }   // at: the middle of the seat's surface; yaw: where the knees point
+    public class Seat { public Vector3 at; public float yaw; public Ped by; public bool table, taken; }   // at: the middle of the seat's surface; yaw: where the knees point
     static readonly List<Seat> seats = new List<Seat>();
     class Row { public readonly List<Ped> who = new List<Ped>(); public float next; } static readonly Dictionary<Place, Row> lines = new Dictionary<Place, Row>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; People.Clear(); timer = sayT = beatT = shadyT = meetT = greetT = 0f; lookAt = 0; shady = null; waitsFor = null; waitB = null; Full = false; seats.Clear(); lines.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
@@ -416,10 +417,12 @@ public static class Peds
         foreach (var q in City.BusStops) { Vector3 inw = new Vector3(-q.travel.z, 0f, q.travel.x), m = q.at + inw * 0.91f; for (int k = -1; k <= 1; k += 2) AddSeat(m + q.travel * 0.55f * k + Vector3.up * 0.47f, Quaternion.LookRotation(-inw).eulerAngles.y); }   // the benches of the bus shelters (as City.Shelter puts them)
     }
     // ---------- for the builders of the city, the interiors and the buses ----------
-    public static void AddSeat(Vector3 at, float yaw) => seats.Add(new Seat { at = at, yaw = yaw });
+    public static void AddSeat(Vector3 at, float yaw, bool table = false) => seats.Add(new Seat { at = at, yaw = yaw, table = table });
+    // the nearest free stool at a table (the player's)
+    public static Seat FreeTable(Vector3 near, float r) { Seat best = null; float bd = r * r; foreach (var q in seats) { if (!q.table || q.taken || q.by) continue; float x = q.at.x - near.x, z = q.at.z - near.z, d = x * x + z * z; if (d < bd && Mathf.Abs(q.at.y - near.y) < 2f) { bd = d; best = q; } } return best; }
     // a park bench as City.Bench places it: feet of the bench at p, the back rest behind
     public static void Bench(Vector3 p, float yaw) { var q = Quaternion.Euler(0f, yaw, 0f); AddSeat(p + q * new Vector3(-0.42f, 0.46f, 0.04f), yaw); AddSeat(p + q * new Vector3(0.42f, 0.46f, 0.04f), yaw); }
-    public static Seat FreeSeat(Vector3 near, float r) { Seat best = null; float bd = r * r; foreach (var q in seats) { if (q.by != null) { if (!q.by) q.by = null; else continue; } float d = (q.at - near).sqrMagnitude; if (d < bd && (best == null || Random.value < 0.7f)) { bd = d; best = q; } } return best; }
+    public static Seat FreeSeat(Vector3 near, float r) { Seat best = null; float bd = r * r; foreach (var q in seats) { if (q.taken) continue; if (q.by != null) { if (!q.by) q.by = null; else continue; } float d = (q.at - near).sqrMagnitude; if (d < bd && (best == null || Random.value < 0.7f)) { bd = d; best = q; } } return best; }
 
     public static Vector3 Flat(Vector3 p) { p.y = City.BlockAt(p.x, p.z) != null ? City.KERB : 0f; return p; }
 

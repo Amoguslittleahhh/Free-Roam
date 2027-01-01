@@ -515,7 +515,7 @@ public partial class Human : MonoBehaviour
             if (geared != Time.frameCount) Gear(dtA);
             var model = anim.transform; Sway(model, hv, dtA);
             if (Seated) SeatPose(false);
-            if (Seated) { if (Wheel == null && Gun) HoldGun(); else if (Wheel == null && !IsPlayer && Posed) Manner(dtA); Carried(); return; }
+            if (Seated) { if (Wheel == null && Gun) HoldGun(); else if (Wheel == null && EatFrom.HasValue && (IsPlayer || Posed)) Eating(dtA); else if (Wheel == null && !IsPlayer && Posed) Manner(dtA); HoldTray(); Carried(); return; }
             bool shown = !HandsUp && !(IsPlayer && Player.I && Player.I.ArtistOn); if (Gun && Gun.gameObject.activeSelf != shown) Gun.gameObject.SetActive(shown);   // (the SAR-21 has its own view: a second one used to hang in the picture beside it)
               // the police have it
             if (HandsUp)
@@ -526,7 +526,7 @@ public partial class Human : MonoBehaviour
                 return;
             }
             if (Posed) { feetCost.Begin(); Settle(dtA); Airborne(dtA); Feet(hv, dtA); Upright(hv, dtA); feetCost.End(); TurnHead(dtA); Manner(dtA); }
-            if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; } Carried();
+            if (Gun) HoldGun(); else { if (hdL.localScale.x != 1f || hdR.localScale.x != 1f) OpenHands(); PutAway(dtA, H / 1.75f); drawT = 1f; aimW = reloadW = 0f; } if (Tray || spoon) HoldTray(); Carried();
             Steps(hv);
             return;
         }

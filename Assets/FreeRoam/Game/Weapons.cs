@@ -315,6 +315,7 @@ public class Projectiles : MonoBehaviour
     // true = the projectile stops here
     bool Impact(P p, RaycastHit hit, Human hm, Vehicle veh, ref Vector3 vel)
     {
+        if (Range.Took(hit)) return true;   // paper
         float v = vel.magnitude, q0 = v / Arena.BulletSpeed, E = 0.5f * p.d.bulletKg * q0 * q0; Arena.Through = p.left;   // (a match with slower or faster bullets does not make them weaker or stronger: that has a setting of its own)
         Vector3 dir = vel / Mathf.Max(v, 1e-3f);
         if (hm != null)

@@ -146,6 +146,8 @@ public class Gear
     {
         if (d == null) return; if (d.fill > 0f) { gut = Mathf.Min(gut + d.fill, 1.1f); if (d.fill > 0.09f) Meals++; } gutHealth += d.health; var p = Player.I; if (d.stamina > 0f && p) { p.Stamina = Mathf.Clamp01(p.Stamina + d.stamina); lastStam = p.Stamina; } if (d.boost > 0f && p) { Boost.Drink(p, d.boost); lastStam = p.Stamina; } Food.Sound(d);
     }
+    // one of several bites
+    public void Nibble(Dish d, float part) { gut = Mathf.Min(gut + d.fill * part, 1.1f); gutHealth += d.health * part; var p = Player.I; if (p && d.stamina > 0f) { p.Stamina = Mathf.Clamp01(p.Stamina + d.stamina * part); lastStam = p.Stamina; } Synth.Play2D(d.sort == Dish.Sort.Drink ? Synth.Noise("gulp", 0.13f, 1f, 420f) : Synth.Noise("bite", 0.09f, 1f, 2600f), 0.3f); if (part < 1f && d.fill > 0.09f && Random.value < part) Meals++; }
     public bool Use(string id) { if (Count(id) <= 0) return false; Pack(id, -1); Consume(Food.Of(id)); return true; }
     // key B: the thing that suits his hunger best, without waste
     public void EatBest()

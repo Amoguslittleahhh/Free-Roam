@@ -219,6 +219,22 @@ public partial class Human
         }
         if (same) shown = thing;
     }
+    // ---------- at the table, and with a tray ----------
+    [System.NonSerialized] public Vector3? EatFrom; [System.NonSerialized] public float EatT; [System.NonSerialized] public Transform Tray; float eatOwn; Transform spoon;   // EatFrom: the food on the table; EatT: 0 the hand at the plate, 1 at the mouth (others than the player move by themselves); Tray: carried in both hands
+    void Eating(float dt)
+    {
+        float s = H / 1.75f; Vector3 up = transform.up, fw = transform.forward, rt = transform.right, from = EatFrom.Value; if (!IsPlayer) { if (eatOwn == 0f) eatOwn = Random.value * 5f + 0.01f; eatOwn += dt / 2.1f; float t = Mathf.Repeat(eatOwn, 1f); bool rest = (int)eatOwn % 4 == 3; EatT = rest ? 0f : t < 0.42f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.42f, t)) : t < 0.58f ? 1f : Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.58f, 0.88f, t)); }
+        spine.rotation = Quaternion.AngleAxis(9f, rt) * spine.rotation; neck.rotation = Quaternion.AngleAxis(Mathf.Lerp(20f, 9f, EatT), rt) * neck.rotation;
+        Vector3 mouth = head.position + (fw * 0.115f + up * 0.015f) * s, tip = Vector3.Lerp(from + rt * 0.02f, mouth, EatT) + up * Mathf.Sin(EatT * Mathf.PI) * 0.03f, lean = (Vector3.Lerp(fw * 0.5f - up, -fw - up * 0.15f, EatT) - rt * 0.45f).normalized, grip = tip - lean * 0.13f;   // the spoon points from the hand to the food, then to the mouth
+        Ik(uaR, faR, hdR, grip + rt * Mathf.Lerp(0.05f, 0.07f, EatT) * s - fw * 0.05f * (1f - EatT) + (fw * 0.03f - up * 0.115f) * (EatT * s), uaR.position + rt * 0.32f - up * 0.5f); Ik(uaL, faL, hdL, from - rt * 0.24f - fw * 0.10f - up * 0.035f, uaL.position - rt * 0.30f - up * 0.5f);
+        if (!spoon) { var k = new Kit(); k.Of(new Color(0.72f, 0.73f, 0.74f), 0.75f).Round(-0.005f, -0.0015f, -0.06f, 0.005f, 0.0015f, 0.10f, 0.0014f); k.Ball(new Vector3(0f, 0f, 0.118f), new Vector3(0.017f, 0.005f, 0.024f), 10); spoon = GameKit.Render(transform, "spoon", k.ToMesh("spoon"), CityArt.Paint(), false).transform; spoon.gameObject.layer = LAYER; }
+        if (!spoon.gameObject.activeSelf) spoon.gameObject.SetActive(true); Vector3 palm = finR[6] ? Vector3.Lerp(hdR.position, finR[6].position, 0.8f) : hdR.position; spoon.SetPositionAndRotation(palm, Quaternion.LookRotation((tip - palm).sqrMagnitude > 1e-5f ? tip - palm : lean, up));
+    }
+    void HoldTray()
+    {
+        if (spoon && spoon.gameObject.activeSelf && !EatFrom.HasValue) spoon.gameObject.SetActive(false); if (!Tray) return; float s = H / 1.75f; Vector3 up = transform.up, fw = transform.forward, rt = transform.right, mid = chest.position + (fw * 0.36f - up * 0.20f) * s; Tray.SetPositionAndRotation(mid, transform.rotation);
+        for (int e = -1; e <= 1; e += 2) { bool R = e > 0; Ik(R ? uaR : uaL, R ? faR : faL, R ? hdR : hdL, mid + rt * (e * 0.225f) - up * 0.03f - fw * 0.05f, (R ? uaR : uaL).position + rt * (e * 0.24f) - up * 0.55f - fw * 0.05f); }
+    }
     static bool IsPhone(Thing t) => t == Thing.Phone || t == Thing.Call || t == Thing.Film;
     // after the clip has posed the body: the bent back, and the arm that holds something up
     void Manner(float dt)

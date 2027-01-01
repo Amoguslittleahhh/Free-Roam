@@ -102,6 +102,7 @@ public class Player : MonoBehaviour
         else { MoveTo(firm + Vector3.up * 0.3f, yaw); return; }   // through a gap in the ground: back to where he last stood firmly
         if (body.Ragdolled) { entering = null; climbT = -1f; body.Ledge = null; cc.enabled = false; return; }
         if (Cycle.Mine) { if (kb.vKey.wasPressedThisFrame) SetFirstPerson(!FirstPerson); Cycle.Mine.Drive(this, kb); body.Gear(Time.deltaTime); return; }   // (CYCLES)
+        if (Meals.Sitting) { Meals.Drive(this, kb); body.Gear(Time.deltaTime); return; }
         if (!cc.enabled && car == null && climbT < 0f)
         {   // just got up from a knock-down: the controller follows the body
             Vector3 bp = body.transform.position; transform.position = bp; body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; cc.enabled = true;
@@ -407,6 +408,7 @@ public class Player : MonoBehaviour
         yaw = v.transform.eulerAngles.y;
     }
     // (CYCLES) stepped off a bicycle; thrown off one; lying in the road after a car
+    public void LookFrom(float y, float down) { yaw = y; pitch = down; lastMouse = Time.time; }   // where the camera behind him points
     public void Dismounted(float yawDeg) { cc.enabled = true; vy = 0f; moveVel = Vector3.zero; followed = false; body.Velocity = Vector3.zero; }
     public void Thrown(Vector3 vel, float secs) { if (body.Dead) return; body.Ragdoll(Vector3.zero, body.Center); Down(secs); }
     public void Down(float secs = 3f) { cc.enabled = false; if (arms.model) arms.model.gameObject.SetActive(true); if (!body.Dead && body.Ragdolled) StartCoroutine(GetUp(secs)); }

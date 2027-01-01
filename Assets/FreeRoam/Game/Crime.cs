@@ -56,7 +56,7 @@ public static class Crime
     // ---------- what happened, and who knows ----------
     public static void Gunshot(Vector3 at, Human shooter)
     {
-        if (Arena.On) { Arena.Shot(shooter); return; }
+        if (Arena.On) { Arena.Shot(shooter); return; } if (shooter && shooter.IsPlayer && Range.Here) return;   // (what the lane under the yard is for)
         // a gunshot is ~150-165 dB at the muzzle: plainly audible a few hundred metres away
         if (Time.time - panicAt > 0.2f || Time.time < panicAt) { panicAt = Time.time; Peds.Panic(at, Interiors.Inside != null ? 40f : 120f, 18f); }   // (an automatic does not frighten everybody anew with each round)
         if (shooter == null) return; if (!shooter.IsPlayer) return;
