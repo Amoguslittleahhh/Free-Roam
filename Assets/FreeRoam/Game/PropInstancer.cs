@@ -89,11 +89,11 @@ public class PropInstancer : MonoBehaviour
         if (pl == null) { kinds[whole] = null; return null; }
         k = new Kind { lods = pl.lods, force = pl.forceLod, lodDist = pl.lodDistance, maxDist = pl.drawDistance, radius = pl.radius };
         if (GraphicsTier.Integrated) { k.lodDist = (float[])k.lodDist.Clone(); for (int i = 0; i < k.lodDist.Length; i++) k.lodDist[i] *= k.radius > 6f && pl.materials.Length > 3 ? 0.40f : 0.70f; }
-        if (GraphicsTier.Integrated && pl.farMesh && k.force != null && k.lods[0].lodCount > 5) { var m = k.lods[0]; k.lods = new[] { m, m, m, m }; k.force = new[] { 0, 2, 4, 5 }; k.lodDist = new[] { 18f, 28f, 45f }; }   // whole rows of houses: a level of its own for every doubling of the distance   // a house 5.5 m wide with 280 000 triangles 60 m away: several to every pixel
+        if (GraphicsTier.Integrated && pl.farMesh && k.force != null && k.lods[0].lodCount > 5 && key != "Palm") { var m = k.lods[0]; k.lods = new[] { m, m, m, m }; k.force = new[] { 0, 2, 4, 5 }; k.lodDist = new[] { 18f, 28f, 45f }; }   // whole rows of houses: a level of its own for every doubling of the distance   // a house 5.5 m wide with 280 000 triangles 60 m away: several to every pixel
         if (char.IsLower(key[0]) || key is "WoodenTable_03" or "WoodenChair_01") { float q = Mathf.Clamp(k.radius, 0.35f, 2f); if (k.lods.Length == 3) k.lodDist = new[] { 3.5f * q, 13f * q }; k.maxDist = Mathf.Min(k.maxDist, 30f + 45f * q); }   // the small things of the arenas lie about in hundreds: a stack of cases must not weigh more than the house behind it
         if (pl.farMesh)
         {   // the last level: flat pictures, with a material of their own
-            System.Array.Resize(ref k.lods, k.lods.Length + 1); k.lods[k.lods.Length - 1] = pl.farMesh; System.Array.Resize(ref k.lodDist, k.lodDist.Length + 1); k.lodDist[k.lodDist.Length - 1] = pl.farFrom; k.far = new[] { pl.farMaterial };
+            System.Array.Resize(ref k.lods, k.lods.Length + 1); k.lods[k.lods.Length - 1] = pl.farMesh; System.Array.Resize(ref k.lodDist, k.lodDist.Length + 1); k.lodDist[k.lodDist.Length - 1] = pl.farFrom; for (int i = 0; i < k.lodDist.Length - 1; i++) k.lodDist[i] = Mathf.Min(k.lodDist[i], pl.farFrom); k.far = new[] { pl.farMaterial };
             if (k.force != null) { System.Array.Resize(ref k.force, k.lods.Length); k.force[k.force.Length - 1] = -1; }
         }
         // instancing-enabled copies of the materials (the imported ones are read-only sub-assets)

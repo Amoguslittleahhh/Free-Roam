@@ -9,7 +9,7 @@ using UnityEngine.Rendering.Universal;
 public static class PropFar
 {
     // eave: height of the eaves (share of the whole height) of a house with a pitched roof: above it the front and back faces lean back to the ridge and take the light as a roof does
-    public static string Bake(string key, float from, float eave = 0f)
+    public static string Bake(string key, float from, float eave = 0f, bool tree = false)   // tree: two pictures that cross in the middle, seen from both sides, instead of the faces of a box
     {
         string dir = "Assets/Resources/Props/" + key + "/"; var pf = AssetDatabase.LoadAssetAtPath<GameObject>(dir + key + ".prefab"); var pl = pf.GetComponent<PropLods>(); var b = pl.lods[0].bounds; const float PX = 44f;   // pixels per metre
         var go = new GameObject("far bake"); go.transform.position = new Vector3(0f, -700f, 0f); go.AddComponent<MeshFilter>().sharedMesh = pl.lods[0]; var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterials = pl.materials; Vector3 o = go.transform.position + b.center, e = b.extents;
@@ -34,12 +34,12 @@ public static class PropFar
                 for (int q = 0; q < 4; q++) { float sx = (q & 1) == 0 ? -1f : 1f, sy = q < 2 ? y0 : y1; V.Add(c0 + right * sx * v.w + v.up * sy * v.h + (q < 2 ? Vector3.zero : lean)); N.Add(n); U.Add(new Vector2(sx < 0f ? u0 : u1, v1 * (sy * 0.5f + 0.5f))); }
                 foreach (int t in new[] { 0, 2, 1, 1, 2, 3 }) T.Add(n0 + t);
             }
-            if (eave <= 0f) Face(-1f, 1f, Vector3.zero); else if (i < 2) { float y = eave * 2f - 1f; Face(-1f, y, Vector3.zero); Face(y, 1f, v.look * v.d * 0.97f); } else if (i < 4) Face(-1f, 1f, Vector3.zero);
+            if (tree) { if (i == 0 || i == 2) { c0 = b.center; Face(-1f, 1f, Vector3.zero); for (int q = N.Count - 4; q < N.Count; q++) N[q] = (Vector3.up * 1.4f + N[q] * 0.3f).normalized; } } else if (eave <= 0f) Face(-1f, 1f, Vector3.zero); else if (i < 2) { float y = eave * 2f - 1f; Face(-1f, y, Vector3.zero); Face(y, 1f, v.look * v.d * 0.97f); } else if (i < 4) Face(-1f, 1f, Vector3.zero);
         }
         RenderSettings.ambientMode = am; RenderSettings.ambientLight = asky; RenderSettings.reflectionIntensity = ri; RenderSettings.fog = fog; foreach (var l in lights) l.enabled = true; Object.DestroyImmediate(cg); Object.DestroyImmediate(go);
         string png = dir + key + "_far.png"; File.WriteAllBytes(png, tex.EncodeToPNG()); AssetDatabase.ImportAsset(png); var ti = (TextureImporter)AssetImporter.GetAtPath(png); ti.alphaIsTransparency = true; ti.mipmapEnabled = true; ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.5f; ti.wrapMode = TextureWrapMode.Clamp; ti.maxTextureSize = 4096; ti.anisoLevel = 4; ti.SaveAndReimport();
         var mat = AssetDatabase.LoadAssetAtPath<Material>(dir + key + "_far.mat"); if (!mat) { mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(mat, dir + key + "_far.mat"); }
-        mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(png)); mat.SetFloat("_Smoothness", 0.12f); mat.SetFloat("_Metallic", 0f); mat.SetFloat("_AlphaClip", 1f); mat.EnableKeyword("_ALPHATEST_ON"); mat.SetFloat("_Cutoff", 0.5f); mat.renderQueue = 2450; mat.enableInstancing = true; EditorUtility.SetDirty(mat);
+        mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(png)); mat.SetFloat("_Smoothness", 0.12f); mat.SetFloat("_Metallic", 0f); mat.SetFloat("_AlphaClip", 1f); mat.EnableKeyword("_ALPHATEST_ON"); mat.SetFloat("_Cutoff", 0.5f); mat.renderQueue = 2450; if (tree) { mat.SetFloat("_Cull", 0f); mat.doubleSidedGI = true; mat.SetFloat("_Cutoff", 0.35f); } mat.enableInstancing = true; EditorUtility.SetDirty(mat);
         mb.SetVertices(V); mb.SetNormals(N); mb.SetUVs(0, U); mb.SetTriangles(T, 0); mb.RecalculateTangents(); mb.RecalculateBounds(); string mp = dir + key + "_far.asset"; var ex = AssetDatabase.LoadAssetAtPath<Mesh>(mp); if (ex) { EditorUtility.CopySerialized(mb, ex); mb = ex; } else AssetDatabase.CreateAsset(mb, mp);
         var inst = PrefabUtility.LoadPrefabContents(dir + key + ".prefab"); var p2 = inst.GetComponent<PropLods>(); p2.farMesh = mb; p2.farMaterial = mat; p2.farFrom = from; PrefabUtility.SaveAsPrefabAsset(inst, dir + key + ".prefab"); PrefabUtility.UnloadPrefabContents(inst); AssetDatabase.SaveAssets();
         return key + " " + TW + "x" + TH + " " + b.size;

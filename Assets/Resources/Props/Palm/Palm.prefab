@@ -123,6 +123,6 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 834e55d3b526a544880b87548146e246, type: 2}
   - {fileID: 2100000, guid: 855afcd1b7e279c45ad7266b07a3a988, type: 2}
   - {fileID: 2100000, guid: 44af08d3202d42d4ebc85f0853db6a5e, type: 2}
-  farMesh: {fileID: 0}
-  farMaterial: {fileID: 0}
-  farFrom: 0
+  farMesh: {fileID: 4300000, guid: fe800fa7781214c499d98511741d712f, type: 2}
+  farMaterial: {fileID: 2100000, guid: 8859336bed79450468a0b63e29c2a380, type: 2}
+  farFrom: 60

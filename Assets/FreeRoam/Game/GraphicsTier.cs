@@ -71,7 +71,7 @@ public class GraphicsTier : MonoBehaviour
     // everything beyond is hidden. In heavy rain and smoke nothing is drawn that the air hides anyway (98 % of it, at 2 / density).
     public static void Reach(float density)
     {
-        var cam = GameKit.Cam; if (!cam || cam.farClipPlane < 100f || PerfBench.Sight > 0f) return; float want = Mathf.Lerp(levels[Level].far, 1750f, Mathf.InverseLerp(9f, 40f, cam.transform.position.y)); want = Mathf.Clamp(Mathf.Min(want, 2f / Mathf.Max(density, 1e-4f)), 200f, 1750f);
+        var cam = GameKit.Cam; if (!cam || cam.farClipPlane < 100f || PerfBench.Sight > 0f) return; float want = Mathf.Lerp(Mathf.Max(levels[Level].far, 1300f), 1750f, Mathf.InverseLerp(9f, 40f, cam.transform.position.y)); want = Mathf.Clamp(Mathf.Min(want, 2f / Mathf.Max(density, 1e-4f)), 200f, 1750f);
         if (Mathf.Abs(want - cam.farClipPlane) > 40f) cam.farClipPlane = Mathf.Round(want / 50f) * 50f;
     }
     static int Level => GameSettings.Graphics == GameSettings.Quality.Auto ? (Integrated ? 1 : 3) : (int)GameSettings.Graphics - 1;
