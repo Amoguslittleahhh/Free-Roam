@@ -3,7 +3,7 @@
 ## Where things are
 - `Assets/FreeRoam/Game` the game (`Arena/` the shooter, `UI/` the interface), `Assets/FreeRoam/Editor` prep and test tools, `Assets/FreeRoam/*.cs` the SAR-21 and its hands.
 - `Docs/` gun figures, SAR-21 add-ons, grip research. `Reference/SAR21` manual, photos, films. `Archive/` hand scans (zips, this computer only) and stored models.
-- `Tools/` scripts kept in Git. `_work/` test scripts and their output (this computer only): pictures in `_work/shots`, speed in `_work/perf`, the shooter's old scripts in `_work/arena_tools`, finished one-offs in `_work/old`.
+- `Tools/` scripts kept in Git. `_work/` test scripts and their output (this computer only): pictures in `_work/shots`, speed in `_work/perf`, the shooter's old scripts in `_work/arena_tools`.
 - `Builds/FreeRoam` the game to play, `Builds/FreeRoam_previous` the version before. `_downloads/` raw downloads.
 
 ## The 17 city wishes (branch `better-city`, night of 1-2 January 2027)
