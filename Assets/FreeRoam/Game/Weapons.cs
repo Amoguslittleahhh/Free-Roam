@@ -19,8 +19,8 @@ public static class Guns
     public static readonly GunDef M16 = new GunDef { name = "M16A4", model = "m16a4", cal = "556", bulletKg = 0.004f, v0 = 948f, bcG7 = 0.151f, spreadRad = 0.00058f, rpm = 800f, burst = true, mag = 30, reload = 2.5f, kickDeg = 1.1f, grip = new Vector3(0, -0.09f, -0.12f), fore = new Vector3(0, -0.02f, 0.2f), price = 4000, tracerEvery = 5 };
     public static readonly GunDef AK = new GunDef { name = "AK-47", model = "ak47", cal = "762", bulletKg = 0.0079f, v0 = 715f, bcG7 = 0.138f, spreadRad = 0.00087f, rpm = 600f, auto = true, mag = 30, reload = 2.6f, kickDeg = 1.6f, grip = new Vector3(0, -0.075f, -0.1f), fore = new Vector3(0, -0.01f, 0.15f), price = 3500 };
     // 00 buckshot: nine 8.4 mm lead pellets (3.5 g); a cylinder bore spreads them about 2.5 cm per metre
-    public static readonly GunDef R870 = new GunDef { name = "Remington 870", model = "r870", cal = "12ga", bulletKg = 0.0035f, v0 = 400f, bcG7 = 0.025f, pellets = 9, spreadRad = 0.025f, rpm = 70f, mag = 5, tube = true, reload = 0.55f, kickDeg = 4.5f, grip = new Vector3(0, -0.045f, -0.16f), fore = new Vector3(0, -0.03f, 0.18f), price = 1800 };
-    public static readonly GunDef AWM = new GunDef { name = "AWM .338", model = "awm", cal = "338", bulletKg = 0.0162f, v0 = 900f, bcG7 = 0.322f, spreadRad = 0.00015f, rpm = 40f, bolt = true, mag = 5, reload = 3.6f, kickDeg = 3.5f, grip = new Vector3(0, -0.06f, -0.2f), fore = new Vector3(0, -0.03f, 0.15f), price = 9000 };
+    public static readonly GunDef R870 = new GunDef { name = "Remington 870", model = "r870", cal = "12ga", bulletKg = 0.0035f, v0 = 404f, bcG7 = 0.025f, pellets = 9, spreadRad = 0.025f, rpm = 70f, mag = 5, tube = true, reload = 0.55f, kickDeg = 4.5f, grip = new Vector3(0, -0.045f, -0.16f), fore = new Vector3(0, -0.03f, 0.18f), price = 1800 };
+    public static readonly GunDef AWM = new GunDef { name = "AWM .338", model = "awm", cal = "338", bulletKg = 0.0162f, v0 = 905f, bcG7 = 0.322f, spreadRad = 0.00015f, rpm = 40f, bolt = true, mag = 5, reload = 3.6f, kickDeg = 3.5f, grip = new Vector3(0, -0.06f, -0.2f), fore = new Vector3(0, -0.03f, 0.15f), price = 9000 };
     public static readonly GunDef P90 = new GunDef { name = "FN P90", model = "p90", cal = "57", bulletKg = 0.002f, v0 = 715f, bcG7 = 0.08f, spreadRad = 0.0007f, rpm = 900f, auto = true, mag = 50, reload = 2.8f, kickDeg = 0.6f, grip = new Vector3(0, -0.055f, 0.0f), fore = new Vector3(0, -0.05f, 0.12f), price = 3800 };
     public static readonly GunDef[] All = { Fists, Glock, MP5, SAR21, M16, AK, R870, AWM, P90 };
 
@@ -124,7 +124,9 @@ public class Arsenal
         if (s.inMag <= 0) { nextShot = Time.time + 0.25f; Synth.At(Synth.Click(), muzzle, 0.5f); Reload(); return false; }
         if (d.burst && !s.semi) { if (!held) burstLeft = 3; if (burstLeft <= 0) return false; burstLeft--; }
         s.inMag--;
-        nextShot = Time.time + (60f / d.rpm + (d.bolt ? 1.2f : 0f)) / Arena.Rate;   // cycling a bolt by hand takes about a second
+        // a round leaves the barrel when it is due, not when the next picture happens to be drawn: counted from picture to picture, 800 a minute came down to 720
+        float due = held && Time.time - nextShot < Mathf.Min(Time.deltaTime, 0.05f) ? nextShot : Time.time;
+        nextShot = due + (60f / d.rpm + (d.bolt ? 1.2f : 0f)) / Arena.Rate;   // cycling a bolt by hand takes about a second
         shotCount++;
         float hot = 0f; if (owner.IsPlayer) { double rise = BarrelThermal.Rise(s.Barrel.T, Atmosphere.AirTempC); hot = (float)(rise * BarrelThermal.GrowthMoaPerK * 0.5) * 0.000291f; s.Barrel.Shot(s.HeatShare); }   // a hot barrel opens the group (measured on a rifle, see BarrelThermal)
         for (int p = 0; p < d.pellets; p++)

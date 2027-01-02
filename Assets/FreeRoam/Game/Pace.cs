@@ -12,7 +12,7 @@ public class Pace : MonoBehaviour
     public static float Factor = 1f;            // of the resolution the quality level asks for
     public static float GpuMs { get; private set; } = -1f;   // what the graphics card needed for the last finished picture (Direct3D 12 on Windows; otherwise -1)
     public static bool Hold = true;             // debug: false = leave the resolution alone
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = true; }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { I = null; Factor = 1f; GpuMs = -1f; Hold = FreeOn = true; }
 
     const float Step = 0.05f; static float Least => FrameGen.Doubling ? 0.5f : 0.6f;
     static bool works;   // is there a graphics clock?
@@ -29,11 +29,15 @@ public class Pace : MonoBehaviour
         float r = Refresh; if (Capped) return Mathf.Max(1, Mathf.CeilToInt(r / GameSettings.FpsCap - 0.1f));
         return GraphicsTier.Integrated ? Mathf.Clamp(Mathf.FloorToInt(r / 60f + 0.05f), 1, 4) : 1;
     }
-    static int Sync { get { if (!GameSettings.VSync) return 0; int n = FrameGen.Doubling ? 1 : Interval(); return n > 4 ? 0 : n; } }   // (Unity holds a picture for at most 4 refreshes: a low limit on a very fast screen is kept by the clock instead)
-    public static float FrameMs => FrameGen.Doubling ? 2000f / Refresh : QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : Application.targetFrameRate > 0 ? 1000f / Application.targetFrameRate : 1000f / 60f;
+    // Running free. A laptop chip shares one power budget between its two halves (22 W here with the fan held back), and its graphics half clocks itself down until it only just makes the 60: 900 of 2350 MHz on 5 W, while the processor sprints on 10 W.
+    // A turn towards the busy side of the map then needed 18 ms instead of 12, and it took the chip seconds to wake up (1% low: 30). With a new picture at every refresh of a fast screen it is never idle, gets 11 W of the same 22, and the same
+    // views take 8 to 11 ms: 112 pictures a second instead of 58, 1% low 50-60 instead of 29. The steering still aims at 60 a second, and for the first time sees what the chip can really do.
+    public static bool FreeOn = true; static bool Free => FreeOn && GraphicsTier.Integrated && GameSettings.VSync && !Capped && !FrameGen.Doubling && Refresh > 99f;
+    static int Sync { get { if (!GameSettings.VSync) return 0; int n = FrameGen.Doubling || Free ? 1 : Interval(); return n > 4 ? 0 : n; } }   // (Unity holds a picture for at most 4 refreshes: a low limit on a very fast screen is kept by the clock instead)
+    public static float FrameMs => FrameGen.Doubling ? 2000f / Refresh : Free ? 1000f / 60f : QualitySettings.vSyncCount > 0 ? 1000f * QualitySettings.vSyncCount / Refresh : Application.targetFrameRate > 0 ? 1000f / Application.targetFrameRate : 1000f / 60f;
     public static void Apply()
     {
-        QualitySettings.maxQueuedFrames = GameSettings.VSync && GraphicsTier.Integrated ? 3 : 2;   // one finished picture in reserve: a burst of other work on the machine no longer shows (of 840 walking frames 839 came on time instead of 831)
+        QualitySettings.maxQueuedFrames = GameSettings.VSync && GraphicsTier.Integrated ? 3 : 2;   // one finished picture in reserve, without it the chip falls asleep between two pictures (running free with two: 83 a second, with three: 112), and a burst of other work on the machine no longer shows (of 840 walking frames 839 came on time instead of 831)
         int n = Sync; QualitySettings.vSyncCount = n; Application.targetFrameRate = n == 0 && GameSettings.FpsCap > 0 ? GameSettings.FpsCap : -1;
     }
 
@@ -46,11 +50,11 @@ public class Pace : MonoBehaviour
     {
         Seen = Shown(out uint pic, out uint rf) == 1 && QualitySettings.vSyncCount > 0; int dp = (int)(pic - picWas), dr = (int)(rf - refWas); bool first = picWas == 0; picWas = pic; refWas = rf;
         if (!Seen || first || dp < 0 || dr < 0 || dp > 1000) { SeenPictures = 0; slipped = !Seen && Time.unscaledDeltaTime * 1000f > FrameMs * 1.3f; return; }
-        SeenPictures = dp; SeenEach = dp > 0 ? dr / Refresh / dp : 0f; slipped = dr > dp * QualitySettings.vSyncCount;
+        SeenPictures = dp; SeenEach = dp > 0 ? dr / Refresh / dp : 0f; slipped = dr > dp * (Free ? Interval() : QualitySettings.vSyncCount);
     }
     float nextLook;
-    // (not in the Editor, which shows pictures in its own way)
-    static bool WantsGen => GameSettings.FrameGen && GameSettings.VSync && !Capped && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders;
+    // (not in the Editor, which shows pictures in its own way; nor on a laptop chip, which shows more real pictures running free than it used to show real and calculated ones together)
+    static bool WantsGen => GameSettings.FrameGen && !GraphicsTier.Integrated &&  GameSettings.VSync && !Capped && Refresh > 99f && !Application.isEditor && SystemInfo.supportsComputeShaders;
     // When the chip is throttled (heat, other programs) and even the lowest resolution does not leave time for the extra pictures, they rest: an even 60 is better than an uneven 90. They come back as soon as there is room
     // for them; after a relapse within a minute it takes twice as long until the next try.
     float late, wait = 3f, tightSince = -1f, restSince, backSince;

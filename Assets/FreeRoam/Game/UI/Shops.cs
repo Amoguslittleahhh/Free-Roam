@@ -90,7 +90,7 @@ public class GunStage : MonoBehaviour
     {
         cam.backgroundColor = Color.clear; cam.allowHDR = false; Picture.Release(); Picture.width = 1600; Picture.height = 700; Picture.Create(); cam.ResetAspect(); foreach (var (l, _, _) in lamps) Destroy(l.gameObject); lamps.Clear();
         void Lamp(Vector3 p, Color c, float i) { var l = new GameObject("lamp").AddComponent<Light>(); l.transform.SetParent(transform, false); l.transform.localPosition = p; l.type = LightType.Point; l.range = 6f; l.color = c; l.intensity = i; l.shadows = LightShadows.None; lamps.Add((l, p, i)); }
-        Lamp(new Vector3(-0.9f, 1.2f, 0.9f), new Color(1f, 0.62f, 0.24f), 11f); Lamp(new Vector3(1.2f, 0.9f, 0.8f), new Color(0.45f, 0.70f, 1f), 9f); Lamp(new Vector3(0.1f, 0.7f, -1.5f), new Color(1f, 0.96f, 0.9f), 2.4f);
+        Lamp(new Vector3(-0.9f, 1.2f, 0.9f), new Color(1f, 0.62f, 0.24f), 11f); Lamp(new Vector3(1.2f, 0.9f, 0.8f), new Color(0.45f, 0.70f, 1f), 9f); Lamp(new Vector3(0.1f, 0.7f, -1.5f), new Color(1f, 0.96f, 0.9f), 4.2f);
     }
     public void Swing(GunDef d, int sight) { if (sight != optic) { optic = sight; shown = null; } Show(d); yaw = 250f; spin = -620f; idle = 0f; Turn(0f); }
     void Room(float size) { foreach (var (l, at, power) in lamps) { l.transform.localPosition = at * size; l.intensity = power * size * size * 0.8f; l.range = 6f * size; } }   // a person needs the lamps further away, and stronger
@@ -102,7 +102,7 @@ public class GunStage : MonoBehaviour
     void Frame()
     {
         turn.localRotation = Quaternion.identity; model.localPosition = Vector3.zero; var b = new Bounds(); bool any = false; foreach (var r in model.GetComponentsInChildren<Renderer>()) { if (!r.enabled || !r.gameObject.activeInHierarchy) continue; if (any) b.Encapsulate(r.bounds); else { b = r.bounds; any = true; } }
-        model.localPosition = -(b.center - turn.position); float half = Mathf.Max(b.extents.z, b.extents.x); cam.transform.localPosition = new Vector3(0f, half * 0.18f, -(half * 1.25f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / (Picture.width / (float)Picture.height) + 0.12f)); cam.transform.LookAt(turn.position); Turn(0f);
+        model.localPosition = -(b.center - turn.position); float half = Mathf.Max(b.extents.z, b.extents.x, b.extents.y * 1.05f * Picture.width / Picture.height);   /* a pistol is as tall as it is long */ cam.transform.localPosition = new Vector3(0f, half * 0.18f, -(half * 1.25f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / (Picture.width / (float)Picture.height) + 0.12f)); cam.transform.LookAt(turn.position); Turn(0f);
     }
     // the player as he would look in these things
     public void Dress(GearLook.Set s)
