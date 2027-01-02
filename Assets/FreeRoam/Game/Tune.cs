@@ -43,6 +43,8 @@ public static class Tune
                 case "occ": Occlusion.On = on; break;
                 case "drs": cam.allowDynamicResolution = true; ScalableBufferManager.ResizeBuffers(x, x); break;   // resolution without new textures
                 case "hold": Pace.Hold = on; break;
+                case "crowd": Peds.Target = i; break;
+                case "traffic": Traffic.Target = i; break;
                 case "free": Pace.FreeOn = on; break;
                 case "gen": FrameGen.Set(on); break;
                 case "marks": PerfMarks.Set(on); break;

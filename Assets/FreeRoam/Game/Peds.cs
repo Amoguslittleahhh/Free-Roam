@@ -116,6 +116,9 @@ public class Ped : MonoBehaviour
     // out of a door: appears just inside it and walks to the pavement
     public void From(Place p) { transform.position = p.door - p.outward * 0.5f; transform.rotation = Quaternion.LookRotation(p.outward); exitT = Time.time + 1.2f; Go(p.door + p.outward * 1.2f, Mode.Walk); after = Mode.Free; freeUntil = 0f; planT = Time.time + 60f; }
 
+    // out of one of the many small shops along the street
+    public void From(Vector3 door, Vector3 outward) { transform.position = door - outward * 0.5f; transform.rotation = Quaternion.LookRotation(outward); exitT = Time.time + 1.2f; Go(door + outward * 1.2f, Mode.Walk); after = Mode.Free; freeUntil = 0f; planT = Time.time + Random.Range(25f, 70f); }
+
     Vector3 Pos()
     {
         float S = Mathf.Repeat(s, 4f * City.BLOCK), o = Mathf.Clamp(off + dodge, City.FOOTLO - 0.2f, City.FOOTHI + 0.1f); int sd = Mathf.Clamp((int)(S / City.BLOCK), 0, 3); float local = S - sd * City.BLOCK;
@@ -400,7 +403,7 @@ public static class Peds
 {
     public static Transform Root;
     public static readonly List<Human> People = new List<Human>();
-    static float timer, sayT, beatT, shadyT, meetT, greetT; static int lookAt; static Human shady; static Ped waitsFor; static City.Block waitB; static float waitS, waitOff;
+    static int aheadWas; static float swapT, timer, sayT, beatT, shadyT, meetT, greetT; static int lookAt; static Human shady; static Ped waitsFor; static City.Block waitB; static float waitS, waitOff;
     public static int Target = 46;
     // how many are about on their own feet (drivers and those who sit in something do not count: with 30 cars around, nobody ever waited for a bus or took a train)
     static int afoot, afootAt = -1; public static int Afoot { get { if (afootAt == Time.frameCount) return afoot; afootAt = Time.frameCount; afoot = 0; foreach (var h in People) if (h && !h.Seated) afoot++; return afoot; } }
@@ -409,7 +412,7 @@ public static class Peds
     public class Seat { public Vector3 at; public float yaw; public Ped by; public bool table, taken; }   // at: the middle of the seat's surface; yaw: where the knees point
     static readonly List<Seat> seats = new List<Seat>();
     class Row { public readonly List<Ped> who = new List<Ped>(); public float next; } static readonly Dictionary<Place, Row> lines = new Dictionary<Place, Row>();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; People.Clear(); timer = sayT = beatT = shadyT = meetT = greetT = 0f; lookAt = 0; shady = null; waitsFor = null; waitB = null; Full = false; seats.Clear(); lines.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics() { Root = null; People.Clear(); swapT = timer = sayT = beatT = shadyT = meetT = greetT = 0f; lookAt = 0; shady = null; waitsFor = null; waitB = null; Full = false; seats.Clear(); lines.Clear(); }   // Domain Reload can be off: statics would keep destroyed objects from the last Play
 
     public static void Init(Transform parent)
     {
@@ -448,7 +451,9 @@ public static class Peds
     public static Human Spawn(Vector3 near, float minD, float maxD) => Spawn(near, minD, maxD, false);
     public static Human Spawn(Vector3 near, float minD, float maxD, bool avoidView)
     {
-        var p = City.SidewalkPoint(near, minD, maxD, out var blk, out int side);
+        // most of them in the street he is in and ahead of him: spread evenly over all the pavements around, nearly all were behind houses or behind his back
+        Vector3 p = default; City.Block blk = null; int side = 0; var cam = GameKit.Cam; Vector3 fw = cam ? cam.transform.forward : Vector3.forward; fw.y = 0f; fw.Normalize(); float rx = City.Road(City.NearestRoad(near.x)), rz = City.Road(City.NearestRoad(near.z)); int most = avoidView && Random.value < 0.8f ? 10 : 1;
+        for (int t = 0; t < most; t++) { p = City.SidewalkPoint(near, minD, most > 1 ? maxD + 35f : maxD, out blk, out side); if (blk == null) continue; Vector3 to = p - near; if ((Mathf.Abs(p.x - rx) < 17f || Mathf.Abs(p.z - rz) < 17f) && Vector3.Dot(to, fw) > 0.15f * to.magnitude) break; }
         if (blk == null || (avoidView && Traffic.InView(p, Vector3.Distance(p, near), 110f))) return null;   // nobody appears out of thin air close by; the next try is soon
         float local = City.AlongSide(blk, side, p);   // the perimeter coordinate of p on its side
         return At(p, blk, side * City.BLOCK + local, Random.Range(City.FOOTLO, City.FOOTHI), Look());
@@ -465,8 +470,23 @@ public static class Peds
         if (Places.All.Count == 0) return null; float hr = DayNight.Hours;
         for (int t = 0; t < 12; t++)
         {
-            var q = Places.All[Random.Range(0, Places.All.Count)]; if (q.secret || q.open || q.block == null) continue; float d = (q.door - near).sqrMagnitude; if (d < 14f * 14f || d > 110f * 110f) continue; bool flats = q.Tower; if (!flats && (hr < 7f || hr > 22f)) continue; if (Interiors.Inside == q) continue;
+            var q = Places.All[Random.Range(0, Places.All.Count)]; if (q.secret || q.open || q.block == null) continue; float d = (q.door - near).sqrMagnitude; if (d < 14f * 14f || d > 110f * 110f) continue; if (t < 7) { var cm = GameKit.Cam; if (cm && Vector3.Dot(q.door - near, cm.transform.forward) < 0f) continue; } bool flats = q.Tower; if (!flats && (hr < 7f || hr > 22f)) continue; if (Interiors.Inside == q) continue;
             var h = New(q.door, Look()); var ped = h.gameObject.AddComponent<Ped>(); ped.Init(q.block, 0f, Random.Range(City.FOOTLO, City.FOOTHI)); ped.From(q); Watch(h); return h;
+        }
+        return null;
+    }
+    // customers step out of the shops of the street he walks along: so the pavement before him fills without anybody appearing out of thin air
+    static Human FromShop(Vector3 near)
+    {
+        float hr = DayNight.Hours; if (hr < 7.5f || hr > 22.5f || !GameKit.Cam) return null; Vector3 fw = GameKit.Cam.transform.forward; float rx = City.Road(City.NearestRoad(near.x)), rz = City.Road(City.NearestRoad(near.z));
+        for (int t = 0; t < 10; t++)
+        {
+            var p = City.SidewalkPoint(near, 13f, 85f, out var blk, out int side); if (blk == null || Mathf.Abs(p.x - rx) > 17f && Mathf.Abs(p.z - rz) > 17f || Vector3.Dot(p - near, fw) < 0f) continue;
+            foreach (var r in NightGlow.Shops)
+            {
+                Vector3 q = new Vector3(Mathf.Clamp(p.x, r.xMin + 1f, r.xMax - 1f), City.KERB, Mathf.Clamp(p.z, r.yMin + 1f, r.yMax - 1f)), o = p - q; o.y = 0f; if (o.sqrMagnitude > 64f || o.sqrMagnitude < 0.5f || Mathf.Abs(o.x) > 0.3f && Mathf.Abs(o.z) > 0.3f) continue; o = Mathf.Abs(o.x) > Mathf.Abs(o.z) ? new Vector3(Mathf.Sign(o.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(o.z));
+                q += o; var h = New(q, Look()); var ped = h.gameObject.AddComponent<Ped>(); ped.Init(blk, side * City.BLOCK + City.AlongSide(blk, side, p), Random.Range(City.FOOTLO, City.FOOTHI)); ped.From(q, o); Watch(h); return h;
+            }
         }
         return null;
     }
@@ -557,7 +577,7 @@ public static class Peds
         // the one who belongs to somebody made just now
         if (waitsFor != null) { if (!waitsFor || !waitsFor.Idle) waitsFor = null; else if (Budget.Free) { var w = waitsFor; waitsFor = null; var l = Look(); if (w.h.IsCop) l = Crime.CopLook(false); else if (l.folk == Human.Folk.Jogger || l.folk == Human.Folk.Rider || l.folk == Human.Folk.Elderly || l.folk == Human.Folk.Builder) l.folk = Human.Folk.Casual; if (w.h.Role == Human.Folk.Student || w.h.Role == Human.Folk.Builder) { l.folk = w.h.Role; if (l.folk == Human.Folk.Builder) l.female = false; } var h = New(w.transform.position, l); var ped = h.gameObject.AddComponent<Ped>(); ped.Init(waitB, waitS, waitOff); h.transform.position = w.transform.position - w.transform.forward * 0.4f + w.transform.right * 0.6f; ped.With(w); Watch(h); return; } }
         timer -= dt; if (timer > 0f && !Traffic.Rush) return; timer = 0.3f;
-        int alive = 0, beat = 0;
+        int alive = 0, beat = 0, ahead = 0; float roadX = City.Road(City.NearestRoad(player.x)), roadZ = City.Road(City.NearestRoad(player.z)); Vector3 look = GameKit.Cam ? GameKit.Cam.transform.forward : Vector3.forward; look.y = 0f;
         for (int i = People.Count - 1; i >= 0; i--)
         {
             var h = People[i];
@@ -566,15 +586,19 @@ public static class Peds
             float d2 = (h.transform.position - player).sqrMagnitude;
             if (d2 > FAR * FAR && (d2 > 170f * 170f || !Traffic.InView(h.transform.position, Mathf.Sqrt(d2), 170f)) || (h.Dead && (d2 > 90f * 90f || (h.TryGetComponent<DeadTimer>(out var t) && t.Expired))))
             { People.RemoveAt(i); Object.Destroy(h.gameObject); timer = 0f; return; }   // one per frame
+            // whoever is far behind him and out of sight makes room for somebody ahead
+            Vector3 pos = h.transform.position; bool mine = Mathf.Abs(pos.x - roadX) < 17f || Mathf.Abs(pos.z - roadZ) < 17f, front = Vector3.Dot(pos - player, look) > 0f; if (mine && front && !h.Dead && d2 < 105f * 105f) ahead++;
+            if (Full && !h.Dead && !h.IsCop && Time.time > swapT && h != shady && (d2 > 92f * 92f && !front || aheadWas < Target * 0.6f && d2 > 48f * 48f && !(mine && front)) && !Traffic.InView(pos, Mathf.Sqrt(d2), 170f)) { swapT = Time.time + 0.35f; People.RemoveAt(i); Object.Destroy(h.gameObject); timer = 0f; return; }
             if (h.Dead && !h.TryGetComponent<DeadTimer>(out _)) h.gameObject.AddComponent<DeadTimer>();
             if (!h.Dead) { if (h.IsCop) beat++; else alive++; }
         }
+        aheadWas = ahead;
         // a pair on the beat now and then, while nothing is going on
         if (Time.time > beatT && !Traffic.Rush && Budget.Free) { if (beat == 0 && Crime.Stars == 0) { var p = City.SidewalkPoint(player, 60f, 120f, out var blk, out int side); if (blk != null && !Traffic.InView(p, Vector3.Distance(p, player), 120f)) { float local = City.AlongSide(blk, side, p); waitsFor = null; At(p, blk, side * City.BLOCK + local, 1.9f, Crime.CopLook(false)); beatT = Time.time + Random.Range(100f, 220f); return; } beatT = Time.time + 2f; } else beatT = Time.time + 40f; }
         float hr = DayNight.Hours; Shady(player, hr);
         float density = hr > 23.5f || hr < 5.5f ? 0.25f : hr < 7f || hr > 21f ? 0.6f : hr > 11.5f && hr < 14f || hr > 17f && hr < 20f ? 1.1f : 1f;
         Full = alive >= Target * More * density * (DayNight.Rain01 > 0.5f ? 0.6f : 1f); if (Full) return;
-        if (!Budget.Free) { timer = 0f; return; } if (!Traffic.Rush && Random.value < 0.45f && FromDoor(player) != null) return; if (Spawn(player, Traffic.Rush ? 14f : 40f, 115f, !Traffic.Rush) == null) timer = 0.05f;
+        if (!Budget.Free) { timer = 0f; return; } if (!Traffic.Rush && ahead < Target * 0.6f && Random.value < 0.7f && FromShop(player) != null) return; if (!Traffic.Rush && Random.value < 0.45f && FromDoor(player) != null) return; if (Spawn(player, Traffic.Rush ? 14f : 40f, 115f, !Traffic.Rush) == null) timer = 0.05f;
     }
     // after nine in the evening somebody in dark clothes and a cap stands about where few people pass: he has heard of things
     static void Shady(Vector3 player, float hr)

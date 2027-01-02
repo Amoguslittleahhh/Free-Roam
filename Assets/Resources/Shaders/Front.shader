@@ -35,7 +35,7 @@ Shader "FreeRoam/Front"
             // the room behind the glass: its colour as lit by its own lamps; 'sun': how much daylight reaches the spot
             half3 Home(float3 o, float3 d, float4 w, float H, float3 h, out half sun)
             {
-                int s; float x0 = w.x - 0.7, x1 = w.y + 0.7; float3 q = InBox(o, d, x0, x1, H, 3.4, s); half3 paint = FRHue(h.y, 0.16, 0.80), c = paint; sun = exp(-q.z * 0.55);
+                int s; float x0 = w.x - 0.7, x1 = w.y + 0.7; float3 q = InBox(o, d, x0, x1, H, 3.4, s); half3 paint = FRHue(h.y, 0.08, 0.80), c = paint; sun = exp(-q.z * 0.55);
                 if (s == 0)
                 {   // wardrobe and picture, or a door and a poster
                     float a = (q.x - x0) / (x1 - x0); if (h.z < 0.5) { if (a > 0.12 && a < 0.62 && q.y < 2.05) c = lerp(half3(0.42, 0.29, 0.18), half3(0.66, 0.60, 0.52), step(0.5, frac(h.x * 9.0))) * (abs(a - 0.37) < 0.006 ? 0.5 : 1.0); else if (a > 0.72 && a < 0.92 && abs(q.y - 1.55) < 0.28) c = FRHue(h.x * 5.0, 0.5, 0.5); }
@@ -137,7 +137,7 @@ Shader "FreeRoam/Front"
                         float a = (w.x - x0) / W; float3 hc = frac(h * 7.31 + 0.17); half3 cl = 0; float cov = 0;
                         if (homes || glaze == HOTEL)
                         {
-                            float side = glaze == HOTEL ? 0.16 : hc.x < (_FRNight > 0.5 ? 0.75 : 0.45) ? 0.5 : 0.08 + 0.26 * hc.y; if (hc.z < 0.16 && glaze == HOME) side = 0; cov = side > 0.49 ? 1.0 : 1.0 - FRBand(a, side, 1.0 - side, fw.x / W); half3 tone = FRHue(hc.y * 1.7, 0.10 + 0.40 * hc.z * hc.z, 0.72); float fold = f > 0.03 ? 0.86 : 0.80 + 0.20 * sin(w.x * 46.0 + 3.0 * sin(w.x * 7.0 + h.x * 9.0));
+                            float side = glaze == HOTEL ? 0.16 : hc.x < (_FRNight > 0.5 ? 0.75 : 0.45) ? 0.5 : 0.08 + 0.26 * hc.y; if (hc.z < 0.16 && glaze == HOME) side = 0; cov = side > 0.49 ? 1.0 : 1.0 - FRBand(a, side, 1.0 - side, fw.x / W); half3 tone = glaze == HOTEL ? half3(0.74, 0.66, 0.54) * lerp(0.85, 1.08, hc.y) : FRHue(hc.y * 1.7, 0.06 + 0.26 * hc.z * hc.z, 0.72); float fold = f > 0.03 ? 0.86 : 0.80 + 0.20 * sin(w.x * 46.0 + 3.0 * sin(w.x * 7.0 + h.x * 9.0));
                             cl = tone * fold * (0.30 * day + lit * warm * 0.42 + 0.006); if (glaze == HOTEL && hc.y > 0.4) room = lerp(room, half3(0.80, 0.80, 0.78) * (0.9 + 0.1 * sin(w.x * 60.0)) * (0.30 * day + 0.40 * lit * warm), 0.55);
                             if (glaze == HOME && hc.z < 0.30 && hc.z > 0.16) { cov = FRBand(w.y, y1 - Hh * lerp(0.25, 1.0, hc.y), y1 + 1.0, fw.y); cl = half3(0.74, 0.72, 0.68) * (0.75 + 0.25 * lerp(1.0, saturate(frac(w.y / 0.05) * 1.6), saturate(1.5 - f / 0.012))) * (0.30 * day + lit * warm * 0.35 + 0.006); }
                         }

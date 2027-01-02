@@ -72,7 +72,7 @@ public class Pace : MonoBehaviour
     }
     void Update()
     {
-        Watch(); if (Hold && Warmup.Done) Relief(); late = Mathf.Lerp(late, slipped ? 1f : 0f, 0.02f);   // share of late pictures over the last second
+        if (ready < 0f && Warmup.Done) ready = Time.unscaledTime; Watch(); if (Hold && Warmup.Done) Relief(); late = Mathf.Lerp(late, slipped ? 1f : 0f, 0.02f);   // share of late pictures over the last second
         if (Warmup.Done && (!PerfBench.Running || PerfBench.Play) && FrameGen.On != WantsGen) FrameGen.Set(WantsGen);
         if (Time.unscaledTime > nextLook) { nextLook = Time.unscaledTime + 2f; if (GameSettings.VSync && !PerfBench.NoSync && QualitySettings.vSyncCount != Sync) Apply(); }   // the window may have moved to another screen
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
@@ -90,14 +90,15 @@ public class Pace : MonoBehaviour
         if (!Hold || GameSettings.RenderScale > 0) { Set(1f); return; }
         float t = FrameMs * Room, since = Time.unscaledTime - changed; if (n < 16) return;
         float now = High(16); if (now <= t * 0.90f) hotSince = -1f;
-        bool two = FrameGen.Doubling; float most = two ? 0.88f : 0.80f, aim = two ? 0.80f : 0.68f, calm = two ? 0.74f : 0.62f;   // without extra pictures there is room to spare for bursts of other work
+        bool two = FrameGen.Doubling; float most = two ? 0.88f : Free ? 0.90f : 0.80f, aim = two ? 0.80f : Free ? 0.78f : 0.68f, calm = two || Free ? 0.74f : 0.62f;   // (running free, a graphics chip with a little more to do than the processor keeps the reserve filled: a slow turn of the game no longer shows)
+          // without extra pictures there is room to spare for bursts of other work
         if (now > t * most && since > 0.35f && Factor > Least) { float f = Factor; if (Time.unscaledTime - raised < 40f) { ceiling = Factor - Step; ceilingTill = Time.unscaledTime + 180f; } do f -= Step; while (f > Least + 0.01f && now * Cost(f) / Cost(Factor) > t * aim); Set(f); }
-        else if (Factor <= Least + 0.001f && since > 1.5f && GraphicsTier.Lean < 3 && now > t * (GraphicsTier.Lean < 2 ? 0.90f : 1.01f) && Time.unscaledTime - leanAt > 4f) { if (hotSince < 0f) hotSince = Time.unscaledTime; if (Time.unscaledTime - hotSince > 1.5f) { hotSince = -1f; leanWait = Time.unscaledTime - coolAt < 90f ? Mathf.Min(leanWait * 2f, 300f) : 40f; leanAt = Time.unscaledTime; n = 0; GraphicsTier.SetLean(GraphicsTier.Lean + 1); } }
+        else if (Factor <= Least + 0.001f && since > 1.5f && GraphicsTier.Lean < 3 && now > t * (GraphicsTier.Lean < 2 ? 0.90f : 1.01f) && Time.unscaledTime - leanAt > 4f) { if (hotSince < 0f) hotSince = Time.unscaledTime; if (Time.unscaledTime - hotSince > 1.5f) { hotSince = -1f; leanWait = Time.unscaledTime - coolAt < 90f ? Mathf.Min(leanWait * 2f, 300f) : Time.unscaledTime - ready < 40f ? 10f : 40f;   /* just after loading the chip has used up its budget and is slow for a quarter of a minute */ leanAt = Time.unscaledTime; n = 0; GraphicsTier.SetLean(GraphicsTier.Lean + 1); } }
         else if (GraphicsTier.Lean > 0 && n == last.Length && Time.unscaledTime - leanAt > leanWait && (GraphicsTier.Lean > 2 ? High(last.Length) < t * 0.91f : High(last.Length) * (GraphicsTier.Lean > 1 ? 1.30f : 1.20f) < t * 0.80f)) { coolAt = leanAt = Time.unscaledTime; n = 0; GraphicsTier.SetLean(GraphicsTier.Lean - 1); }   // cooled down: everything back
         else if (n == last.Length && since > 12f && GraphicsTier.Lean == 0 && Factor < 0.999f && (Factor + Step <= ceiling + 0.001f || Time.unscaledTime > ceilingTill) && High(last.Length) * Cost(Factor + Step) / Cost(Factor) < t * calm) { raised = Time.unscaledTime; Set(Factor + Step); }
     }
     // every change of the resolution costs one long frame (the textures are made anew), so changes are kept rare: a level that proved too much is not tried again for three minutes
-    float hotSince = -1f, leanAt = -99f, leanWait = 40f, coolAt = -999f;
+    float ready = -1f, hotSince = -1f, leanAt = -99f, leanWait = 40f, coolAt = -999f;
     float raised = -99f, ceiling = 1f, ceilingTill;
     void Set(float f) { f = Mathf.Clamp(f, Least, 1f); if (Mathf.Abs(f - Factor) < 0.001f) return; Factor = f; changed = Time.unscaledTime; n = 0; GraphicsTier.ApplyScale(); }
 

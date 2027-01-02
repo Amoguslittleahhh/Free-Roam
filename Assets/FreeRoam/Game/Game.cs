@@ -60,11 +60,19 @@ public class Game : MonoBehaviour
         SoundScape.Init(gameObject);   // (PEOPLE: everything one hears round about, Life/SoundScape)
     }
 
+    // The eye gets used to the shade: under a viaduct, in a void deck or a five-foot way the picture opens up by up to two thirds of a stop, and the street outside grows bright, as it does when one really stands there. One ray a frame, in turn to eight pieces of the sky.
+    int ray; readonly bool[] shut = new bool[8]; float shade; static readonly Vector3[] up8 = Up8(); static Vector3[] Up8() { var a = new Vector3[8]; a[0] = Vector3.up; a[1] = new Vector3(0.12f, 1f, -0.1f).normalized; for (int i = 2; i < 8; i++) { float q = i * 60f * Mathf.Deg2Rad; a[i] = new Vector3(Mathf.Cos(q), 1.25f, Mathf.Sin(q)).normalized; } return a; }
+    float Shade()
+    {
+        var cam = GameKit.Cam; if (!cam || Arena.On || Interiors.Inside != null || Player.I && Player.I.car) { shade = Mathf.MoveTowards(shade, 0f, Time.deltaTime * 1.5f); return shade; }
+        ray = (ray + 1) & 7; shut[ray] = Physics.Raycast(cam.transform.position, up8[ray], 28f, 1 << 0, QueryTriggerInteraction.Ignore); int n = 0; foreach (bool b in shut) if (b) n++; float want = 0.68f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3.5f, 7.5f, n));
+        return shade = Mathf.Lerp(shade, want, 1f - Mathf.Exp(-Time.deltaTime * (want > shade ? 1.3f : 2.2f)));   // into the dark slowly, out of it faster
+    }
     void Update()
     {
         if (grade != null)
         {   // the eye (and any camera) opens up as the light goes: a little in the late afternoon, when whole streets lie in the shade, more at night. (0.42 by day left every shadow almost black: it was judged in a test without the film curve)
-            float y = sunLight ? -sunLight.transform.forward.y : 1f, day = y > 0.36f ? Mathf.Lerp(1.95f, 1.2f, Mathf.InverseLerp(0.36f, 0.75f, y)) : Mathf.Lerp(2.7f, 1.95f, Mathf.InverseLerp(0.05f, 0.36f, y)); grade.postExposure.value = Mathf.Lerp(day, 1.9f, Mathf.SmoothStep(0f, 1f, DayNight.Night01));
+            float y = sunLight ? -sunLight.transform.forward.y : 1f, day = y > 0.36f ? Mathf.Lerp(1.95f, 1.2f, Mathf.InverseLerp(0.36f, 0.75f, y)) : Mathf.Lerp(2.7f, 1.95f, Mathf.InverseLerp(0.05f, 0.36f, y)); grade.postExposure.value = Mathf.Lerp(day, 1.9f, Mathf.SmoothStep(0f, 1f, DayNight.Night01)) + Shade() * (1f - DayNight.Night01);
         }
         var p = Player.I; if (p == null) return;
         if (Arena.On) { using (Hitch.Span("match")) Arena.Tick(p); return; }   // a shooting match far away: the city waits

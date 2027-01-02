@@ -35,14 +35,17 @@ half3 FRGlow(float3 ws, half3 n)
     return (lamp * half3(1.95, 1.62, 1.18) + shop * half3(1.10, 0.98, 0.80)) * _FRNight;
 }
 
+// A corner without a direction, or a division that went wrong, gives "not a number", and one such point is smeared by the glow into a white ball of half the screen. No surface may hand one on.
+bool FRBad(float3 v) { uint3 e = asuint(v) & 0x7f800000u; return e.x == 0x7f800000u || e.y == 0x7f800000u || e.z == 0x7f800000u; }
+
 half4 FRShade(FRV i, float3 n, half3 albedo, half metallic, half smoothness, half occlusion, half3 emission)
 {
     InputData d = (InputData)0;
-    d.positionWS = i.ws; d.positionCS = i.positionCS; d.normalWS = normalize(n); d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws);
+    d.positionWS = i.ws; d.positionCS = i.positionCS; d.normalWS = dot(n, n) > 1e-8 && !FRBad(n) ? normalize(n) : float3(0, 1, 0); d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws);
     d.shadowCoord = TransformWorldToShadowCoord(i.ws); d.fogCoord = InitializeInputDataFog(float4(i.ws, 1.0), i.fog);
     d.bakedGI = SampleSH(d.normalWS); d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS); d.shadowMask = half4(1, 1, 1, 1);
     SurfaceData s = (SurfaceData)0;
     s.albedo = saturate(albedo); s.metallic = metallic; s.smoothness = saturate(smoothness); s.occlusion = occlusion; s.emission = emission + s.albedo * (1.0 - metallic * 0.8) * FRGlow(i.ws, d.normalWS); s.alpha = 1; s.normalTS = half3(0, 0, 1);
-    half4 c = UniversalFragmentPBR(d, s); c.rgb = MixFog(c.rgb, d.fogCoord); c.a = 1; return c;
+    half4 c = UniversalFragmentPBR(d, s); if (FRBad(c.rgb)) c.rgb = FRBad(s.albedo) ? 0.05 : s.albedo * max(d.bakedGI, 0.02); c.rgb = MixFog(c.rgb, d.fogCoord); c.a = 1; return c;
 }
 #endif

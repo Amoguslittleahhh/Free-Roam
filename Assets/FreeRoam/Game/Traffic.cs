@@ -452,7 +452,7 @@ public static class Traffic
         drv = null; int span = Mathf.CeilToInt(maxD / City.P) + 1, cx = City.NearestRoad(near.x), cz = City.NearestRoad(near.z);   // (looked for near the player: across the whole of a big city most throws missed)
         for (int tries = 0; tries < 24; tries++)
         {
-            bool alongZ = Random.value < 0.5f; int k = (alongZ ? cx : cz) + Random.Range(-span, span + 1); if (k < 0 || k > City.N) continue;
+            bool alongZ = Random.value < 0.5f; int k = (alongZ ? cx : cz) + (!police && Random.value < 0.55f ? 0 : Random.Range(-span, span + 1));   /* more than half of them on the two roads he can look along */ if (k < 0 || k > City.N) continue;
             float along = (alongZ ? near.z : near.x) + Random.Range(-maxD, maxD); if (Mathf.Abs(along) > City.HALF - 12f) continue;
             if (SpawnAt(k, alongZ, along, near, minD, maxD, type, police, out drv, avoidView) is Vehicle v) return v;
         }
@@ -487,13 +487,13 @@ public static class Traffic
             float d2 = (v.transform.position - player).sqrMagnitude;
             var drv = v.ai; bool police = drv && drv.Police;
             bool lost = drv && drv.Stuck > 45f && d2 > 35f * 35f && !InView(v.transform.position, Mathf.Sqrt(d2), 300f);   // hopelessly stuck, and nobody looks: gone
-            if (d2 > 290f * 290f || (v.Wrecked && d2 > 120f * 120f) || (!drv && d2 > 180f * 180f && !spotOf.ContainsKey(v)) || lost) { Remove(v); timer = 0f; return; }   // one per frame: after a long jump across the city dozens went at once
+            if (d2 > 290f * 290f || (drv && !police && d2 > 205f * 205f && !InView(v.transform.position, Mathf.Sqrt(d2), 300f)) || (v.Wrecked && d2 > 120f * 120f) || (!drv && d2 > 180f * 180f && !spotOf.ContainsKey(v)) || lost) { Remove(v); timer = 0f; return; }   // one per frame: after a long jump across the city dozens went at once
             if (drv && !police) count++;
             if (drv && drv.Waiting) { waiting = true; if (Budget.Free) drv.TakeSeat(); }
         }
         float density = DayNight.Hours > 23f || DayNight.Hours < 5.5f ? 0.45f : 1f;   // fewer cars late at night
         bool enough = count >= Target * density; Full = enough && !waiting; if (enough) return;
-        if (Budget.Free) SpawnOnRoad(player, 90f, 260f, RandomType(), false, out _); else timer = 0f;
+        if (Budget.Free) SpawnOnRoad(player, 80f, 240f, RandomType(), false, out _); else timer = 0f;
     }
 
     // ---------- indicators and hazard lights of the cars near the player: one small mesh for all of them, lit half of the time ----------
