@@ -1,6 +1,0 @@
-ok
-### -37 -11 25 -15 HoldScans/20261106_162414
-RULE 1 : PASS RULE 2 : PASS RULE 7 : FAIL
-  LEFT thumb base     nearest 0.8 mm, quarter-of-skin within 13.4 mm   GAP
-  thumb  t0 -37 t1 -11 t2 25 | tip (-0.014, -0.013, 0.163) to metal 3.1 mm
-BOUNDED_DONE

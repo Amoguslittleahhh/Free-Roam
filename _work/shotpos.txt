@@ -1,6 +1,0 @@
-var f=typeof(PropInstancer).GetField("kinds",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static); var dict=(System.Collections.IDictionary)f.GetValue(null); var kind=dict["KEY"]; var all=(System.Collections.Generic.List<Matrix4x4>)kind.GetType().GetField("all").GetValue(kind);
-var m=all[IDX]; Vector3 p=m.GetColumn(3); Vector3 fw=m.GetColumn(2).normalized;
-var go=new GameObject("sc"); var sc=go.AddComponent<Camera>(); sc.CopyFrom(Camera.main); sc.enabled=false;
-go.transform.position=p+fw*DF+Vector3.Cross(Vector3.up,fw)*DR+Vector3.up*1.7f; go.transform.LookAt(p+Vector3.up*LY);
-var rt=new RenderTexture(1600,900,24); sc.targetTexture=rt; sc.Render(); RenderTexture.active=rt; var t=new Texture2D(1600,900,TextureFormat.RGB24,false); t.ReadPixels(new Rect(0,0,1600,900),0,0); RenderTexture.active=null;
-System.IO.File.WriteAllBytes("_work/OUT.png",t.EncodeToPNG()); UnityEngine.Object.Destroy(go); return "n="+all.Count+" at "+p;

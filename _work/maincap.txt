@@ -1,2 +1,0 @@
-var cam=Camera.main; var old=GameObject.Find("shotcam"); if(old) UnityEngine.Object.Destroy(old);
-var go=new GameObject("shotcam"); var sc=go.AddComponent<Camera>(); sc.CopyFrom(cam); sc.depth=-10; go.transform.SetPositionAndRotation(cam.transform.position, cam.transform.rotation); sc.targetTexture=new RenderTexture(1600,900,24); return "cam";

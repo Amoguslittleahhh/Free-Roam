@@ -67,7 +67,7 @@ public static class GunFacts
     public static string Calibre(GunDef d) => d.cal switch { "9mm" => "9 x 19 mm", "556" => "5.56 x 45 mm", "762" => "7.62 x 39 mm", "338" => ".338 Lapua Magnum", "12ga" => "12 gauge", "57" => "5.7 x 28 mm", _ => "" };
     public static float Energy(GunDef d) => 0.5f * d.bulletKg * d.v0 * d.v0 * d.pellets;   // joules at the muzzle, all pellets together
     public static float GroupMm(GunDef d) => d.spreadRad * 2f * 100000f;                    // the circle its rounds fall in at 100 m
-    // without its magazine, as the maker states it (sources: GUN_SPECS.md)
+    // without its magazine, as the maker states it (sources: Docs/GUN_SPECS.md)
     public static float Kilos(GunDef d) => d.model switch { "glock17" => 0.63f, "mp5" => 2.9f, "sar21" => 4.0f, "m16a4" => 3.4f, "ak47" => 3.47f, "r870" => 3.2f, "awm" => 6.9f, "p90" => 2.8f, _ => 0f };
     public static string Plate(GunDef d, bool rail = false) => Calibre(d) + ", " + Mathf.RoundToInt(d.v0) + " m/s, " + (rail ? 3.6f : Kilos(d)).ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture) + " kg";
     public static string Kind(GunDef d) => d.auto ? "Automatic" : d.burst ? "Three-round burst" : d.bolt ? "Bolt action" : d.tube ? "Pump action" : "Semi-automatic";

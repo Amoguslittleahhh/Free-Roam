@@ -1,5 +1,11 @@
 # Free Roam — game to-do (updated 2027-01-02)
 
+## Where things are
+- `Assets/FreeRoam/Game` the game (`Arena/` the shooter, `UI/` the interface), `Assets/FreeRoam/Editor` prep and test tools, `Assets/FreeRoam/*.cs` the SAR-21 and its hands.
+- `Docs/` gun figures, SAR-21 add-ons, grip research. `Reference/SAR21` manual, photos, films. `Archive/` hand scans (zips, this computer only) and stored models.
+- `Tools/` scripts kept in Git. `_work/` test scripts and their output (this computer only): pictures in `_work/shots`, speed in `_work/perf`, the shooter's old scripts in `_work/arena_tools`, finished one-offs in `_work/old`.
+- `Builds/FreeRoam` the game to play, `Builds/FreeRoam_previous` the version before. `_downloads/` raw downloads.
+
 ## The 17 city wishes (branch `better-city`, night of 1-2 January 2027)
 The shooting match (branch `arena`) is merged in here. Each wish and what was built:
 - 1 interface: printed city map in the radar and on the map page with MRT and bus lines, stations and the way to go; trip panel during a ride. 5 where a train or bus goes: trip panel with next stop, line map in the train, bus times in every shelter (`StopBoards`).
@@ -14,7 +20,7 @@ The shooting match (branch `arena`) is merged in here. Each wish and what was bu
 - Distance: blocks get two levels without faces thinner than a screen point (`City.Coarser`), far palms are crossed pictures (`PropFar.Bake("Palm", 60, 0, true)`), the sight reaches farther from high places (`GraphicsTier.Reach`).
 - Never lighten the shophouses' or old blocks' meshes: their levels are chosen by number, tiles go missing.
 - Measured in the built game, 2880 x 1800, vertical sync, fan reduced: city 58.3-60 fps, matches 58.3-59.2, mean 59.4; 3.7 GB of memory in the city, 4.2 GB after matches. The estate's long street view is the weakest spot: there the chip lowers its own clock.
-- Installed in `Builds/FreeRoam` on 2 January 2027. Not pushed.
+- Installed in `Builds/FreeRoam` on 2 January 2027, pushed to `master-build`.
 - Left: the crane job is only tested by hand; doors of flats fade instead of opening; sounds were never heard by ear.
 - Play-throughs by a simulated player: `SimPlayer.Begin(seed, seconds, "mix")`, results in `_work/sim`.
 
@@ -133,14 +139,14 @@ A shooter beside the ordinary game: title page or pause page, "Shooting match". 
 - Sights by the makers' own drawings and by photos through the real ones (`GunSights.cs`, `BodyView.cs`, `ScopeGlass.cs`): iron sights, holographic sight (68 MOA ring, 1 MOA dot) and P90 reflex (circles of 180 and 20 MOA, 3.5 MOA dot) enlarge nothing; combat scope 4x with a 5.5 MOA chevron; PSO 4x24; Hensoldt 4x24; AWM 3-12x50 with the P4 reticle; SAR-21 1.5x. Drop marks are worked out from each gun's own bullet (`ScopeGlass.Drop`) and follow the match's gravity and bullet speed, and so does the zero. Scatter of service rifles: M16 and SAR-21 4 MOA, AK 6 MOA. No wind in a match. The eyepiece shows a wider field than the real one (the real 7 degrees would fill only two fifths of the screen's height at a true 4x).
 - `Lean` (GraphicsTier, Pace): when the graphics chip is too hot for 60 fps, soft shadows in corners, then bloom and upscaling give way first.
 - Test list `feel` checks first-person view, magnification against the maker's figure and real rounds against the marks; `tour` plays every map.
-- SAR-21 add-ons (grenade launcher, 3x scope, rails): research in `SAR21_ADDONS.md`, nothing built yet.
+- SAR-21 add-ons (grenade launcher, 3x scope, rails): research in `Docs/SAR21_ADDONS.md`, nothing built yet.
 - Tests: `Arena.Begin(new ArenaSetup{...})`, `Arena.DbgPick`, `Arena.DbgLow`, `Player.DbgMove`. A clean checkout lacks the rifle and pistol animations (they are not in the repository): copy `Assets/Resources/Anims/Rifle`, `Pistol` and `JumpRun.fbx` first, or bodies with rifles stand in the ground.
 
 ## 2 January 2027, morning: frame rate, shooter check, city (halted by the user)
 - **Pacing found out.** The laptop chip has 22 W for both halves (fan held back). At an even 60 its graphics half clocked itself down to about 900 of 2350 MHz and needed seconds to wake, hence the 1% lows of 29. `Pace.Free`: a picture at every refresh and three in reserve keep it awake. Matches 58 -> 110 fps on average, 1% low 29 -> about 50; city 60 -> 75 to 90. Reading clock and power: `_work/perf/both.sh`, `zes.py` (driver, read only), `shown.py` (what the screen showed). Frame generation is off on laptop chips: more real pictures than it showed together with calculated ones.
 - The first five to ten seconds after loading are slow (30 to 60): loading uses up the power budget.
 - `FRBad` in FRCommon.hlsl: no surface hands on an invalid colour any more (one such point became a white ball of glare).
-- Shooter: rates of fire exact at any frame rate, figures in `GUN_SPECS.md`, set-up and choice pages without overlaps at 16:10, 16:9 and 21:9, mouse pictures visible (they had no size anywhere in the game).
+- Shooter: rates of fire exact at any frame rate, figures in `Docs/GUN_SPECS.md`, set-up and choice pages without overlaps at 16:10, 16:9 and 21:9, mouse pictures visible (they had no size anywhere in the game).
 - City: temples, garages, factories and malls with real fronts; the eye gets used to shade (`Game.Shade`); people step out of shops and walk where the player looks (`Peds.FromShop`, `aheadWas`), cars on the roads he can look along.
 - NOT DONE: crowds are still thin downtown. `walk@crowd=56` costs 9 fps (89 -> 79), 80 costs 15; the targets are still 36 people and 26 cars (GraphicsTier.levels). City 1% lows are 27 to 37: the processor is now the slower half (reflection 2 ms, cars 1 to 2.5 ms, rubbish collection). One stall of 4.7 s in old town in one measurement, the game itself was idle; not explained. The city play-throughs (`_work/sims.sh`) were not run after these changes. Hotel windows and the brighter shade were not looked at again after the last change.
 

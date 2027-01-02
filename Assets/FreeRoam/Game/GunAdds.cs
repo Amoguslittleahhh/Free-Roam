@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// What can be clipped onto the SAR-21, as its maker offers it (brochure sar21/02.12; the numbers and their sources stand in SAR21_ADDONS.md):
+// What can be clipped onto the SAR-21, as its maker offers it (brochure sar21/02.12; the numbers and their sources stand in Docs/SAR21_ADDONS.md):
 //   on top      the scope in the carrying handle, 1.5x or 3x; or the P-Rail version: a Mil-Std-1913 rail instead of the handle, the cocking handle low on the left, and a holographic sight or a 4x scope on the rail
 //   below       the M203A1 launcher with its quadrant sight, or the bayonet
 // One table, one builder: every view of the rifle (his own eyes, the others', the choice before a match) gets its parts here. A part has its shape in Resources/Guns, already in the rifle's own space.

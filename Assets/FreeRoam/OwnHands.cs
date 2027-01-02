@@ -80,7 +80,7 @@ public partial class OwnHands : MonoBehaviour
 
     static Transform N(Transform parent, Vector3 pos) { var g = new GameObject("n"); g.transform.SetParent(parent, false); g.transform.localPosition = pos; return g.transform; }
 
-    // MODEL FIX (measured, see research_notes/grip_fix_report.md): the glove's fingers were 22-26 mm thick all the way to the tip with the skin reaching 15-21 mm on the palm side of the bone axis,
+    // MODEL FIX (measured, see Docs/research/grip_fix_report.md): the glove's fingers were 22-26 mm thick all the way to the tip with the skin reaching 15-21 mm on the palm side of the bone axis,
     // against about 15-19 mm (breadth) and 9-10 mm pulp depth for an adult male hand (ANSUR II: index 18.8, middle 19.7, ring 18.4, little 15.9 mm at the middle joint, 13.5-16.5 mm at the tip joint).
     // Fatter fingers cannot curl round a 24 mm magazine or a thin guard member without going through it, so the cross-section of every finger bone is scaled about its axis (breadth about the
     // bone's own centre, palm-side depth about the bone axis; dorsal side unchanged), fading in over the first 12 mm after the knuckle so the finger still joins the palm. Lengths are kept.

@@ -496,7 +496,7 @@ public class ArtistView : MonoBehaviour
     Camera scopeCam; RenderTexture scopeRT; GameObject lensGo; Mesh lensMesh; Material lensMat; Vector3[] lensV; Vector2[] lensUv; bool camHooked, layersSet, glassOn; float lensK;
     const int HideLayer = 30;
     // cost of the optic picture (a second full scene render while the eye is lined up with the tube): render-texture size relative to the screen, whether that camera renders shadows / post-processing,
-    // and how many frames it skips between renders (profiled in research_notes/grip_editor_responsive.md)
+    // and how many frames it skips between renders (profiled in Docs/research/grip_editor_responsive.md)
     public static float ScopeRtScale = 0.5f; public static bool ScopeShadows = true, ScopePost = false;   // no grading of its own: the glass is part of the picture and is graded with it (graded twice it was far too bright)
     public static int ScopeEvery = 1; int scopeSkip;
     void BuildLens(Transform basePivot)

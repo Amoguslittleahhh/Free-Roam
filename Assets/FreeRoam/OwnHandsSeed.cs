@@ -168,7 +168,7 @@ public partial class OwnHands
     List<Reach>[] lastReach;
 
     // Support hand on the handguard: preferred natural wrap (degrees) of index..little, progressive curl toward the little finger (real grasp of a ~55 mm member: MCP 45-60, PIP 55-80, DIP 25-35;
-    // research_notes/sar21_grip_anatomy.md section 2 and the army / M09 photos). null = no preference (magazine, handle).
+    // Docs/research/sar21_grip_anatomy.md section 2 and the army / M09 photos). null = no preference (magazine, handle).
     float[] curlM, curlP, curlD;
     float CurlDev(int i, float m, float p, float d) { return Mathf.Abs(p - curlP[i]) + 0.6f * Mathf.Abs(m - curlM[i]) + 0.4f * Mathf.Abs(d - curlD[i]); }
 
